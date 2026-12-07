@@ -185,10 +185,12 @@ static void vRTTTelemetryTask(void *argument)
     console_printf("[TASK] rtt started\r\n");
 
     for (;;) {
-        /* 20ms 一次：推进舵机缓动、云台与阿克曼的脉宽更新 */
+        /* 注意：舵机缓动由 TIM13 中断里的 pwm_servo_duty_compare() 每 20ms 推进，
+         * 不需要任何任务参与。ackermann_update() / gimbal_update() 只负责
+         * "把当前角度换算成脉宽下发"，已在 motor 任务的 20ms 分频里调用，
+         * 这里不能重复调 —— 重复调用会让 pwm_servo_set_position() 反复置
+         * duty_changed，把缓动打断成指数逼近。 */
         vTaskDelay(pdMS_TO_TICKS(20));
-        ackermann_update();
-        gimbal_update();
         s_rtt_ticks++;
 
 #if (configGENERATE_RUN_TIME_STATS == 1)

@@ -89,6 +89,17 @@ void pwm_servo_set_position(PWMServoObjectTypeDef *self, uint32_t duty, uint32_t
         duty = (uint32_t)self->min_duty;
     }
 
+    /* 目标没变就直接返回，**不要打断正在进行的缓动**。
+     *
+     * 这条早退是必须的：上层（ackermann_update / gimbal_update）每个控制周期
+     * 都会拿当前角度算一次脉宽下发，角度不变时下发的是同一个值。
+     * 若在这里无条件置 duty_changed，TIM13 的 ISR 每帧都会重算 inc_times，
+     * 把「100ms 匀速走完」变成「每帧只走剩余距离的 1/inc_times」的指数逼近，
+     * 且 current_duty == target_duty 的收尾赋值永远轮不到，舵机会一直差一点点。 */
+    if (duty == (uint32_t)self->target_duty && duration == self->duration) {
+        return;
+    }
+
     self->target_duty  = (int)duty;
     self->duration     = duration;
     self->duty_changed = true;
