@@ -1,0 +1,112 @@
+# ROS2 Jazzy 开发镜像 — 带 RViz / Gazebo 图形界面
+#
+# 为什么不用官方 ros:jazzy 镜像：
+#   国内镜像源上最大的那个层反复 short read / 限速到几十 B/s，不可靠。
+#   改用 ubuntu:noble 打底 + apt 装 ROS2，可控、可复用层缓存。
+#
+# 实测（容器内）：
+#   archive.ubuntu.com  809 kB/s
+#   mirrors.ustc.edu.cn/ros2  65 kB/s
+FROM ubuntu:noble
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV LANG=C.UTF-8
+ENV LC_ALL=C.UTF-8
+ENV TZ=Asia/Shanghai
+
+# ---------------------------------------------------------------- 基础工具
+# Ubuntu 源保持官方默认（容器内实测可用且最快）
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    gnupg \
+    lsb-release \
+    && rm -rf /var/lib/apt/lists/*
+
+# ---------------------------------------------------------------- ROS2 源
+# 用 USTC 镜像（容器内实测 65 kB/s，官方源仅 677 B/s）
+ARG ROS_MIRROR=mirrors.ustc.edu.cn
+RUN curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.key \
+      -o /usr/share/keyrings/ros-archive-keyring.gpg && \
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/ros-archive-keyring.gpg] https://${ROS_MIRROR}/ros2/ubuntu $(. /etc/os-release && echo $UBUNTU_CODENAME) main" \
+      > /etc/apt/sources.list.d/ros2.list
+
+# ---------------------------------------------------------------- ROS2 Jazzy
+# desktop 版含 RViz2 / rqt 等图形组件
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ros-jazzy-desktop \
+    ros-jazzy-ros-gz \
+    ros-jazzy-ros-gz-sim \
+    ros-jazzy-ros-gz-bridge \
+    ros-jazzy-slam-toolbox \
+    ros-jazzy-nav2-bringup \
+    ros-jazzy-navigation2 \
+    ros-jazzy-robot-localization \
+    ros-jazzy-teleop-twist-keyboard \
+    ros-jazzy-vision-msgs \
+    ros-jazzy-cv-bridge \
+    ros-jazzy-image-transport \
+    ros-jazzy-ackermann-msgs \
+    ros-jazzy-xacro \
+    ros-jazzy-joint-state-publisher \
+    ros-jazzy-joint-state-publisher-gui \
+    && rm -rf /var/lib/apt/lists/*
+
+# ---------------------------------------------------------------- DDS 实现
+# 运行时默认 RMW=rmw_cyclonedds_cpp（见下方 ENV），必须装上对应实现，
+# 否则 ros2 命令行会因找不到 librmw_cyclonedds_cpp.so 直接退出。
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ros-jazzy-rmw-cyclonedds-cpp \
+    && rm -rf /var/lib/apt/lists/*
+
+# ---------------------------------------------------------------- 开发工具
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3-colcon-common-extensions \
+    python3-rosdep \
+    build-essential \
+    cmake \
+    git \
+    vim \
+    less \
+    sudo \
+    libjpeg-dev \
+    mesa-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+# ---------------------------------------------------------------- rosdep
+RUN rosdep init 2>/dev/null || true && \
+    (rosdep update || true)
+
+# ---------------------------------------------------------------- 非 root 用户
+# UID/GID 与宿主一致，挂载工作区的产物不会变成 root 所有。
+# 注意：ubuntu:noble 基础镜像自带 ubuntu(1000:1000)，直接 useradd 会静默失败，
+# 所以先把已有同名 UID 的用户改名/复用，再兜底创建。
+ARG USER_UID=1000
+ARG USER_GID=1000
+ARG USERNAME=ros
+RUN set -eux; \
+    if id -u ubuntu >/dev/null 2>&1; then \
+        groupmod -n "${USERNAME}" ubuntu; \
+        usermod -l "${USERNAME}" -d "/home/${USERNAME}" -m ubuntu; \
+        usermod -g "${USERNAME}" "${USERNAME}" 2>/dev/null || true; \
+    elif ! id -u "${USERNAME}" >/dev/null 2>&1; then \
+        groupadd --gid "${USER_GID}" "${USERNAME}"; \
+        useradd --uid "${USER_UID}" --gid "${USER_GID}" -m -s /bin/bash "${USERNAME}"; \
+    fi; \
+    echo "${USERNAME} ALL=(ALL) NOPASSWD:ALL" > "/etc/sudoers.d/${USERNAME}"; \
+    chmod 0440 "/etc/sudoers.d/${USERNAME}"; \
+    id "${USERNAME}"
+
+# ---------------------------------------------------------------- 运行时环境
+# ROS_DOMAIN_ID 与宿主 humble(默认 0) 隔离，避免话题串台
+ENV ROS_DOMAIN_ID=42
+ENV RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+ENV QT_X11_NO_MITSHM=1
+
+RUN echo "source /opt/ros/jazzy/setup.bash" >> /etc/bash.bashrc && \
+    echo "if [ -f /workspace/install/setup.bash ]; then source /workspace/install/setup.bash; fi" >> /etc/bash.bashrc
+
+USER ${USERNAME}
+WORKDIR /workspace
+
+CMD ["/bin/bash"]
