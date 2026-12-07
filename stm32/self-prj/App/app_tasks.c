@@ -5,6 +5,7 @@
 #include "imu.h"
 #include "ackermann.h"
 #include "gimbal.h"
+#include "battery.h"
 #include "cmsis_os.h"
 
 /* ==========================================================================
@@ -128,8 +129,14 @@ static void vCANTxSchedulerTask(void *argument)
             if (++cnt_slot4 >= 50u) { cnt_slot4 = 0; (void)can_send_imu_temp(); }
             break;
         case 5:
-            /* 0x206 系统状态 1 Hz：每 125 个周期 */
-            if (++cnt_slot5 >= 125u) { cnt_slot5 = 0; (void)can_send_sys_status(); }
+            /* 0x206 系统状态 1 Hz：每 125 个周期。
+             * 电池读数就在发帧前更新 —— 2 次 480-cycle 转换约 46µs，
+             * 放在这个 1Hz 槽里阻塞一下完全可以接受。 */
+            if (++cnt_slot5 >= 125u) {
+                cnt_slot5 = 0;
+                battery_update();
+                (void)can_send_sys_status();
+            }
             break;
         case 7:
             /* 0x207 舵机反馈 50 Hz：每 20 个周期 */

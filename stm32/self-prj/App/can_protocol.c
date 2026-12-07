@@ -1,8 +1,9 @@
-#include "can_protocol.h"
+﻿#include "can_protocol.h"
 #include "motor.h"
 #include "imu.h"
 #include "ackermann.h"
 #include "gimbal.h"
+#include "battery.h"
 #include "console.h"
 #include "app_tasks.h"
 #include "FreeRTOS.h"
@@ -10,21 +11,17 @@
 #include <string.h>
 
 /* ==========================================================================
- * CAN 协议实现
+ * CAN 鍗忚瀹炵幇
  *
- * 滤波器：掩码模式，只接收 0x100..0x10F（控制帧）。
- *   这是 prj 的做法，能滤掉总线上其他设备的流量。
- *   掩码 0x7F0 = 二进制 0111 1111 0000，即高 7 位必须匹配 0x100。
- * ========================================================================== */
+ * 婊ゆ尝鍣細鎺╃爜妯″紡锛屽彧鎺ユ敹 0x100..0x10F锛堟帶鍒跺抚锛夈€? *   杩欐槸 prj 鐨勫仛娉曪紝鑳芥护鎺夋€荤嚎涓婂叾浠栬澶囩殑娴侀噺銆? *   鎺╃爜 0x7F0 = 浜岃繘鍒?0111 1111 0000锛屽嵆楂?7 浣嶅繀椤诲尮閰?0x100銆? * ========================================================================== */
 
 static CanRingBuf  s_rbuf;
 static uint8_t     s_estop_active;
 static uint8_t     s_fault_code;
-static uint32_t    s_rx_overflow;   /* 环形缓冲溢出计数（诊断用） */
+static uint32_t    s_rx_overflow;   /* 鐜舰缂撳啿婧㈠嚭璁℃暟锛堣瘖鏂敤锛?*/
 
 /* ---------------------------------------------------------------------------
- * 初始化
- * ------------------------------------------------------------------------- */
+ * 鍒濆鍖? * ------------------------------------------------------------------------- */
 void can_protocol_init(void)
 {
     CAN_FilterTypeDef f = {0};
@@ -34,7 +31,7 @@ void can_protocol_init(void)
     s_fault_code   = 0;
     s_rx_overflow  = 0;
 
-    /* 滤波器 0：掩码模式，ID 0x100..0x10F，挂 FIFO0 */
+    /* 婊ゆ尝鍣?0锛氭帺鐮佹ā寮忥紝ID 0x100..0x10F锛屾寕 FIFO0 */
     f.FilterBank           = 0;
     f.FilterMode           = CAN_FILTERMODE_IDMASK;
     f.FilterScale          = CAN_FILTERSCALE_32BIT;
@@ -44,7 +41,7 @@ void can_protocol_init(void)
     f.FilterMaskIdLow      = 0x0000;
     f.FilterFIFOAssignment = CAN_RX_FIFO0;
     f.FilterActivation     = ENABLE;
-    f.SlaveStartFilterBank = 14;    /* 单 CAN 时无关，填默认值 */
+    f.SlaveStartFilterBank = 14;    /* 鍗?CAN 鏃舵棤鍏筹紝濉粯璁ゅ€?*/
 
     if (HAL_CAN_ConfigFilter(&hcan1, &f) != HAL_OK) {
         s_fault_code = 0x01;
@@ -68,8 +65,7 @@ void can_protocol_init(void)
 }
 
 /* ---------------------------------------------------------------------------
- * 环形缓冲（单生产者 ISR / 单消费者任务，无需加锁）
- * ------------------------------------------------------------------------- */
+ * 鐜舰缂撳啿锛堝崟鐢熶骇鑰?ISR / 鍗曟秷璐硅€呬换鍔★紝鏃犻渶鍔犻攣锛? * ------------------------------------------------------------------------- */
 int can_ringbuf_is_empty(void)
 {
     return (s_rbuf.head == s_rbuf.tail) ? 1 : 0;
@@ -85,7 +81,7 @@ static int ringbuf_push(const CAN_RxHeaderTypeDef *hdr, const uint8_t *data)
     uint32_t next = (s_rbuf.head + 1u) % CAN_RX_RINGBUF_SIZE;
     if (next == s_rbuf.tail) {
         s_rx_overflow++;
-        return -1;      /* 满，丢帧 */
+        return -1;      /* 婊★紝涓㈠抚 */
     }
     s_rbuf.buf[s_rbuf.head].header = *hdr;
     memcpy(s_rbuf.buf[s_rbuf.head].data, data, 8);
@@ -104,11 +100,9 @@ static int ringbuf_pop(CanRxFrame *out)
 }
 
 /* ---------------------------------------------------------------------------
- * ISR：接收回调
- *
- * 只做最少的活：从硬件 FIFO 拷到软件环形缓冲（<5µs），
- * 然后通知 cmd 任务。解码留给任务上下文。
- * ------------------------------------------------------------------------- */
+ * ISR锛氭帴鏀跺洖璋? *
+ * 鍙仛鏈€灏戠殑娲伙細浠庣‖浠?FIFO 鎷峰埌杞欢鐜舰缂撳啿锛?5碌s锛夛紝
+ * 鐒跺悗閫氱煡 cmd 浠诲姟銆傝В鐮佺暀缁欎换鍔′笂涓嬫枃銆? * ------------------------------------------------------------------------- */
 void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
 {
     CAN_RxHeaderTypeDef hdr;
@@ -118,7 +112,7 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
         return;
     }
 
-    /* 一次中断可能有多帧挂起，全部取空 */
+    /* 涓€娆′腑鏂彲鑳芥湁澶氬抚鎸傝捣锛屽叏閮ㄥ彇绌?*/
     while (HAL_CAN_GetRxFifoFillLevel(hcan, CAN_RX_FIFO0) > 0) {
         if (HAL_CAN_GetRxMessage(hcan, CAN_RX_FIFO0, &hdr, data) != HAL_OK) {
             break;
@@ -126,7 +120,7 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
         (void)ringbuf_push(&hdr, data);
     }
 
-    /* 唤醒 cmd 任务（如果已创建） */
+    /* 鍞ら啋 cmd 浠诲姟锛堝鏋滃凡鍒涘缓锛?*/
     if (g_cmd_task_handle != NULL) {
         BaseType_t woken = pdFALSE;
         vTaskNotifyGiveFromISR(g_cmd_task_handle, &woken);
@@ -135,8 +129,7 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
 }
 
 /* ---------------------------------------------------------------------------
- * 发送
- * ------------------------------------------------------------------------- */
+ * 鍙戦€? * ------------------------------------------------------------------------- */
 int can_send_frame(uint32_t std_id, const uint8_t *data, uint8_t dlc)
 {
     CAN_TxHeaderTypeDef hdr;
@@ -154,8 +147,7 @@ int can_send_frame(uint32_t std_id, const uint8_t *data, uint8_t dlc)
     hdr.TransmitGlobalTime = DISABLE;
 
     if (HAL_CAN_AddTxMessage(&hcan1, &hdr, (uint8_t *)data, &mailbox) != HAL_OK) {
-        /* 邮箱满：先请求中止全部三个邮箱的待发帧，再重试一次。
-         * 宏名是 CAN_TX_MAILBOX0/1/2（无下划线），见 stm32f4xx_hal_can.h:462 */
+        /* 閭婊★細鍏堣姹備腑姝㈠叏閮ㄤ笁涓偖绠辩殑寰呭彂甯э紝鍐嶉噸璇曚竴娆°€?         * 瀹忓悕鏄?CAN_TX_MAILBOX0/1/2锛堟棤涓嬪垝绾匡級锛岃 stm32f4xx_hal_can.h:462 */
         (void)HAL_CAN_AbortTxRequest(&hcan1, CAN_TX_MAILBOX0 |
                                               CAN_TX_MAILBOX1 |
                                               CAN_TX_MAILBOX2);
@@ -233,8 +225,7 @@ int can_send_imu_gyro(void)
 
 int can_send_imu_temp(void)
 {
-    /* 0x205 原本是 磁力(6B) + 温度(2B)。本板无磁力计，磁力填 0，
-     * 温度放在 data[6..7]。ROS2 侧按原格式解析，前 6 字节恒 0 即表示无磁力。 */
+    /* 0x205 鍘熸湰鏄?纾佸姏(6B) + 娓╁害(2B)銆傛湰鏉挎棤纾佸姏璁★紝纾佸姏濉?0锛?     * 娓╁害鏀惧湪 data[6..7]銆俁OS2 渚ф寜鍘熸牸寮忚В鏋愶紝鍓?6 瀛楄妭鎭?0 鍗宠〃绀烘棤纾佸姏銆?*/
     uint8_t buf[8] = {0};
     imu_lock();
     put_i16(&buf[6], g_imu_data.temp);
@@ -244,7 +235,7 @@ int can_send_imu_temp(void)
 
 int can_send_actuator_fb(void)
 {
-    /* 阶段 5/6 接入舵机后填充真实角度，现在先回 0 */
+    /* 闃舵 5/6 鎺ュ叆鑸垫満鍚庡～鍏呯湡瀹炶搴︼紝鐜板湪鍏堝洖 0 */
     uint8_t buf[6] = {0};
     return can_send_frame(CAN_ID_ACTUATOR_FB, buf, 6);
 }
@@ -252,16 +243,19 @@ int can_send_actuator_fb(void)
 int can_send_sys_status(void)
 {
     uint8_t buf[4];
+    const Battery *bat = battery_get();
+    uint16_t mv = bat->valid ? bat->vbat_mv : 0u;
+
     buf[0] = can_get_status_flags();
     buf[1] = can_get_fault_code();
-    buf[2] = 0;     /* battery_mV 低字节，阶段 7 接入 ADC */
-    buf[3] = 0;
+    /* battery_mV 灏忕锛涙湭璇诲埌鏃朵负 0锛屼笂浣嶆満鎹鍖哄垎銆?V銆嶅拰銆屾湭灏辩华銆?*/
+    buf[2] = (uint8_t)(mv & 0xFFu);
+    buf[3] = (uint8_t)(mv >> 8);
     return can_send_frame(CAN_ID_SYS_STATUS, buf, 4);
 }
 
 /* ---------------------------------------------------------------------------
- * 状态查询
- * ------------------------------------------------------------------------- */
+ * 鐘舵€佹煡璇? * ------------------------------------------------------------------------- */
 uint8_t can_estop_active(void)
 {
     return s_estop_active;
@@ -270,10 +264,10 @@ uint8_t can_estop_active(void)
 uint8_t can_get_status_flags(void)
 {
     uint8_t f = 0;
-    if (s_estop_active) f |= SYS_FLAG_ESTOP;
-    if (s_fault_code)   f |= SYS_FLAG_FAULT;
-    if (g_imu_ready)    f |= SYS_FLAG_IMU_READY;
-    /* SYS_FLAG_LOW_BATTERY 在阶段 7 接入 ADC 后置位 */
+    if (s_estop_active)      f |= SYS_FLAG_ESTOP;
+    if (s_fault_code)        f |= SYS_FLAG_FAULT;
+    if (g_imu_ready)         f |= SYS_FLAG_IMU_READY;
+    if (battery_is_low())    f |= SYS_FLAG_LOW_BATTERY;
     return f;
 }
 
@@ -283,7 +277,7 @@ uint8_t can_get_fault_code(void)
 }
 
 /* ---------------------------------------------------------------------------
- * 命令分发（cmd 任务上下文）
+ * 鍛戒护鍒嗗彂锛坈md 浠诲姟涓婁笅鏂囷級
  * ------------------------------------------------------------------------- */
 void can_command_process(void)
 {
@@ -295,21 +289,19 @@ void can_command_process(void)
 
         switch (id) {
         case CAN_ID_MOTOR_CMD: {
-            /* 0x101: 4×int16 mm/s，顺序 [M1(右后), M2(左后), M3, M4]
+            /* 0x101: 4脳int16 mm/s锛岄『搴?[M1(鍙冲悗), M2(宸﹀悗), M3, M4]
              *
-             * 阿克曼模式下不直接写电机，而是反推成 (v, ω) 再过运动学：
+             * 闃垮厠鏇兼ā寮忎笅涓嶇洿鎺ュ啓鐢垫満锛岃€屾槸鍙嶆帹鎴?(v, 蠅) 鍐嶈繃杩愬姩瀛︼細
              *   v   = (v_L + v_R) / 2
-             *   ω   = (v_R - v_L) / W
-             *   δ   = atan(ω·L / v)      ← 由 ackermann_set_cmd 内部计算
+             *   蠅   = (v_R - v_L) / W
+             *   未   = atan(蠅路L / v)      鈫?鐢?ackermann_set_cmd 鍐呴儴璁＄畻
              *
-             * 这样 ROS2 侧现有的差速网关（robot_can_gateway 的
-             * inverse_kinematics）可以原样使用，转向角由 MCU 反算。
-             */
+             * 杩欐牱 ROS2 渚х幇鏈夌殑宸€熺綉鍏筹紙robot_can_gateway 鐨?             * inverse_kinematics锛夊彲浠ュ師鏍蜂娇鐢紝杞悜瑙掔敱 MCU 鍙嶇畻銆?             */
             if (s_estop_active) {
                 break;
             }
-            int16_t v_r_rear = get_i16(&d[0]);      /* M1 = 右后 */
-            int16_t v_l_rear = get_i16(&d[2]);      /* M2 = 左后 */
+            int16_t v_r_rear = get_i16(&d[0]);      /* M1 = 鍙冲悗 */
+            int16_t v_l_rear = get_i16(&d[2]);      /* M2 = 宸﹀悗 */
 
             const Ackermann *ak = ackermann_get();
             float v_l = (float)v_l_rear;
@@ -325,7 +317,7 @@ void can_command_process(void)
             uint8_t cmd = d[0];
             if (cmd == ESTOP_ENGAGE) {
                 s_estop_active = 1;
-                ackermann_set_enabled(0);   /* 转向回中 + 轮速清零 */
+                ackermann_set_enabled(0);   /* 杞悜鍥炰腑 + 杞€熸竻闆?*/
                 motor_control_stop_all();
                 console_printf("[CAN] ESTOP engaged\r\n");
             } else if (cmd == ESTOP_RELEASE) {
@@ -361,15 +353,12 @@ void can_command_process(void)
         }
 
         case CAN_ID_ACTUATOR_CMD: {
-            /* 0x104 执行器指令
-             *   data[0..1] int16 steer_cdeg   转向角，0.01°（mode=1 时生效）
-             *   data[2..3] int16 pan_cdeg     云台水平，0.01°
-             *   data[4..5] int16 tilt_cdeg    云台俯仰，0.01°
-             *   data[6]    uint8 mode         0=速度模式（忽略 steer，由 0x101 驱动）
-             *                                 1=直接角度模式（用 steer_cdeg）
-             *   data[7]    uint8 reserved
+            /* 0x104 鎵ц鍣ㄦ寚浠?             *   data[0..1] int16 steer_cdeg   杞悜瑙掞紝0.01掳锛坢ode=1 鏃剁敓鏁堬級
+             *   data[2..3] int16 pan_cdeg     浜戝彴姘村钩锛?.01掳
+             *   data[4..5] int16 tilt_cdeg    浜戝彴淇话锛?.01掳
+             *   data[6]    uint8 mode         0=閫熷害妯″紡锛堝拷鐣?steer锛岀敱 0x101 椹卞姩锛?             *                                 1=鐩存帴瑙掑害妯″紡锛堢敤 steer_cdeg锛?             *   data[7]    uint8 reserved
              *
-             * 云台角度无条件更新；转向角只在 mode=1 时生效。 */
+             * 浜戝彴瑙掑害鏃犳潯浠舵洿鏂帮紱杞悜瑙掑彧鍦?mode=1 鏃剁敓鏁堛€?*/
             int16_t pan_cdeg  = get_i16(&d[2]);
             int16_t tilt_cdeg = get_i16(&d[4]);
             uint8_t mode      = d[6];
