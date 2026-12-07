@@ -3,6 +3,8 @@
 #include "motor.h"
 #include "can_protocol.h"
 #include "imu.h"
+#include "ackermann.h"
+#include "gimbal.h"
 #include "cmsis_os.h"
 
 /* ==========================================================================
@@ -44,10 +46,21 @@ static void vMotorControlTask(void *argument)
     TickType_t xLastWakeTime = xTaskGetTickCount();
     (void)argument;
 
+    /* 20ms 分频计数器：舵机/云台/转向的脉宽更新只需要 50Hz，
+     * 挂在高优先级 1kHz 任务里做分频，比单开一个低优先级任务更省 RAM 也更好控。 */
+    uint8_t ctrl_div = 0;
+
     console_printf("[TASK] motor started\r\n");
 
     for (;;) {
         motor_control_update();
+
+        if (++ctrl_div >= 20u) {
+            ctrl_div = 0;
+            ackermann_update();
+            gimbal_update();
+        }
+
         s_motor_ticks++;
         vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(1));
     }
@@ -165,25 +178,36 @@ static void vRTTTelemetryTask(void *argument)
     console_printf("[TASK] rtt started\r\n");
 
     for (;;) {
-        vTaskDelay(pdMS_TO_TICKS(500));
+        /* 20ms 一次：推进舵机缓动、云台与阿克曼的脉宽更新 */
+        vTaskDelay(pdMS_TO_TICKS(20));
+        ackermann_update();
+        gimbal_update();
         s_rtt_ticks++;
 
-        console_printf("=== TICK === motor=%lu imu=%lu cantx=%lu cmd=%lu rtt=%lu\r\n",
-                       (unsigned long)s_motor_ticks,
-                       (unsigned long)s_imu_ticks,
-                       (unsigned long)s_cantx_ticks,
-                       (unsigned long)s_cmd_wakes,
-                       (unsigned long)s_rtt_ticks);
-
-        console_printf("=== STACK === motor=%u imu=%u cantx=%u cmd=%u rtt=%u\r\n",
-                       (unsigned)uxTaskGetStackHighWaterMark(g_motor_task_handle),
-                       (unsigned)uxTaskGetStackHighWaterMark(g_imu_task_handle),
-                       (unsigned)uxTaskGetStackHighWaterMark(g_cantx_task_handle),
-                       (unsigned)uxTaskGetStackHighWaterMark(g_cmd_task_handle),
-                       (unsigned)uxTaskGetStackHighWaterMark(g_rtt_task_handle));
-
 #if (configGENERATE_RUN_TIME_STATS == 1)
-        {
+        /* 每 500ms 打印一次遥测 */
+        if ((s_rtt_ticks % 25u) == 0u) {
+            console_printf("=== TICK === motor=%lu imu=%lu cantx=%lu cmd=%lu rtt=%lu\r\n",
+                           (unsigned long)s_motor_ticks,
+                           (unsigned long)s_imu_ticks,
+                           (unsigned long)s_cantx_ticks,
+                           (unsigned long)s_cmd_wakes,
+                           (unsigned long)s_rtt_ticks);
+
+            const Ackermann *ak = ackermann_get();
+            const Gimbal *gb = gimbal_get();
+            console_printf("=== ACK === v=%.1f w=%.2f steer=%.1f pan=%.1f tilt=%.1f\r\n",
+                           (double)ak->v_mms, (double)ak->omega_rads,
+                           (double)(ak->steer_rad * 57.2957795f),
+                           (double)gb->pan_deg, (double)gb->tilt_deg);
+
+            console_printf("=== STACK === motor=%u imu=%u cantx=%u cmd=%u rtt=%u\r\n",
+                           (unsigned)uxTaskGetStackHighWaterMark(g_motor_task_handle),
+                           (unsigned)uxTaskGetStackHighWaterMark(g_imu_task_handle),
+                           (unsigned)uxTaskGetStackHighWaterMark(g_cantx_task_handle),
+                           (unsigned)uxTaskGetStackHighWaterMark(g_cmd_task_handle),
+                           (unsigned)uxTaskGetStackHighWaterMark(g_rtt_task_handle));
+
             static char rt_buf[384];
             vTaskGetRunTimeStats(rt_buf);
             console_printf("=== RUNTIME ===\r\n%s", rt_buf);

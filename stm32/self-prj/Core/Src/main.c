@@ -34,6 +34,8 @@
 #include "can_protocol.h"
 #include "imu.h"
 #include "pwm_servo_porting.h"
+#include "ackermann.h"
+#include "gimbal.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -128,6 +130,10 @@ int main(void)
 
   pwm_servos_init();
   console_printf("servo init done\r\n");
+
+  ackermann_init();
+  gimbal_init();
+  console_printf("ackermann + gimbal init done\r\n");
   /* USER CODE END 2 */
 
   /* Init scheduler */

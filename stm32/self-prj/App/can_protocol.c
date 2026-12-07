@@ -1,6 +1,8 @@
 #include "can_protocol.h"
 #include "motor.h"
 #include "imu.h"
+#include "ackermann.h"
+#include "gimbal.h"
 #include "console.h"
 #include "app_tasks.h"
 #include "FreeRTOS.h"
@@ -293,15 +295,29 @@ void can_command_process(void)
 
         switch (id) {
         case CAN_ID_MOTOR_CMD: {
-            /* 4×int16 mm/s。阿克曼只用前两个（M1=右后, M2=左后）。
-             * 急停激活时忽略所有速度指令。 */
+            /* 0x101: 4×int16 mm/s，顺序 [M1(右后), M2(左后), M3, M4]
+             *
+             * 阿克曼模式下不直接写电机，而是反推成 (v, ω) 再过运动学：
+             *   v   = (v_L + v_R) / 2
+             *   ω   = (v_R - v_L) / W
+             *   δ   = atan(ω·L / v)      ← 由 ackermann_set_cmd 内部计算
+             *
+             * 这样 ROS2 侧现有的差速网关（robot_can_gateway 的
+             * inverse_kinematics）可以原样使用，转向角由 MCU 反算。
+             */
             if (s_estop_active) {
                 break;
             }
-            int16_t v1 = get_i16(&d[0]);
-            int16_t v2 = get_i16(&d[2]);
-            motor_control_set_target(MOTOR_M1_RB, v1);
-            motor_control_set_target(MOTOR_M2_LB, v2);
+            int16_t v_r_rear = get_i16(&d[0]);      /* M1 = 右后 */
+            int16_t v_l_rear = get_i16(&d[2]);      /* M2 = 左后 */
+
+            const Ackermann *ak = ackermann_get();
+            float v_l = (float)v_l_rear;
+            float v_r = (float)v_r_rear;
+            float v   = 0.5f * (v_l + v_r);
+            float omega = (v_r - v_l) / (ak->track_mm > 1.0f ? ak->track_mm : 1.0f);
+
+            ackermann_set_cmd(v, omega);
             break;
         }
 
@@ -309,10 +325,12 @@ void can_command_process(void)
             uint8_t cmd = d[0];
             if (cmd == ESTOP_ENGAGE) {
                 s_estop_active = 1;
+                ackermann_set_enabled(0);   /* 转向回中 + 轮速清零 */
                 motor_control_stop_all();
                 console_printf("[CAN] ESTOP engaged\r\n");
             } else if (cmd == ESTOP_RELEASE) {
                 s_estop_active = 0;
+                ackermann_set_enabled(1);
                 console_printf("[CAN] ESTOP released\r\n");
             }
             break;
@@ -343,7 +361,27 @@ void can_command_process(void)
         }
 
         case CAN_ID_ACTUATOR_CMD: {
-            /* 阶段 5/6 接入舵机与阿克曼后处理转向/云台角度 */
+            /* 0x104 执行器指令
+             *   data[0..1] int16 steer_cdeg   转向角，0.01°（mode=1 时生效）
+             *   data[2..3] int16 pan_cdeg     云台水平，0.01°
+             *   data[4..5] int16 tilt_cdeg    云台俯仰，0.01°
+             *   data[6]    uint8 mode         0=速度模式（忽略 steer，由 0x101 驱动）
+             *                                 1=直接角度模式（用 steer_cdeg）
+             *   data[7]    uint8 reserved
+             *
+             * 云台角度无条件更新；转向角只在 mode=1 时生效。 */
+            int16_t pan_cdeg  = get_i16(&d[2]);
+            int16_t tilt_cdeg = get_i16(&d[4]);
+            uint8_t mode      = d[6];
+
+            if (mode == 1u) {
+                int16_t steer_cdeg = get_i16(&d[0]);
+                ackermann_set_steer((float)steer_cdeg * 0.01f * DEG2RAD);
+            }
+
+            gimbal_set_angle((float)pan_cdeg  * 0.01f,
+                             (float)tilt_cdeg * 0.01f,
+                             150u);
             break;
         }
 
