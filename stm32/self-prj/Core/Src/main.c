@@ -32,6 +32,7 @@
 #include "console.h"
 #include "motor.h"
 #include "can_protocol.h"
+#include "imu.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -115,6 +116,14 @@ int main(void)
 
   can_protocol_init();
   console_printf("can init done, fault=0x%02X\r\n", can_get_fault_code());
+
+  if (imu_init() == 0) {
+      g_imu_ready = 1;
+      console_printf("imu init done\r\n");
+      imu_calibrate_gyro();
+  } else {
+      console_printf("imu init FAILED\r\n");
+  }
   /* USER CODE END 2 */
 
   /* Init scheduler */

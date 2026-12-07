@@ -2,6 +2,7 @@
 #include "console.h"
 #include "motor.h"
 #include "can_protocol.h"
+#include "imu.h"
 #include "cmsis_os.h"
 
 /* ==========================================================================
@@ -63,7 +64,7 @@ static void vIMUAcquireTask(void *argument)
     console_printf("[TASK] imu started\r\n");
 
     for (;;) {
-        /* 阶段 4 在此加入 imu_read_6axis() + 互斥锁写入 g_imu_data */
+        imu_task_step();
         s_imu_ticks++;
         vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(4));
     }
@@ -104,14 +105,14 @@ static void vCANTxSchedulerTask(void *argument)
             break;
         case 2:
         case 6:
-            /* 0x203 加速度 250 Hz —— 阶段 4 接入 IMU 后填充 */
+            (void)can_send_imu_accel();     /* 250 Hz */
             break;
         case 3:
-            /* 0x204 陀螺 250 Hz —— 阶段 4 */
+            (void)can_send_imu_gyro();      /* 250 Hz */
             break;
         case 4:
-            /* 0x205 磁力+温度 20 Hz：每 50 个周期 */
-            if (++cnt_slot4 >= 50u) { cnt_slot4 = 0; }
+            /* 0x205 磁力+温度 20 Hz：本板无磁力计，只发温度 */
+            if (++cnt_slot4 >= 50u) { cnt_slot4 = 0; (void)can_send_imu_temp(); }
             break;
         case 5:
             /* 0x206 系统状态 1 Hz：每 125 个周期 */

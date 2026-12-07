@@ -145,6 +145,15 @@ int can_send_sys_status(void);
 /** [125Hz] 发轮速遥测 0x201 */
 int can_send_motor_speed(void);
 
+/** [250Hz] 发加速度原始值 0x203 */
+int can_send_imu_accel(void);
+
+/** [250Hz] 发陀螺原始值 0x204 */
+int can_send_imu_gyro(void);
+
+/** [20Hz] 发温度 0x205（本板无磁力计，磁力部分填 0） */
+int can_send_imu_temp(void);
+
 /** [10Hz] 发 PWM 遥测 0x202 */
 int can_send_motor_pwm(void);
 

@@ -1,5 +1,6 @@
 #include "can_protocol.h"
 #include "motor.h"
+#include "imu.h"
 #include "console.h"
 #include "app_tasks.h"
 #include "FreeRTOS.h"
@@ -206,6 +207,39 @@ int can_send_motor_pwm(void)
     return can_send_frame(CAN_ID_MOTOR_PWM, buf, 8);
 }
 
+int can_send_imu_accel(void)
+{
+    uint8_t buf[6];
+    imu_lock();
+    put_i16(&buf[0], g_imu_data.accel[0]);
+    put_i16(&buf[2], g_imu_data.accel[1]);
+    put_i16(&buf[4], g_imu_data.accel[2]);
+    imu_unlock();
+    return can_send_frame(CAN_ID_IMU_ACCEL, buf, 6);
+}
+
+int can_send_imu_gyro(void)
+{
+    uint8_t buf[6];
+    imu_lock();
+    put_i16(&buf[0], g_imu_data.gyro[0]);
+    put_i16(&buf[2], g_imu_data.gyro[1]);
+    put_i16(&buf[4], g_imu_data.gyro[2]);
+    imu_unlock();
+    return can_send_frame(CAN_ID_IMU_GYRO, buf, 6);
+}
+
+int can_send_imu_temp(void)
+{
+    /* 0x205 原本是 磁力(6B) + 温度(2B)。本板无磁力计，磁力填 0，
+     * 温度放在 data[6..7]。ROS2 侧按原格式解析，前 6 字节恒 0 即表示无磁力。 */
+    uint8_t buf[8] = {0};
+    imu_lock();
+    put_i16(&buf[6], g_imu_data.temp);
+    imu_unlock();
+    return can_send_frame(CAN_ID_IMU_MAG, buf, 8);
+}
+
 int can_send_actuator_fb(void)
 {
     /* 阶段 5/6 接入舵机后填充真实角度，现在先回 0 */
@@ -236,7 +270,8 @@ uint8_t can_get_status_flags(void)
     uint8_t f = 0;
     if (s_estop_active) f |= SYS_FLAG_ESTOP;
     if (s_fault_code)   f |= SYS_FLAG_FAULT;
-    /* SYS_FLAG_IMU_READY / LOW_BATTERY 在阶段 4/7 接入 */
+    if (g_imu_ready)    f |= SYS_FLAG_IMU_READY;
+    /* SYS_FLAG_LOW_BATTERY 在阶段 7 接入 ADC 后置位 */
     return f;
 }
 
