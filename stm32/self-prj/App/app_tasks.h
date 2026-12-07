@@ -38,6 +38,17 @@ extern TaskHandle_t g_cantx_task_handle;
 extern TaskHandle_t g_cmd_task_handle;
 extern TaskHandle_t g_rtt_task_handle;
 
+/**
+ * 周期遥测开关，默认 0（关）。
+ *
+ * 为什么默认关：遥测走 console_write 的阻塞式 HAL_UART_Transmit，和命令行
+ * 回显抢同一个 USART1。115200 下打一行 128 字节要 11ms，这段时间里
+ * HAL_UART_Transmit 被 __HAL_LOCK 占着，shell 的回显字节会被丢掉 ——
+ * 表现为打字时随机少字符。标定阶段命令行可用性比自动遥测重要，
+ * 需要看曲线时用 `dbg 1` 打开。
+ */
+extern volatile uint8_t g_telemetry_enable;
+
 /** 创建全部 5 个任务。在 freertos.c 的 USER CODE BEGIN RTOS_THREADS 段调用 */
 void app_tasks_create(void);
 

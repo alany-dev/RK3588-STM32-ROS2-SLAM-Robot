@@ -68,6 +68,15 @@ target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
 # Remove wrong libob.a library dependency when using cpp files
 list(REMOVE_ITEM CMAKE_C_IMPLICIT_LINK_LIBRARIES ob)
 
+# ---------------------------------------------------------------------------
+# 浮点 printf 支持
+#
+# newlib-nano 默认不链接 _printf_float，printf("%.1f", x) 会**静默输出空**，
+# 不报错也不警告 —— 只是那一段格式串里的数字凭空消失。遥测和标定命令都要打印
+# 浮点（速度、角度、电压），必须显式把它拉进来。代价约 4~6KB flash。
+# ---------------------------------------------------------------------------
+target_link_options(${CMAKE_PROJECT_NAME} PRIVATE -u _printf_float)
+
 # Add linked libraries
 target_link_libraries(${CMAKE_PROJECT_NAME}
     stm32cubemx

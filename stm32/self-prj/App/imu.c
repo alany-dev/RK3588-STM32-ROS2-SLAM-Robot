@@ -265,7 +265,17 @@ void imu_calibrate_gyro(void)
     console_printf("[IMU] gyro calibrating, keep robot STILL...\r\n");
 
     for (int i = 0; i < GYRO_CALIB_SAMPLES; ++i) {
-        if (imu_read_6axis(&raw) == 0) {
+        /* 逐样本加锁，而不是整个循环加锁：
+         *   - 整个循环加锁（250 × 4ms = 1 秒）会把 imu 任务挡在锁外整整一秒，
+         *     姿态积分断档；
+         *   - 不加锁则 imu 任务与本函数同时进 HAL_I2C_Mem_Read，后到的那个拿到
+         *     HAL_BUSY，白白丢样本。
+         * 逐样本加锁只占用一次 I2C 传输的时间（约 200µs），两边都不丢。 */
+        imu_lock();
+        int rc = imu_read_6axis(&raw);
+        imu_unlock();
+
+        if (rc == 0) {
             sum[0] += raw.gyro[0];
             sum[1] += raw.gyro[1];
             sum[2] += raw.gyro[2];

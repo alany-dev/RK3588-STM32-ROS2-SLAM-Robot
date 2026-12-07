@@ -78,3 +78,28 @@ void pwm_servos_init(void)
     __HAL_TIM_ENABLE_IT(&htim13, TIM_IT_CC1);
     __HAL_TIM_ENABLE(&htim13);
 }
+
+void pwm_servos_force_duty(uint8_t idx, uint32_t us)
+{
+    if (idx > 3u || pwm_servos[idx] == NULL) {
+        return;
+    }
+
+    PWMServoObjectTypeDef *s = pwm_servos[idx];
+
+    /* 按本路实测量程钳位，别让标定命令把舵机顶到结构上 */
+    if (us > (uint32_t)s->max_duty) {
+        us = (uint32_t)s->max_duty;
+    } else if (us < (uint32_t)s->min_duty) {
+        us = (uint32_t)s->min_duty;
+    }
+
+    /* 三处一起改 + 停掉缓动：只改 duty_raw 会被下一帧的
+     * pwm_servo_duty_compare() 按 current_duty 重算覆盖回去。 */
+    s->current_duty = (int)us;
+    s->target_duty  = (int)us;
+    s->duty_raw     = (int)us;
+    s->is_running   = false;
+    s->inc_times    = 0;
+    s->duty_changed = false;
+}

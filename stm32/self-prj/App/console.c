@@ -28,8 +28,10 @@ int __io_getchar(void)
 
 void console_init(void)
 {
-    /* USART1 已由 MX_USART1_UART_Init() 初始化，这里只做状态清理。
-     * 若将来要开接收中断做命令行，在此处 HAL_UART_Receive_IT(&huart1, ...) */
+    /* USART1 已由 MX_USART1_UART_Init() 初始化，这里不做动作。
+     *
+     * 接收中断的启动放在 App/shell.c 的 shell_init() 里 —— 那里才有环形缓冲
+     * 和任务句柄，先 arm 接收却没有消费方会丢字节。 */
 }
 
 int console_write(const char *buf, uint32_t len)

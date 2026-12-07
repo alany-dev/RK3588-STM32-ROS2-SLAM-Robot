@@ -6,6 +6,7 @@
 #include "ackermann.h"
 #include "gimbal.h"
 #include "battery.h"
+#include "shell.h"
 #include "cmsis_os.h"
 
 /* ==========================================================================
@@ -26,6 +27,9 @@ TaskHandle_t g_imu_task_handle   = NULL;
 TaskHandle_t g_cantx_task_handle = NULL;
 TaskHandle_t g_cmd_task_handle   = NULL;
 TaskHandle_t g_rtt_task_handle   = NULL;
+
+/* 周期遥测开关，默认关。原因见 app_tasks.h 的注释。 */
+volatile uint8_t g_telemetry_enable = 0u;
 
 /* ---------------------------------------------------------------------------
  * 心跳计数器：每阶段验证用，串口打印能看出任务在跑
@@ -194,8 +198,9 @@ static void vRTTTelemetryTask(void *argument)
         s_rtt_ticks++;
 
 #if (configGENERATE_RUN_TIME_STATS == 1)
-        /* 每 500ms 打印一次遥测 */
-        if ((s_rtt_ticks % 25u) == 0u) {
+        /* 每 500ms 打印一次遥测。默认关闭，见 app_tasks.h 里 g_telemetry_enable
+         * 的说明 —— 它和命令行回显抢同一个 USART1。 */
+        if (g_telemetry_enable && (s_rtt_ticks % 25u) == 0u) {
             console_printf("=== TICK === motor=%lu imu=%lu cantx=%lu cmd=%lu rtt=%lu\r\n",
                            (unsigned long)s_motor_ticks,
                            (unsigned long)s_imu_ticks,
@@ -264,4 +269,8 @@ void app_tasks_create(void)
     g_cantx_task_handle = osThreadNew(vCANTxSchedulerTask, NULL, &cantx_attr);
     g_cmd_task_handle   = osThreadNew(vCommandDispatchTask, NULL, &cmd_attr);
     g_rtt_task_handle   = osThreadNew(vRTTTelemetryTask,   NULL, &rtt_attr);
+
+    /* 命令行放在最后创建：此时 5 个任务都已建好，USART1 的 ISR 首次触发时
+     * s_shell_task 已经非空，不会出现"通知空句柄"的启动窗口。 */
+    shell_init();
 }
