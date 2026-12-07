@@ -6,6 +6,7 @@
 #include "ackermann.h"
 #include "gimbal.h"
 #include "battery.h"
+#include "oled.h"
 #include "shell.h"
 #include "cmsis_os.h"
 
@@ -273,4 +274,8 @@ void app_tasks_create(void)
     /* 命令行放在最后创建：此时 5 个任务都已建好，USART1 的 ISR 首次触发时
      * s_shell_task 已经非空，不会出现"通知空句柄"的启动窗口。 */
     shell_init();
+
+    /* OLED 任务：5Hz 刷新，osPriorityLow。放最后 —— 它只读各模块的 getter，
+     * 不参与控制，晚启动一帧没有影响。 */
+    oled_task_start();
 }

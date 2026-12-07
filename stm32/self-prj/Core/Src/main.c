@@ -36,6 +36,8 @@
 #include "pwm_servo_porting.h"
 #include "ackermann.h"
 #include "gimbal.h"
+#include "battery.h"
+#include "oled.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -134,6 +136,12 @@ int main(void)
   ackermann_init();
   gimbal_init();
   console_printf("ackermann + gimbal init done\r\n");
+
+  battery_init();
+
+  /* OLED 必须在 MX_SPI2_Init() 之后；内部有 130ms 的复位等待 */
+  oled_init();
+  console_printf("oled init done\r\n");
   /* USER CODE END 2 */
 
   /* Init scheduler */

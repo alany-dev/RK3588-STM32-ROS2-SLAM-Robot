@@ -9,6 +9,7 @@
 #include "pwm_servo_porting.h"
 #include "servo_param.h"
 #include "app_tasks.h"
+#include "oled.h"
 #include "usart.h"
 #include "cmsis_os.h"
 #include <string.h>
@@ -115,9 +116,10 @@ static void cmd_help(void)
         " off <n> <us>       舵机 n 偏移（±100us）\r\n"
         " p|i|d <i> <val>    设电机 i 的 PID 参数\r\n"
         " ff <i> <val>       设电机 i 前馈增益\r\n"
-        " bat                读一次电池并打印原始 ADC\r\n"
+        " bat                看电池最近一次读数（cantx 每秒采一次）\r\n"
         " cal                陀螺零偏重标定（车必须静止）\r\n"
         " dbg <0|1>          周期遥测开关（默认关，免得刷屏盖住回显）\r\n"
+        " scr <0|1|2>        OLED 页面：0=状态 1=诊断 2=自动轮播\r\n"
         " help               本表\r\n");
 }
 
@@ -336,6 +338,9 @@ static void shell_dispatch(void)
     } else if (strcmp(cmd, "dbg") == 0 && argc >= 2) {
         g_telemetry_enable = (uint8_t)(atoi(argv[1]) != 0);
         console_printf("telemetry=%u\r\n", (unsigned)g_telemetry_enable);
+    } else if (strcmp(cmd, "scr") == 0 && argc >= 2) {
+        oled_set_page((uint8_t)atoi(argv[1]));
+        console_printf("oled page=%u\r\n", (unsigned)oled_get_page());
     } else {
         console_printf("未知命令: %s（help 看列表）\r\n", cmd);
     }
