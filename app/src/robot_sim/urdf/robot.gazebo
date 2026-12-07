@@ -1,119 +1,262 @@
 <?xml version="1.0"?>
-<robot>
+<!--
+  robot.gazebo — Gazebo Harmonic (gz-sim8) 专用配置
 
-	<!-- Diff drive plugin -->
-	<gazebo>
-		<plugin name="diff_drive" filename="libgazebo_ros_diff_drive.so">
-			<ros>
-				<remapping>cmd_vel:=/cmd_vel</remapping>
-				<remapping>odom:=/odom</remapping>
-			</ros>
-			<update_rate>100</update_rate>
-			<left_joint>wheel_lr_joint</left_joint>
-			<right_joint>wheel_rr_joint</right_joint>
-			<wheel_separation>0.275</wheel_separation>
-			<wheel_diameter>0.0646</wheel_diameter>
-			<max_wheel_torque>20</max_wheel_torque>
-			<max_wheel_acceleration>10</max_wheel_acceleration>
-			<publish_odom>true</publish_odom>
-			<publish_odom_tf>true</publish_odom_tf>
-			<publish_wheel_tf>false</publish_wheel_tf>
-			<odometry_frame>odom</odometry_frame>
-			<robot_base_frame>base_footprint</robot_base_frame>
-		</plugin>
-	</gazebo>
+  只在仿真中使用，不参与实机 URDF。传感器话题是 gz 侧话题名，
+  到 ROS2 的映射由 robot_sim/config/gz_bridge.yaml 决定。
 
-	<!-- LiDAR -->
-	<gazebo reference="laser_frame">
-		<sensor type="ray" name="laser">
-			<update_rate>8</update_rate>
-			<ray>
-				<scan>
-					<horizontal>
-						<samples>360</samples>
-						<resolution>1</resolution>
-						<min_angle>-3.14</min_angle>
-						<max_angle>3.14</max_angle>
-					</horizontal>
-				</scan>
-				<range>
-					<min>0.15</min><max>12.0</max><resolution>0.001</resolution>
-				</range>
-				<noise>
-					<type>gaussian</type>
-					<mean>0.0</mean>
-					<stddev>0.01</stddev>
-				</noise>
-			</ray>
-			<plugin name="laser_plugin" filename="libgazebo_ros_ray_sensor.so">
-				<ros><remapping>~/out:=/scan</remapping></ros>
-				<output_type>sensor_msgs/LaserScan</output_type>
-				<frame_name>laser_frame</frame_name>
-			</plugin>
-		</sensor>
-	</gazebo>
+  参考：
+    gz-sim8 AckermannSteering 参数表
+    gz-sim8 JointPositionController 参数表
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
 
-	<!-- IMU -->
-	<gazebo reference="imu_link">
-		<sensor type="imu" name="imu">
-			<update_rate>200</update_rate>
-			<imu>
-				<angular_velocity>
-					<x><noise type="gaussian"><mean>0</mean><stddev>0.01</stddev></noise></x>
-					<y><noise type="gaussian"><mean>0</mean><stddev>0.01</stddev></noise></y>
-					<z><noise type="gaussian"><mean>0</mean><stddev>0.01</stddev></noise></z>
-				</angular_velocity>
-				<linear_acceleration>
-					<x><noise type="gaussian"><mean>0</mean><stddev>0.1</stddev></noise></x>
-					<y><noise type="gaussian"><mean>0</mean><stddev>0.1</stddev></noise></y>
-					<z><noise type="gaussian"><mean>0</mean><stddev>0.1</stddev></noise></z>
-				</linear_acceleration>
-			</imu>
-			<plugin name="imu_plugin" filename="libgazebo_ros_imu_sensor.so">
-				<ros><remapping>~/out:=/imu</remapping></ros>
-				<frame_name>imu_link</frame_name>
-			</plugin>
-		</sensor>
-	</gazebo>
-		<!-- Rear wheels: driven, high traction for diff_drive -->
-		<gazebo reference="wheel_lr">
-			<mu1>1.0</mu1>
-			<mu2>0.5</mu2>
-			<kp>1000000.0</kp>
-			<kd>1.0</kd>
-		</gazebo>
-		<gazebo reference="wheel_rr">
-			<mu1>1.0</mu1>
-			<mu2>0.5</mu2>
-			<kp>1000000.0</kp>
-			<kd>1.0</kd>
-		</gazebo>
+  <xacro:macro name="tars_gazebo" params="use_gimbal">
 
-		<!-- Front wheels: passive casters, low lateral friction for turning -->
-		<gazebo reference="wheel_lf">
-			<mu1>0.01</mu1>
-			<mu2>0.01</mu2>
-		</gazebo>
-		<gazebo reference="wheel_rf">
-			<mu1>0.01</mu1>
-			<mu2>0.01</mu2>
-		</gazebo>
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <!-- 固定关节保留：URDF→SDF 转换时避免传感器坐标系被合并      -->
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <gazebo reference="laser_joint">
+      <preserveFixedJoint>true</preserveFixedJoint>
+    </gazebo>
+    <gazebo reference="imu_joint">
+      <preserveFixedJoint>true</preserveFixedJoint>
+    </gazebo>
+    <xacro:if value="${use_gimbal}">
+      <gazebo reference="gimbal_mount_joint">
+        <preserveFixedJoint>true</preserveFixedJoint>
+      </gazebo>
+      <gazebo reference="mix415_camera_mount_joint">
+        <preserveFixedJoint>true</preserveFixedJoint>
+      </gazebo>
+      <gazebo reference="mix415_optical_joint">
+        <preserveFixedJoint>true</preserveFixedJoint>
+      </gazebo>
+      <gazebo reference="camera_imu_joint">
+        <preserveFixedJoint>true</preserveFixedJoint>
+      </gazebo>
+    </xacro:if>
 
-	<!-- Chassis colors -->
-	<gazebo reference="chassis_lower"><material>Gazebo/DarkGrey</material></gazebo>
-	<gazebo reference="chassis_upper"><material>Gazebo/DarkGrey</material></gazebo>
-	<gazebo reference="pillar_fl"><material>Gazebo/Grey</material></gazebo>
-	<gazebo reference="pillar_fr"><material>Gazebo/Grey</material></gazebo>
-	<gazebo reference="pillar_rl"><material>Gazebo/Grey</material></gazebo>
-	<gazebo reference="pillar_rr"><material>Gazebo/Grey</material></gazebo>
-	<!-- LiDAR blue -->
-	<gazebo reference="laser_frame"><material>Gazebo/Blue</material></gazebo>
-	<!-- Camera red -->
-	<gazebo reference="camera_link"><material>Gazebo/Red</material></gazebo>
-	<!-- Wheel black -->
-	<gazebo reference="wheel_lf"><material>Gazebo/Black</material></gazebo>
-	<gazebo reference="wheel_lr"><material>Gazebo/Black</material></gazebo>
-	<gazebo reference="wheel_rf"><material>Gazebo/Black</material></gazebo>
-	<gazebo reference="wheel_rr"><material>Gazebo/Black</material></gazebo>
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <!-- 阿克曼底盘：后轮驱动 + 前轮转向                          -->
+    <!--                                                        -->
+    <!-- 参数依据 gz-sim8 AckermannSteering 官方文档：           -->
+    <!--   left_joint/right_joint      可重复，各写驱动轮        -->
+    <!--   left_steering_joint/right_steering_joint  各一次      -->
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <!-- 关节状态发布：robot_state_publisher 依赖 /joint_states 才能发轮子/云台 TF -->
+    <gazebo>
+      <plugin filename="gz-sim-joint-state-publisher-system"
+              name="gz::sim::systems::JointStatePublisher">
+        <topic>/joint_states_gz</topic>
+      </plugin>
+    </gazebo>
 
+    <gazebo>
+      <plugin filename="gz-sim-ackermann-steering-system"
+              name="gz::sim::systems::AckermannSteering">
+        <topic>/cmd_vel</topic>
+        <odom_topic>/odom</odom_topic>
+        <odom_publish_frequency>50</odom_publish_frequency>
+        <odom_frame_id>odom</odom_frame_id>
+        <child_frame_id>base_footprint</child_frame_id>
+
+        <!-- 驱动轮：后轮 -->
+        <left_joint>wheel_rear_left_joint</left_joint>
+        <right_joint>wheel_rear_right_joint</right_joint>
+
+        <!-- 转向关节：前轮 -->
+        <left_steering_joint>steering_left_joint</left_steering_joint>
+        <right_steering_joint>steering_right_joint</right_steering_joint>
+
+        <!-- 几何参数，与 robot.xacro 保持一致 -->
+        <wheel_base>0.176</wheel_base>
+        <wheel_separation>0.1664</wheel_separation>
+        <kingpin_width>0.166</kingpin_width>
+        <wheel_radius>0.0375</wheel_radius>
+        <steering_limit>1.222</steering_limit>
+
+        <!-- 速度/加速度限幅 -->
+        <min_velocity>-0.6</min_velocity>
+        <max_velocity>0.6</max_velocity>
+        <min_acceleration>-1.0</min_acceleration>
+        <max_acceleration>1.0</max_acceleration>
+      </plugin>
+    </gazebo>
+
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <!-- 底层平台：2D 激光雷达                                    -->
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <gazebo reference="laser">
+      <sensor name="ld14_lidar" type="gpu_lidar">
+        <topic>/scan</topic>
+        <update_rate>10</update_rate>
+        <gz_frame_id>laser</gz_frame_id>
+        <lidar>
+          <scan>
+            <horizontal>
+              <samples>720</samples>
+              <resolution>1</resolution>
+              <min_angle>-3.141592654</min_angle>
+              <max_angle>3.141592654</max_angle>
+            </horizontal>
+            <vertical>
+              <samples>1</samples>
+              <resolution>1</resolution>
+              <min_angle>0</min_angle>
+              <max_angle>0</max_angle>
+            </vertical>
+          </scan>
+          <range>
+            <min>0.05</min>
+            <max>12.0</max>
+            <resolution>0.01</resolution>
+          </range>
+          <noise>
+            <type>gaussian</type>
+            <mean>0.0</mean>
+            <stddev>0.01</stddev>
+          </noise>
+        </lidar>
+        <always_on>true</always_on>
+        <visualize>true</visualize>
+      </sensor>
+    </gazebo>
+
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <!-- 底层平台：底盘 IMU                                       -->
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <gazebo reference="imu_link">
+      <sensor name="tars_imu" type="imu">
+        <topic>/imu</topic>
+        <update_rate>200</update_rate>
+        <gz_frame_id>imu_link</gz_frame_id>
+        <always_on>true</always_on>
+        <imu>
+          <angular_velocity>
+            <x><noise type="gaussian"><mean>0</mean><stddev>0.0002</stddev></noise></x>
+            <y><noise type="gaussian"><mean>0</mean><stddev>0.0002</stddev></noise></y>
+            <z><noise type="gaussian"><mean>0</mean><stddev>0.0002</stddev></noise></z>
+          </angular_velocity>
+          <linear_acceleration>
+            <x><noise type="gaussian"><mean>0</mean><stddev>0.0017</stddev></noise></x>
+            <y><noise type="gaussian"><mean>0</mean><stddev>0.0017</stddev></noise></y>
+            <z><noise type="gaussian"><mean>0</mean><stddev>0.0017</stddev></noise></z>
+          </linear_acceleration>
+        </imu>
+      </sensor>
+    </gazebo>
+
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <!-- 上层平台：2-DOF 云台                                     -->
+    <!-- 接收 gz.msgs.Double，由 bridge 映射到 ROS std_msgs/Float64 -->
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <xacro:if value="${use_gimbal}">
+      <gazebo>
+        <plugin filename="gz-sim-joint-position-controller-system"
+                name="gz::sim::systems::JointPositionController">
+          <joint_name>gimbal_yaw_joint</joint_name>
+          <topic>/gimbal/yaw_cmd</topic>
+          <position_p_gain>10.0</position_p_gain>
+          <position_i_gain>0.1</position_i_gain>
+          <position_d_gain>1.0</position_d_gain>
+          <position_i_min>-1.0</position_i_min>
+          <position_i_max>1.0</position_i_max>
+          <position_cmd_min>-3.141592654</position_cmd_min>
+          <position_cmd_max>3.141592654</position_cmd_max>
+        </plugin>
+        <plugin filename="gz-sim-joint-position-controller-system"
+                name="gz::sim::systems::JointPositionController">
+          <joint_name>gimbal_pitch_joint</joint_name>
+          <topic>/gimbal/pitch_cmd</topic>
+          <position_p_gain>10.0</position_p_gain>
+          <position_i_gain>0.1</position_i_gain>
+          <position_d_gain>1.0</position_d_gain>
+          <position_i_min>-1.0</position_i_min>
+          <position_i_max>1.0</position_i_max>
+          <position_cmd_min>-0.785398163</position_cmd_min>
+          <position_cmd_max>0.523598776</position_cmd_max>
+        </plugin>
+      </gazebo>
+
+      <!-- 相机：挂在云台 pitch 上，随云台转动 -->
+      <gazebo reference="mix415_optical_frame">
+        <sensor name="mix415_camera" type="camera">
+          <topic>/camera/image_raw</topic>
+          <update_rate>30</update_rate>
+          <gz_frame_id>mix415_optical_frame</gz_frame_id>
+          <camera>
+            <horizontal_fov>1.570796327</horizontal_fov>
+            <image>
+              <width>1280</width>
+              <height>720</height>
+              <format>R8G8B8</format>
+            </image>
+            <clip><near>0.05</near><far>30</far></clip>
+            <noise>
+              <type>gaussian</type>
+              <mean>0.0</mean>
+              <stddev>0.007</stddev>
+            </noise>
+          </camera>
+          <always_on>true</always_on>
+          <visualize>true</visualize>
+        </sensor>
+      </gazebo>
+
+      <!-- 相机 IMU：防抖算法输入，噪声低于底盘 IMU -->
+      <gazebo reference="camera_imu_link">
+        <sensor name="camera_imu" type="imu">
+          <topic>/camera_imu</topic>
+          <update_rate>400</update_rate>
+          <gz_frame_id>camera_imu_link</gz_frame_id>
+          <always_on>true</always_on>
+          <imu>
+            <angular_velocity>
+              <x><noise type="gaussian"><mean>0</mean><stddev>0.00005</stddev></noise></x>
+              <y><noise type="gaussian"><mean>0</mean><stddev>0.00005</stddev></noise></y>
+              <z><noise type="gaussian"><mean>0</mean><stddev>0.00005</stddev></noise></z>
+            </angular_velocity>
+            <linear_acceleration>
+              <x><noise type="gaussian"><mean>0</mean><stddev>0.0005</stddev></noise></x>
+              <y><noise type="gaussian"><mean>0</mean><stddev>0.0005</stddev></noise></y>
+              <z><noise type="gaussian"><mean>0</mean><stddev>0.0005</stddev></noise></z>
+            </linear_acceleration>
+          </imu>
+        </sensor>
+      </gazebo>
+    </xacro:if>
+
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <!-- 摩擦：后轮驱动需高抓地，前轮转向需允许侧向滑动           -->
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <gazebo reference="wheel_rear_left">
+      <mu1>1.0</mu1><mu2>0.5</mu2><kp>1000000.0</kp><kd>1.0</kd>
+    </gazebo>
+    <gazebo reference="wheel_rear_right">
+      <mu1>1.0</mu1><mu2>0.5</mu2><kp>1000000.0</kp><kd>1.0</kd>
+    </gazebo>
+    <gazebo reference="wheel_front_left">
+      <mu1>0.8</mu1><mu2>0.3</mu2><kp>1000000.0</kp><kd>1.0</kd>
+    </gazebo>
+    <gazebo reference="wheel_front_right">
+      <mu1>0.8</mu1><mu2>0.3</mu2><kp>1000000.0</kp><kd>1.0</kd>
+    </gazebo>
+
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <!-- 外观材质                                                -->
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <gazebo reference="base_link"><material>Gazebo/DarkGrey</material></gazebo>
+    <gazebo reference="laser"><material>Gazebo/Blue</material></gazebo>
+    <gazebo reference="wheel_front_left"><material>Gazebo/Black</material></gazebo>
+    <gazebo reference="wheel_front_right"><material>Gazebo/Black</material></gazebo>
+    <gazebo reference="wheel_rear_left"><material>Gazebo/Black</material></gazebo>
+    <gazebo reference="wheel_rear_right"><material>Gazebo/Black</material></gazebo>
+    <xacro:if value="${use_gimbal}">
+      <gazebo reference="gimbal_yaw_link"><material>Gazebo/Grey</material></gazebo>
+      <gazebo reference="gimbal_pitch_link"><material>Gazebo/Grey</material></gazebo>
+      <gazebo reference="mix415_camera_link"><material>Gazebo/Red</material></gazebo>
+    </xacro:if>
+
+  </xacro:macro>
 </robot>

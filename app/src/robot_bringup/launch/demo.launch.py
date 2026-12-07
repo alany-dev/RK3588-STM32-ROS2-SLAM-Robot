@@ -1,17 +1,18 @@
 """Interview demo — 一键启动全栈自主导航.
 
 Algorithm stack (one launch, full autonomous pipeline):
-  - robot_can_gateway (自研):      CAN↔ROS2 SPSC Ring Buffer
+  - robot_can_gateway (自研):      CAN↔ROS2 SPSC Ring Buffer (阿克曼)
   - robot_state_publisher (开源):  URDF → static TF
   - ekf_node (开源):              EKF 2D sensor fusion
-  - robot_rplidar (自研 SDK v2.1): /scan
-  - astra_camera (开源 OpenNI2):  /depth/image_raw
+  - robot_ydlidar (适配):        /scan
+  - robot_camera (自研 V4L2):    /camera/image_raw (UVC / MIPI 通用)
+  - 云台 (2-DOF):                 /gimbal/yaw_angle + /gimbal/pitch_angle
   - nav2_bringup (开源):
       amcl (粒子滤波) + Navfn (Dijkstra) + DWB (动态窗口) + BT.CPP (行为树)
   - object_detector_node (自研):
       YOLOv8n FP16 NPU 推理 → /detections + /detection_image
 
-  Timing: base(t=0) → sensors(t=3s: lidar+深度, t=5s: RGB) → nav(t=8s) → ai(t=12s: 等RGB就绪)
+  Timing: base(t=0) → sensors(t=3s: lidar+RGB) → nav(t=8s) → ai(t=12s: 等RGB就绪)
 
 Usage:
     ros2 launch robot_bringup demo.launch.py
