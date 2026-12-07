@@ -25,6 +25,8 @@ Usage:
     ros2 launch robot_sim simulation.launch.py rviz:=true        # 附带 RViz 可视化
     ros2 launch robot_sim simulation.launch.py use_gimbal:=false # 不要云台
     ros2 launch robot_sim simulation.launch.py slam:=false       # 不启动 SLAM
+    ros2 launch robot_sim simulation.launch.py observe:=true     # 开诊断 (含 RTF)
+    ros2 launch robot_sim simulation.launch.py record:=true      # 录一份 MCAP bag
 """
 
 import os
@@ -34,6 +36,7 @@ from launch import LaunchDescription
 from launch.actions import (
 	DeclareLaunchArgument,
 	IncludeLaunchDescription,
+	OpaqueFunction,
 	TimerAction,
 )
 from launch.conditions import IfCondition, UnlessCondition
@@ -41,6 +44,38 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import Command, LaunchConfiguration
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
+
+
+def _observability(context, *args, **kwargs):
+	"""仿真默认不带诊断；observe:=true 时用 sim 阈值（实时因子低，
+	实车阈值会满屏告警）。包缺失就静默跳过。"""
+	observe = LaunchConfiguration('observe').perform(context).lower() in ('1', 'true', 'yes')
+	record = LaunchConfiguration('record').perform(context).lower() in ('1', 'true', 'yes')
+	if not (observe or record):
+		return []
+
+	try:
+		pkg_obs = get_package_share_directory('robot_observability')
+	except Exception:
+		return []
+
+	actions = []
+	if observe:
+		actions.append(IncludeLaunchDescription(
+			PythonLaunchDescriptionSource(
+				os.path.join(pkg_obs, 'launch', 'observability.launch.py')),
+			launch_arguments={'profile': 'sim'}.items(),
+		))
+	if record:
+		actions.append(IncludeLaunchDescription(
+			PythonLaunchDescriptionSource(
+				os.path.join(pkg_obs, 'launch', 'record.launch.py')),
+			launch_arguments={
+				'group': LaunchConfiguration('group'),
+				'preset': LaunchConfiguration('preset'),
+			}.items(),
+		))
+	return actions
 
 
 def generate_launch_description():
@@ -189,6 +224,18 @@ def generate_launch_description():
 			'world',
 			default_value=os.path.join(pkg_dir, 'worlds', 'room.world'),
 			description='Gazebo 世界文件路径'),
+		DeclareLaunchArgument(
+			'observe', default_value='false',
+			description='启动诊断节点 (/diagnostics，含仿真 RTF 监控)'),
+		DeclareLaunchArgument(
+			'record', default_value='false',
+			description='启动 rosbag 录制 (MCAP + zstd)'),
+		DeclareLaunchArgument(
+			'group', default_value='debug',
+			description='录制分组: all / sensors / nav / debug'),
+		DeclareLaunchArgument(
+			'preset', default_value='zstd_fast',
+			description='MCAP 压缩预设: none / fastwrite / zstd_fast / zstd_small'),
 		gz_sim_gui,
 		gz_sim_headless,
 		state_pub,
@@ -199,4 +246,5 @@ def generate_launch_description():
 		TimerAction(period=6.0, actions=[gimbal_cmd]),
 		TimerAction(period=7.0, actions=[slam]),
 		TimerAction(period=9.0, actions=[rviz]),
+		OpaqueFunction(function=_observability),
 	])

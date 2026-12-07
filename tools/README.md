@@ -471,3 +471,124 @@ ros2 run tf2_ros tf2_echo map laser
 | `robot_sim.xacro` | 仿真 wrapper (=robot.xacro+robot.gazebo) | PC |
 | `robot.gazebo` | Gazebo 插件+材质+摩擦 | PC |
 | `robot.sdf` | 旧 SDF 模型 (已废弃) | — |
+
+## 可观测性 (Jazzy)
+
+`robot_observability` 把 Jazzy 的几项新能力接进本项目：话题健康诊断、MCAP 录制、LTTng 追踪。
+
+### 话题健康诊断
+
+把"某个话题是否还活着、频率对不对"变成 `/diagnostics` 上的结构化数据，
+而不是靠人肉 `ros2 topic hz`。
+
+```bash
+# 真车阈值
+ros2 launch robot_observability observability.launch.py
+
+# 仿真阈值 (监控 /clock, 判 RTF)
+ros2 launch robot_observability observability.launch.py profile:=sim
+
+# 顺带拉起 rqt 工具组 (console / runtime_monitor / graph / topic)
+ros2 launch robot_observability observability.launch.py rqt:=true
+```
+
+```bash
+# 看诊断结果
+ros2 topic echo /diagnostics
+# 只看非 OK 的
+ros2 topic echo /diagnostics --field status
+```
+
+每项诊断的含义：
+
+| 诊断名 | level 含义 |
+|--------|-----------|
+| `<topic>` | 频率低于 `min_hz` / 高于 `max_hz` / 超时未收到 → WARN |
+| `process` | 节点自身 VmRSS 与线程数 (取自 `/proc/self/status`) |
+| `sim_time` | 采样 `/clock` 计算 `realtime_factor`，低于 `rtf_warn_low` 说明算力不足 |
+| `summary` | 汇总：几个话题从未收到、几个不健康 |
+
+阈值配置在 `app/src/robot_observability/config/observability*.yaml`，
+`topic_specs` 每行格式为 `话题;消息类型;最低频率;最高频率;超时秒`：
+
+```yaml
+topic_specs:
+  - "/scan;sensor_msgs/msg/LaserScan;5.0;15.0;1.0"
+  - "/imu;sensor_msgs/msg/Imu;50.0;200.0;0.5"
+```
+
+支持的类型：LaserScan / Imu / Image / CameraInfo / JointState / Odometry /
+OccupancyGrid / Twist / Clock。
+
+> 注意：`topic_specs` 不要通过命令行传空列表。
+> `ros2 run ... --ros-args -p topic_specs:=[]` 会抛
+> `InvalidParameterValueException` 直接退出——想关掉话题监控就把该键从 YAML 删掉。
+
+另外开了 `{date_time_with_ms}` 日志占位符（Jazzy 新增，Humble 只有秒级 epoch）：
+
+```bash
+ros2 launch robot_observability observability.launch.py
+# [INFO] [2026-12-07 23:05:03.129] [diagnostics_node]: ...
+```
+
+### MCAP 录制
+
+Jazzy 起 rosbag2 的默认存储是 **MCAP**（不再是 sqlite3），单文件自带 metadata，
+不需要 `metadata.yaml` 也能被 Foxglove / `mcap` CLI 直接读。
+
+```bash
+# 默认: MCAP + zstd_fast 压缩 + sensors 分组
+ros2 launch robot_observability record.launch.py
+
+# 调 Nav2 参数时录导航相关话题
+ros2 launch robot_observability record.launch.py group:=nav
+
+# 复盘故障: 导航 + 诊断 + rosout
+ros2 launch robot_observability record.launch.py group:=debug
+
+# 高压缩比 / 不限体积 / 按时间分卷
+ros2 launch robot_observability record.launch.py preset:=zstd_small max_bag_size_mb:=0
+ros2 launch robot_observability record.launch.py max_bag_duration_s:=300
+
+# 连服务调用一起录 (依赖 Service Introspection)
+ros2 launch robot_observability record.launch.py services:=true
+```
+
+`preset` 可选 `none / fastwrite / zstd_fast / zstd_small`（仅 MCAP 有效）。
+
+```bash
+# 检查产物
+ros2 bag info ~/ros2_bags/obs_xxx
+# Storage id: mcap / Compression: zstd / Messages: N
+
+# 回放 (带速率与循环)
+ros2 bag play ~/ros2_bags/obs_xxx --rate 0.5 --loop
+```
+
+### LTTng 追踪
+
+需要先装 `ros-jazzy-ros2trace`、`ros-jazzy-tracetools-launch`、`lttng-tools`
+（`docker/Dockerfile.jazzy` 里已加，但镜像需重建）。
+
+```bash
+ros2 launch robot_observability trace.launch.py
+# 缺包时不会失败，只打印安装指引
+```
+
+```bash
+# 追踪 session 与产物
+lttng list -u
+babeltrace2 ~/.ros/tracing/<session> | head
+```
+
+### 仿真里一并打开
+
+`simulation.launch.py` 与 `demo.launch.py` 都有 `observe` / `record` 开关：
+
+```bash
+ros2 launch robot_sim simulation.launch.py observe:=true record:=true
+ros2 launch robot_bringup demo.launch.py observe:=true
+```
+
+包未安装时会静默跳过，不会因为少一个包导致整条启动链失败。
+

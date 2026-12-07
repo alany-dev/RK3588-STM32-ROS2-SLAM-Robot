@@ -1,0 +1,27 @@
+# 仿真观测阈值。
+#
+# 与实车配置的唯一差别在阈值：软件渲染的 VM 上实时因子只有 0.3~0.5，
+# 各话题实测频率普遍只有期望值的 0.4 倍，照实车阈值会满屏告警。
+# 这里的下限按实测频率再打对折，仍能捕捉"话题彻底停发"和"频率腰斩"。
+robot_observability:
+  diagnostics_node:
+    ros__parameters:
+      hardware_id: "gz-sim"
+      diagnostic_period: 1.0
+      enable_topic_statistics: false
+      statistics_topic: "/statistics"
+      statistics_period_ms: 1000
+
+      # 仿真才有 /clock，用它算实时因子
+      monitor_sim_time: true
+      # RTF 正常区间。低于 0.3 说明渲染/CPU 撑不住；高于 2.5 说明仿真
+      # 没按实时节流，时间尺度与真机不可比。
+      rtf_warn_low: 0.3
+      rtf_warn_high: 2.5
+
+      topic_specs:
+        - "/scan;sensor_msgs/msg/LaserScan;1.0;15.0;2.0"
+        - "/imu;sensor_msgs/msg/Imu;20.0;200.0;1.0"
+        - "/odom;nav_msgs/msg/Odometry;5.0;100.0;2.0"
+        - "/camera/image_raw;sensor_msgs/msg/Image;0.5;40.0;5.0"
+        - "/joint_states;sensor_msgs/msg/JointState;5.0;100.0;3.0"

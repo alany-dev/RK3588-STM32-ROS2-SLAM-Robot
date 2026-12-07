@@ -73,6 +73,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     mesa-utils \
     && rm -rf /var/lib/apt/lists/*
 
+# ---------------------------------------------------------------- 可观测性 / 追踪
+# ros2_tracing 分三块：tracetools（编译期插桩，随 ROS2 已装）、
+# tracetools_launch（launch action）、ros2trace（ros2 trace CLI）。
+# 单独一层，避免改动上面的大 apt 层导致整包重装。
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ros-jazzy-ros2trace \
+    ros-jazzy-tracetools-launch \
+    ros-jazzy-tracetools-read \
+    ros-jazzy-tracetools-analysis \
+    lttng-tools \
+    && rm -rf /var/lib/apt/lists/*
+
 # ---------------------------------------------------------------- rosdep
 RUN rosdep init 2>/dev/null || true && \
     (rosdep update || true)

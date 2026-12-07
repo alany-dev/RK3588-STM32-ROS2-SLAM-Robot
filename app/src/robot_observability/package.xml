@@ -1,0 +1,39 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+	<name>robot_observability</name>
+	<version>0.1.0</version>
+	<description>可观测性工具 — 话题健康诊断 (/diagnostics)、仿真 RTF、bag 录制与 tracing 启动</description>
+	<maintainer email="user@example.com">user</maintainer>
+	<license>MIT</license>
+
+	<buildtool_depend>ament_cmake</buildtool_depend>
+
+	<depend>rclcpp</depend>
+	<depend>diagnostic_msgs</depend>
+	<depend>diagnostic_updater</depend>
+	<depend>sensor_msgs</depend>
+	<depend>nav_msgs</depend>
+	<depend>geometry_msgs</depend>
+	<depend>rosgraph_msgs</depend>
+
+	<exec_depend>ros2bag</exec_depend>
+	<exec_depend>rosbag2_storage_mcap</exec_depend>
+	<exec_depend>rosbag2_storage_sqlite3</exec_depend>
+	<exec_depend>rosbag2_compression</exec_depend>
+	<exec_depend>rosbag2_compression_zstd</exec_depend>
+
+	<exec_depend>rqt_console</exec_depend>
+	<exec_depend>rqt_graph</exec_depend>
+	<exec_depend>rqt_topic</exec_depend>
+	<exec_depend>rqt_plot</exec_depend>
+	<exec_depend>rqt_runtime_monitor</exec_depend>
+	<exec_depend>rqt_bag</exec_depend>
+
+	<test_depend>ament_lint_auto</test_depend>
+	<test_depend>ament_lint_common</test_depend>
+
+	<export>
+		<build_type>ament_cmake</build_type>
+	</export>
+</package>

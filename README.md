@@ -225,6 +225,8 @@ ros2 launch robot_bringup base.launch.py       # CAN 网关 + EKF
 ros2 launch robot_bringup sensors.launch.py    # LiDAR + 相机
 ros2 launch robot_bringup navigation.launch.py # Nav2 导航
 ros2 launch robot_ai ai.launch.py              # AI 目标检测
+ros2 launch robot_observability observability.launch.py  # 话题健康诊断 (/diagnostics)
+ros2 launch robot_observability record.launch.py         # MCAP 录制
 ```
 
 ### 5. 手柄遥控
@@ -245,6 +247,7 @@ ros2 launch robot_bringup teleop.launch.py
 | `robot_camera` | 通用彩色相机驱动 (V4L2 mmap, UVC/MIPI→rgb8, 无第三方依赖) | 自研 |
 | `robot_sim` | Gazebo Harmonic 仿真 (阿克曼 + 2-DOF 云台 + 相机) | 自研 |
 | `robot_ydlidar` | YDLIDAR X2/X4/G 系列驱动 (SDK 内联) | 适配 |
+| `robot_observability` | 可观测性: 话题健康诊断 + MCAP 录制 + LTTng 追踪 (Jazzy) | 自研 |
 
 ---
 
@@ -265,7 +268,8 @@ RK3588-STM32-ROS2-SLAM-Robot/
 │       ├── robot_ai/           # NPU AI 推理
 │       ├── robot_camera/       # 彩色相机 (V4L2, UVC/MIPI 通用)
 │       ├── robot_sim/          # Gazebo 仿真
-│       └── robot_ydlidar/      # YDLIDAR 驱动
+│       ├── robot_ydlidar/      # YDLIDAR 驱动
+│       └── robot_observability/ # 可观测性 (诊断/录制/追踪)
 ├── targets/
 │   ├── rk3588/             # RK3588 内核/设备树/U-Boot 配置
 │   └── stm32/              # STM32 烧录脚本
