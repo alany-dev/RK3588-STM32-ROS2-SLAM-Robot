@@ -42,14 +42,22 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined library search paths
 )
 
+# ---------------------------------------------------------------------------
+# 业务层（App/，CubeMX 重新生成不会触碰）
+#
+# 用 GLOB 收集 App/*.c：新增文件后只需重新 cmake 配置，不必改本文件。
+# CONFIGURE_DEPENDS 让构建系统自动检测目录变化。
+# ---------------------------------------------------------------------------
+file(GLOB APP_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/App/*.c)
+
 # Add sources to executable
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
-    # Add user sources here
+    ${APP_SOURCES}
 )
 
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
-    # Add user defined include paths
+    ${CMAKE_CURRENT_SOURCE_DIR}/App
 )
 
 # Add project symbols (macros)

@@ -1,0 +1,233 @@
+#include "app_tasks.h"
+#include "console.h"
+#include "motor.h"
+#include "can_protocol.h"
+#include "cmsis_os.h"
+
+/* ==========================================================================
+ * 任务骨架 —— 阶段 1
+ *
+ * 本阶段只验证「调度器 + 时基 + 运行时统计」这条地基，任务体全部是空转 +
+ * 心跳计数。后续阶段逐个替换成真实业务：
+ *
+ *   阶段 2  motor  → motor_control_update() + encoder_update()
+ *   阶段 3  cmd    → can_command_process()
+ *   阶段 4  imu    → imu_read_6axis() + madgwick_update()
+ *   阶段 5  （新增）舵机任务或并入 cantx
+ *   阶段 6  （新增）阿克曼运动学
+ * ========================================================================== */
+
+TaskHandle_t g_motor_task_handle = NULL;
+TaskHandle_t g_imu_task_handle   = NULL;
+TaskHandle_t g_cantx_task_handle = NULL;
+TaskHandle_t g_cmd_task_handle   = NULL;
+TaskHandle_t g_rtt_task_handle   = NULL;
+
+/* ---------------------------------------------------------------------------
+ * 心跳计数器：每阶段验证用，串口打印能看出任务在跑
+ * ------------------------------------------------------------------------- */
+static volatile uint32_t s_motor_ticks;
+static volatile uint32_t s_imu_ticks;
+static volatile uint32_t s_cantx_ticks;
+static volatile uint32_t s_cmd_wakes;
+static volatile uint32_t s_rtt_ticks;
+
+/* ---------------------------------------------------------------------------
+ * [1kHz] 电机 PID + 编码器
+ *
+ * vTaskDelayUntil 提供精确 1ms 周期。168MHz Cortex-M4 上 PID 计算约 20µs，
+ * 本任务占用 < 2% CPU，其余时间阻塞。
+ * ------------------------------------------------------------------------- */
+static void vMotorControlTask(void *argument)
+{
+    TickType_t xLastWakeTime = xTaskGetTickCount();
+    (void)argument;
+
+    console_printf("[TASK] motor started\r\n");
+
+    for (;;) {
+        motor_control_update();
+        s_motor_ticks++;
+        vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(1));
+    }
+}
+
+/* ---------------------------------------------------------------------------
+ * [250Hz] IMU 采样
+ * ------------------------------------------------------------------------- */
+static void vIMUAcquireTask(void *argument)
+{
+    TickType_t xLastWakeTime = xTaskGetTickCount();
+    (void)argument;
+
+    console_printf("[TASK] imu started\r\n");
+
+    for (;;) {
+        /* 阶段 4 在此加入 imu_read_6axis() + 互斥锁写入 g_imu_data */
+        s_imu_ticks++;
+        vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(4));
+    }
+}
+
+/* ---------------------------------------------------------------------------
+ * [1kHz] CAN 发送时隙调度
+ *
+ * 8 槽轮转，每槽 1ms（整周期 8ms）：
+ *   0: 0x201 轮速      125 Hz
+ *   1: 0x202 PWM        10 Hz
+ *   2,6: 0x203 加速度   250 Hz
+ *   3,7: 0x204 陀螺     250 Hz
+ *   4: 0x205 磁力+温度   20 Hz
+ *   5: 0x206 系统状态     1 Hz
+ * ------------------------------------------------------------------------- */
+static void vCANTxSchedulerTask(void *argument)
+{
+    TickType_t xLastWakeTime = xTaskGetTickCount();
+    (void)argument;
+
+    uint8_t slot = 0;
+    uint8_t cnt_slot1 = 0;      /* 0x202 分频 */
+    uint8_t cnt_slot4 = 0;      /* 0x205 分频 */
+    uint8_t cnt_slot5 = 0;      /* 0x206 分频 */
+    uint8_t cnt_slot7 = 0;      /* 0x207 分频 */
+
+    console_printf("[TASK] cantx started\r\n");
+
+    for (;;) {
+        switch (slot) {
+        case 0:
+            (void)can_send_motor_speed();       /* 125 Hz */
+            break;
+        case 1:
+            /* 10 Hz：每 12.5 个 8ms 周期发一次，取 12 */
+            if (++cnt_slot1 >= 12u) { cnt_slot1 = 0; (void)can_send_motor_pwm(); }
+            break;
+        case 2:
+        case 6:
+            /* 0x203 加速度 250 Hz —— 阶段 4 接入 IMU 后填充 */
+            break;
+        case 3:
+            /* 0x204 陀螺 250 Hz —— 阶段 4 */
+            break;
+        case 4:
+            /* 0x205 磁力+温度 20 Hz：每 50 个周期 */
+            if (++cnt_slot4 >= 50u) { cnt_slot4 = 0; }
+            break;
+        case 5:
+            /* 0x206 系统状态 1 Hz：每 125 个周期 */
+            if (++cnt_slot5 >= 125u) { cnt_slot5 = 0; (void)can_send_sys_status(); }
+            break;
+        case 7:
+            /* 0x207 舵机反馈 50 Hz：每 20 个周期 */
+            if (++cnt_slot7 >= 20u) { cnt_slot7 = 0; (void)can_send_actuator_fb(); }
+            break;
+        default:
+            break;
+        }
+        slot = (uint8_t)((slot + 1u) & 7u);
+
+        s_cantx_ticks++;
+        vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(1));
+    }
+}
+
+/* ---------------------------------------------------------------------------
+ * 事件驱动：CAN 接收命令分发
+ *
+ * 阻塞在 ulTaskNotifyTake()，由 CAN RX 中断通过 vTaskNotifyGiveFromISR()
+ * 唤醒。每次醒来把环形缓冲排空。
+ * ------------------------------------------------------------------------- */
+static void vCommandDispatchTask(void *argument)
+{
+    (void)argument;
+
+    console_printf("[TASK] cmd started\r\n");
+
+    for (;;) {
+        /* 等 CAN ISR 通知（消费掉通知计数） */
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        s_cmd_wakes++;
+
+        can_command_process();
+    }
+}
+
+/* ---------------------------------------------------------------------------
+ * [2Hz] 遥测打印
+ *
+ * 最低优先级：系统忙时自然跳过。打印各任务栈水位和 CPU 占用。
+ * ------------------------------------------------------------------------- */
+static void vRTTTelemetryTask(void *argument)
+{
+    (void)argument;
+
+    console_printf("[TASK] rtt started\r\n");
+
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(500));
+        s_rtt_ticks++;
+
+        console_printf("=== TICK === motor=%lu imu=%lu cantx=%lu cmd=%lu rtt=%lu\r\n",
+                       (unsigned long)s_motor_ticks,
+                       (unsigned long)s_imu_ticks,
+                       (unsigned long)s_cantx_ticks,
+                       (unsigned long)s_cmd_wakes,
+                       (unsigned long)s_rtt_ticks);
+
+        console_printf("=== STACK === motor=%u imu=%u cantx=%u cmd=%u rtt=%u\r\n",
+                       (unsigned)uxTaskGetStackHighWaterMark(g_motor_task_handle),
+                       (unsigned)uxTaskGetStackHighWaterMark(g_imu_task_handle),
+                       (unsigned)uxTaskGetStackHighWaterMark(g_cantx_task_handle),
+                       (unsigned)uxTaskGetStackHighWaterMark(g_cmd_task_handle),
+                       (unsigned)uxTaskGetStackHighWaterMark(g_rtt_task_handle));
+
+#if (configGENERATE_RUN_TIME_STATS == 1)
+        {
+            static char rt_buf[384];
+            vTaskGetRunTimeStats(rt_buf);
+            console_printf("=== RUNTIME ===\r\n%s", rt_buf);
+        }
+#endif
+    }
+}
+
+/* ---------------------------------------------------------------------------
+ * 任务创建
+ *
+ * CMSIS-RTOS2 的 osThreadAttr_t.stack_size 单位是**字节**（不是字）。
+ * 数值沿用 prj 的实测配置。
+ * ------------------------------------------------------------------------- */
+void app_tasks_create(void)
+{
+    const osThreadAttr_t motor_attr = {
+        .name       = "motor",
+        .stack_size = 768,
+        .priority   = osPriorityHigh,
+    };
+    const osThreadAttr_t imu_attr = {
+        .name       = "imu",
+        .stack_size = 1024,
+        .priority   = osPriorityAboveNormal,
+    };
+    const osThreadAttr_t cantx_attr = {
+        .name       = "cantx",
+        .stack_size = 768,
+        .priority   = osPriorityNormal,
+    };
+    const osThreadAttr_t cmd_attr = {
+        .name       = "cmd",
+        .stack_size = 1024,
+        .priority   = osPriorityAboveNormal1,
+    };
+    const osThreadAttr_t rtt_attr = {
+        .name       = "rtt",
+        .stack_size = 768,
+        .priority   = osPriorityLow,
+    };
+
+    g_motor_task_handle = osThreadNew(vMotorControlTask,   NULL, &motor_attr);
+    g_imu_task_handle   = osThreadNew(vIMUAcquireTask,     NULL, &imu_attr);
+    g_cantx_task_handle = osThreadNew(vCANTxSchedulerTask, NULL, &cantx_attr);
+    g_cmd_task_handle   = osThreadNew(vCommandDispatchTask, NULL, &cmd_attr);
+    g_rtt_task_handle   = osThreadNew(vRTTTelemetryTask,   NULL, &rtt_attr);
+}

@@ -29,7 +29,9 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include "console.h"
+#include "motor.h"
+#include "can_protocol.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -104,7 +106,15 @@ int main(void)
   MX_TIM13_Init();
   MX_TIM2_Init();
   /* USER CODE BEGIN 2 */
+  console_init();
+  console_printf("\r\n===== self-prj boot =====\r\n");
+  console_printf("SYSCLK = %lu Hz\r\n", (unsigned long)SystemCoreClock);
 
+  motor_control_init();
+  console_printf("motor init done, power=%u\r\n", (unsigned)motor_power_enabled());
+
+  can_protocol_init();
+  console_printf("can init done, fault=0x%02X\r\n", can_get_fault_code());
   /* USER CODE END 2 */
 
   /* Init scheduler */
