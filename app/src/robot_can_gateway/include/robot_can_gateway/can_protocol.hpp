@@ -72,10 +72,16 @@ struct ImuMagTempSI {
 };
 
 struct MotorCommand {
-	int16_t m1_speed_mms;	// M1 (LB)
-	int16_t m2_speed_mms;	// M2 (LF)
-	int16_t m3_speed_mms;	// M3 (RF)
-	int16_t m4_speed_mms;	// M4 (RB)
+	int16_t m1_speed_mms;	// M1 (LB)  左后驱动轮
+	int16_t m2_speed_mms;	// M2 (LF)  左前转向轮（阿克曼下保持 0）
+	int16_t m3_speed_mms;	// M3 (RF)  右前转向轮（阿克曼下保持 0）
+	int16_t m4_speed_mms;	// M4 (RB)  右后驱动轮
+};
+
+// 0x104: 前轮转向角指令（阿克曼专用，新增）
+// 载荷：int16 角度，单位 0.001 rad，LE
+struct SteeringCommand {
+	int16_t angle_mrad;	// 前轮转角，单位 mrad（±1222 ≈ ±70°）
 };
 
 // ---- Telemetry decoders (STM32 -> RK3588) ----
@@ -97,6 +103,10 @@ ImuMagTempSI  raw_to_si(const ImuMagTempRaw &raw);
 
 // Writes 4x int16 LE into data_out[0..7]. Returns DLC=8.
 uint8_t encode_motor_command(uint8_t *data_out, const MotorCommand &cmd);
+
+// 0x104 转向角编码：int16 mrad LE，返回 DLC=2。
+// STM32 侧需实现对应处理；未实现时该帧被忽略，不影响原有差速逻辑。
+uint8_t encode_steering_command(uint8_t *data_out, const SteeringCommand &cmd);
 
 // ---- Helpers ----
 

@@ -5,51 +5,72 @@
 namespace robot_can_gateway
 {
 
-// ---- Robot physical parameters ----
+// ═══════════════════════════════════════════════════════════════
+// 阿克曼底盘几何参数（卷尺实测，与 urdf/robot.xacro 保持一致）
+// ═══════════════════════════════════════════════════════════════
 
-constexpr double WHEEL_BASE     = 0.275;	// 左右轮中心距, 卷尺精准测量 275mm (2026-06-14)
-constexpr double WHEEL_RADIUS   = 0.0323;	// effective radius (m), 标称65mm→实测有效~64.6mm (2026-06-14 二次标定)
-constexpr double GEAR_RATIO     = 30.0;	// motor gear reduction
-constexpr double ODOMETRY_DT    = 1.0 / 125.0;	// odom integration period (s), matches STM32 0x201 @ 125Hz
+constexpr double WHEEL_BASE     = 0.176;	// 前后轴距 (m)
+constexpr double TRACK_REAR     = 0.1664;	// 后轮轮距 (m)
+constexpr double WHEEL_RADIUS   = 0.0375;	// 车轮半径 (m)
+constexpr double STEERING_LIMIT = 1.222;	// 前轮最大转角 (rad, ≈70°)
+constexpr double GEAR_RATIO     = 30.0;		// 电机减速比
+constexpr double ODOMETRY_DT    = 1.0 / 125.0;	// odom 积分周期 (s)
 
-// Wheel balance: compensates left/right effective radius asymmetry.
-// Positive → left side boosted, right side reduced. Calibrate until angular.z≈0.
-// v_L *= (1+balance), v_R *= (1-balance)
-constexpr double WHEEL_BALANCE  = 0.005;	// B=0.004→left, B=0.006→right, visual midpoint
+// 后轮左右有效半径不对称补偿。正值 → 左侧增益、右侧衰减。
+constexpr double WHEEL_BALANCE  = 0.005;
 
-// ---- Forward kinematics: 4 wheel speeds (mm/s) → Twist (m/s, rad/s) ----
+// ═══════════════════════════════════════════════════════════════
+// 轮速 / 底盘速度
+// ═══════════════════════════════════════════════════════════════
 
 struct WheelSpeeds {
-	int16_t m1;	// M1 LB left-back
-	int16_t m2;	// M2 LF left-front
-	int16_t m3;	// M3 RF right-front
-	int16_t m4;	// M4 RB right-back
+	int16_t m1;	// M1 LB left-back   (驱动轮)
+	int16_t m2;	// M2 LF left-front  (实车为转向轮，此处保持 0)
+	int16_t m3;	// M3 RF right-front (实车为转向轮，此处保持 0)
+	int16_t m4;	// M4 RB right-back  (驱动轮)
 };
 
 struct VehicleTwist {
-	double v_x;	// linear velocity (m/s)
-	double v_y;	// lateral velocity — 0 for differential drive
-	double w_z;	// angular velocity (rad/s)
+	double v_x;	// 前进速度 (m/s)
+	double v_y;	// 横向速度，阿克曼恒为 0
+	double w_z;	// 偏航角速度 (rad/s)
 };
 
-// Average left side and right side, then forward kinematics.
+/// 底盘速度 → 阿克曼转向角 + 后轮轮速
+struct AckermannCommand {
+	double steering_angle;	// 前轮转角 (rad)，正值左转
+	int16_t left_speed;	// 左后轮目标 (mm/s)
+	int16_t right_speed;	// 右后轮目标 (mm/s)
+};
+
+// ═══════════════════════════════════════════════════════════════
+// 运动学
+// ═══════════════════════════════════════════════════════════════
+
+/// 阿克曼逆解：Twist → 转向角 + 左右后轮速度。
+/// 采用自行车模型：steering = atan(w_z * L / v_x)，
+/// 低速时对 v_x 做保护，避免除零导致转角发散。
+AckermannCommand inverse_kinematics_ackermann(double v_x, double w_z);
+
+/// 由后轮转速 + 转向角推算底盘 Twist（正解）。
+/// 实车后轮转速来自 STM32 的 0x201 帧。
+VehicleTwist forward_kinematics_ackermann(
+	const WheelSpeeds &ws, double steering_angle);
+
+/// 由后轮差速推算等效偏航角速度（无转向角反馈时的退化方案）。
+/// 阿克曼底盘转弯时内外轮速差对应 yaw rate，仅用后轮即可估算。
 VehicleTwist forward_kinematics(const WheelSpeeds &ws);
 
-// ---- Inverse kinematics: Twist (m/s, rad/s) → 4 wheel speeds (mm/s) ----
-
-// Converts chassis Twist to 4 wheel targets in mm/s.
-// Left side wheels share v_L, right side share v_R.
-WheelSpeeds inverse_kinematics(double v_x, double w_z);
-
-// ---- Odometry integration (Euler method) ----
+// ═══════════════════════════════════════════════════════════════
+// 里程计积分
+// ═══════════════════════════════════════════════════════════════
 
 struct OdometryPose {
-	double x;	// world X (m)
-	double y;	// world Y (m)
-	double θ;	// yaw (rad)
+	double x;
+	double y;
+	double θ;
 };
 
-// Integrate one step. dt should be ODOMETRY_DT (1/125s = 0.008s), matching STM32 0x201 rate.
 void odometry_integrate(OdometryPose &pose, const VehicleTwist &twist, double dt);
 
 } // namespace robot_can_gateway

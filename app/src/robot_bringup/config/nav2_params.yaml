@@ -8,7 +8,7 @@ amcl:
     alpha4: 0.2     # translation noise from rotation
     alpha5: 0.2     # extra noise (unused in diff model)
     base_frame_id: base_footprint
-    # Laser model: likelihood_field (best for RPLIDAR)
+    # Laser model: likelihood_field (best for 2D LiDAR)
     beam_skip_distance: 0.5
     beam_skip_error_threshold: 0.9
     beam_skip_threshold: 0.3
@@ -115,9 +115,9 @@ controller_server:
     FollowPath:
       plugin: dwb_core::DWBLocalPlanner
       debug_trajectory_details: true
-      min_vel_x: -0.25          # 允许全速倒退, 狭窄空间可倒车
-      max_vel_x: 0.25             # was 0.4, 降速保安全
-      max_vel_theta: 1.0         # was 1.5
+      min_vel_x: 0.0            # 阿克曼不能原地转，前进速度必须 > 0（倒车走 min_vel_x 负值需改 DWB）
+      max_vel_x: 0.5              # 阿克曼转弯半径大，给足前进速度
+      max_vel_theta: 1.0         # 受转向角限制，实际可达约 0.8 rad/s
       min_speed_xy: 0.0               # 不限制, 让DWB自己决定最低速
       max_speed_xy: 0.25
       min_speed_theta: 0.0            # 不限制
@@ -162,7 +162,7 @@ local_costmap:
       width: 3
       height: 3
       resolution: 0.05
-      robot_radius: 0.15             # 实车轮距0.275m, 半对角线~0.22→取0.20留余量
+      robot_radius: 0.16             # 阿克曼底盘 0.286×0.192，半对角线 ~0.17
       plugins: ["obstacle_layer", "inflation_layer"]
       inflation_layer:
         plugin: nav2_costmap_2d::InflationLayer
@@ -173,7 +173,7 @@ local_costmap:
         enabled: true
         footprint_clearing_enabled: true
         max_obstacle_height: 2.0
-        observation_sources: scan detection
+        observation_sources: scan
         scan:
           topic: /scan
           max_obstacle_height: 2.0
@@ -183,16 +183,6 @@ local_costmap:
           raytrace_max_range: 3.0
           raytrace_min_range: 0.2
           obstacle_max_range: 2.5
-          obstacle_min_range: 0.2
-        detection:
-          topic: /detection_obstacles
-          max_obstacle_height: 2.0
-          clearing: false
-          marking: true
-          data_type: PointCloud2
-          min_obstacle_range: 0.2
-          max_obstacle_range: 3.0
-          obstacle_max_range: 3.0
           obstacle_min_range: 0.2
 
 global_costmap:
@@ -205,7 +195,7 @@ global_costmap:
       publish_frequency: 2.0    # was 1.0
       rolling_window: false
       resolution: 0.05
-      robot_radius: 0.20             # 与 local_costmap 一致
+      robot_radius: 0.16             # 与 local_costmap 一致
       plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
       static_layer:
         plugin: nav2_costmap_2d::StaticLayer
@@ -294,8 +284,8 @@ velocity_smoother:
     smoothing_frequency: 20.0
     scale_velocities: false
     feedback: OPEN_LOOP
-    max_velocity: [0.25, 0.0, 2.5]
-    min_velocity: [-0.25, 0.0, -2.5]
+    max_velocity: [0.5, 0.0, 1.0]
+    min_velocity: [0.0, 0.0, -1.0]
     max_accel: [0.5, 0.0, 3.2]
     max_decel: [-1.5, 0.0, -3.2]      # 紧急减速更狠
     odom_topic: /odom

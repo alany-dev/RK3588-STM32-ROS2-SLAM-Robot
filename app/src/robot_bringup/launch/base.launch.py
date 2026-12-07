@@ -1,7 +1,7 @@
 """Base bringup — chassis + TF + state estimation.
 
 Algorithm stack:
-  - robot_can_gateway (自研):      SPSC Ring Buffer + CAN v3 + 四驱运动学
+  - robot_can_gateway (自研):      SPSC Ring Buffer + CAN v3 + 阿克曼运动学
   - robot_state_publisher (开源):  URDF → tf_static
   - ekf_node (开源):              robot_localization Extended Kalman Filter 2D
 
@@ -13,13 +13,15 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch_ros.actions import Node
-from launch.substitutions import Command
+from launch.actions import DeclareLaunchArgument
+from launch.substitutions import Command, LaunchConfiguration
 from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description():
 	pkg_bringup = get_package_share_directory('robot_bringup')
 	xacro_file = os.path.join(pkg_bringup, 'urdf', 'robot.xacro')
+	use_gimbal = LaunchConfiguration('use_gimbal')
 
 	# CAN gateway (STM32 <-> ROS2) — bound to A76 cores 4,5
 	can_gateway = Node(
@@ -38,7 +40,8 @@ def generate_launch_description():
 		name='robot_state_publisher',
 		parameters=[{
 			'robot_description': ParameterValue(
-				Command(['xacro ', xacro_file]), value_type=str),
+				Command(['xacro ', xacro_file, ' use_gimbal:=', use_gimbal]),
+				value_type=str),
 			'use_sim_time': False,
 		}],
 		output='screen',
@@ -57,6 +60,9 @@ def generate_launch_description():
 	)
 
 	return LaunchDescription([
+		DeclareLaunchArgument(
+			'use_gimbal', default_value='true',
+			description='是否包含 2-DOF 云台与相机'),
 		can_gateway,
 		state_pub,
 		ekf_node,

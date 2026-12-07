@@ -124,6 +124,12 @@ uint8_t encode_motor_command(uint8_t *data_out, const MotorCommand &cmd)
 	return 8;
 }
 
+uint8_t encode_steering_command(uint8_t *data_out, const SteeringCommand &cmd)
+{
+	put_i16(&data_out[0], cmd.angle_mrad);
+	return 2;
+}
+
 // ---- Helpers ----
 
 bool is_known_telemetry_id(uint32_t can_id)

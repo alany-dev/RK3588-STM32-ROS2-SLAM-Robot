@@ -137,7 +137,9 @@ void CanGatewayNode::process_telemetry()
 			frame_counts_[0].fetch_add(1, std::memory_order_relaxed);
 			auto s = protocol::decode_motor_speeds(f);
 			WheelSpeeds ws = {s.m1, s.m2, s.m3, s.m4};
-			VehicleTwist vt = forward_kinematics(ws);
+			// 优先用阿克曼正解（需要转向角）；无转角反馈时退化为差速估算
+			VehicleTwist vt = forward_kinematics_ackermann(
+				ws, cached_steering_rad_.load(std::memory_order_relaxed));
 			odometry_integrate(odom_pose_, vt, ODOMETRY_DT);
 
 			auto msg = nav_msgs::msg::Odometry();
@@ -263,8 +265,11 @@ void CanGatewayNode::can_tx_timer_callback()
 		w = 0.0;
 	}
 
-	WheelSpeeds ws = inverse_kinematics(v, w);
-	protocol::MotorCommand cmd = {ws.m1, ws.m2, ws.m3, ws.m4};
+	// ── 阿克曼逆解：Twist → 转向角 + 后轮速度 ──
+	AckermannCommand ack = inverse_kinematics_ackermann(v, w);
+
+	// 0x101: 后轮驱动（前轮在阿克曼下不驱动，保持 0）
+	protocol::MotorCommand cmd = {ack.left_speed, 0, 0, ack.right_speed};
 
 	struct can_frame frame = {};
 	frame.can_id = 0x101;
@@ -274,6 +279,22 @@ void CanGatewayNode::can_tx_timer_callback()
 		RCLCPP_WARN_THROTTLE(get_logger(), *this->get_clock(), 5000,
 			"CAN write error (0x101): %s", can_iface_.get_last_error().c_str());
 	}
+
+	// 0x104: 前轮转向角（mrad）。STM32 未实现时该帧被忽略，
+	// 不影响原有行为；实现后即可驱动转向舵机。
+	protocol::SteeringCommand steer = {
+		static_cast<int16_t>(std::lround(ack.steering_angle * 1000.0))};
+	frame = {};
+	frame.can_id = 0x104;
+	frame.len    = protocol::encode_steering_command(frame.data, steer);
+
+	if (!can_iface_.write(&frame)) {
+		RCLCPP_WARN_THROTTLE(get_logger(), *this->get_clock(), 5000,
+			"CAN write error (0x104): %s", can_iface_.get_last_error().c_str());
+	}
+
+	// 记录最近转角，供正解使用
+	cached_steering_rad_.store(ack.steering_angle, std::memory_order_relaxed);
 }
 
 // ═══════════════════════════════════════════════════════════════

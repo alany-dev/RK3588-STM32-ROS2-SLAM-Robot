@@ -1,309 +1,291 @@
 <?xml version="1.0"?>
-<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="diff_drive_robot">
+<!--
+  robot.xacro — 实车与仿真共用的硬件模型（阿克曼底盘 + 双层平台）
 
-	<!-- ═══════════════════════════════════════════════════════ -->
-	<!-- Physical parameters (measured / calibrated)             -->
-	<!-- ═══════════════════════════════════════════════════════ -->
+  布局：
+    底层平台 : IMU (底盘 IMU) + 2D 激光雷达
+    上层平台 : 2-DOF 云台 (yaw/pitch) + 相机 + 相机 IMU (防抖用)
 
-	<xacro:property name="chassis_length" value="0.305"/>  <!-- m, measured -->
-	<xacro:property name="chassis_width"  value="0.230"/>  <!-- m, measured -->
-	<xacro:property name="upper_plate_z"  value="0.178"/>  <!-- m, upper plate above ground -->
-	<xacro:property name="lower_plate_z"  value="0.071"/>  <!-- m, lower plate above ground -->
-	<xacro:property name="plate_thickness" value="0.005"/>  <!-- m, acrylic plate -->
+  坐标系（base_link 原点在轮心高度）：
+    base_footprint  -> 地面投影 (z = -wheel_radius)
+    base_link       -> 轮心
+    laser           -> 底层平台顶面
+    imu_link        -> 底层平台顶面
+    gimbal_base_link-> 上层平台顶面
+    mix415_optical_frame -> 相机光心（光学坐标系）
 
-	<xacro:property name="wheel_radius"   value="0.0323"/> <!-- m, calibrated -->
-	<xacro:property name="wheel_width"    value="0.025"/>  <!-- m, measured -->
-	<xacro:property name="wheel_mass"     value="0.05"/>   <!-- kg each -->
-	<xacro:property name="base_mass"      value="3.0"/>    <!-- kg, estimate -->
+  本文件不含任何 Gazebo 内容；仿真专用传感器/插件见 robot.gazebo。
+-->
+<robot name="tars_robot" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:arg name="use_gimbal" default="true"/>
 
-	<!-- WHEEL_BASE (track) = 0.275 (calibrated), wheelbase = 0.180 (measured) -->
-	<xacro:property name="track_width"    value="0.275"/>
-	<xacro:property name="wheelbase"      value="0.180"/>
-	<xacro:property name="wheel_offset_x" value="${wheelbase / 2}"/>
-	<xacro:property name="wheel_offset_y" value="${track_width / 2}"/>
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- 物理参数（卷尺实测 / 标定）                                 -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <xacro:property name="wheel_radius" value="0.0375"/>
+  <xacro:property name="wheel_width" value="0.030"/>
+  <xacro:property name="wheelbase" value="0.176"/>
+  <xacro:property name="track_front" value="0.166"/>
+  <xacro:property name="track_rear" value="0.1664"/>
+  <xacro:property name="steering_limit" value="1.222"/>
+  <xacro:property name="chassis_length" value="0.285567"/>
+  <xacro:property name="chassis_width" value="0.192"/>
+  <xacro:property name="deck_thickness" value="0.005"/>
 
-	<!-- Chassis pillar positions (corners) -->
-	<xacro:property name="pillar_x" value="0.130"/>
-	<xacro:property name="pillar_y" value="0.095"/>
-	<xacro:property name="pillar_radius" value="0.008"/>
-	<xacro:property name="pillar_z_mid" value="${(lower_plate_z + upper_plate_z) / 2}"/>
-	<xacro:property name="pillar_length" value="${upper_plate_z - lower_plate_z}"/>
+  <!-- 平台高度（相对地面） -->
+  <xacro:property name="lower_deck_z" value="0.07215"/>
+  <xacro:property name="upper_deck_z" value="0.12215"/>
 
-	<!-- Sensor positions: absolute above ground (used for computing relative z) -->
-	<xacro:property name="laser_x"       value="0.1025"/>
-	<xacro:property name="laser_z_world" value="0.197"/>
-	<xacro:property name="camera_x"      value="0.1525"/>
-	<xacro:property name="camera_z_world" value="0.104"/>
-	<xacro:property name="imu_x"         value="0.0325"/>
-	<xacro:property name="imu_y"         value="0.0"/>
-	<xacro:property name="imu_z_world"   value="0.178"/>
+  <!-- base_link 系下的平台高度 -->
+  <xacro:property name="lower_deck_center" value="${lower_deck_z - wheel_radius}"/>
+  <xacro:property name="upper_deck_center" value="${upper_deck_z - wheel_radius}"/>
+  <xacro:property name="lower_deck_top" value="${lower_deck_center + deck_thickness / 2}"/>
+  <xacro:property name="upper_deck_top" value="${upper_deck_center + deck_thickness / 2}"/>
 
-	<!-- Z offsets in base_link frame (= world - wheel_radius) -->
-	<xacro:property name="lower_z"      value="${lower_plate_z - wheel_radius}"/>
-	<xacro:property name="upper_z"      value="${upper_plate_z - wheel_radius}"/>
-	<xacro:property name="pillar_z_mid" value="${(lower_z + upper_z) / 2}"/>
-	<xacro:property name="laser_z"      value="${laser_z_world - wheel_radius}"/>
-	<xacro:property name="camera_z"     value="${camera_z_world - wheel_radius}"/>
-	<xacro:property name="imu_z"        value="${imu_z_world - wheel_radius}"/>
-	<xacro:property name="lidar_pillar_mid" value="${(lower_z + laser_z) / 2}"/>
+  <!-- 传感器安装位置 -->
+  <xacro:property name="laser_x" value="0.085"/>
+  <xacro:property name="laser_height" value="0.021"/>
+  <xacro:property name="gimbal_x" value="-0.0327835"/>
 
-	<!-- ═══════════════════════════════════════════════════════ -->
-	<!-- Inertia macros                                         -->
-	<!-- ═══════════════════════════════════════════════════════ -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- 材质                                                       -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <material name="chassis_black"><color rgba="0.06 0.065 0.07 1"/></material>
+  <material name="deck_gray"><color rgba="0.16 0.17 0.18 1"/></material>
+  <material name="tire_black"><color rgba="0.02 0.02 0.02 1"/></material>
+  <material name="metal_gray"><color rgba="0.34 0.36 0.38 1"/></material>
+  <material name="sensor_black"><color rgba="0.05 0.06 0.07 1"/></material>
 
-	<xacro:macro name="box_inertia" params="m l w h">
-		<inertial>
-			<origin xyz="0 0 0" rpy="0 0 0"/>
-			<mass value="${m}"/>
-			<inertia
-				ixx="${m*(w*w+h*h)/12}" ixy="0" ixz="0"
-				iyy="${m*(l*l+h*h)/12}" iyz="0"
-				izz="${m*(l*l+w*w)/12}"/>
-		</inertial>
-	</xacro:macro>
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- 底盘本体 + 双层平台                                        -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <link name="base_footprint"/>
+  <joint name="base_footprint_joint" type="fixed">
+    <parent link="base_footprint"/><child link="base_link"/>
+    <origin xyz="0 0 ${wheel_radius}" rpy="0 0 0"/>
+  </joint>
 
-	<xacro:macro name="cylinder_inertia" params="m r h">
-		<inertial>
-			<origin xyz="0 0 0" rpy="0 0 0"/>
-			<mass value="${m}"/>
-			<inertia
-				ixx="${m*(3*r*r+h*h)/12}" ixy="0" ixz="0"
-				iyy="${m*(3*r*r+h*h)/12}" iyz="0"
-				izz="${m*r*r/2}"/>
-		</inertial>
-	</xacro:macro>
+  <link name="base_link">
+    <inertial>
+      <origin xyz="-0.01 0 0.025" rpy="0 0 0"/>
+      <mass value="3.8"/>
+      <inertia ixx="0.012" ixy="0" ixz="0" iyy="0.020" iyz="0" izz="0.025"/>
+    </inertial>
 
-	<!-- tiny inertia for visual-only links (Gazebo requires it) -->
-	<xacro:macro name="tiny_inertia" params="">
-		<inertial>
-			<origin xyz="0 0 0" rpy="0 0 0"/>
-			<mass value="0.001"/>
-			<inertia ixx="1e-8" ixy="0" ixz="0" iyy="1e-8" iyz="0" izz="1e-8"/>
-		</inertial>
-	</xacro:macro>
+    <!-- 底盘主体 -->
+    <visual name="lower_body"><origin xyz="-0.01 0 0.010"/>
+      <geometry><box size="0.264 0.125 0.050"/></geometry><material name="chassis_black"/>
+    </visual>
+    <!-- 底层平台（IMU + 雷达） -->
+    <visual name="lower_deck"><origin xyz="-0.01 0 ${lower_deck_center}"/>
+      <geometry><box size="0.264 0.125 ${deck_thickness}"/></geometry><material name="deck_gray"/>
+    </visual>
+    <!-- 上层平台（云台 + 相机） -->
+    <visual name="upper_deck"><origin xyz="${gimbal_x} 0 ${upper_deck_center}"/>
+      <geometry><box size="0.190 0.125 ${deck_thickness}"/></geometry><material name="deck_gray"/>
+    </visual>
 
-	<!-- ═══════════════════════════════════════════════════════ -->
-	<!-- Materials                                              -->
-	<!-- ═══════════════════════════════════════════════════════ -->
-	<material name="dark_grey">  <color rgba="0.2 0.2 0.2 1"/></material>
-	<material name="mid_grey">   <color rgba="0.35 0.35 0.35 1"/></material>
-	<material name="light_grey"> <color rgba="0.5 0.5 0.5 1"/></material>
-	<material name="black">      <color rgba="0.05 0.05 0.05 1"/></material>
-	<material name="blue">       <color rgba="0.1 0.5 1.0 1"/></material>
-	<material name="red">        <color rgba="0.85 0.1 0.1 1"/></material>
+    <collision name="chassis_collision"><origin xyz="-0.01 0 0.010"/>
+      <geometry><box size="0.264 0.125 0.050"/></geometry>
+    </collision>
+    <collision name="lower_deck_collision"><origin xyz="-0.01 0 ${lower_deck_center}"/>
+      <geometry><box size="0.264 0.125 ${deck_thickness}"/></geometry>
+    </collision>
+    <collision name="upper_deck_collision"><origin xyz="${gimbal_x} 0 ${upper_deck_center}"/>
+      <geometry><box size="0.190 0.125 ${deck_thickness}"/></geometry>
+    </collision>
+  </link>
 
-	<!-- ═══════════════════════════════════════════════════════ -->
-	<!-- base_footprint → base_link                              -->
-	<!-- ═══════════════════════════════════════════════════════ -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- 车轮：后轮驱动 + 前轮转向（阿克曼）                         -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <xacro:macro name="wheel_link" params="name mass">
+    <link name="${name}">
+      <inertial><mass value="${mass}"/>
+        <inertia ixx="0.0003" ixy="0" ixz="0" iyy="0.00035" iyz="0" izz="0.0003"/>
+      </inertial>
+      <visual><origin rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
+        <material name="tire_black"/>
+      </visual>
+      <collision><origin rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
+      </collision>
+    </link>
+  </xacro:macro>
 
-	<link name="base_footprint"/>
+  <xacro:macro name="rear_wheel" params="side y">
+    <xacro:wheel_link name="wheel_rear_${side}" mass="0.25"/>
+    <joint name="wheel_rear_${side}_joint" type="continuous">
+      <parent link="base_link"/><child link="wheel_rear_${side}"/>
+      <origin xyz="${-wheelbase/2} ${y} 0"/><axis xyz="0 1 0"/>
+      <limit effort="30" velocity="20"/><dynamics damping="0.1" friction="0.02"/>
+    </joint>
+  </xacro:macro>
 
-	<joint name="footprint_joint" type="fixed">
-		<parent link="base_footprint"/>
-		<child link="base_link"/>
-		<origin xyz="0 0 ${wheel_radius}" rpy="0 0 0"/>
-	</joint>
+  <xacro:macro name="front_wheel" params="side y">
+    <!-- 转向节 -->
+    <link name="steering_${side}">
+      <inertial><mass value="0.10"/>
+        <inertia ixx="0.0001" ixy="0" ixz="0" iyy="0.0001" iyz="0" izz="0.0001"/>
+      </inertial>
+      <visual><geometry><box size="0.018 0.018 0.025"/></geometry><material name="metal_gray"/></visual>
+      <collision><geometry><box size="0.018 0.018 0.025"/></geometry></collision>
+    </link>
+    <joint name="steering_${side}_joint" type="revolute">
+      <parent link="base_link"/><child link="steering_${side}"/>
+      <origin xyz="${wheelbase/2} ${y} 0"/><axis xyz="0 0 1"/>
+      <limit lower="${-steering_limit}" upper="${steering_limit}" effort="30" velocity="2"/>
+      <dynamics damping="0.5" friction="0.05"/>
+    </joint>
+    <xacro:wheel_link name="wheel_front_${side}" mass="0.25"/>
+    <joint name="wheel_front_${side}_joint" type="continuous">
+      <parent link="steering_${side}"/><child link="wheel_front_${side}"/>
+      <axis xyz="0 1 0"/><limit effort="30" velocity="20"/>
+      <dynamics damping="0.2" friction="0.02"/>
+    </joint>
+  </xacro:macro>
 
-	<!-- ═══════════════════════════════════════════════════════ -->
-	<!-- base_link (no visual — plates + pillars provide that)  -->
-	<!-- Collision starts ABOVE wheels to avoid overlap          -->
-	<!-- ═══════════════════════════════════════════════════════ -->
+  <xacro:front_wheel side="left"  y="${track_front/2}"/>
+  <xacro:front_wheel side="right" y="${-track_front/2}"/>
+  <xacro:rear_wheel  side="left"  y="${track_rear/2}"/>
+  <xacro:rear_wheel  side="right" y="${-track_rear/2}"/>
 
-	<link name="base_link">
-		<xacro:box_inertia m="${base_mass}" l="${chassis_length}"
-			w="${chassis_width}" h="${upper_plate_z}"/>
-	</link>
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- 底层平台传感器：2D 激光雷达                                 -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <link name="laser">
+    <inertial><mass value="0.08"/>
+      <inertia ixx="0.00002" ixy="0" ixz="0" iyy="0.00002" iyz="0" izz="0.00002"/>
+    </inertial>
+    <visual><geometry><cylinder radius="0.030" length="${laser_height}"/></geometry>
+      <material name="sensor_black"/>
+    </visual>
+    <collision><geometry><cylinder radius="0.030" length="${laser_height}"/></geometry></collision>
+  </link>
+  <joint name="laser_joint" type="fixed">
+    <parent link="base_link"/><child link="laser"/>
+    <!-- 置于底层平台顶面，扫描平面略高于平台，避开上层平台遮挡 -->
+    <origin xyz="${laser_x} 0 ${lower_deck_top + laser_height/2}"/>
+  </joint>
 
-	<!-- ═══════════════════════════════════════════════════════ -->
-	<!-- Lower plate (visual + inertia)                          -->
-	<!-- ═══════════════════════════════════════════════════════ -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- 底层平台传感器：底盘 IMU                                    -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <link name="imu_link">
+    <inertial><mass value="0.005"/>
+      <inertia ixx="0.000001" ixy="0" ixz="0" iyy="0.000001" iyz="0" izz="0.000001"/>
+    </inertial>
+  </link>
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/><child link="imu_link"/>
+    <origin xyz="0 0 ${lower_deck_top + 0.001}"/>
+  </joint>
 
-	<link name="chassis_lower">
-		<visual>
-			<geometry>
-				<box size="${chassis_length} ${chassis_width} ${plate_thickness}"/>
-			</geometry>
-			<material name="dark_grey"/>
-		</visual>
-		<collision>
-			<geometry>
-				<box size="${chassis_length} ${chassis_width} ${plate_thickness}"/>
-			</geometry>
-		</collision>
-		<xacro:tiny_inertia/>
-	</link>
-	<joint name="chassis_lower_joint" type="fixed">
-		<parent link="base_link"/>
-		<child link="chassis_lower"/>
-		<origin xyz="0 0 ${lower_z}" rpy="0 0 0"/>
-	</joint>
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- 上层平台：2-DOF 云台 + 相机 + 相机 IMU                      -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <xacro:if value="$(arg use_gimbal)">
+    <!-- 云台底座（固定在上层平台） -->
+    <link name="gimbal_base_link">
+      <inertial><mass value="0.07"/>
+        <inertia ixx="0.00008" ixy="0" ixz="0" iyy="0.00008" iyz="0" izz="0.00012"/>
+      </inertial>
+      <visual><origin xyz="0 0 0.003"/>
+        <geometry><box size="0.052 0.038 0.006"/></geometry><material name="chassis_black"/>
+      </visual>
+      <collision><origin xyz="0 0 0.003"/>
+        <geometry><box size="0.052 0.038 0.006"/></geometry>
+      </collision>
+    </link>
+    <joint name="gimbal_mount_joint" type="fixed">
+      <parent link="base_link"/><child link="gimbal_base_link"/>
+      <origin xyz="${gimbal_x} 0 ${upper_deck_top}"/>
+    </joint>
 
-	<!-- ═══════════════════════════════════════════════════════ -->
-	<!-- Upper plate (visual + inertia)                          -->
-	<!-- ═══════════════════════════════════════════════════════ -->
+    <!-- Yaw 轴（绕 Z 旋转，360°） -->
+    <link name="gimbal_yaw_link">
+      <inertial><mass value="0.055"/>
+        <inertia ixx="0.0001" ixy="0" ixz="0" iyy="0.0001" iyz="0" izz="0.00004"/>
+      </inertial>
+      <visual><origin xyz="0 0 -0.0275"/>
+        <geometry><cylinder radius="0.010" length="0.059"/></geometry><material name="metal_gray"/>
+      </visual>
+      <visual><geometry><cylinder radius="0.021" length="0.008"/></geometry>
+        <material name="chassis_black"/>
+      </visual>
+      <collision><origin xyz="0 0 -0.0275"/>
+        <geometry><cylinder radius="0.010" length="0.059"/></geometry>
+      </collision>
+    </link>
+    <joint name="gimbal_yaw_joint" type="revolute">
+      <parent link="gimbal_base_link"/><child link="gimbal_yaw_link"/>
+      <origin xyz="0 0 0.065"/><axis xyz="0 0 1"/>
+      <limit lower="-3.141592654" upper="3.141592654" effort="3" velocity="2"/>
+      <dynamics damping="0.08" friction="0.02"/>
+    </joint>
 
-	<link name="chassis_upper">
-		<visual>
-			<geometry>
-				<box size="${chassis_length} ${chassis_width} ${plate_thickness}"/>
-			</geometry>
-			<material name="dark_grey"/>
-		</visual>
-		<collision>
-			<geometry>
-				<box size="${chassis_length} ${chassis_width} ${plate_thickness}"/>
-			</geometry>
-		</collision>
-		<xacro:tiny_inertia/>
-	</link>
-	<joint name="chassis_upper_joint" type="fixed">
-		<parent link="base_link"/>
-		<child link="chassis_upper"/>
-		<origin xyz="0 0 ${upper_z}" rpy="0 0 0"/>
-	</joint>
+    <!-- Pitch 轴（绕 Y 旋转，-45° ~ +30°） -->
+    <link name="gimbal_pitch_link">
+      <inertial><origin xyz="0.016 0 0.025"/><mass value="0.065"/>
+        <inertia ixx="0.00012" ixy="0" ixz="0" iyy="0.00012" iyz="0" izz="0.00012"/>
+      </inertial>
+      <visual><origin xyz="0 0 0.025"/>
+        <geometry><box size="0.010 0.012 0.050"/></geometry><material name="metal_gray"/>
+      </visual>
+      <visual><origin xyz="0.016 0 0.048"/>
+        <geometry><box size="0.032 0.060 0.004"/></geometry><material name="metal_gray"/>
+      </visual>
+      <collision><origin xyz="0 0 0.025"/>
+        <geometry><box size="0.010 0.012 0.050"/></geometry>
+      </collision>
+    </link>
+    <joint name="gimbal_pitch_joint" type="revolute">
+      <parent link="gimbal_yaw_link"/><child link="gimbal_pitch_link"/>
+      <axis xyz="0 1 0"/>
+      <limit lower="-0.785398163" upper="0.523598776" effort="3" velocity="2"/>
+      <dynamics damping="0.08" friction="0.02"/>
+    </joint>
 
-	<!-- ═══════════════════════════════════════════════════════ -->
-	<!-- 4 chassis pillars (visual + inertia)                    -->
-	<!-- ═══════════════════════════════════════════════════════ -->
+    <!-- 相机本体 -->
+    <link name="mix415_camera_link">
+      <inertial><mass value="0.035"/>
+        <inertia ixx="0.00001" ixy="0" ixz="0" iyy="0.00001" iyz="0" izz="0.00001"/>
+      </inertial>
+      <visual><geometry><box size="0.003 0.038 0.028"/></geometry>
+        <material name="sensor_black"/>
+      </visual>
+      <visual><origin xyz="0.010 0 0" rpy="0 ${pi/2} 0"/>
+        <geometry><cylinder radius="0.006" length="0.020"/></geometry><material name="metal_gray"/>
+      </visual>
+      <collision><geometry><box size="0.003 0.038 0.028"/></geometry></collision>
+    </link>
+    <joint name="mix415_camera_mount_joint" type="fixed">
+      <parent link="gimbal_pitch_link"/><child link="mix415_camera_link"/>
+      <origin xyz="0.032 0 0.050"/>
+    </joint>
 
-	<xacro:macro name="pillar" params="name x y">
-		<link name="${name}">
-			<visual>
-				<geometry>
-					<cylinder radius="${pillar_radius}" length="${pillar_length}"/>
-				</geometry>
-				<material name="light_grey"/>
-			</visual>
-			<xacro:tiny_inertia/>
-		</link>
-		<joint name="${name}_joint" type="fixed">
-			<parent link="base_link"/>
-			<child link="${name}"/>
-			<origin xyz="${x} ${y} ${pillar_z_mid}" rpy="0 0 0"/>
-		</joint>
-	</xacro:macro>
+    <!-- 光学坐标系（z 朝前、x 朝右、y 朝下） -->
+    <link name="mix415_optical_frame">
+      <inertial><mass value="0.001"/>
+        <inertia ixx="1e-8" ixy="0" ixz="0" iyy="1e-8" iyz="0" izz="1e-8"/>
+      </inertial>
+    </link>
+    <joint name="mix415_optical_joint" type="fixed">
+      <parent link="mix415_camera_link"/><child link="mix415_optical_frame"/>
+      <origin rpy="-${pi/2} 0 -${pi/2}"/>
+    </joint>
 
-	<xacro:pillar name="pillar_fl" x="${pillar_x}"  y="${pillar_y}"/>
-	<xacro:pillar name="pillar_fr" x="${pillar_x}"  y="${-pillar_y}"/>
-	<xacro:pillar name="pillar_rl" x="${-pillar_x}" y="${pillar_y}"/>
-	<xacro:pillar name="pillar_rr" x="${-pillar_x}" y="${-pillar_y}"/>
-
-	<!-- ═══════════════════════════════════════════════════════ -->
-	<!-- 4× Wheels (continuous joints, collision + inertia)     -->
-	<!-- ═══════════════════════════════════════════════════════ -->
-
-	<xacro:macro name="wheel" params="name x y">
-		<link name="${name}">
-			<visual>
-				<geometry>
-					<cylinder radius="${wheel_radius}" length="${wheel_width}"/>
-				</geometry>
-				<origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
-				<material name="black"/>
-			</visual>
-			<collision>
-				<geometry>
-					<cylinder radius="${wheel_radius}" length="${wheel_width}"/>
-				</geometry>
-				<origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
-			</collision>
-			<xacro:cylinder_inertia m="${wheel_mass}" r="${wheel_radius}" h="${wheel_width}"/>
-		</link>
-
-		<joint name="${name}_joint" type="continuous">
-			<parent link="base_link"/>
-			<child link="${name}"/>
-			<origin xyz="${x} ${y} 0" rpy="0 0 0"/>
-			<axis xyz="0 1 0"/>
-			<limit effort="100" velocity="10"/>
-		</joint>
-	</xacro:macro>
-
-	<xacro:wheel name="wheel_lf" x="${wheel_offset_x}"  y="${wheel_offset_y}"/>
-	<xacro:wheel name="wheel_lr" x="${-wheel_offset_x}" y="${wheel_offset_y}"/>
-	<xacro:wheel name="wheel_rf" x="${wheel_offset_x}"  y="${-wheel_offset_y}"/>
-	<xacro:wheel name="wheel_rr" x="${-wheel_offset_x}" y="${-wheel_offset_y}"/>
-
-	<!-- ═══════════════════════════════════════════════════════ -->
-	<!-- RPLIDAR A1: 3 support pillars + cylinder body          -->
-	<!-- ═══════════════════════════════════════════════════════ -->
-
-	<xacro:macro name="lidar_pillar" params="name x y">
-		<link name="${name}">
-			<visual>
-				<geometry>
-					<cylinder radius="0.003" length="${laser_z_world - lower_plate_z}"/>
-				</geometry>
-				<material name="light_grey"/>
-			</visual>
-			<xacro:tiny_inertia/>
-		</link>
-		<joint name="${name}_joint" type="fixed">
-			<parent link="base_link"/>
-			<child link="${name}"/>
-			<origin xyz="${x} ${y} ${lidar_pillar_mid}" rpy="0 0 0"/>
-		</joint>
-	</xacro:macro>
-
-	<xacro:lidar_pillar name="lidar_pillar_0"   x="0.1375" y="0.0"/>
-	<xacro:lidar_pillar name="lidar_pillar_120" x="0.085"  y="0.0303"/>
-	<xacro:lidar_pillar name="lidar_pillar_240" x="0.085"  y="-0.0303"/>
-
-	<link name="laser">
-		<visual>
-			<geometry><cylinder radius="0.035" length="0.02"/></geometry>
-			<material name="blue"/>
-		</visual>
-		<xacro:tiny_inertia/>
-	</link>
-
-	<joint name="laser_joint" type="fixed">
-		<parent link="base_link"/>
-		<child link="laser"/>
-		<origin xyz="${laser_x} 0 ${laser_z}" rpy="0 0 0"/>
-	</joint>
-
-	<!-- ═══════════════════════════════════════════════════════ -->
-	<!-- Astra Pro (red box on upper plate front)                -->
-	<!-- ═══════════════════════════════════════════════════════ -->
-
-	<link name="camera_link">
-		<visual>
-			<geometry><box size="0.04 0.07 0.02"/></geometry>
-			<material name="red"/>
-		</visual>
-		<xacro:tiny_inertia/>
-	</link>
-	<joint name="camera_joint" type="fixed">
-		<parent link="base_link"/>
-		<child link="camera_link"/>
-		<origin xyz="${camera_x} 0 ${camera_z}" rpy="0 0 0"/>
-	</joint>
-
-	<link name="camera_depth_frame"/>
-	<joint name="camera_depth_joint" type="fixed">
-		<parent link="camera_link"/>
-		<child link="camera_depth_frame"/>
-		<origin xyz="0 0 0" rpy="0 0 0"/>
-	</joint>
-
-	<link name="camera_color_frame"/>
-	<joint name="camera_color_joint" type="fixed">
-		<parent link="camera_link"/>
-		<child link="camera_color_frame"/>
-		<origin xyz="0 0 0" rpy="0 0 0"/>
-	</joint>
-
-	<!-- ═══════════════════════════════════════════════════════ -->
-	<!-- IMU (MPU9250, inside chassis, no visual)                -->
-	<!-- ═══════════════════════════════════════════════════════ -->
-
-	<link name="imu_link"/>
-	<joint name="imu_joint" type="fixed">
-		<parent link="base_link"/>
-		<child link="imu_link"/>
-		<origin xyz="${imu_x} ${imu_y} ${imu_z}" rpy="0 0 0"/>
-	</joint>
-
+    <!-- 相机 IMU（防抖算法输入） -->
+    <link name="camera_imu_link">
+      <inertial><mass value="0.004"/>
+        <inertia ixx="0.000001" ixy="0" ixz="0" iyy="0.000001" iyz="0" izz="0.000001"/>
+      </inertial>
+    </link>
+    <joint name="camera_imu_joint" type="fixed">
+      <parent link="mix415_camera_link"/><child link="camera_imu_link"/>
+      <origin xyz="-0.004 0 0"/>
+    </joint>
+  </xacro:if>
 
 </robot>

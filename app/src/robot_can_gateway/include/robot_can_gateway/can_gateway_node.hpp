@@ -74,6 +74,8 @@ private:
 	// Cached cmd_vel
 	std::atomic<double> cached_vx_;
 	std::atomic<double> cached_wz_;
+	// 最近一次下发的阿克曼转向角 (rad)，供里程计正解使用
+	std::atomic<double> cached_steering_rad_{0.0};
 	std::atomic<int64_t> last_cmd_vel_ns_;
 
 	// Odometry integration (Thread 2 only)
