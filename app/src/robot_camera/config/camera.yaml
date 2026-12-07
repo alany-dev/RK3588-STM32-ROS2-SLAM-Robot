@@ -1,0 +1,33 @@
+# 通用彩色相机 (UVC / MIPI CSI) — 自研 V4L2 节点 robot_camera
+#
+# video_device 留空 = 自动扫描 /dev/video*，选第一个支持采集+流式的设备。
+# 接多路相机或想固定某个节点时，填 "/dev/videoN"（用 v4l2-ctl --list-devices 查）。
+#
+# pixel_format 留空 = 由驱动决定格式（MIPI 相机常用 NV12）。
+# 可显式指定：
+#   USB UVC : YUYV / UYVY / MJPG / RGB24 / BGR24 / GREY
+#   MIPI CSI: NV12 / NV21 / NV16 / NV61 / I420 / YV12
+#
+# 注意：设备节点号会随插拔/加载顺序变化，生产环境建议用 udev 固定名字，
+# 例如 /dev/camera0，然后在这里填该路径。
+camera:
+  ros__parameters:
+    video_device: ""
+    pixel_format: ""
+
+    image_width: 640
+    image_height: 480
+    framerate: 30.0
+
+    camera_frame_id: "camera_optical_frame"
+    image_topic: "camera/image_raw"
+    camera_info_topic: "camera/camera_info"
+    publish_camera_info: true
+
+    # 内参：标定后填真实值；留 0 时节点按 90° FOV 估计并打印警告。
+    camera_fx: 0.0
+    camera_fy: 0.0
+    camera_cx: 0.0
+    camera_cy: 0.0
+
+    error_retry_delay: 1.0

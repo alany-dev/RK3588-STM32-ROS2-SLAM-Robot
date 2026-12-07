@@ -1,4 +1,4 @@
-// object_detector_node.cpp — /camera/color/image_raw → NPU → /detections
+// object_detector_node.cpp — /camera/image_raw → NPU → /detections
 #include <chrono>
 #include <memory>
 #include <string>
@@ -55,8 +55,11 @@ public:
                 model_w_, model_h_, engine_.num_outputs(),
                 engine_.is_quantized() ? 1 : 0);
 
+    image_topic_ = declare_parameter("image_topic", "/camera/image_raw");
+    frame_id_ = declare_parameter("frame_id", "camera_optical_frame");
+
     sub_img_ = create_subscription<sensor_msgs::msg::Image>(
-      "/camera/color/image_raw", rclcpp::SensorDataQoS(),
+      image_topic_, rclcpp::SensorDataQoS(),
       std::bind(&ObjectDetectorNode::on_image, this, std::placeholders::_1));
 
     pub_dets_ = create_publisher<vision_msgs::msg::Detection2DArray>(
@@ -120,7 +123,7 @@ private:
     // Publish Detection2DArray
     vision_msgs::msg::Detection2DArray arr;
     arr.header = msg->header;
-    arr.header.frame_id = "camera_color_frame";
+    arr.header.frame_id = frame_id_;
     for (const auto& d : dets) {
       vision_msgs::msg::Detection2D det2d;
       det2d.header = arr.header;
@@ -160,6 +163,8 @@ private:
   int model_w_ = 640, model_h_ = 640;
   float conf_thresh_ = 0.5f, nms_thresh_ = 0.45f;
   std::string model_path_;
+  std::string image_topic_;
+  std::string frame_id_;
   bool pub_annot_ = true;
 
   rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr sub_img_;
