@@ -262,76 +262,119 @@ ros2 topic echo /imu --no-arr --once | grep -A3 angular_velocity
 
 > 旧 BALANCE=0.003 在用轮速差对冲陀螺假旋转信号，陀螺校准后仅需 0.001。
 
-## Astra Pro 相机 (RK3588)
+## 彩色相机 (RK3588)
 
-Astra Pro 深度走 OpenNI2，彩色走 UVC，需两个驱动分开跑。
+相机硬件不绑定型号，由自研包 `robot_camera` 驱动：直接走 Linux V4L2 mmap
+流式采集，不依赖 `v4l2_camera` / OpenCV。同一份代码同时支持：
+
+| 接入方式 | 设备节点 | 常见像素格式 |
+|----------|----------|--------------|
+| USB 免驱 (UVC) | `/dev/videoN` | YUYV / MJPG |
+| MIPI CSI-2 | `/dev/videoN`（内核驱动暴露） | NV12 / NV16 / I420 |
+
+`video_device` 与 `pixel_format` 都留空时，节点自动扫描 `/dev/video*`
+挑第一个可采集设备，并由驱动决定格式——换相机通常不用改配置。
 
 ```bash
-# 深度 (OpenNI2, 640x480@30Hz)
-ros2 launch astra_camera astra.launch.xml enable_color:=false enable_ir:=false &
+# 经 bringup 启动 (推荐, 含雷达)
+ros2 launch robot_bringup sensors.launch.py
 
-# 彩色 (UVC, 640x480@30Hz, YUYV)
-ros2 run v4l2_camera v4l2_camera_node --ros-args \
-  -p video_device:="/dev/video41" \
-  -p pixel_format:="YUYV" \
-  -p image_size:="[640,480]" &
+# 只起相机
+ros2 launch robot_camera camera.launch.py
+
+# 指定设备 / 格式 (自动探测不适用时)
+ros2 launch robot_camera camera.launch.py video_device:=/dev/video0 pixel_format:=NV12
+
+# 或直接跑节点
+ros2 run robot_camera camera_node --ros-args \
+  -p video_device:="" \
+  -p pixel_format:="" \
+  -p image_width:=640 -p image_height:=480 \
+  -p framerate:=30.0 &
 ```
 
 ### 调试
 
 ```bash
-# 查看 Astra Pro USB 设备
-lsusb | grep -i orbbec        # 2bc5:0401 (深度) + 2bc5:0501 (彩色)
-# 或
-cat /sys/bus/usb/devices/*/idVendor | sort -u | grep 2bc5
-
-# 查找彩色 UVC 设备
-v4l2-ctl --list-devices | grep -A2 "Astra"
+# 列出所有视频设备及其支持的格式
+v4l2-ctl --list-devices
+v4l2-ctl -d /dev/video0 --list-formats-ext
 
 # 查看 topic
-ros2 topic list | grep -E "color|depth|image"
-ros2 topic hz /depth/image_raw    # 深度 ~30Hz
-ros2 topic hz /image_raw                 # 彩色 ~30Hz
+ros2 topic list | grep image
+ros2 topic hz /camera/image_raw            # ~30Hz
+ros2 topic echo /camera/image_raw --qos-reliability reliable --once
 
-# 看一帧
-ros2 topic echo /depth/image_raw --qos-reliability reliable --once
-ros2 topic echo /image_raw --qos-reliability reliable --once
-
-# 检查厂商标定
-ros2 topic echo /camera/depth/camera_info --once | grep -E "k:|d:"
+# 改默认参数: app/src/robot_camera/config/camera.yaml
+# (video_device / pixel_format / image_width / image_height / framerate)
 ```
 
 ### 已知问题
 
-- **IR/Color 互斥**: Astra Pro 的 IR 和 Color 共用一个传感器，不能同时开。关 IR 才能出 Color。
-- **MJPG 不支持**: v4l2_camera 的 MJPG 解码有问题，必须用 YUYV 格式。
-- **需两个驱动**: 深度走 OpenNI2 (astra_camera)，彩色走 UVC (v4l2_camera)，不能一个节点搞定。
+- **MJPG 需要 libjpeg**: 编译时找不到 `libjpeg-dev` 则 MJPG 不可用，
+  节点会明确报错并列出设备支持的格式。UVC 相机建议 YUYV，MIPI 用 NV12。
+- **设备号会漂移**: `/dev/videoN` 随插拔或驱动加载顺序变化。长期部署建议
+  加 udev 规则固定成 `/dev/camera0` 之类，再写进 `camera.yaml`。
+- **内参默认是估算值**: 未填 `camera_fx/fy/cx/cy` 时按 90° FOV 估算并打印
+  WARN，仅够 RViz 显示；做测距/投影前必须标定后替换。
+- **MIPI 需要内核驱动**: RK3588 的 CSI 摄像头依赖 rkisp/rkcif 驱动与设备树
+  配置，驱动没起来时 `/dev/video*` 不会出现。
 
-## RPLIDAR A1 (RK3588)
+## YDLIDAR X2 (RK3588)
 
-**驱动**: SLAMTEC 官方 SDK `robot_rplidar` (v2.1.0)，非 apt 的 `rplidar_ros`。
-Sensitivity 模式 + angle_compensate + HQ scan + CRC32 校验。
+**驱动**: `robot_ydlidar`（适配上游 ydlidar_ros2_driver），YDLidar-SDK 以源码
+内联在 `app/src/robot_ydlidar/sdk/`，**不需要**系统预装 `ydlidar_sdk`。
+
+X2/X2L 参数：115200 baud、单通道、sample_rate 3、量程 0.1~12m。
 
 ```bash
 # 确认串口
 ls /dev/ttyUSB0
 
 # 单跑验证
-ros2 run robot_rplidar rplidar_node --ros-args \
-  -p serial_port:="/dev/ttyUSB0" \
-  -p serial_baudrate:=115200 \
-  -p frame_id:="laser" \
-  -p angle_compensate:=true \
-  -p scan_mode:="Sensitivity" \
-  -p scan_frequency:=10.0
+ros2 launch robot_ydlidar ydlidar.launch.py
+# 或直接跑节点
+ros2 run robot_ydlidar ydlidar_node --ros-args \
+  --params-file $(ros2 pkg prefix robot_ydlidar)/share/robot_ydlidar/params/X2.yaml
 
 # 验证
-ros2 topic hz /scan    # ~8.6Hz
-ros2 topic echo /scan --no-arr --once | grep frame_id  # 应为 'laser'
+ros2 topic hz /scan
+ros2 topic echo /scan --no-arr --once | grep frame_id   # 应为 'laser'
 ```
 
-> frame_id `laser`，与 URDF link 名一致。内核需开启 `CONFIG_USB_SERIAL_CH341=y`。
-> 旧 apt 驱动 (`rplidar_ros`) 已废弃，建图质量差是**驱动问题**。
+### 换型号
+
+`params/` 下按型号选文件，经 bringup 启动时覆盖参数即可：
+
+```bash
+ros2 launch robot_bringup sensors.launch.py lidar_params:=X4.yaml
+```
+
+常见型号对照（`lidar_params` / 波特率 / sample_rate / 单通道 / 量程）：
+
+| 型号 | yaml | baudrate | sample_rate | isSingleChannel | range |
+|------|------|----------|-------------|-----------------|-------|
+| X2 / X2L | `X2.yaml` | 115200 | 3 | true | 0.1~12m |
+| X4 | `X4.yaml` | 128000 | 5 | false | 0.1~12m |
+| X4-Pro | `X4-Pro.yaml` | 128000 | 5 | true | 0.1~12m |
+| G2 | `G2.yaml` | 230400 | 4 | false | 0.1~16m |
+| G4 | `G4.yaml` | 230400 | 9 | false | 0.1~16m |
+| G6 | `G6.yaml` | 512000 | 18 | false | 0.1~25m |
+| TG 系列 | `TG.yaml` | 512000 | 20 | false | 0.01~50m |
+
+### 权限与固定设备名
+
+默认用 `/dev/ttyUSB0`。串口权限不足时把用户加入 `dialout` 组，或跑
+`startup/initenv.sh` 安装 udev 规则生成 `/dev/ydlidar` 软链接：
+
+```bash
+sudo usermod -aG dialout $USER        # 重新登录生效
+sudo bash $(ros2 pkg prefix robot_ydlidar)/share/robot_ydlidar/startup/initenv.sh
+# 之后可把 port 改成 /dev/ydlidar，避免 USB 插拔导致设备号变化
+```
+
+> frame_id `laser`，与 URDF link 名一致，TF 由 robot_state_publisher 发布，
+> 驱动不再起 static_transform_publisher。内核需开启 `CONFIG_USB_SERIAL_CH341=y`。
 
 ## TF 调试 (RK3588)
 

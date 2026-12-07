@@ -2,7 +2,7 @@
 
 基于 RK3588 + STM32F407 异构架构的 ROS2 全栈自主导航机器人
 
-[![ROS2](https://img.shields.io/badge/ROS2-Humble-blue)](https://docs.ros.org/en/humble/)
+[![ROS2](https://img.shields.io/badge/ROS2-Jazzy-blue)](https://docs.ros.org/en/jazzy/)
 [![FreeRTOS](https://img.shields.io/badge/FreeRTOS-10.3.1-green)](https://www.freertos.org/)
 [![Ubuntu](https://img.shields.io/badge/Ubuntu-22.04-orange)](https://ubuntu.com/)
 [![PREEMPT_RT](https://img.shields.io/badge/Kernel-PREEMPT__RT-red)](https://wiki.linuxfoundation.org/realtime/)
@@ -19,14 +19,14 @@
 ┌─────────────────────────────────────────────────────┐
 │                   ATK-DLRK3588B 主控板              │
 │  CPU: 4×A76@2.4GHz + 4×A55@1.8GHz  │  NPU: 6 TOPS   │
-│  OS: Ubuntu 22.04 + ROS2 Humble + Cyclone DDS       │
+│  OS: Ubuntu 24.04 + ROS2 Jazzy + Cyclone DDS        │
 └──┬───────┬──────────┬────────────────┬──────────────┘
    │USB    │USB       │CAN1 (原生)     │WiFi
    ▼       ▼          ▼                ▼
 ┌───────┐ ┌────────┐ ┌─────────┐    ┌────────┐
-│ Astra │ │RPLIDAR │ │TPT1051V │    │ 远程PC  │
-│ Pro   │ │A1      │ │CAN 收发器│    │ Rviz2  │
-│ RGB-D │ │2D LiDAR│ └────┬─────┘   │ 监控    │
+│ RGB   │ │YDLIDAR │ │TPT1051V │    │ 远程PC  │
+│ Camera│ │X2      │ │CAN 收发器│    │ Rviz2  │
+│ 彩色  │ │2D LiDAR│ └────┬─────┘   │ 监控    │
 └───────┘ └────────┘      │         └────────┘
                           │ CAN Bus (500 kbps)
                           ▼
@@ -67,7 +67,7 @@
 - 🔧 **Linux 实时性优化** — PREEMPT_RT 内核 + CPU 隔离 + IRQ 亲和性，cyclictest 延迟改善 **33 倍** (2809µs → 84µs)
 - 🔌 **全栈自研** — 独立完成硬件选型/采购/接线/调试，CAN/I2C/USB 总线全部独立调通
 - 📡 **CAN 协议 v3** — 1kHz 8-slot 非阻塞发送调度 + 硬件 Filter Bank 过滤 + BUS-OFF 自动恢复
-- 🎮 **仿真支持** — Gazebo + URDF，真机/仿真 topic 接口一致，参数可复用
+- 🎮 **仿真支持** — Gazebo Harmonic + URDF，真机/仿真共用同一份硬件模型
 
 ---
 
@@ -77,8 +77,8 @@
 |------|------|------|------|
 | **主控** | ATK-DLRK3588B | — | 4×A76 + 4×A55, 6 TOPS NPU, 8/16GB LPDDR4x |
 | **MCU** | STM32F407VET6 | CAN + I2C + GPIO | Cortex-M4 @168MHz, FreeRTOS |
-| **激光雷达** | SLAMTEC RPLIDAR A1 | UART→USB | 360° 2D 扫描, 8.8Hz |
-| **深度相机** | 奥比中光 Astra Pro | USB 2.0 | RGB-D, 640×480@30Hz |
+| **激光雷达** | YDLIDAR X2 | UART→USB | 360° 2D 扫描, 10Hz |
+| **彩色相机** | USB UVC / MIPI CSI | USB / MIPI CSI-2 | RGB, 640×480@30Hz |
 | **IMU** | MPU9250 | I2C (400kHz) | 9 轴 (加速度计+陀螺仪+磁力计) |
 | **电机驱动** | TB6612 | PWM + GPIO | 四路 H 桥, 最大 1.2A/路 |
 | **编码器电机** | 520 编码器电机 ×4 | HX254 | 线数 11, 减速比 ~30:1 |
@@ -97,8 +97,8 @@
 │  ┌─────────────────┐  ┌─────────────────┐                    │
 │  │   导航与感知     │  │   硬件接口       │                    │
 │  │  · SLAM Toolbox │  │  · CAN Gateway  │                    │
-│  │  · AMCL 定位    │  │  · RPLIDAR A1   │                    │
-│  │  · Costmap 代价 │  │  · Astra Camera │                    │
+│  │  · AMCL 定位    │  │  · YDLIDAR X2   │                    │
+│  │  · Costmap 代价 │  │  · RGB Camera   │                    │
 │  │  · Planner 规划 │  │  · Teleop 手柄  │                    │
 │  │  · DWB 控制     │  │  · Diagnostics  │                    │
 │  │  · BehaviorTree │  └────────┬────────┘                    │
@@ -118,7 +118,7 @@
 │                    操作系统层 (OS)                            │
 │  ┌──────────────────────────────────────────────────────┐    │
 │  │  Ubuntu 22.04 + Linux Kernel 5.10 + PREEMPT_RT       │    │
-│  │  · socketCAN · UVC USB · I2C · GPIO                  │    │
+│  │  · socketCAN · UVC/MIPI · I2C · GPIO                 │    │
 │  └──────────────────────────────────────────────────────┘    │
 └──────────────────────────────────────────────────────────────┘
 ```
@@ -241,10 +241,10 @@ ros2 launch robot_bringup teleop.launch.py
 |------|------|------|
 | `robot_can_gateway` | socketCAN ↔ ROS2 桥接, SPSC 环形缓冲区, 四驱运动学 | 自研 |
 | `robot_bringup` | 真机启动编排 (CAN + EKF + 传感器 + SLAM + Nav2) | 自研 |
-| `robot_ai` | YOLOv8n RKNN NPU 推理, 目标检测 + 障碍物发布 | 自研 |
-| `robot_sim` | Gazebo 仿真 (URDF + diff_drive 插件 + 世界) | 自研 |
-| `robot_rplidar` | RPLIDAR A1/A2/A3/S1/S2/S3/T1 驱动 | 适配 |
-| `astra_camera` | 奥比中光 Astra Pro RGB-D 驱动 (OpenNI2) | 适配 |
+| `robot_ai` | YOLOv8n RKNN NPU 推理, 目标检测 | 自研 |
+| `robot_camera` | 通用彩色相机驱动 (V4L2 mmap, UVC/MIPI→rgb8, 无第三方依赖) | 自研 |
+| `robot_sim` | Gazebo Harmonic 仿真 (阿克曼 + 2-DOF 云台 + 相机) | 自研 |
+| `robot_ydlidar` | YDLIDAR X2/X4/G 系列驱动 (SDK 内联) | 适配 |
 
 ---
 
@@ -263,8 +263,9 @@ RK3588-STM32-ROS2-SLAM-Robot/
 │       ├── robot_can_gateway/  # CAN ↔ ROS2 桥接
 │       ├── robot_bringup/      # 启动文件 + 配置 (YAML)
 │       ├── robot_ai/           # NPU AI 推理
+│       ├── robot_camera/       # 彩色相机 (V4L2, UVC/MIPI 通用)
 │       ├── robot_sim/          # Gazebo 仿真
-│       └── robot_rplidar/      # RPLIDAR 驱动
+│       └── robot_ydlidar/      # YDLIDAR 驱动
 ├── targets/
 │   ├── rk3588/             # RK3588 内核/设备树/U-Boot 配置
 │   └── stm32/              # STM32 烧录脚本
