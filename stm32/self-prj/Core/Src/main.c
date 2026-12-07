@@ -33,6 +33,7 @@
 #include "motor.h"
 #include "can_protocol.h"
 #include "imu.h"
+#include "pwm_servo_porting.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -124,6 +125,9 @@ int main(void)
   } else {
       console_printf("imu init FAILED\r\n");
   }
+
+  pwm_servos_init();
+  console_printf("servo init done\r\n");
   /* USER CODE END 2 */
 
   /* Init scheduler */

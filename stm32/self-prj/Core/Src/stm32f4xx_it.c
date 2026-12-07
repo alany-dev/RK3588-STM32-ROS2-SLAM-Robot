@@ -22,6 +22,11 @@
 #include "stm32f4xx_it.h"
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "tim.h"
+#include "motor.h"
+#include "pwm_servo.h"
+#include "pwm_servo_porting.h"
+#include "servo_param.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -195,9 +200,45 @@ void EXTI15_10_IRQHandler(void)
 void TIM8_UP_TIM13_IRQHandler(void)
 {
   /* USER CODE BEGIN TIM8_UP_TIM13_IRQn 0 */
+    extern PWMServoObjectTypeDef *pwm_servos[4];
 
+    /* 轮转表：只给实际接了舵机的通道分配时隙（SERVO1/PA11 未接线，不占时隙）。
+     * 时隙长度 = TIM13 Period，见 servo_param.h 的 SERVO_SCAN_COUNT。 */
+    static const uint8_t pwm_servo_scan[SERVO_SCAN_COUNT] = {
+        SERVO_SCAN_IDX_1, SERVO_SCAN_IDX_2, SERVO_SCAN_IDX_3
+    };
+    static uint32_t pwm_servo_scan_pos = 0;
+
+    if (__HAL_TIM_GET_FLAG(&htim13, TIM_FLAG_CC1) != RESET) {
+        __HAL_TIM_CLEAR_FLAG(&htim13, TIM_FLAG_CC1);
+        pwm_servos[pwm_servo_scan[pwm_servo_scan_pos]]->write_pin(0);
+        pwm_servo_scan_pos = pwm_servo_scan_pos >= (SERVO_SCAN_COUNT - 1u)
+                           ? 0 : pwm_servo_scan_pos + 1u;
+    }
+    if (__HAL_TIM_GET_FLAG(&htim13, TIM_FLAG_UPDATE) != RESET) {
+        __HAL_TIM_CLEAR_FLAG(&htim13, TIM_FLAG_UPDATE);
+        {
+            PWMServoObjectTypeDef *servo = pwm_servos[pwm_servo_scan[pwm_servo_scan_pos]];
+
+            /* 动力总开关关闭时既不产生高电平、也不推进缓动进度：
+             * 舵机收不到有效脉冲会失去保持力矩，此时让 current_duty 冻结在原地，
+             * 重新使能后从"物理上停住的位置"继续缓动过去，而不是一步跳到位。 */
+            if (motor_power_enabled()) {
+                servo->write_pin(1);
+                pwm_servo_duty_compare(servo);
+                __HAL_TIM_SET_COMPARE(&htim13, TIM_CHANNEL_1, servo->duty_raw);
+            } else {
+                /* 关断时只把 CCR 设成 0 是不够的：CRR 落在 0 上时 CC1 事件可能
+                 * 整拍都不触发，上一次留在高电平的那一路会一直挂在 3.3V，
+                 * 舵机收到的是一条恒高的"脉冲"，表现为顶死在一侧、发热。
+                 * 这里把本路引脚强制拉低，同时给一个很小的非零 CCR，
+                 * 保证 CC1 照常到来、扫描状态机不会停摆。 */
+                servo->write_pin(0);
+                __HAL_TIM_SET_COMPARE(&htim13, TIM_CHANNEL_1, 10);
+            }
+        }
+    }
   /* USER CODE END TIM8_UP_TIM13_IRQn 0 */
-  HAL_TIM_IRQHandler(&htim13);
   /* USER CODE BEGIN TIM8_UP_TIM13_IRQn 1 */
 
   /* USER CODE END TIM8_UP_TIM13_IRQn 1 */
