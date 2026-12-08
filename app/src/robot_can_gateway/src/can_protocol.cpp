@@ -144,6 +144,28 @@ bool is_known_telemetry_id(uint32_t can_id)
 	}
 }
 
+uint8_t expected_telemetry_dlc(uint32_t can_id)
+{
+	switch (can_id & CAN_SFF_MASK) {
+	case 0x201: case 0x202: case 0x205:
+		return 8;
+	case 0x203: case 0x204:
+		return 6;
+	case 0x206:
+		return 4;
+	default:
+		return 0;
+	}
+}
+
+bool is_valid_telemetry_frame(const struct can_frame &frame)
+{
+	if ((frame.can_id & (CAN_EFF_FLAG | CAN_RTR_FLAG | CAN_ERR_FLAG)) != 0 ||
+		frame.len > CAN_MAX_DLC) return false;
+	const uint8_t expected = expected_telemetry_dlc(frame.can_id);
+	return expected != 0 && frame.len == expected;
+}
+
 const char *can_id_name(uint32_t can_id)
 {
 	switch (can_id & CAN_SFF_MASK) {

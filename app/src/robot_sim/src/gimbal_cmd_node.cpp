@@ -16,7 +16,9 @@
 // 实机上这个节点换成真实的串口/云台 SDK 驱动，接口保持一致。
 #include <chrono>
 #include <cmath>
+#include <functional>
 #include <memory>
+#include <stdexcept>
 
 #include <rclcpp/rclcpp.hpp>
 #include <std_msgs/msg/float64.hpp>
@@ -37,6 +39,12 @@ public:
   {
     rate_limit_ = declare_parameter<double>("rate_limit", 1.5);   // rad/s
     publish_rate_ = declare_parameter<double>("publish_rate", 50.0);
+    if (!std::isfinite(rate_limit_) || rate_limit_ < 0.0) {
+      throw std::invalid_argument("rate_limit 必须是有限的非负数");
+    }
+    if (!std::isfinite(publish_rate_) || publish_rate_ <= 0.0) {
+      throw std::invalid_argument("publish_rate 必须是有限的正数");
+    }
 
     pub_yaw_ = create_publisher<std_msgs::msg::Float64>("/gimbal/yaw_cmd", 10);
     pub_pitch_ = create_publisher<std_msgs::msg::Float64>("/gimbal/pitch_cmd", 10);
@@ -44,16 +52,27 @@ public:
     sub_yaw_ = create_subscription<std_msgs::msg::Float64>(
       "/gimbal/yaw_angle", 10,
       [this](const std_msgs::msg::Float64::SharedPtr msg) {
+        if (std::isnan(msg->data)) {
+          RCLCPP_WARN_THROTTLE(
+            get_logger(), *get_clock(), 2000, "忽略 NaN yaw 角度指令");
+          return;
+        }
         target_yaw_ = clamp(msg->data, kYawMin, kYawMax);
       });
     sub_pitch_ = create_subscription<std_msgs::msg::Float64>(
       "/gimbal/pitch_angle", 10,
       [this](const std_msgs::msg::Float64::SharedPtr msg) {
+        if (std::isnan(msg->data)) {
+          RCLCPP_WARN_THROTTLE(
+            get_logger(), *get_clock(), 2000, "忽略 NaN pitch 角度指令");
+          return;
+        }
         target_pitch_ = clamp(msg->data, kPitchMin, kPitchMax);
       });
 
     const auto period = std::chrono::duration<double>(1.0 / publish_rate_);
-    timer_ = create_wall_timer(
+    timer_ = rclcpp::create_timer(
+      get_node_base_interface(), get_node_timers_interface(), get_clock(),
       std::chrono::duration_cast<std::chrono::nanoseconds>(period),
       std::bind(&GimbalCmdNode::on_timer, this));
 
@@ -78,7 +97,15 @@ private:
 
   void on_timer()
   {
-    const double dt = 1.0 / publish_rate_;
+    const int64_t now_ns = now().nanoseconds();
+    if (!has_last_tick_) {
+      last_tick_ns_ = now_ns;
+      has_last_tick_ = true;
+    }
+    const int64_t delta_ns = now_ns - last_tick_ns_;
+    last_tick_ns_ = now_ns;
+    // 首帧、仿真暂停和时钟回退都不推进角度，只重新建立时间基线。
+    const double dt = delta_ns > 0 ? static_cast<double>(delta_ns) * 1e-9 : 0.0;
     const double max_delta = rate_limit_ * dt;
 
     cur_yaw_ = slew(cur_yaw_, target_yaw_, max_delta);
@@ -97,6 +124,8 @@ private:
   double target_pitch_ = 0.0;
   double cur_yaw_ = 0.0;
   double cur_pitch_ = 0.0;
+  int64_t last_tick_ns_ = 0;
+  bool has_last_tick_ = false;
 
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_yaw_;
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_pitch_;

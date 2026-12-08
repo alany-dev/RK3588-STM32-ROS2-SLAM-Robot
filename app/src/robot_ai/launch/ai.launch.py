@@ -29,7 +29,7 @@ def generate_launch_description():
         ),
         DeclareLaunchArgument(
             'frame_id',
-            default_value='camera_optical_frame',
+            default_value='mix415_optical_frame',
             description='/detections 使用的坐标系',
         ),
         Node(

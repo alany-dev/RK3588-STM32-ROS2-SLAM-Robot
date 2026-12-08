@@ -165,7 +165,7 @@ private:
 class ProcessTask : public diagnostic_updater::DiagnosticTask
 {
 public:
-  ProcessTask() : DiagnosticTask("process") {}
+  ProcessTask() : DiagnosticTask("diagnostics_process") {}
 
   void run(diagnostic_updater::DiagnosticStatusWrapper & stat) override
   {
@@ -222,8 +222,23 @@ public:
       return;
     }
 
-    const double d_sim = last_sim_ > 0.0 ? (sim_now - last_sim_) : 0.0;
+    // 第一次只建立基线；没有上一仿真时刻时不能报告 RTF=0。
+    if (!has_last_sim_) {
+      last_sim_ = sim_now;
+      has_last_sim_ = true;
+      stat.add("realtime_factor", "n/a (baseline)");
+      stat.summary(DiagnosticStatus::STALE, "等待下一个 /clock 样本以计算 RTF");
+      return;
+    }
+
+    const double d_sim = sim_now - last_sim_;
     last_sim_ = sim_now;
+    if (d_sim < 0.0) {
+      // 仿真重置/时钟回退不是 RTF 过低，重置基线后下一周期恢复计算。
+      stat.add("realtime_factor", "n/a (clock reset)");
+      stat.summary(DiagnosticStatus::WARN, "仿真时钟回退，已重置 RTF 基线");
+      return;
+    }
 
     // 诊断周期内没有新样本 → 时钟停摆
     const bool advanced = d_sim > 0.0;
@@ -253,6 +268,7 @@ private:
   double warn_high_;
   double last_run_wall_{0.0};
   double last_sim_{0.0};
+  bool has_last_sim_{false};
 };
 
 /// 全局汇总：一眼看出有几个话题不正常。
@@ -318,7 +334,9 @@ public:
     }
 
     if (specs.empty()) {
-      RCLCPP_WARN(get_logger(), "topic_specs 为空，仅做进程与时钟监控");
+      RCLCPP_ERROR(
+        get_logger(),
+        "topic_specs 为空：没有加载任何话题监控，请检查 YAML 节点全名与参数层级");
     }
     for (const auto & spec : specs) {
       auto mon = std::make_shared<TopicMonitor>();
@@ -334,6 +352,9 @@ public:
         continue;
       }
       monitors_.push_back(mon);
+    }
+    if (monitors_.empty()) {
+      RCLCPP_ERROR(get_logger(), "参数加载结果为 0 个有效话题监控");
     }
 
     if (monitor_sim_time_) {

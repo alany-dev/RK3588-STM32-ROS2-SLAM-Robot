@@ -19,7 +19,7 @@ camera:
     image_height: 480
     framerate: 30.0
 
-    camera_frame_id: "camera_optical_frame"
+    camera_frame_id: "mix415_optical_frame"
     image_topic: "camera/image_raw"
     camera_info_topic: "camera/camera_info"
     publish_camera_info: true

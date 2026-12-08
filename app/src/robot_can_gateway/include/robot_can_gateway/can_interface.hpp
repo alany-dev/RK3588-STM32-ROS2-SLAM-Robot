@@ -1,7 +1,10 @@
 #pragma once
 
+#include <atomic>
+#include <chrono>
 #include <linux/can.h>
 #include <linux/can/raw.h>
+#include <mutex>
 #include <string>
 
 namespace robot_can_gateway
@@ -13,34 +16,32 @@ public:
 	CanInterface();
 	~CanInterface();
 
-	// Non-copyable (owns a file descriptor)
 	CanInterface(const CanInterface &) = delete;
 	CanInterface &operator=(const CanInterface &) = delete;
 
-	// Open a socketCAN interface (e.g. "can0").
-	// Returns true on success. On failure, call get_last_error() for details.
+	// All socket operations are non-blocking. Open failures are fatal to the node.
 	bool open(const std::string &ifname);
 
-	// Blocking read of one CAN frame.
-	// Returns true iff a complete can_frame was read.
-	bool read(struct can_frame *frame);
+	// EINTR is retried; kNoData means the non-blocking socket has no frame.
+	enum class ReadResult { kFrame, kNoData, kError };
+	ReadResult read(struct can_frame *frame, int64_t *realtime_rx_ns = nullptr);
 
-	// Write one CAN frame.
-	// Returns true iff the full frame was written to the socket.
-	bool write(const struct can_frame *frame);
+	// Retry EINTR and wait at most write_timeout for a busy socket.
+	bool write(const struct can_frame *frame,
+		std::chrono::milliseconds write_timeout = std::chrono::milliseconds(20));
 
-	// Close the socket. Safe to call multiple times.
+	// shutdown() wakes pending I/O before close(). Safe from another thread.
 	void close();
 
-	// True between a successful open() and close().
 	bool is_open() const;
-
-	// Human-readable description of the last error.
-	const std::string &get_last_error() const;
+	std::string get_last_error() const;
 
 private:
-	int sockfd_;
-	bool is_open_;
+	void set_last_error(const std::string &error);
+
+	std::atomic<int> sockfd_;
+	std::atomic<bool> is_open_;
+	mutable std::mutex error_mutex_;
 	std::string last_error_;
 };
 

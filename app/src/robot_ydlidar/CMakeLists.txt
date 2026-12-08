@@ -9,7 +9,8 @@ cmake_minimum_required(VERSION 3.10)
 project(robot_ydlidar C CXX)
 
 if(NOT CMAKE_CXX_STANDARD)
-  set(CMAKE_CXX_STANDARD 14)
+  set(CMAKE_CXX_STANDARD 17)
+  set(CMAKE_CXX_STANDARD_REQUIRED ON)
 endif()
 
 if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
@@ -104,7 +105,9 @@ install(DIRECTORY launch params config startup
 
 if(BUILD_TESTING)
     find_package(ament_lint_auto REQUIRED)
+    find_package(ament_cmake_pytest REQUIRED)
     ament_lint_auto_find_test_dependencies()
+    ament_add_pytest_test(test_driver_contract test/test_driver_contract.py)
 endif()
 
 ament_package()

@@ -30,6 +30,9 @@ Usage:
 """
 
 import os
+import subprocess
+import time
+import xml.etree.ElementTree as ET
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
@@ -37,13 +40,34 @@ from launch.actions import (
 	DeclareLaunchArgument,
 	IncludeLaunchDescription,
 	OpaqueFunction,
-	TimerAction,
 )
 from launch.conditions import IfCondition, UnlessCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.logging import get_logger
 from launch.substitutions import Command, LaunchConfiguration
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
+
+
+def _spawn_when_gazebo_ready(context, spawn):
+	"""轮询 Gazebo create 服务，替代不保证服务已就绪的固定 3 秒延时。"""
+	world_path = LaunchConfiguration('world').perform(context)
+	world_name = ET.parse(world_path).getroot().find('world').get('name')
+	service = '/world/{}/create'.format(world_name)
+	timeout = float(LaunchConfiguration('spawn_service_timeout').perform(context))
+	deadline = time.monotonic() + timeout
+	logger = get_logger('robot_sim.spawn')
+	while time.monotonic() < deadline:
+		try:
+			result = subprocess.run(
+				['gz', 'service', '-l'], capture_output=True, text=True, timeout=2.0,
+				check=False)
+			if result.returncode == 0 and service in result.stdout.splitlines():
+				return [spawn]
+		except (OSError, subprocess.TimeoutExpired):
+			pass
+		time.sleep(0.2)
+	raise RuntimeError('等待 Gazebo 服务 {} 超过 {:.1f}s'.format(service, timeout))
 
 
 def _observability(context, *args, **kwargs):
@@ -236,15 +260,18 @@ def generate_launch_description():
 		DeclareLaunchArgument(
 			'preset', default_value='zstd_fast',
 			description='MCAP 压缩预设: none / fastwrite / zstd_fast / zstd_small'),
+		DeclareLaunchArgument(
+			'spawn_service_timeout', default_value='30.0',
+			description='等待 Gazebo /world/<name>/create 服务的秒数'),
 		gz_sim_gui,
 		gz_sim_headless,
 		state_pub,
-		# 等 Gazebo 起来再 spawn 和桥接
-		TimerAction(period=3.0, actions=[spawn]),
-		TimerAction(period=5.0, actions=[bridge]),
-		TimerAction(period=5.5, actions=[odom_tf]),
-		TimerAction(period=6.0, actions=[gimbal_cmd]),
-		TimerAction(period=7.0, actions=[slam]),
-		TimerAction(period=9.0, actions=[rviz]),
+		# spawn 由 Gazebo create 服务就绪事件驱动；其余 ROS 订阅者无需固定延时。
+		OpaqueFunction(function=_spawn_when_gazebo_ready, args=[spawn]),
+		bridge,
+		odom_tf,
+		gimbal_cmd,
+		slam,
+		rviz,
 		OpaqueFunction(function=_observability),
 	])

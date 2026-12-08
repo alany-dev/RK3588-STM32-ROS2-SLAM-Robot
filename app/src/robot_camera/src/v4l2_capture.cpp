@@ -11,6 +11,7 @@
 #include <cerrno>
 #include <cctype>
 #include <cstring>
+#include <limits>
 #include <sstream>
 
 namespace robot_camera
@@ -355,8 +356,19 @@ bool V4L2Capture::readFrame(Frame & frame, int timeout_ms, std::string & error)
     return false;
   }
 
+  frame = Frame{};
   if (buf.index >= buffers_.size()) {
     error = "驱动返回非法缓冲区索引 " + std::to_string(buf.index);
+    return false;
+  }
+  if (buf.bytesused > buffer_lengths_[buf.index]) {
+    error = "DQBUF bytesused=" + std::to_string(buf.bytesused) + " 超过映射长度 " +
+      std::to_string(buffer_lengths_[buf.index]);
+    // 即使内容不可信，也必须归还已经出队的合法缓冲区，避免耗尽队列。
+    v4l2_buffer rejected = buf;
+    if (retryIoctl(fd_, VIDIOC_QBUF, &rejected) == -1) {
+      error += "; 归还非法帧缓冲区失败: " + errnoText("VIDIOC_QBUF");
+    }
     return false;
   }
 
@@ -364,9 +376,21 @@ bool V4L2Capture::readFrame(Frame & frame, int timeout_ms, std::string & error)
   frame.size = buf.bytesused;
   frame.index = buf.index;
   frame.sequence = buf.sequence;
-  frame.timestamp_ns =
-    static_cast<uint64_t>(buf.timestamp.tv_sec) * 1000000000ULL +
-    static_cast<uint64_t>(buf.timestamp.tv_usec) * 1000ULL;
+  const auto timestamp_kind = buf.flags & V4L2_BUF_FLAG_TSTAMP_SRC_MASK;
+  const bool valid_clock = !(buf.flags & V4L2_BUF_FLAG_TIMESTAMP_UNKNOWN) &&
+    (timestamp_kind == V4L2_BUF_FLAG_TSTAMP_SRC_SOE ||
+    timestamp_kind == V4L2_BUF_FLAG_TSTAMP_SRC_EOF) &&
+    ((buf.flags & V4L2_BUF_FLAG_TIMESTAMP_MASK) == V4L2_BUF_FLAG_TIMESTAMP_MONOTONIC ||
+    (buf.flags & V4L2_BUF_FLAG_TIMESTAMP_MASK) == V4L2_BUF_FLAG_TIMESTAMP_COPY);
+  const bool valid_fields = buf.timestamp.tv_sec >= 0 && buf.timestamp.tv_usec >= 0 &&
+    buf.timestamp.tv_usec < 1000000 &&
+    static_cast<uint64_t>(buf.timestamp.tv_sec) <=
+    (static_cast<uint64_t>(std::numeric_limits<int64_t>::max()) / 1000000000ULL);
+  if (valid_clock && valid_fields) {
+    frame.timestamp_ns = static_cast<uint64_t>(buf.timestamp.tv_sec) * 1000000000ULL +
+      static_cast<uint64_t>(buf.timestamp.tv_usec) * 1000ULL;
+    frame.timestamp_valid = frame.timestamp_ns != 0;
+  }
   error.clear();
   return true;
 }

@@ -20,7 +20,9 @@ struct Frame
   size_t size = 0;
   uint32_t index = 0;
   uint32_t sequence = 0;
+  // CLOCK_MONOTONIC 纳秒时间戳；timestamp_valid=false 时调用方必须回退到当前时钟。
   uint64_t timestamp_ns = 0;
+  bool timestamp_valid = false;
 };
 
 /// V4L2 mmap 采集设备。

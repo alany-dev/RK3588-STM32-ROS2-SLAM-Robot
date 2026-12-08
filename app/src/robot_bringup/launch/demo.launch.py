@@ -13,7 +13,9 @@ Algorithm stack (one launch, full autonomous pipeline):
       YOLOv8n FP16 NPU 推理 → /detections + /detection_image
   - robot_observability (自研):   /diagnostics 健康汇总 + 可选 bag 录制
 
-  Timing: base(t=0) → sensors(t=3s: lidar+RGB) → nav(t=8s) → ai(t=12s: 等RGB就绪)
+  Readiness: base+sensors -> valid /odom + /scan + camera frame -> nav+AI.
+  Missing sensors abort the demo after ready_timeout instead of starting a
+  navigation stack without localization or obstacle data.
 
 Usage:
     ros2 launch robot_bringup demo.launch.py
@@ -22,11 +24,15 @@ Usage:
     ros2 launch robot_bringup demo.launch.py observe:=true record:=true group:=debug
 """
 import os
-from ament_index_python.packages import get_package_share_directory
+from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction, TimerAction
+from launch.actions import (
+    DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription, LogInfo,
+    OpaqueFunction, RegisterEventHandler, Shutdown,
+)
+from launch.event_handlers import OnProcessExit
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import FindExecutable, LaunchConfiguration
 
 
 def _observability(context, *args, **kwargs):
@@ -61,6 +67,13 @@ def _observability(context, *args, **kwargs):
 	return actions
 
 
+def _navigation_ready(context, event, nav, ai):
+	"""Start downstream nodes only after all required sensor streams arrive."""
+	if event.returncode == 0:
+		return [LogInfo(msg='Sensor readiness satisfied; starting Nav2 and AI'), nav, ai]
+	return [Shutdown(reason='Required sensors did not become ready; aborting demo')]
+
+
 def generate_launch_description():
 	pkg_bringup = get_package_share_directory('robot_bringup')
 	pkg_ai = get_package_share_directory('robot_ai')
@@ -89,6 +102,17 @@ def generate_launch_description():
 		)
 	)
 
+	ready = ExecuteProcess(
+		cmd=[
+			FindExecutable(name='python3'),
+			os.path.join(
+				get_package_prefix('robot_bringup'), 'lib', 'robot_bringup',
+				'wait_for_sensors.py'),
+			'--timeout', LaunchConfiguration('ready_timeout'),
+		],
+		output='screen',
+	)
+
 	return LaunchDescription([
 		DeclareLaunchArgument(
 			'observe', default_value='false',
@@ -102,10 +126,17 @@ def generate_launch_description():
 		DeclareLaunchArgument(
 			'preset', default_value='zstd_fast',
 			description='MCAP 压缩预设: none / fastwrite / zstd_fast / zstd_small'),
-		base,
-		# 诊断在 t=0 就起：启动阶段的瞬时抖动才是最难复现的
+		DeclareLaunchArgument(
+			'ready_timeout', default_value='30.0',
+			description='Seconds to wait for /odom, /scan and /camera/image_raw'),
+		# Diagnostics start immediately to capture initialization failures.
 		OpaqueFunction(function=_observability),
-		TimerAction(period=3.0, actions=[sensors]),
-		TimerAction(period=8.0, actions=[nav]),
-		TimerAction(period=12.0, actions=[ai]),
+		base,
+		sensors,
+		ready,
+		RegisterEventHandler(OnProcessExit(
+			target_action=ready,
+			on_exit=[OpaqueFunction(
+				function=_navigation_ready, kwargs={'nav': nav, 'ai': ai})],
+		)),
 	])

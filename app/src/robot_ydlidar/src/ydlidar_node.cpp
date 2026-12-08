@@ -1,4 +1,4 @@
-﻿/*
+/*
  *  YDLIDAR SYSTEM
  *  YDLIDAR ROS 2 Node
  *
@@ -15,7 +15,10 @@
 
 #include "src/CYdLidar.h"
 #include <math.h>
+#include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <limits>
 #include <iostream>
 #include <memory>
 #include "sensor_msgs/msg/point_cloud.hpp"
@@ -182,11 +185,20 @@ int main(int argc, char *argv[]) {
     }
     //启动扫描
     ret = laser.turnOn();
+    if (!ret)
+    {
+      RCLCPP_ERROR(node->get_logger(), "[YDLIDAR] turnOn failed: %s", laser.DescribeError());
+      laser.disconnecting();
+      rclcpp::shutdown();
+      return 1;
+    }
   } 
   else 
   {
     RCLCPP_ERROR(node->get_logger(), "%s\n", laser.DescribeError());
-    return -1;
+    laser.disconnecting();
+    rclcpp::shutdown();
+    return 1;
   }
   
   auto laser_pub = node->create_publisher<sensor_msgs::msg::LaserScan>("scan", rclcpp::SensorDataQoS());
@@ -223,21 +235,47 @@ int main(int argc, char *argv[]) {
       auto scan_msg = std::make_shared<sensor_msgs::msg::LaserScan>();
       auto pc_msg = std::make_shared<sensor_msgs::msg::PointCloud>();
 
-      scan_msg->header.stamp.sec = RCL_NS_TO_S(scan.stamp);
-      scan_msg->header.stamp.nanosec =  scan.stamp - RCL_S_TO_NS(scan_msg->header.stamp.sec);
+      const int64_t scan_stamp_ns = scan.stamp > 0 ?
+        static_cast<int64_t>(scan.stamp) : node->now().nanoseconds();
+      scan_msg->header.stamp.sec = RCL_NS_TO_S(scan_stamp_ns);
+      scan_msg->header.stamp.nanosec = scan_stamp_ns - RCL_S_TO_NS(scan_msg->header.stamp.sec);
       scan_msg->header.frame_id = frame_id;
       pc_msg->header = scan_msg->header;
+      const double angle_span = scan.config.max_angle - scan.config.min_angle;
+      const double angle_increment = scan.config.angle_increment;
+      const double sample_count = angle_increment > 0.0 ?
+        std::floor(angle_span / angle_increment) + 1.0 : 0.0;
+      if (!std::isfinite(scan.config.min_angle) || !std::isfinite(scan.config.max_angle) ||
+          !std::isfinite(angle_increment) || angle_increment <= 0.0 || angle_span < 0.0 ||
+          !std::isfinite(scan.config.min_range) || !std::isfinite(scan.config.max_range) ||
+          scan.config.min_range < 0.0 || scan.config.max_range <= scan.config.min_range ||
+          !std::isfinite(sample_count) || sample_count < 1.0 ||
+          sample_count > static_cast<double>(std::numeric_limits<int>::max())) {
+        RCLCPP_ERROR_THROTTLE(
+          node->get_logger(), *node->get_clock(), 2000,
+          "[YDLIDAR] Invalid scan geometry/range metadata; dropping scan");
+        rclcpp::spin_some(node);
+        loop_rate.sleep();
+        continue;
+      }
+      const int size = static_cast<int>(sample_count);
+      const double time_increment =
+        std::isfinite(scan.config.time_increment) && scan.config.time_increment >= 0.0 ?
+        scan.config.time_increment : 0.0;
       scan_msg->angle_min = scan.config.min_angle;
       scan_msg->angle_max = scan.config.max_angle;
-      scan_msg->angle_increment = scan.config.angle_increment;
-      scan_msg->scan_time = scan.config.scan_time;
-      scan_msg->time_increment = scan.config.time_increment;
+      scan_msg->angle_increment = angle_increment;
+      scan_msg->scan_time =
+        std::isfinite(scan.config.scan_time) && scan.config.scan_time >= 0.0 ?
+        scan.config.scan_time : 0.0;
+      scan_msg->time_increment = time_increment;
       scan_msg->range_min = scan.config.min_range;
       scan_msg->range_max = scan.config.max_range;
-      
-      int size = (scan.config.max_angle - scan.config.min_angle) / scan.config.angle_increment + 1;
-      scan_msg->ranges.resize(size);
-      scan_msg->intensities.resize(size);
+
+      const float invalid_value = invalid_range_is_inf ?
+        std::numeric_limits<float>::infinity() : std::numeric_limits<float>::quiet_NaN();
+      scan_msg->ranges.assign(size, invalid_value);
+      scan_msg->intensities.assign(size, invalid_value);
 
       pc_msg->channels.resize(2);
       int idx_intensity = 0;
@@ -246,40 +284,38 @@ int main(int argc, char *argv[]) {
       pc_msg->channels[idx_timestamp].name = "stamps";
 
       //printf("Point count %lu\n", scan.points.size());
-      for (size_t i=0; i < scan.points.size(); i++)
-      {
-        const auto& p = scan.points.at(i);
-        if (p.range < scan.config.min_range ||
-            p.range > scan.config.max_range) 
-            continue;
-        int index = std::ceil((p.angle - scan.config.min_angle) / scan.config.angle_increment);
-        if (index >= 0 && index < size)
-        {
-          scan_msg->ranges[index] = p.range;
-          scan_msg->intensities[index] = p.intensity;
-          //printf("Valid i:%lu index:%d angle:%.02f° range:%.03fm intensity:%.0f\n",
-          //  i, index, p.angle*180.0/M_PI, p.range, p.intensity);
+      for (size_t i = 0; i < scan.points.size(); i++) {
+        const auto & p = scan.points[i];
+        if (!std::isfinite(p.range) || p.range < scan.config.min_range ||
+            p.range > scan.config.max_range || !std::isfinite(p.angle) ||
+            p.angle < scan.config.min_angle || p.angle > scan.config.max_angle) {
+          continue;
         }
-        else
-        {
-          //printf("Invalid i:%lu index:%d angle:%.02f° range:%.03fm intensity:%.0f\n",
-          //  i, index, p.angle*180.0/M_PI, p.range, p.intensity);
+        const int index = static_cast<int>(std::lround(
+            (p.angle - scan.config.min_angle) / angle_increment));
+        if (index < 0 || index >= size) {
+          continue;
         }
+        scan_msg->ranges[index] = p.range;
+        scan_msg->intensities[index] = std::isfinite(p.intensity) ? p.intensity : invalid_value;
 
         geometry_msgs::msg::Point32 point;
-        point.x = scan.points[i].range * cos(scan.points[i].angle);
-        point.y = scan.points[i].range * sin(scan.points[i].angle);
+        point.x = p.range * std::cos(p.angle);
+        point.y = p.range * std::sin(p.angle);
         point.z = 0.0;
         pc_msg->points.push_back(point);
-        pc_msg->channels[idx_intensity].values.push_back(scan.points[i].intensity);
-        pc_msg->channels[idx_timestamp].values.push_back(i * scan.config.time_increment);
+        pc_msg->channels[idx_intensity].values.push_back(
+          std::isfinite(p.intensity) ? p.intensity : 0.0f);
+        pc_msg->channels[idx_timestamp].values.push_back(i * time_increment);
       }
 
       laser_pub->publish(*scan_msg);
       pc_pub->publish(*pc_msg);
 
     } else {
-      RCLCPP_ERROR(node->get_logger(), "[YDLIDAR] Failed to get scan data");
+      RCLCPP_ERROR_THROTTLE(
+        node->get_logger(), *node->get_clock(), 2000,
+        "[YDLIDAR] Failed to get scan data: %s", laser.DescribeError());
     }
     if (!rclcpp::ok()) {
       break;

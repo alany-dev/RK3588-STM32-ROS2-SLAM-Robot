@@ -16,7 +16,7 @@ Usage:
 import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, TimerAction
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 
@@ -27,7 +27,6 @@ def generate_launch_description():
 
 	lidar_params = LaunchConfiguration('lidar_params')
 	lidar_port = LaunchConfiguration('lidar_port')
-	use_gimbal = LaunchConfiguration('use_gimbal')
 
 	# YDLIDAR — 驱动内联 SDK，参数按型号选择
 	lidar = IncludeLaunchDescription(
@@ -58,11 +57,6 @@ def generate_launch_description():
 			default_value='/dev/ttyUSB0',
 			description='雷达串口设备',
 		),
-		DeclareLaunchArgument(
-			'use_gimbal',
-			default_value='true',
-			description='是否包含云台（透传给 URDF）',
-		),
 		lidar,
-		TimerAction(period=2.0, actions=[camera]),
+		camera,
 	])

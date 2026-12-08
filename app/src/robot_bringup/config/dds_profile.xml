@@ -25,7 +25,7 @@
 
 	<Domain id="any">
 
-		<!-- General: network binding & discovery --------------------
+		<!-- General: network binding &amp; discovery ====================
 		NetworkInterfaceAddress: restrict discovery to the active interface.
 		"auto" = first non-loopback, non-down IF.  Override with "wlan0"
 		or "eth0" if auto picks the wrong one.
@@ -50,7 +50,7 @@
 		-->
 		<!-- <SharedMemory><Enable>true</Enable></SharedMemory> -->
 
-		<!-- Internal: buffer & watermark tuning --------------------
+		<!-- Internal: buffer &amp; watermark tuning ====================
 		WhcHigh (500kB default): writer-side history cache back-pressure
 		threshold.  Our Reliable channels (/cmd_vel, /diagnostics) use
 		KeepLast(1-10), far below this limit.
@@ -61,7 +61,7 @@
 			</Watermarks>
 		</Internal>
 
-		<!-- Compatibility ------------------------------------------ -->
+		<!-- Compatibility ========================================== -->
 		<Compatibility>
 			<ManyToMany>true</ManyToMany>
 		</Compatibility>

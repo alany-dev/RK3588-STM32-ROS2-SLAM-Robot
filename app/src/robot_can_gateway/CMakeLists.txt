@@ -63,6 +63,13 @@ install(DIRECTORY include/
 if(BUILD_TESTING)
 	find_package(ament_lint_auto REQUIRED)
 	ament_lint_auto_find_test_dependencies()
+	# Deliberately does not link ROS or gtest: it also builds with plain C++17.
+	add_executable(kinematics_test
+		test/kinematics_test.cpp
+		src/kinematics.cpp
+	)
+	target_include_directories(kinematics_test PRIVATE include)
+	add_test(NAME kinematics_test COMMAND kinematics_test)
 endif()
 
 ament_package()

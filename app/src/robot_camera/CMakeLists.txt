@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.10)
 project(robot_camera)
+include(CTest)
 
 if(NOT CMAKE_CXX_STANDARD)
   set(CMAKE_CXX_STANDARD 17)
@@ -45,5 +46,12 @@ install(TARGETS camera_node
 install(DIRECTORY launch config
   DESTINATION share/${PROJECT_NAME}
 )
+
+# 纯 C++17 测试：不依赖 ROS、相机设备或 libjpeg。
+if(BUILD_TESTING)
+  add_executable(convert_test test/convert_test.cpp)
+  target_link_libraries(convert_test v4l2_capture)
+  add_test(NAME robot_camera_convert_test COMMAND convert_test)
+endif()
 
 ament_package()

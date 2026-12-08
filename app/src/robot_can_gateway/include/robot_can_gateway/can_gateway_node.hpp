@@ -4,16 +4,15 @@
 #include <cstdint>
 #include <string>
 #include <thread>
-#include <vector>
 
-#include <rclcpp/rclcpp.hpp>
-#include <nav_msgs/msg/odometry.hpp>
-#include <sensor_msgs/msg/imu.hpp>
-#include <sensor_msgs/msg/magnetic_field.hpp>
-#include <geometry_msgs/msg/twist.hpp>
-#include <std_msgs/msg/bool.hpp>
 #include <diagnostic_msgs/msg/diagnostic_array.hpp>
 #include <diagnostic_msgs/msg/diagnostic_status.hpp>
+#include <geometry_msgs/msg/twist.hpp>
+#include <nav_msgs/msg/odometry.hpp>
+#include <rclcpp/rclcpp.hpp>
+#include <sensor_msgs/msg/imu.hpp>
+#include <sensor_msgs/msg/magnetic_field.hpp>
+#include <std_msgs/msg/bool.hpp>
 
 #include "robot_can_gateway/can_interface.hpp"
 #include "robot_can_gateway/kinematics.hpp"
@@ -26,76 +25,75 @@ class CanGatewayNode : public rclcpp::Node
 {
 public:
 	explicit CanGatewayNode(const std::string &can_iface = "can0");
-	~CanGatewayNode();
+	~CanGatewayNode() override;
 
 	void start();
+	bool had_fatal_error() const { return fatal_error_.load(std::memory_order_acquire); }
 
 private:
-	// Thread 1: blocking read → ringbuf push
 	void can_read_loop();
-
-	// Thread 2: 250Hz timer → ringbuf pop_all → decode → publish
 	void process_telemetry();
-
-	// Publish helpers — use Loan API when available, fall back to regular publish
 	void publish_odom_raw(const nav_msgs::msg::Odometry &msg);
 	void publish_imu(const sensor_msgs::msg::Imu &msg);
-
-	// /cmd_vel subscription → cache twist
 	void cmd_vel_callback(const geometry_msgs::msg::Twist::SharedPtr msg);
-
-	// /emergency_stop subscription → write 0x102 immediately
 	void estop_callback(const std_msgs::msg::Bool::SharedPtr msg);
-
-	// 100Hz: send cached cmd_vel as 0x101
 	void can_tx_timer_callback();
-
-	// 1Hz: publish /diagnostics + log rates
+	bool write_frame(const struct can_frame &frame, const char *description);
 	void publish_diagnostics();
 
 	CanInterface can_iface_;
 	CanRingBuffer ringbuf_;
-
-	// Publishers
 	rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odom_raw_pub_;
-	rclcpp::Publisher<sensor_msgs::msg::Imu>::SharedPtr      imu_pub_;
+	rclcpp::Publisher<sensor_msgs::msg::Imu>::SharedPtr imu_pub_;
 	rclcpp::Publisher<sensor_msgs::msg::MagneticField>::SharedPtr mag_pub_;
 	rclcpp::Publisher<diagnostic_msgs::msg::DiagnosticArray>::SharedPtr diag_pub_;
-
-	// Subscriptions
 	rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmd_vel_sub_;
-	rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr       estop_sub_;
+	rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr estop_sub_;
+	rclcpp::TimerBase::SharedPtr process_timer_;
+	rclcpp::TimerBase::SharedPtr can_tx_timer_;
+	rclcpp::TimerBase::SharedPtr stats_timer_;
 
-	// Timers
-	rclcpp::TimerBase::SharedPtr process_timer_;	// 250Hz
-	rclcpp::TimerBase::SharedPtr can_tx_timer_;	// 100Hz
-	rclcpp::TimerBase::SharedPtr stats_timer_;	// 1Hz
+	std::atomic<double> cached_vx_{0.0};
+	std::atomic<double> cached_wz_{0.0};
+	std::atomic<int64_t> last_cmd_vel_ns_{0};  // steady clock
+	std::atomic<bool> emergency_requested_{true};
+	std::atomic<bool> emergency_latched_{true};  // fail closed until explicitly released after fresh MCU status
+	std::atomic<bool> estop_release_pending_{false};
+	std::atomic<int64_t> estop_release_sent_ns_{0};
+	std::atomic<bool> mcu_status_seen_{false};
+	std::atomic<uint8_t> mcu_status_flags_{0};
+	std::atomic<uint8_t> mcu_fault_code_{0};
+	std::atomic<int64_t> last_mcu_status_ns_{0};  // steady clock
+	int64_t last_diagnostics_ns_{0};  // executor thread only
+	uint64_t prev_invalid_frames_{0};
+	uint64_t prev_tx_failures_{0};
+	uint64_t prev_read_errors_{0};
 
-	// Cached cmd_vel
-	std::atomic<double> cached_vx_;
-	std::atomic<double> cached_wz_;
-	// 最近一次下发的阿克曼转向角 (rad)，供里程计正解使用
-	std::atomic<double> cached_steering_rad_{0.0};
-	std::atomic<int64_t> last_cmd_vel_ns_;
+	OdometryPose odom_pose_{0.0, 0.0, 0.0};
+	double cached_accel_x_{0.0};
+	double cached_accel_y_{0.0};
+	double cached_accel_z_{0.0};
+	int64_t last_odom_rx_ns_{0};  // executor thread only
+	uint64_t observed_drop_count_{0};
+	bool odom_dt_warning_pending_{false};
 
-	// Odometry integration (Thread 2 only)
-	OdometryPose odom_pose_;
-	double cached_accel_x_;
-	double cached_accel_y_;
-	double cached_accel_z_;
+	double max_linear_speed_{MAX_LINEAR_SPEED};
+	double max_angular_speed_{MAX_ANGULAR_SPEED};
+	double imu_accel_variance_{0.04};
+	double imu_gyro_variance_{0.0025};
+	double odom_linear_variance_{0.04};
+	double odom_angular_variance_{0.25};  // larger because no steering feedback
 
-	// Cached mag data (0x205 updates at 20Hz)
-	double cached_mag_x_;
-	double cached_mag_y_;
-	double cached_mag_z_;
-
-	// Frame counters + per-second rate tracking
 	std::atomic<uint64_t> frame_counts_[8];
-	uint64_t              prev_counts_[8];	// for delta-per-second
-	std::atomic<int64_t>  last_heartbeat_ns_;	// 0x206 arrival timestamp
-	std::atomic<int64_t>  last_can_rx_ns_;		// any frame arrival timestamp
-
-	std::atomic<bool> running_;
+	uint64_t prev_counts_[8]{};
+	std::atomic<uint64_t> invalid_frames_{0};
+	std::atomic<uint64_t> tx_failures_{0};
+	std::atomic<uint64_t> read_errors_{0};
+	std::atomic<uint64_t> odom_gap_count_{0};
+	std::atomic<int64_t> last_heartbeat_ns_{0};  // steady clock
+	std::atomic<int64_t> last_can_rx_ns_{0};     // steady clock
+	std::atomic<bool> running_{false};
+	std::atomic<bool> fatal_error_{false};
 	std::thread can_thread_;
 };
 

@@ -51,7 +51,7 @@
    │  │
    ▼  ▼
 ┌──────────────┐
-│ 四驱差速底盘  │
+│阿克曼转向底盘│
 │ LB LF RF RB  │
 └──────────────┘
 ```
@@ -182,7 +182,7 @@
 
 ### 前置要求
 
-- **RK3588**: Ubuntu 22.04, ROS2 Humble, colcon, PREEMPT_RT 内核
+- **RK3588**: Ubuntu 22.04, ROS2 Jazzy, colcon, PREEMPT_RT 内核
 - **STM32**: Keil MDK-ARM + J-Link 调试器
 - **硬件**: CAN 总线已连接, 终端电阻 120Ω ×2
 
@@ -241,7 +241,7 @@ ros2 launch robot_bringup teleop.launch.py
 
 | 包名 | 描述 | 类型 |
 |------|------|------|
-| `robot_can_gateway` | socketCAN ↔ ROS2 桥接, SPSC 环形缓冲区, 四驱运动学 | 自研 |
+| `robot_can_gateway` | socketCAN ↔ ROS2 桥接, SPSC 环形缓冲区, 阿克曼运动学 | 自研 |
 | `robot_bringup` | 真机启动编排 (CAN + EKF + 传感器 + SLAM + Nav2) | 自研 |
 | `robot_ai` | YOLOv8n RKNN NPU 推理, 目标检测 | 自研 |
 | `robot_camera` | 通用彩色相机驱动 (V4L2 mmap, UVC/MIPI→rgb8, 无第三方依赖) | 自研 |

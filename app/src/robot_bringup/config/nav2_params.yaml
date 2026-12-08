@@ -61,8 +61,8 @@ bt_navigator:
     # Use same BT for both to avoid through_poses extra plugin requirements
     # ★ 替换默认BT: PipelineSequence+RateController导致ComputePathToPose永远RUNNING,
     #    FollowPath永远不被tick → cmd_vel 0Hz. 改用简单Sequence
-    default_nav_to_pose_bt_xml: /app/src/robot_bringup/config/behavior_tree/navigate_simple.xml
-    default_nav_through_poses_bt_xml: /app/src/robot_bringup/config/behavior_tree/navigate_simple.xml
+    default_nav_to_pose_bt_xml: __ROBOT_BRINGUP_NAVIGATE_BT_XML__
+    default_nav_through_poses_bt_xml: __ROBOT_BRINGUP_NAVIGATE_BT_XML__
     # Humble default 22 plugins — required by default BT XML
     # (navigate_w_replanning_and_recovery.xml)
     plugin_lib_names:
@@ -115,10 +115,10 @@ controller_server:
     FollowPath:
       plugin: dwb_core::DWBLocalPlanner
       debug_trajectory_details: true
-      min_vel_x: 0.0            # 阿克曼不能原地转，前进速度必须 > 0（倒车走 min_vel_x 负值需改 DWB）
+      min_vel_x: 0.12            # 禁止采样纯旋转；阿克曼必须带前进速度
       max_vel_x: 0.5              # 阿克曼转弯半径大，给足前进速度
       max_vel_theta: 1.0         # 受转向角限制，实际可达约 0.8 rad/s
-      min_speed_xy: 0.0               # 不限制, 让DWB自己决定最低速
+      min_speed_xy: 0.12              # 排除 v=0,w!=0 的不可执行轨迹
       max_speed_xy: 0.25
       min_speed_theta: 0.0            # 不限制
       acc_lim_x: 0.5
@@ -132,7 +132,6 @@ controller_server:
       transform_tolerance: 0.3
       shortest_path_orientation: true
       critics:
-        - dwb_critics::RotateToGoal
         - dwb_critics::Oscillation
         - dwb_critics::BaseObstacle
         - dwb_critics::GoalAlign
@@ -146,9 +145,6 @@ controller_server:
       GoalAlign.forward_point_distance: 0.1
       PathDist.scale: 8.0                # was 12, 降低让避障优先级更高
       GoalDist.scale: 12.0               # was 24→8→12
-      RotateToGoal.scale: 20.0           # 强旋转对准, 到了目标必须朝向对
-      RotateToGoal.slowing_factor: 3.0
-      RotateToGoal.lookahead_time: 2.0  # 提前2秒开始旋转对准, 避免到目标才转
 
 local_costmap:
   local_costmap:
@@ -162,12 +158,12 @@ local_costmap:
       width: 3
       height: 3
       resolution: 0.05
-      robot_radius: 0.16             # 阿克曼底盘 0.286×0.192，半对角线 ~0.17
+      footprint: "[[0.150, 0.105], [0.150, -0.105], [-0.150, -0.105], [-0.150, 0.105]]"
       plugins: ["obstacle_layer", "inflation_layer"]
       inflation_layer:
         plugin: nav2_costmap_2d::InflationLayer
         cost_scaling_factor: 5.0     # 标准值
-        inflation_radius: 0.15       # 0.3(原)→0.4(太怂)→0.25
+        inflation_radius: 0.30       # 大于 footprint 内切圆，保留安全间隙
       obstacle_layer:
         plugin: nav2_costmap_2d::ObstacleLayer
         enabled: true
@@ -195,7 +191,7 @@ global_costmap:
       publish_frequency: 2.0    # was 1.0
       rolling_window: false
       resolution: 0.05
-      robot_radius: 0.16             # 与 local_costmap 一致
+      footprint: "[[0.150, 0.105], [0.150, -0.105], [-0.150, -0.105], [-0.150, 0.105]]"
       plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
       static_layer:
         plugin: nav2_costmap_2d::StaticLayer
@@ -203,7 +199,7 @@ global_costmap:
       inflation_layer:
         plugin: nav2_costmap_2d::InflationLayer
         cost_scaling_factor: 3.0
-        inflation_radius: 0.25       # was 0.1→0.25, 与local一致, A*正视障碍物
+        inflation_radius: 0.30       # 与 local 一致
       obstacle_layer:
         plugin: nav2_costmap_2d::ObstacleLayer
         enabled: true
@@ -250,9 +246,7 @@ behavior_server:
     local_footprint_topic: local_costmap/published_footprint
     global_footprint_topic: global_costmap/published_footprint
     cycle_frequency: 10.0
-    behavior_plugins: ["spin", "backup", "drive_on_heading", "wait"]
-    spin:
-      plugin: nav2_behaviors/Spin
+    behavior_plugins: ["backup", "drive_on_heading", "wait"]
     backup:
       plugin: nav2_behaviors/BackUp
     drive_on_heading:
@@ -285,7 +279,7 @@ velocity_smoother:
     scale_velocities: false
     feedback: OPEN_LOOP
     max_velocity: [0.5, 0.0, 1.0]
-    min_velocity: [0.0, 0.0, -1.0]
+    min_velocity: [-0.25, 0.0, -1.0]
     max_accel: [0.5, 0.0, 3.2]
     max_decel: [-1.5, 0.0, -3.2]      # 紧急减速更狠
     odom_topic: /odom
@@ -295,4 +289,4 @@ velocity_smoother:
 
 map_server:
   ros__parameters:
-    yaml_filename: /app/src/robot_bringup/maps/map.yaml
+    yaml_filename: __ROBOT_BRINGUP_MAP_YAML__

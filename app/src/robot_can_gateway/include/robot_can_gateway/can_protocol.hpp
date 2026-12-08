@@ -33,6 +33,9 @@ struct SysStatus {
 	// [2-3] reserved
 };
 
+constexpr uint8_t SYS_FLAG_ESTOP = 1U << 0;
+constexpr uint8_t SYS_FLAG_FAULT = 1U << 1;
+
 struct ImuAccelRaw {
 	int16_t ax_raw;
 	int16_t ay_raw;
@@ -111,6 +114,9 @@ uint8_t encode_steering_command(uint8_t *data_out, const SteeringCommand &cmd);
 // ---- Helpers ----
 
 bool is_known_telemetry_id(uint32_t can_id);
+// Accept only standard data frames with the exact protocol DLC.
+bool is_valid_telemetry_frame(const struct can_frame &frame);
+uint8_t expected_telemetry_dlc(uint32_t can_id);
 const char *can_id_name(uint32_t can_id);
 
 } // namespace protocol

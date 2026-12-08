@@ -4,25 +4,23 @@
 #   min_hz / max_hz  正常频率窗口，超出只告警（WARN），不算故障
 #   timeout_s        多久没新数据算"延迟"，超过 2 倍算"超时"（ERROR）
 #
-# 阈值按实车实测频率设定，留出 2 倍以上余量，避免偶发抖动刷告警。
-robot_observability:
-  diagnostics_node:
-    ros__parameters:
-      hardware_id: "rk3588-robot"
-      diagnostic_period: 1.0
+# 阈值按 CAN 标称频率设置，并为正常调度抖动保留窗口。
+diagnostics_node:
+  ros__parameters:
+    hardware_id: "rk3588-robot"
+    diagnostic_period: 1.0
 
-      # 关闭时零额外开销；打开后每个被监控话题会在 /statistics 上
-      # 额外发布 libstatistics_collector 的频率/抖动统计
-      enable_topic_statistics: false
-      statistics_topic: "/statistics"
-      statistics_period_ms: 1000
+    # 关闭时零额外开销；打开后每个被监控话题会在 /statistics 上
+    # 额外发布 libstatistics_collector 的频率/抖动统计
+    enable_topic_statistics: false
+    statistics_topic: "/statistics"
+    statistics_period_ms: 1000
 
-      # 实车由 MCU 提供时钟，不需要监控仿真 RTF
-      monitor_sim_time: false
+    # 实车由 MCU 提供时钟，不需要监控仿真 RTF
+    monitor_sim_time: false
 
-      topic_specs:
-        - "/scan;sensor_msgs/msg/LaserScan;5.0;15.0;1.0"
-        - "/imu;sensor_msgs/msg/Imu;50.0;200.0;0.5"
-        - "/odom;nav_msgs/msg/Odometry;10.0;100.0;1.0"
-        - "/camera/image_raw;sensor_msgs/msg/Image;5.0;40.0;2.0"
-        - "/joint_states;sensor_msgs/msg/JointState;10.0;100.0;2.0"
+    topic_specs:
+      - "/scan;sensor_msgs/msg/LaserScan;5.0;15.0;1.0"
+      - "/imu;sensor_msgs/msg/Imu;200.0;300.0;0.1"
+      - "/odom;nav_msgs/msg/Odometry;100.0;150.0;0.2"
+      - "/camera/image_raw;sensor_msgs/msg/Image;5.0;40.0;2.0"
