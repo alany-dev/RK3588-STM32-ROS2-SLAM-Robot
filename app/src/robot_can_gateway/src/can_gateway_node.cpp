@@ -258,9 +258,9 @@ void CanGatewayNode::process_telemetry()
 			const auto st = protocol::decode_sys_status(f);
 			mcu_status_flags_.store(st.flags, std::memory_order_release);
 			mcu_fault_code_.store(st.fault_code, std::memory_order_release);
-			last_mcu_status_ns_.store(
-				received.realtime_rx_ns > 0 ? received.realtime_rx_ns : realtime_now_ns(),
-				std::memory_order_release);
+			// Missing kernel receive timestamps must fail closed, not make an old queued
+			// status look fresh merely because the reader consumed it now.
+			last_mcu_status_ns_.store(received.realtime_rx_ns, std::memory_order_release);
 
 			const bool estop_active = (st.flags & protocol::SYS_FLAG_ESTOP) != 0;
 			const bool fault_active =
@@ -512,24 +512,50 @@ void CanGatewayNode::publish_diagnostics()
 		"Last heartbeat " + std::to_string(hb_age) + " s ago";
 	diag.status.push_back(heartbeat);
 
+	const uint64_t invalid_total = invalid_frames_.load();
+	const uint64_t tx_failure_total = tx_failures_.load();
+	const uint64_t read_error_total = read_errors_.load();
+	const uint64_t invalid_delta = invalid_total - prev_invalid_frames_;
+	const uint64_t tx_failure_delta = tx_failure_total - prev_tx_failures_;
+	const uint64_t read_error_delta = read_error_total - prev_read_errors_;
+	prev_invalid_frames_ = invalid_total;
+	prev_tx_failures_ = tx_failure_total;
+	prev_read_errors_ = read_error_total;
+	const bool status_seen = mcu_status_seen_.load(std::memory_order_acquire);
+	const uint8_t status_flags = mcu_status_flags_.load(std::memory_order_acquire);
+	const uint8_t fault_code = mcu_fault_code_.load(std::memory_order_acquire);
+	const int64_t status_realtime_ns = last_mcu_status_ns_.load(std::memory_order_acquire);
+	const double status_age_s = status_realtime_ns > 0 ?
+		(realtime_now_ns() - status_realtime_ns) / 1e9 : -1.0;
+	const bool mcu_fault = (status_flags & protocol::SYS_FLAG_FAULT) != 0 || fault_code != 0;
+
 	diagnostic_msgs::msg::DiagnosticStatus safety;
 	safety.name = "CAN Safety and Odometry";
-	safety.level = emergency_latched_.load() || invalid_frames_.load() ||
-		tx_failures_.load() || read_errors_.load() || deltas[6] > 0 ?
+	safety.level = emergency_latched_.load() || mcu_fault || invalid_delta > 0 ||
+		tx_failure_delta > 0 || read_error_delta > 0 || deltas[6] > 0 ?
 		diagnostic_msgs::msg::DiagnosticStatus::WARN : diagnostic_msgs::msg::DiagnosticStatus::OK;
-	safety.message = emergency_latched_.load() ?
-		"E-stop latched locally; motor frames forced to zero (not an MCU ACK)" :
-		"No steering feedback: odom uses rear-wheel differential estimate with high covariance";
+	safety.message = mcu_fault ? "MCU reports a fault; motion is inhibited" :
+		(emergency_latched_.load() ?
+		"E-stop latched locally; motor frames forced to zero (MCU ACK is best-effort)" :
+		"No steering feedback: odom uses rear-wheel differential estimate with high covariance");
 	auto add_value = [&](const char *key, uint64_t value) {
 		safety.values.push_back(diagnostic_msgs::msg::KeyValue()
 			.set__key(key).set__value(std::to_string(value)));
 	};
-	add_value("invalid_frames", invalid_frames_.load());
-	add_value("tx_failures", tx_failures_.load());
-	add_value("read_errors", read_errors_.load());
+	add_value("invalid_frames", invalid_total);
+	add_value("invalid_frames_since_last_diagnostic", invalid_delta);
+	add_value("tx_failures", tx_failure_total);
+	add_value("tx_failures_since_last_diagnostic", tx_failure_delta);
+	add_value("read_errors", read_error_total);
+	add_value("read_errors_since_last_diagnostic", read_error_delta);
 	add_value("ring_overflow_frames", frame_counts_[6].load());
 	add_value("odometry_gap_count", odom_gap_count_.load());
 	add_value("estop_latched", emergency_latched_.load() ? 1 : 0);
+	add_value("mcu_status_seen", status_seen ? 1 : 0);
+	add_value("mcu_status_flags", status_flags);
+	add_value("mcu_fault_code", fault_code);
+	safety.values.push_back(diagnostic_msgs::msg::KeyValue()
+		.set__key("mcu_status_age_s").set__value(std::to_string(status_age_s)));
 	diag.status.push_back(safety);
 
 	diagnostic_msgs::msg::DiagnosticStatus bus;
