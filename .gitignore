@@ -1,7 +1,6 @@
 .gitignore
 
-*.md
-!README.md
+
 .clangd
 *.log
 *.zip
@@ -58,6 +57,3 @@ sdk/rootfs/
 # 烧录工具生成的配置二进制
 targets/rk3588/config.cfg
 
-# 临时文件
-*.pdf
-/docs
