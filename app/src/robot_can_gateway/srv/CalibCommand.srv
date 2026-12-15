@@ -1,0 +1,6 @@
+string command   # enter | exit | servo_pulse | steer_deg | save | defaults | status
+int32 axis       # servo_pulse: 1=tilt 2=pan 3=steer
+float64 value    # servo_pulse: microseconds; steer_deg: degrees
+---
+bool ok
+string message

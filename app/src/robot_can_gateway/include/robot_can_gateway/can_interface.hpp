@@ -1,5 +1,7 @@
 #pragma once
 
+#include <atomic>
+#include <mutex>
 #include <linux/can.h>
 #include <linux/can/raw.h>
 #include <string>
@@ -13,34 +15,28 @@ public:
 	CanInterface();
 	~CanInterface();
 
-	// Non-copyable (owns a file descriptor)
 	CanInterface(const CanInterface &) = delete;
 	CanInterface &operator=(const CanInterface &) = delete;
 
-	// Open a socketCAN interface (e.g. "can0").
-	// Returns true on success. On failure, call get_last_error() for details.
+	// Open a classic CAN socket and restrict reception to the v4 telemetry IDs.
 	bool open(const std::string &ifname);
 
-	// Blocking read of one CAN frame.
-	// Returns true iff a complete can_frame was read.
+	// Blocking read with a short receive timeout so shutdown is interruptible.
 	bool read(struct can_frame *frame);
+	bool timed_out() const;
 
-	// Write one CAN frame.
-	// Returns true iff the full frame was written to the socket.
 	bool write(const struct can_frame *frame);
-
-	// Close the socket. Safe to call multiple times.
 	void close();
-
-	// True between a successful open() and close().
 	bool is_open() const;
-
-	// Human-readable description of the last error.
-	const std::string &get_last_error() const;
+	std::string get_last_error() const;
 
 private:
-	int sockfd_;
-	bool is_open_;
+	void set_last_error(const std::string &message);
+	std::mutex socket_mutex_;
+	std::atomic<int> sockfd_;
+	std::atomic<bool> is_open_;
+	std::atomic<bool> last_read_timed_out_;
+	mutable std::mutex error_mutex_;
 	std::string last_error_;
 };
 

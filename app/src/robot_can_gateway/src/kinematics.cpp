@@ -1,63 +1,42 @@
 #include "robot_can_gateway/kinematics.hpp"
-#include <cmath>
+
 #include <algorithm>
+#include <cmath>
 
 namespace robot_can_gateway
 {
 
-VehicleTwist forward_kinematics(const WheelSpeeds &ws)
+VehicleTwist forward_kinematics(const WheelSpeeds &ws, double track_width_m)
 {
-	// Average left and right side speeds (mm/s → m/s)
-	double v_L = (ws.m1 + ws.m2) * 0.5 / 1000.0;
-	double v_R = (ws.m3 + ws.m4) * 0.5 / 1000.0;
-
-	// Wheel balance: compensate left/right effective radius asymmetry.
-	// Positive balance → left boosted, right reduced.
-	v_L *= (1.0 + WHEEL_BALANCE);
-	v_R *= (1.0 - WHEEL_BALANCE);
-
-	VehicleTwist t = {};
-	t.v_x = (v_L + v_R) / 2.0;
-	t.v_y = 0.0;
-	t.w_z = (v_R - v_L) / WHEEL_BASE;
-	return t;
+	const double v_left = ws.left_mm_s / 1000.0;
+	const double v_right = ws.right_mm_s / 1000.0;
+	VehicleTwist twist{};
+	twist.v_x = (v_left + v_right) * 0.5;
+	twist.v_y = 0.0;
+	twist.w_z = (v_right - v_left) / track_width_m;
+	return twist;
 }
 
-WheelSpeeds inverse_kinematics(double v_x, double w_z)
+WheelSpeeds inverse_kinematics(double v_x, double w_z, double track_width_m)
 {
-	double v_L = v_x - w_z * WHEEL_BASE / 2.0;	// m/s
-	double v_R = v_x + w_z * WHEEL_BASE / 2.0;
-
-	// Pre-compensate left/right asymmetry so PID produces equal ground speed
-	v_L *= (1.0 + WHEEL_BALANCE);
-	v_R *= (1.0 - WHEEL_BALANCE);
-
-	// Convert to mm/s, clamp to valid range, round to int16
-	int16_t speed_L = (int16_t)std::clamp(v_L * 1000.0, -32768.0, 32767.0);
-	int16_t speed_R = (int16_t)std::clamp(v_R * 1000.0, -32768.0, 32767.0);
-
-	// Both wheels on each side get the same target
-	WheelSpeeds ws = {};
-	ws.m1 = speed_L;	// LB
-	ws.m2 = speed_L;	// LF
-	ws.m3 = speed_R;	// RF
-	ws.m4 = speed_R;	// RB
-	return ws;
+	// Rear driven wheels of the Ackermann platform: translate body velocity and
+	// yaw rate to left/right rear wheel ground speeds using the track width.
+	const double half_track = track_width_m * 0.5;
+	const double left = std::clamp((v_x - w_z * half_track) * 1000.0,
+		-2000.0, 2000.0);
+	const double right = std::clamp((v_x + w_z * half_track) * 1000.0,
+		-2000.0, 2000.0);
+	return {static_cast<int16_t>(std::lround(left)),
+		static_cast<int16_t>(std::lround(right))};
 }
 
 void odometry_integrate(OdometryPose &pose, const VehicleTwist &twist, double dt)
 {
-	double dθ = twist.w_z * dt;
-	pose.θ += dθ;
-
-	double half_dθ = dθ / 2.0;
-	pose.x += twist.v_x * std::cos(pose.θ - half_dθ) * dt;
-	pose.y += twist.v_x * std::sin(pose.θ - half_dθ) * dt;
-
-	// Normalize yaw to [-π, π]
-	pose.θ = std::fmod(pose.θ + M_PI, 2.0 * M_PI);
-	if (pose.θ < 0) pose.θ += 2.0 * M_PI;
-	pose.θ -= M_PI;
+	const double dtheta = twist.w_z * dt;
+	const double mid_theta = pose.theta + dtheta * 0.5;
+	pose.x += twist.v_x * std::cos(mid_theta) * dt;
+	pose.y += twist.v_x * std::sin(mid_theta) * dt;
+	pose.theta = std::remainder(pose.theta + dtheta, 2.0 * M_PI);
 }
 
 } // namespace robot_can_gateway

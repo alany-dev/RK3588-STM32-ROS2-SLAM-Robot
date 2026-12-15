@@ -1,156 +1,228 @@
 #include "robot_can_gateway/can_protocol.hpp"
 
+#include <cmath>
+
 namespace robot_can_gateway
 {
 namespace protocol
 {
-
-// ---- Internal helpers ----
+namespace
+{
 
 static inline int16_t get_i16(const uint8_t *buf)
 {
-	return (int16_t)((uint16_t)buf[0] | ((uint16_t)buf[1] << 8));
+	return static_cast<int16_t>(static_cast<uint16_t>(buf[0]) |
+		(static_cast<uint16_t>(buf[1]) << 8));
 }
 
-static inline void put_i16(uint8_t *buf, int16_t v)
+static inline uint16_t get_u16(const uint8_t *buf)
 {
-	buf[0] = (uint8_t)(v & 0xFF);
-	buf[1] = (uint8_t)((v >> 8) & 0xFF);
+	return static_cast<uint16_t>(buf[0]) |
+		(static_cast<uint16_t>(buf[1]) << 8);
 }
 
-static constexpr float ACCEL_SCALE = 8192.0f;
-static constexpr float GYRO_SCALE  = 65.536f;
-static constexpr float MAG_SCALE   = 0.15f;
-static constexpr float GRAVITY     = 9.80665f;
-static constexpr float TEMP_SLOPE  = 333.87f;
-static constexpr float TEMP_OFFSET = 21.0f;
-
-// ---- Protocol v3 decoders ----
-
-FourMotorSpeeds decode_motor_speeds(const struct can_frame &frame)
+static inline void put_i16(uint8_t *buf, int16_t value)
 {
-	FourMotorSpeeds s = {};
-	s.m1 = get_i16(&frame.data[0]);
-	s.m2 = get_i16(&frame.data[2]);
-	s.m3 = get_i16(&frame.data[4]);
-	s.m4 = get_i16(&frame.data[6]);
-	return s;
+	buf[0] = static_cast<uint8_t>(value & 0xff);
+	buf[1] = static_cast<uint8_t>((static_cast<uint16_t>(value) >> 8) & 0xff);
 }
 
-FourMotorPWM decode_motor_pwm(const struct can_frame &frame)
+static inline void put_u16(uint8_t *buf, uint16_t value)
 {
-	FourMotorPWM p = {};
-	p.m1 = get_i16(&frame.data[0]);
-	p.m2 = get_i16(&frame.data[2]);
-	p.m3 = get_i16(&frame.data[4]);
-	p.m4 = get_i16(&frame.data[6]);
-	return p;
+	buf[0] = static_cast<uint8_t>(value & 0xff);
+	buf[1] = static_cast<uint8_t>((value >> 8) & 0xff);
 }
 
-ImuAccelRaw decode_imu_accel(const struct can_frame &frame)
+static inline bool has_dlc(const struct can_frame &frame, uint8_t expected)
 {
-	ImuAccelRaw r = {};
-	r.ax_raw = get_i16(&frame.data[0]);
-	r.ay_raw = get_i16(&frame.data[2]);
-	r.az_raw = get_i16(&frame.data[4]);
-	return r;
+	return frame.can_dlc == expected;
 }
 
-ImuGyroRaw decode_imu_gyro(const struct can_frame &frame)
-{
-	ImuGyroRaw r = {};
-	r.gx_raw = get_i16(&frame.data[0]);
-	r.gy_raw = get_i16(&frame.data[2]);
-	r.gz_raw = get_i16(&frame.data[4]);
-	return r;
-}
-
-ImuMagTempRaw decode_imu_mag_temp(const struct can_frame &frame)
-{
-	ImuMagTempRaw r = {};
-	r.mx_raw   = get_i16(&frame.data[0]);
-	r.my_raw   = get_i16(&frame.data[2]);
-	r.mz_raw   = get_i16(&frame.data[4]);
-	r.temp_raw = get_i16(&frame.data[6]);
-	return r;
-}
-
-SysStatus decode_sys_status(const struct can_frame &frame)
-{
-	SysStatus s = {};
-	s.flags       = frame.data[0];
-	s.fault_code  = frame.data[1];
-	return s;
-}
-
-// ---- Raw-to-SI converters ----
-
-ImuAccelSI raw_to_si(const ImuAccelRaw &raw)
-{
-	ImuAccelSI s = {};
-	s.ax = (float)raw.ax_raw / ACCEL_SCALE * GRAVITY;
-	s.ay = (float)raw.ay_raw / ACCEL_SCALE * GRAVITY;
-	s.az = (float)raw.az_raw / ACCEL_SCALE * GRAVITY;
-	return s;
-}
-
-ImuGyroSI raw_to_si(const ImuGyroRaw &raw)
-{
-	ImuGyroSI s = {};
-	s.gx = (float)raw.gx_raw / GYRO_SCALE;
-	s.gy = (float)raw.gy_raw / GYRO_SCALE;
-	s.gz = (float)raw.gz_raw / GYRO_SCALE;
-	return s;
-}
-
-ImuMagTempSI raw_to_si(const ImuMagTempRaw &raw)
-{
-	ImuMagTempSI s = {};
-	s.mx     = (float)raw.mx_raw * MAG_SCALE;
-	s.my     = (float)raw.my_raw * MAG_SCALE;
-	s.mz     = (float)raw.mz_raw * MAG_SCALE;
-	s.temp_c = (float)raw.temp_raw / TEMP_SLOPE + TEMP_OFFSET;
-	return s;
-}
-
-// ---- Command encoder ----
+} // namespace
 
 uint8_t encode_motor_command(uint8_t *data_out, const MotorCommand &cmd)
 {
-	put_i16(&data_out[0], cmd.m1_speed_mms);
-	put_i16(&data_out[2], cmd.m2_speed_mms);
-	put_i16(&data_out[4], cmd.m3_speed_mms);
-	put_i16(&data_out[6], cmd.m4_speed_mms);
-	return 8;
+	put_i16(&data_out[0], cmd.velocity_mm_s);
+	put_i16(&data_out[2], cmd.omega_mrad_s);
+	data_out[4] = cmd.sequence;
+	data_out[5] = cmd.flags;
+	return MOTOR_CMD_DLC;
 }
 
-// ---- Helpers ----
+uint8_t encode_estop(uint8_t *data_out, uint8_t state, uint8_t sequence)
+{
+	data_out[0] = state;
+	data_out[1] = sequence;
+	return ESTOP_DLC;
+}
+
+uint8_t encode_gimbal_command(uint8_t *data_out, const GimbalCommand &cmd)
+{
+	put_i16(&data_out[0], cmd.pan_deg_x100);
+	put_i16(&data_out[2], cmd.tilt_deg_x100);
+	data_out[4] = cmd.enabled;
+	data_out[5] = cmd.sequence;
+	data_out[6] = cmd.flags;
+	return GIMBAL_CMD_DLC;
+}
+
+uint8_t encode_calib_command(uint8_t *data_out, const CalibCommandFrame &cmd)
+{
+	data_out[0] = cmd.opcode;
+	data_out[1] = cmd.param;
+	data_out[2] = static_cast<uint8_t>(cmd.value & 0xff);
+	data_out[3] = static_cast<uint8_t>((static_cast<uint32_t>(cmd.value) >> 8) & 0xff);
+	data_out[4] = static_cast<uint8_t>((static_cast<uint32_t>(cmd.value) >> 16) & 0xff);
+	data_out[5] = static_cast<uint8_t>((static_cast<uint32_t>(cmd.value) >> 24) & 0xff);
+	data_out[6] = cmd.sequence;
+	data_out[7] = cmd.flags;
+	return CALIB_CMD_DLC;
+}
+
+uint8_t encode_steer_test(uint8_t *data_out, const SteerTestCommand &cmd)
+{
+	put_i16(&data_out[0], cmd.steer_deg_x100);
+	data_out[2] = cmd.sequence;
+	data_out[3] = cmd.flags;
+	return STEER_TEST_DLC;
+}
+
+bool decode_calib_reply(const struct can_frame &frame, CalibReply &out)
+{
+	if (!has_dlc(frame, CALIB_REPLY_DLC)) return false;
+	out.result = frame.data[0];
+	out.opcode = frame.data[1];
+	out.param = frame.data[2];
+	out.sequence = frame.data[3];
+	const uint32_t raw = static_cast<uint32_t>(frame.data[4]) |
+		(static_cast<uint32_t>(frame.data[5]) << 8) |
+		(static_cast<uint32_t>(frame.data[6]) << 16) |
+		(static_cast<uint32_t>(frame.data[7]) << 24);
+	out.value = static_cast<int32_t>(raw);
+	return true;
+}
+
+bool decode_motor_speeds(const struct can_frame &frame, TwoWheelSpeeds &out)
+{
+	if (!has_dlc(frame, MOTOR_SPEED_DLC)) return false;
+	out.left_mm_s = get_i16(&frame.data[0]);
+	out.right_mm_s = get_i16(&frame.data[2]);
+	out.sequence = frame.data[4];
+	return true;
+}
+
+bool decode_motor_pwm(const struct can_frame &frame, TwoWheelPwm &out)
+{
+	if (!has_dlc(frame, MOTOR_PWM_DLC)) return false;
+	out.left = get_i16(&frame.data[0]);
+	out.right = get_i16(&frame.data[2]);
+	out.sequence = frame.data[4];
+	return true;
+}
+
+bool decode_imu_accel(const struct can_frame &frame, ImuAccelRaw &out)
+{
+	if (!has_dlc(frame, IMU_ACCEL_DLC)) return false;
+	out.ax_raw = get_i16(&frame.data[0]);
+	out.ay_raw = get_i16(&frame.data[2]);
+	out.az_raw = get_i16(&frame.data[4]);
+	out.sequence = frame.data[6];
+	return true;
+}
+
+bool decode_imu_gyro_temp(const struct can_frame &frame, ImuGyroTempRaw &out)
+{
+	if (!has_dlc(frame, IMU_GYRO_TEMP_DLC)) return false;
+	out.gx_raw = get_i16(&frame.data[0]);
+	out.gy_raw = get_i16(&frame.data[2]);
+	out.gz_raw = get_i16(&frame.data[4]);
+	// The protocol defines signed centi-degrees Celsius, not the QMI raw word.
+	out.temp_centi_c = get_i16(&frame.data[6]);
+	return true;
+}
+
+bool decode_sys_status(const struct can_frame &frame, SysStatus &out)
+{
+	if (!has_dlc(frame, SYS_STATUS_DLC)) return false;
+	out.flags = frame.data[0];
+	out.fault_code = frame.data[1];
+	out.battery_mv = get_u16(&frame.data[2]);
+	out.sequence = frame.data[4];
+	out.gimbal_enabled = frame.data[5];
+	out.estop_token = frame.data[6];
+	out.estop_state = frame.data[7];
+	return true;
+}
+
+ImuAccelSI raw_to_si(const ImuAccelRaw &raw)
+{
+	constexpr float accel_lsb_per_g = 8192.0f;
+	constexpr float gravity = 9.80665f;
+	return {
+		raw.ax_raw / accel_lsb_per_g * gravity,
+		raw.ay_raw / accel_lsb_per_g * gravity,
+		raw.az_raw / accel_lsb_per_g * gravity};
+}
+
+ImuGyroSI raw_to_si(const ImuGyroTempRaw &raw)
+{
+	constexpr float gyro_lsb_per_dps = 65.536f;
+	constexpr float deg_to_rad = 0.01745329251994329577f;
+	return {
+		raw.gx_raw / gyro_lsb_per_dps * deg_to_rad,
+		raw.gy_raw / gyro_lsb_per_dps * deg_to_rad,
+		raw.gz_raw / gyro_lsb_per_dps * deg_to_rad,
+		raw.temp_centi_c / 100.0f};
+}
 
 bool is_known_telemetry_id(uint32_t can_id)
 {
 	switch (can_id & CAN_SFF_MASK) {
-	case 0x201: case 0x202:
-	case 0x203: case 0x204:
-	case 0x205: case 0x206:
+	case CAN_ID_MOTOR_SPEED:
+	case CAN_ID_MOTOR_PWM:
+	case CAN_ID_IMU_ACCEL:
+	case CAN_ID_IMU_GYRO_TEMP:
+	case CAN_ID_SYS_STATUS:
+	case CAN_ID_CALIB_REPLY:
 		return true;
 	default:
 		return false;
 	}
 }
 
+uint8_t expected_dlc(uint32_t can_id)
+{
+	switch (can_id & CAN_SFF_MASK) {
+	case CAN_ID_MOTOR_CMD: return MOTOR_CMD_DLC;
+	case CAN_ID_ESTOP: return ESTOP_DLC;
+	case CAN_ID_GIMBAL_CMD: return GIMBAL_CMD_DLC;
+	case CAN_ID_CALIB_CMD: return CALIB_CMD_DLC;
+	case CAN_ID_STEER_TEST: return STEER_TEST_DLC;
+	case CAN_ID_MOTOR_SPEED: return MOTOR_SPEED_DLC;
+	case CAN_ID_MOTOR_PWM: return MOTOR_PWM_DLC;
+	case CAN_ID_IMU_ACCEL: return IMU_ACCEL_DLC;
+	case CAN_ID_IMU_GYRO_TEMP: return IMU_GYRO_TEMP_DLC;
+	case CAN_ID_SYS_STATUS: return SYS_STATUS_DLC;
+	case CAN_ID_CALIB_REPLY: return CALIB_REPLY_DLC;
+	default: return 0;
+	}
+}
+
 const char *can_id_name(uint32_t can_id)
 {
 	switch (can_id & CAN_SFF_MASK) {
-	case 0x101: return "0x101 MotorCmd";
-	case 0x102: return "0x102 E-Stop";
-	case 0x103: return "0x103 PID Config";
-	case 0x201: return "0x201 Speeds";
-	case 0x202: return "0x202 PWM";
-	case 0x203: return "0x203 Accel";
-	case 0x204: return "0x204 Gyro";
-	case 0x205: return "0x205 Mag+Temp";
-	case 0x206: return "0x206 Status";
-	default:    return "unknown";
+	case CAN_ID_MOTOR_CMD: return "0x101 MotorCmd";
+	case CAN_ID_ESTOP: return "0x102 E-Stop";
+	case CAN_ID_GIMBAL_CMD: return "0x103 GimbalCmd";
+	case CAN_ID_CALIB_CMD: return "0x104 CalibCmd";
+	case CAN_ID_STEER_TEST: return "0x105 SteerTest";
+	case CAN_ID_MOTOR_SPEED: return "0x201 Speeds";
+	case CAN_ID_MOTOR_PWM: return "0x202 PWM";
+	case CAN_ID_IMU_ACCEL: return "0x203 Accel";
+	case CAN_ID_IMU_GYRO_TEMP: return "0x204 Gyro+Temp";
+	case CAN_ID_SYS_STATUS: return "0x205 Status+Battery";
+	case CAN_ID_CALIB_REPLY: return "0x206 CalibReply";
+	default: return "unknown";
 	}
 }
 

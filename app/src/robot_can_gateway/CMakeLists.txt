@@ -16,7 +16,16 @@ find_package(geometry_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
 find_package(diagnostic_msgs REQUIRED)
+find_package(std_msgs REQUIRED)
+find_package(rcl_interfaces REQUIRED)
+find_package(rosidl_default_generators REQUIRED)
+find_package(Threads REQUIRED)
 # tf2/tf2_ros removed — TF now published by EKF (robot_localization)
+
+# ---- Service interfaces (calibration command) ---------------------
+rosidl_generate_interfaces(${PROJECT_NAME}
+	"srv/CalibCommand.srv"
+)
 
 # ---- Library: can_gateway_core ------------------------------------
 add_library(can_gateway_core SHARED
@@ -31,6 +40,7 @@ target_include_directories(can_gateway_core
 )
 target_link_libraries(can_gateway_core
 	rclcpp::rclcpp
+	Threads::Threads
 )
 
 # ---- Executable: can_gateway_node ---------------------------------
@@ -43,9 +53,14 @@ ament_target_dependencies(can_gateway_node
 	sensor_msgs
 	nav_msgs
 	diagnostic_msgs
+	std_msgs
+	rcl_interfaces
 )
+rosidl_get_typesupport_target(cpp_typesupport_target ${PROJECT_NAME} rosidl_typesupport_cpp)
 target_link_libraries(can_gateway_node
 	can_gateway_core
+	"${cpp_typesupport_target}"
+	Threads::Threads
 )
 
 # ---- Install rules -------------------------------------------------
@@ -63,6 +78,11 @@ install(DIRECTORY include/
 if(BUILD_TESTING)
 	find_package(ament_lint_auto REQUIRED)
 	ament_lint_auto_find_test_dependencies()
+
+	add_executable(test_can_protocol test/test_can_protocol.cpp)
+	target_link_libraries(test_can_protocol can_gateway_core)
+	add_test(NAME can_protocol COMMAND test_can_protocol)
 endif()
 
+ament_export_dependencies(rosidl_default_runtime)
 ament_package()

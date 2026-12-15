@@ -8,99 +8,192 @@ namespace robot_can_gateway
 namespace protocol
 {
 
-// ---- Protocol v3 decoded types ----
+// Protocol v5 (backward-compatible extension of v4: 0x101..0x205 unchanged).
+// v5 adds runtime calibration: 0x104 CalibCmd, 0x105 SteerTest, 0x206 CalibReply.
+constexpr uint32_t CAN_ID_MOTOR_CMD = 0x101;  // host -> MCU, DLC 6
+constexpr uint32_t CAN_ID_ESTOP = 0x102;      // host -> MCU, DLC 2
+constexpr uint32_t CAN_ID_GIMBAL_CMD = 0x103; // host -> MCU, DLC 7
+constexpr uint32_t CAN_ID_CALIB_CMD = 0x104;  // host -> MCU, DLC 8
+constexpr uint32_t CAN_ID_STEER_TEST = 0x105; // host -> MCU, DLC 4
+constexpr uint32_t CAN_ID_MOTOR_SPEED = 0x201; // MCU -> host, DLC 5
+constexpr uint32_t CAN_ID_MOTOR_PWM = 0x202;   // MCU -> host, DLC 5
+constexpr uint32_t CAN_ID_IMU_ACCEL = 0x203;   // MCU -> host, DLC 7
+constexpr uint32_t CAN_ID_IMU_GYRO_TEMP = 0x204; // MCU -> host, DLC 8
+constexpr uint32_t CAN_ID_SYS_STATUS = 0x205;  // MCU -> host, DLC 8
+constexpr uint32_t CAN_ID_CALIB_REPLY = 0x206; // MCU -> host, DLC 8
 
-// 0x201: all 4 wheel speeds in one frame (125Hz)
-struct FourMotorSpeeds {
-	int16_t m1;	// LB, mm/s
-	int16_t m2;	// LF, mm/s
-	int16_t m3;	// RF, mm/s
-	int16_t m4;	// RB, mm/s
-};
+constexpr uint8_t MOTOR_CMD_DLC = 6;
+constexpr uint8_t ESTOP_DLC = 2;
+constexpr uint8_t GIMBAL_CMD_DLC = 7;
+constexpr uint8_t CALIB_CMD_DLC = 8;
+constexpr uint8_t STEER_TEST_DLC = 4;
+constexpr uint8_t MOTOR_SPEED_DLC = 5;
+constexpr uint8_t MOTOR_PWM_DLC = 5;
+constexpr uint8_t IMU_ACCEL_DLC = 7;
+constexpr uint8_t IMU_GYRO_TEMP_DLC = 8;
+constexpr uint8_t SYS_STATUS_DLC = 8;
+constexpr uint8_t CALIB_REPLY_DLC = 8;
 
-// 0x202: all 4 motor PWM outputs (10.417Hz)
-struct FourMotorPWM {
-	int16_t m1;	// -1000..1000
-	int16_t m2;
-	int16_t m3;
-	int16_t m4;
-};
+// 0x104 opcodes. STEER_TEST is carried on 0x105 and echoed as opcode 8.
+constexpr uint8_t CALIB_OP_SET = 1;
+constexpr uint8_t CALIB_OP_GET = 2;
+constexpr uint8_t CALIB_OP_SAVE = 3;
+constexpr uint8_t CALIB_OP_DEFAULTS = 4;
+constexpr uint8_t CALIB_OP_RAW_SERVO = 5;
+constexpr uint8_t CALIB_OP_SESSION = 6;
+constexpr uint8_t CALIB_OP_END = 7;
+constexpr uint8_t CALIB_OP_STEER_TEST = 8;
 
-// 0x206: system status + fault + reserved (1Hz)
-struct SysStatus {
+// 0x206 result codes.
+constexpr uint8_t CALIB_RESULT_OK = 0;
+constexpr uint8_t CALIB_RESULT_UNKNOWN_PARAM = 1;
+constexpr uint8_t CALIB_RESULT_INVALID_VALUE = 2;
+constexpr uint8_t CALIB_RESULT_FLASH_ERROR = 3;
+constexpr uint8_t CALIB_RESULT_REJECTED_MOVING = 4;
+constexpr uint8_t CALIB_RESULT_BAD_FRAME = 5;
+constexpr uint8_t CALIB_RESULT_NOT_ACTIVE = 6;
+
+// Parameter IDs shared with stm32/self-prj/Core/Inc/calib.h.
+constexpr uint8_t CALIB_PARAM_FIRST = 1;
+constexpr uint8_t CALIB_PARAM_LAST = 23;
+constexpr uint8_t CALIB_AXIS_TILT = 1;
+constexpr uint8_t CALIB_AXIS_PAN = 2;
+constexpr uint8_t CALIB_AXIS_STEER = 3;
+
+constexpr uint8_t CMD_FLAG_VALID = 1u << 0;
+// 0x102 byte0 command codes (host -> MCU).
+constexpr uint8_t ESTOP_ENGAGE = 0x01;
+constexpr uint8_t ESTOP_RELEASE = 0x02;
+// 0x205 byte7 E-stop state (MCU -> host). Distinct concepts: a command code
+// says what the host wants, a state says which transaction the MCU is in.
+constexpr uint8_t ESTOP_STATE_BOOT = 0;      // reset / overflow: no armed session
+constexpr uint8_t ESTOP_STATE_ENGAGED = 1;   // stop latched, releasable with token+1
+constexpr uint8_t ESTOP_STATE_RELEASED = 2;  // release token acknowledged
+constexpr uint8_t SYS_FLAG_ESTOP = 1u << 0;
+constexpr uint8_t SYS_FLAG_FAULT = 1u << 1;
+constexpr uint8_t SYS_FLAG_IMU_READY = 1u << 2;
+constexpr uint8_t SYS_FLAG_BATTERY_VALID = 1u << 3;
+constexpr uint8_t SYS_FLAG_CMD_TIMEOUT = 1u << 4;
+constexpr uint8_t SYS_FLAG_MASK = SYS_FLAG_ESTOP | SYS_FLAG_FAULT |
+	SYS_FLAG_IMU_READY | SYS_FLAG_BATTERY_VALID | SYS_FLAG_CMD_TIMEOUT;
+
+struct MotorCommand
+{
+	int16_t velocity_mm_s;
+	int16_t omega_mrad_s;
+	uint8_t sequence;
 	uint8_t flags;
-	uint8_t fault_code;
-	// [2-3] reserved
 };
 
-struct ImuAccelRaw {
+struct GimbalCommand
+{
+	int16_t pan_deg_x100;
+	int16_t tilt_deg_x100;
+	uint8_t enabled;
+	uint8_t sequence;
+	uint8_t flags;
+};
+
+struct TwoWheelSpeeds
+{
+	int16_t left_mm_s;
+	int16_t right_mm_s;
+	uint8_t sequence;
+};
+
+struct TwoWheelPwm
+{
+	int16_t left;
+	int16_t right;
+	uint8_t sequence;
+};
+
+struct ImuAccelRaw
+{
 	int16_t ax_raw;
 	int16_t ay_raw;
 	int16_t az_raw;
+	uint8_t sequence;
 };
 
-struct ImuGyroRaw {
+struct ImuGyroTempRaw
+{
 	int16_t gx_raw;
 	int16_t gy_raw;
 	int16_t gz_raw;
+	int16_t temp_centi_c;
 };
 
-struct ImuMagTempRaw {
-	int16_t mx_raw;
-	int16_t my_raw;
-	int16_t mz_raw;
-	int16_t temp_raw;
+struct SysStatus
+{
+	uint8_t flags;
+	uint8_t fault_code;
+	uint16_t battery_mv;
+	uint8_t sequence;
+	uint8_t gimbal_enabled;
+	uint8_t estop_token; // current stop event; release must use token + 1
+	uint8_t estop_state; // 0 boot/overflow, 1 engaged, 2 release acknowledged
 };
 
-struct ImuAccelSI {
-	float ax;	// m/s^2
+struct CalibCommandFrame
+{
+	uint8_t opcode;
+	uint8_t param; // parameter id, or raw-servo axis
+	int32_t value;
+	uint8_t sequence;
+	uint8_t flags;
+};
+
+struct CalibReply
+{
+	uint8_t result;
+	uint8_t opcode;
+	uint8_t param;
+	uint8_t sequence;
+	int32_t value;
+};
+
+struct SteerTestCommand
+{
+	int16_t steer_deg_x100;
+	uint8_t sequence;
+	uint8_t flags;
+};
+
+struct ImuAccelSI
+{
+	float ax;
 	float ay;
 	float az;
 };
 
-struct ImuGyroSI {
-	float gx;	// deg/s
+struct ImuGyroSI
+{
+	float gx; // rad/s
 	float gy;
 	float gz;
+	float temperature_c;
 };
 
-struct ImuMagTempSI {
-	float mx;	// uT
-	float my;
-	float mz;
-	float temp_c;	// degrees Celsius
-};
-
-struct MotorCommand {
-	int16_t m1_speed_mms;	// M1 (LB)
-	int16_t m2_speed_mms;	// M2 (LF)
-	int16_t m3_speed_mms;	// M3 (RF)
-	int16_t m4_speed_mms;	// M4 (RB)
-};
-
-// ---- Telemetry decoders (STM32 -> RK3588) ----
-
-FourMotorSpeeds   decode_motor_speeds(const struct can_frame &frame);	// 0x201
-FourMotorPWM      decode_motor_pwm(const struct can_frame &frame);	// 0x202
-ImuAccelRaw       decode_imu_accel(const struct can_frame &frame);	// 0x203
-ImuGyroRaw        decode_imu_gyro(const struct can_frame &frame);	// 0x204
-ImuMagTempRaw     decode_imu_mag_temp(const struct can_frame &frame);	// 0x205
-SysStatus         decode_sys_status(const struct can_frame &frame);	// 0x206
-
-// ---- Raw-to-SI converters ----
-
-ImuAccelSI    raw_to_si(const ImuAccelRaw &raw);
-ImuGyroSI     raw_to_si(const ImuGyroRaw &raw);
-ImuMagTempSI  raw_to_si(const ImuMagTempRaw &raw);
-
-// ---- Command encoder (RK3588 -> STM32) ----
-
-// Writes 4x int16 LE into data_out[0..7]. Returns DLC=8.
+// All multibyte fields are signed/unsigned 16-bit little-endian as named.
 uint8_t encode_motor_command(uint8_t *data_out, const MotorCommand &cmd);
+uint8_t encode_estop(uint8_t *data_out, uint8_t state, uint8_t sequence);
+uint8_t encode_gimbal_command(uint8_t *data_out, const GimbalCommand &cmd);
+uint8_t encode_calib_command(uint8_t *data_out, const CalibCommandFrame &cmd);
+uint8_t encode_steer_test(uint8_t *data_out, const SteerTestCommand &cmd);
 
-// ---- Helpers ----
+bool decode_motor_speeds(const struct can_frame &frame, TwoWheelSpeeds &out);
+bool decode_motor_pwm(const struct can_frame &frame, TwoWheelPwm &out);
+bool decode_imu_accel(const struct can_frame &frame, ImuAccelRaw &out);
+bool decode_imu_gyro_temp(const struct can_frame &frame, ImuGyroTempRaw &out);
+bool decode_sys_status(const struct can_frame &frame, SysStatus &out);
+bool decode_calib_reply(const struct can_frame &frame, CalibReply &out);
+
+ImuAccelSI raw_to_si(const ImuAccelRaw &raw);
+ImuGyroSI raw_to_si(const ImuGyroTempRaw &raw);
 
 bool is_known_telemetry_id(uint32_t can_id);
+uint8_t expected_dlc(uint32_t can_id);
 const char *can_id_name(uint32_t can_id);
 
 } // namespace protocol
