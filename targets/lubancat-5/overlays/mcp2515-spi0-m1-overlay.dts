@@ -1,0 +1,41 @@
+/dts-v1/;
+/plugin/;
+
+/ {
+	compatible = "embedfire,rk3588-lubancat-5", "rockchip,rk3588";
+
+	fragment@0 {
+		target = <&spi0>;
+
+		__overlay__ {
+			status = "okay";
+			pinctrl-names = "default";
+			pinctrl-0 = <&spi0m1_pins &spi0m1_cs0>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			num-cs = <1>;
+
+			mcp2515@0 {
+				compatible = "microchip,mcp2515";
+				reg = <0>;
+				spi-max-frequency = <2000000>;
+				clocks = <&mcp2515_osc>;
+				interrupt-parent = <&gpio4>;
+				interrupts = <14 2>; /* GPIO4_B6, physical pin 32; falling edge */
+				status = "okay";
+			};
+		};
+	};
+
+	fragment@1 {
+		target-path = "/";
+
+		__overlay__ {
+			mcp2515_osc: mcp2515-oscillator {
+				compatible = "fixed-clock";
+				#clock-cells = <0>;
+				clock-frequency = <8000000>;
+			};
+		};
+	};
+};
