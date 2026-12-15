@@ -3,25 +3,98 @@
 ## 部署代码到 RK3588
 
 ```bash
-# PC: 打包 src/ 并启动 HTTP 服务
-cd ~/code/RK3588-STM32-ROS2-SLAM-Robot
-tools/serve_app.sh
-
-# RK3588: 拉取源码 (只替换 src/，不动 build/install/)
-/root/fetch_app.sh 192.168.0.129:8080
-
-# 编译
-cd /app
-source /opt/ros/humble/setup.bash
-colcon build
-source /app/install/setup.bash
-
-# 只编译指定包
-colcon build \
-  --packages-select robot_bringup
+# VMware 仓库根目录运行：只同步 CAN gateway 与 MCP2515 overlay 到板端隔离目录，
+# 并完成 Jazzy 构建、协议测试和活动 overlay 合并验证。
+bash tools/sync_build_can_gateway.sh
 ```
 
-> 注意: `fetch_app.sh` 只更新 src/，STM32 固件需单独烧录（ST-Link + Keil MDK）。
+板端 CAN 工作区固定为 `/home/cat/work/robot-can-gateway`，不会覆盖其他应用源码。STM32 固件单独使用 `stm32/self-prj` 的 CMake Debug preset 和 J-Link CLI 流程构建/调试。
+
+### 安装 MCP2515 overlay
+
+同步脚本完成后，在板端执行一次安装。脚本会检查当前内核模块、uEnv 条目、合并后的 SPI0/MCP2515/GPIO4_B6/8 MHz 属性，并备份活动 DTB 与 uEnv。它只安装 overlay，不修改 uEnv 或重启：
+
+```bash
+sudo bash /home/cat/work/robot-can-gateway/install_mcp2515_overlay.sh
+```
+
+检查安装输出和备份路径后，再由操作者决定是否重启。重启前回退命令：
+
+```bash
+sudo bash /home/cat/work/robot-can-gateway/rollback_mcp2515_overlay.sh
+```
+
+回退脚本仅在 boot overlay 与隔离工作区的构建产物完全相同时删除它。
+
+### 可选：为 CAN 阶段配置受限免密 sudo
+
+不要给 `cat` 配置 `NOPASSWD: ALL`。如果希望免密执行受限操作，同步后用 `sudo visudo -f /etc/sudoers.d/robot-can0` 编辑规则，将 `/home/cat/work/robot-can-gateway/robot-can0.sudoers` 的内容粘贴进去并保存；随后运行 `sudo visudo -c` 确认整份规则加载成功。保存由 `visudo` 校验。
+
+规则只允许 `systemctl reboot`、移除本项目唯一 overlay 文件，以及三条参数固定的 `can0` down / 500000 bitrate / up 命令；不允许任意 root shell、其他接口配置、发送 CAN 帧或修改 sudoers。其他 root 操作仍需密码。
+
+## 运行时标定（CAN v5）
+
+固件把舵机中位/限位/每度脉宽、云台角度范围、轮径/减速比/编码器线数/轴距/轮距做成运行时标定表；上位机通过 ROS 参数和 `/calibration/command` 服务读写，MCU 写入 Flash Sector 7 持久化。同步脚本会把网关和 `robot_calibration.py` 一起复制到板端 `/home/cat/work/robot-can-gateway/`。
+
+### 启动网关与工具
+
+```bash
+# 板端
+source /opt/ros/jazzy/setup.bash
+source /home/cat/work/robot-can-gateway/install/setup.bash
+ros2 run robot_can_gateway can_gateway_node --ros-args -p can_interface:=can0
+
+# 另一个终端
+source /opt/ros/jazzy/setup.bash
+source /home/cat/work/robot-can-gateway/install/setup.bash
+TOOL="python3 /home/cat/work/robot-can-gateway/robot_calibration.py"
+$TOOL status
+$TOOL dump
+```
+
+`status` 应显示 `synced=true`。网关启动后逐个 GET 23 个参数；启动时显式 override 的参数在同步后 SET 回 MCU；MCU 复位后自动重新同步。`dump` 输出 23 个参数当前值。
+
+### 标定命令
+
+```bash
+$TOOL enter                       # 进入校准会话：锁轮、停阿克曼、转向/云台回中
+$TOOL servo steer 1500            # 原始脉宽：tilt|pan|steer，500..2500 us
+$TOOL steer -10                   # 按标定表测试前轮角度，返回实际脉宽
+$TOOL set steer.center_us 1445    # 单字段设置；先校验，再 SET 到 MCU，失败自动回滚
+$TOOL get steer.center_us         # 回读
+$TOOL save                        # 保存 23 个参数到 MCU Flash Sector 7
+$TOOL exit                        # 退出：转向/云台回中，保持制动
+$TOOL defaults --yes              # 恢复 MCU 默认值（不自动保存；会清除主机 override）
+```
+
+也可直接使用 ROS 参数/服务：
+
+```bash
+ros2 param get /can_gateway steer.center_us
+ros2 param set /can_gateway steer.center_us 1445
+ros2 service call /calibration/command robot_can_gateway/srv/CalibCommand   "{command: enter, axis: 0, value: 0.0}"
+ros2 service call /calibration/command robot_can_gateway/srv/CalibCommand   "{command: servo_pulse, axis: 3, value: 1500.0}"
+ros2 service call /calibration/command robot_can_gateway/srv/CalibCommand   "{command: save, axis: 0, value: 0.0}"
+```
+
+参数名（23 个，与 MCU 参数 ID 1..23 顺序一致）：`tilt.center_us/min_us/max_us/us_per_deg/min_deg/max_deg`、`pan.*`、`steer.*`、`chassis.wheel_diameter_mm/gear_ratio/encoder_lines/wheelbase_mm/track_width_mm`。`us_per_deg` 带符号，负值表示角度增加时脉宽减小。`center_us/min_us/max_us` 必须是整数微秒；`encoder_lines` 必须是整数；其余为浮点。
+
+### 标定流程（架空车轮、E-stop 或零速）
+
+1. `enter`。先机械对中（断电装舵盘），再用 `servo steer` 以 10–20 µs 步进找直行中位与左右机械限位，留 20–50 µs 余量写 `steer.min_us/max_us`；`center_us` 以目测直行/角度尺 0° 为准，默认 1435 只是起点。
+2. 用 `steer 0`、`steer -10`、`steer +10` 核对方向与 `steer.us_per_deg` 符号；用实测最大角度设 `steer.min_deg/max_deg`。`steer_deg` 超出当前 `min_deg/max_deg` 会被拒绝，脉宽还会被 `[min_us,max_us]` 限幅。
+3. 云台 `tilt`/`pan` 同样用 `servo` 找中位/限位，设 `us_per_deg` 与 `min_deg/max_deg`。
+4. 实测轮径、轴距、轮距、减速比、编码器线数写入 `chassis.*`。
+5. `save`；断电/复位后 `status`/`dump` 确认 `CALIB: loaded flash` 与读回值。`defaults --yes` 恢复默认，只有再 `save` 才落盘。
+6. `exit`，确认转向/云台回中、后轮保持制动；低速直行/原地转校验里程计与转向方向。
+
+### 安全与限制
+
+- `enter` 前网关检查 `idle_safe`：两轮速度 ≤20 mm/s，且 E-stop 激活/速度命令超时/最后 0x101 为零；不满足返回 `REJECTED_MOVING`。
+- 校准会话 800 ms 无活动自动结束；网关每 200 ms 发 `SESSION` 续期。会话期间忽略 `0x101` 运动与 `0x103` 云台；RTT `motor`/`steer` 被拒绝。退出或超时后转向/云台强制回标定中位，后轮保持制动。
+- `servo`/`steer` 必须在校准会话内；`set`/`save`/`defaults` 允许会话内或 idle-safe。舵机测试务必架空、小步进；不要用 `servo` 直接撞机械限位。
+- `save` 期间 MCU 擦写 Flash 约 1–2 s，CAN 暂停接收，舵机输出暂停；期间到达的 E-stop engage 会在恢复时重新入队锁存。`0x206` 的 SAVE 失败 value 含诊断位（阶段/索引/FLASH_SR/sector error），CLI 会显示 `diag=`。
+- 标定值校验只看单字段范围与中位/限位关系，不要求 `max_deg*|us_per_deg|` 落在当前脉宽跨度内；输出始终限幅，转向/云台按限幅后的实际脉宽反算角度。
 
 ## 真机启动 (RK3588)
 
@@ -92,7 +165,7 @@ python3 patrol.py
 python3 patrol.py --loop 
 ```
 
-途经点坐标见 `patrol.py` 内 WAYPOINTS 定义。PC 端需安装 `ros-humble-navigation2`。
+途经点坐标见 `patrol.py` 内 WAYPOINTS 定义。PC 端需安装与当前 ROS 2 环境匹配的 navigation2（Jazzy 环境使用 `ros-jazzy-navigation2`）。
 
 ## 手柄遥控 (PC 端)
 
@@ -112,7 +185,8 @@ ros2 run teleop_twist_joy teleop_node \
 ## CAN Gateway (RK3588 端)
 
 ```bash
-source /app/install/setup.bash
+source /opt/ros/jazzy/setup.bash
+source /home/cat/work/robot-can-gateway/install/setup.bash
 ros2 run robot_can_gateway can_gateway_node
 ```
 
@@ -124,15 +198,15 @@ ros2 run robot_can_gateway can_gateway_node
 
 ```bash
 # 每次 colcon build 后需重新执行 (install 目录下的二进制被覆盖)
-sudo setcap cap_sys_nice=ep /app/lib/robot_can_gateway/can_gateway_node
-sudo setcap cap_sys_nice=ep /opt/ros/humble/lib/robot_localization/ekf_node
+sudo setcap cap_sys_nice=ep /home/cat/work/robot-can-gateway/install/robot_can_gateway/lib/robot_can_gateway/can_gateway_node
+sudo setcap cap_sys_nice=ep /opt/ros/jazzy/lib/robot_localization/ekf_node
 
 # 验证
-getcap /app/lib/robot_can_gateway/can_gateway_node
-# 应输出: /app/lib/robot_can_gateway/can_gateway_node cap_sys_nice=ep
+getcap /home/cat/work/robot-can-gateway/install/robot_can_gateway/lib/robot_can_gateway/can_gateway_node
+# 应输出: /home/cat/work/robot-can-gateway/install/robot_can_gateway/lib/robot_can_gateway/can_gateway_node cap_sys_nice=ep
 
-getcap /opt/ros/humble/lib/robot_localization/ekf_node
-# 应输出: /opt/ros/humble/lib/robot_localization/ekf_node cap_sys_nice=ep
+getcap /opt/ros/jazzy/lib/robot_localization/ekf_node
+# 应输出: /opt/ros/jazzy/lib/robot_localization/ekf_node cap_sys_nice=ep
 ```
 
 > `=ep`: e=进程启动后立即可用, p=允许加入 effective 集合。
@@ -157,8 +231,8 @@ ps -eL -o tid,cls,rtprio,comm | grep -E "can_gateway|ekf_node"
 ## 调试命令 (RK3588)
 
 ```bash
-# 看里程计
-ros2 topic echo /odom --no-arr
+# 看原始里程计
+ros2 topic echo /odom_raw --no-arr
 
 # 看 IMU
 ros2 topic echo /imu --no-arr
@@ -169,12 +243,13 @@ ros2 topic echo /diagnostics --once
 # 看 CAN 原始帧
 candump can0
 
-# 发单条 CAN 帧
-cansend can0 101#6400000064000000     # 0x101 四轮 100mm/s
+# 仅在电机驱动断开时发送零速、valid 命令示例：
+# 0x101 DLC=6: velocity_mm_s=0, omega_mrad_s=0, sequence=0, flags=CMD_FLAG_VALID(0x01)
+cansend can0 101#000000000001
 
-# 发 /cmd_vel (50Hz 原地转)
+# /cmd_vel 应通过 robot_can_gateway 发布；任何非零运动测试须另行确认驱动安全状态。
 ros2 topic pub /cmd_vel geometry_msgs/msg/Twist \
-  "{linear: {x: 0.0}, angular: {z: 1.0}}" --rate 50
+  "{linear: {x: 0.0}, angular: {z: 0.0}}" --once
 
 # CAN 接口状态
 ip -details link show can0
@@ -183,17 +258,17 @@ ip -details link show can0
 ## 编译 (RK3588)
 
 ```bash
-cd /app
-source /opt/ros/humble/setup.bash
-colcon build
-source /app/install/setup.bash
+cd /home/cat/work/robot-can-gateway
+source /opt/ros/jazzy/setup.bash
+colcon build --symlink-install --packages-up-to robot_can_gateway
+source /home/cat/work/robot-can-gateway/install/setup.bash
 ```
 
 ## 常用 topic 检查
 
 ```bash
 ros2 topic list                    # 所有话题
-ros2 topic hz /odom                # /odom 发布频率
+ros2 topic hz /odom_raw            # /odom_raw 发布频率
 ros2 topic hz /joy                 # 手柄发布频率
 ros2 topic info /cmd_vel           # 话题 QoS 和发布者
 ```
@@ -229,7 +304,7 @@ ping 192.168.0.129
 pkill can_gateway_node && ros2 run robot_can_gateway can_gateway_node &
 # 3. 手柄推直线到终点
 # 4. 读数 / 1m → 修正 WHEEL_RADIUS *= d_actual / d_odom
-ros2 topic echo /odom --once | grep "position:" | grep "x:"
+ros2 topic echo /odom_raw --once | grep "position:" | grep "x:"
 ```
 
 ### 协方差 (twist.covariance)
@@ -346,7 +421,7 @@ ros2 run tf2_ros tf2_echo odom laser
 ### 依赖
 
 ```bash
-sudo apt install ros-humble-nav2-bringup
+sudo apt install ros-jazzy-nav2-bringup
 ```
 
 ### 编译

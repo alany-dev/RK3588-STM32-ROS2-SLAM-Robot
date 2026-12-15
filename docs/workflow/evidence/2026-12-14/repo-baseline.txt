@@ -1,0 +1,731 @@
+# repo-baseline
+2026-12-14T20:59:24+08:00
+branch=main
+head=b3a53cd7c3fe71449c09c2bdc9ec248af7736226
+captured status showed 358 entries total (357 staged changes plus the untracked evidence directory created during this task); this is not a stable count for the current tree
+--- status ---
+M  app/src/robot_bringup/CMakeLists.txt
+M  app/src/robot_bringup/config/behavior_tree/navigate_simple.xml
+M  app/src/robot_bringup/config/ekf.yaml
+M  app/src/robot_bringup/config/nav2_params.yaml
+M  app/src/robot_bringup/maps/map.pgm
+M  app/src/robot_bringup/urdf/robot.xacro
+M  app/src/robot_can_gateway/CMakeLists.txt
+M  app/src/robot_can_gateway/include/robot_can_gateway/can_gateway_node.hpp
+M  app/src/robot_can_gateway/include/robot_can_gateway/can_interface.hpp
+M  app/src/robot_can_gateway/include/robot_can_gateway/can_protocol.hpp
+M  app/src/robot_can_gateway/include/robot_can_gateway/kinematics.hpp
+M  app/src/robot_can_gateway/include/robot_can_gateway/ring_buffer.hpp
+M  app/src/robot_can_gateway/package.xml
+M  app/src/robot_can_gateway/src/can_gateway_node.cpp
+M  app/src/robot_can_gateway/src/can_interface.cpp
+M  app/src/robot_can_gateway/src/can_protocol.cpp
+M  app/src/robot_can_gateway/src/kinematics.cpp
+M  app/src/robot_rplidar/rplidar_A1.png
+M  app/src/robot_rplidar/rplidar_A2.png
+M  app/src/robot_rplidar/src/rplidar_client.cpp
+M  app/src/robot_rplidar/src/rplidar_node.cpp
+M  app/src/robot_sim/CMakeLists.txt
+M  app/src/robot_sim/launch/simulation.launch.py
+M  app/src/robot_sim/urdf/robot.gazebo
+M  app/src/robot_sim/urdf/robot.xacro
+M  app/src/robot_sim/urdf/robot_sim.xacro
+A  app/src/robot_ydlidar/CMakeLists.txt
+A  app/src/robot_ydlidar/config/ydlidar.rviz
+A  app/src/robot_ydlidar/launch/ydlidar.launch.py
+A  app/src/robot_ydlidar/package.xml
+A  app/src/robot_ydlidar/params/G1.yaml
+A  app/src/robot_ydlidar/params/G2.yaml
+A  app/src/robot_ydlidar/params/G4.yaml
+A  app/src/robot_ydlidar/params/G6.yaml
+A  app/src/robot_ydlidar/params/GS2.yaml
+A  app/src/robot_ydlidar/params/GS5.yaml
+A  app/src/robot_ydlidar/params/TEA.yaml
+A  app/src/robot_ydlidar/params/TG.yaml
+A  app/src/robot_ydlidar/params/TIA.yaml
+A  app/src/robot_ydlidar/params/Tmini-Plus-SH.yaml
+A  app/src/robot_ydlidar/params/Tmini.yaml
+A  app/src/robot_ydlidar/params/X2.yaml
+A  app/src/robot_ydlidar/params/X3.yaml
+A  app/src/robot_ydlidar/params/X4-Pro.yaml
+A  app/src/robot_ydlidar/params/X4.yaml
+A  app/src/robot_ydlidar/params/sdm15.yaml
+A  app/src/robot_ydlidar/params/ydlidar.yaml
+A  app/src/robot_ydlidar/sdk/core/base/datatype.h
+A  app/src/robot_ydlidar/sdk/core/base/locker.h
+A  app/src/robot_ydlidar/sdk/core/base/thread.h
+A  app/src/robot_ydlidar/sdk/core/base/timer.cpp
+A  app/src/robot_ydlidar/sdk/core/base/timer.h
+A  app/src/robot_ydlidar/sdk/core/base/typedef.h
+A  app/src/robot_ydlidar/sdk/core/base/utils.h
+A  app/src/robot_ydlidar/sdk/core/base/v8stdint.h
+A  app/src/robot_ydlidar/sdk/core/base/ydlidar.h
+A  app/src/robot_ydlidar/sdk/core/common/ChannelDevice.h
+A  app/src/robot_ydlidar/sdk/core/common/DriverInterface.h
+A  app/src/robot_ydlidar/sdk/core/common/YdDataStream.cpp
+A  app/src/robot_ydlidar/sdk/core/common/YdDataStream.h
+A  app/src/robot_ydlidar/sdk/core/common/ydlidar_datatype.h
+A  app/src/robot_ydlidar/sdk/core/common/ydlidar_def.cpp
+A  app/src/robot_ydlidar/sdk/core/common/ydlidar_def.h
+A  app/src/robot_ydlidar/sdk/core/common/ydlidar_help.h
+A  app/src/robot_ydlidar/sdk/core/common/ydlidar_protocol.h
+A  app/src/robot_ydlidar/sdk/core/json/cJSON.c
+A  app/src/robot_ydlidar/sdk/core/json/cJSON.h
+A  app/src/robot_ydlidar/sdk/core/math/angles.h
+A  app/src/robot_ydlidar/sdk/core/network/ActiveSocket.cpp
+A  app/src/robot_ydlidar/sdk/core/network/ActiveSocket.h
+A  app/src/robot_ydlidar/sdk/core/network/PassiveSocket.cpp
+A  app/src/robot_ydlidar/sdk/core/network/PassiveSocket.h
+A  app/src/robot_ydlidar/sdk/core/network/SimpleSocket.cpp
+A  app/src/robot_ydlidar/sdk/core/network/SimpleSocket.h
+A  app/src/robot_ydlidar/sdk/core/network/StatTimer.h
+A  app/src/robot_ydlidar/sdk/core/serial/common.h
+A  app/src/robot_ydlidar/sdk/core/serial/impl/unix/list_ports_linux.cpp
+A  app/src/robot_ydlidar/sdk/core/serial/impl/unix/lock.c
+A  app/src/robot_ydlidar/sdk/core/serial/impl/unix/lock.h
+A  app/src/robot_ydlidar/sdk/core/serial/impl/unix/unix.h
+A  app/src/robot_ydlidar/sdk/core/serial/impl/unix/unix_serial.cpp
+A  app/src/robot_ydlidar/sdk/core/serial/impl/unix/unix_serial.h
+A  app/src/robot_ydlidar/sdk/core/serial/impl/windows/list_ports_win.cpp
+A  app/src/robot_ydlidar/sdk/core/serial/impl/windows/win.h
+A  app/src/robot_ydlidar/sdk/core/serial/impl/windows/win_serial.cpp
+A  app/src/robot_ydlidar/sdk/core/serial/impl/windows/win_serial.h
+A  app/src/robot_ydlidar/sdk/core/serial/serial.cpp
+A  app/src/robot_ydlidar/sdk/core/serial/serial.h
+A  app/src/robot_ydlidar/sdk/src/CYdLidar.cpp
+A  app/src/robot_ydlidar/sdk/src/CYdLidar.h
+A  app/src/robot_ydlidar/sdk/src/DTSLidarDriver.cpp
+A  app/src/robot_ydlidar/sdk/src/DTSLidarDriver.h
+A  app/src/robot_ydlidar/sdk/src/ETLidarDriver.cpp
+A  app/src/robot_ydlidar/sdk/src/ETLidarDriver.h
+A  app/src/robot_ydlidar/sdk/src/GSLidarDriver.cpp
+A  app/src/robot_ydlidar/sdk/src/GSLidarDriver.h
+A  app/src/robot_ydlidar/sdk/src/SDMLidarDriver.cpp
+A  app/src/robot_ydlidar/sdk/src/SDMLidarDriver.h
+A  app/src/robot_ydlidar/sdk/src/TiaLidarDriver.cpp
+A  app/src/robot_ydlidar/sdk/src/TiaLidarDriver.h
+A  app/src/robot_ydlidar/sdk/src/YDlidarDriver.cpp
+A  app/src/robot_ydlidar/sdk/src/YDlidarDriver.h
+A  app/src/robot_ydlidar/sdk/src/filters/FilterInterface.h
+A  app/src/robot_ydlidar/sdk/src/filters/NoiseFilter.cpp
+A  app/src/robot_ydlidar/sdk/src/filters/NoiseFilter.h
+A  app/src/robot_ydlidar/sdk/src/filters/StrongLightFilter.cpp
+A  app/src/robot_ydlidar/sdk/src/filters/StrongLightFilter.h
+A  app/src/robot_ydlidar/sdk/src/ydlidar_sdk.cpp
+A  app/src/robot_ydlidar/sdk/src/ydlidar_sdk.h
+A  app/src/robot_ydlidar/sdk/ydlidar_config.h
+A  app/src/robot_ydlidar/src/ydlidar_client.cpp
+A  app/src/robot_ydlidar/src/ydlidar_node.cpp
+A  app/src/robot_ydlidar/startup/initenv.sh
+A  app/src/robot_ydlidar/test/test_driver_contract.py
+M  app/src/ros2_astra_camera/astra_camera/include/openni2/Android-Arm/OniPlatformAndroid-Arm.h
+M  app/src/ros2_astra_camera/astra_camera/include/openni2/SonixCamera.h
+M  app/src/ros2_astra_camera/astra_camera/include/openni2/util.h
+A  app/urdf/robot.gazebo
+A  app/urdf/robot.xacro
+A  app/urdf/robot_sim.xacro
+A  stm32/self-prj/.mxproject
+A  stm32/self-prj/CMakeLists.txt
+A  stm32/self-prj/CMakePresets.json
+A  stm32/self-prj/Core/Inc/FreeRTOSConfig.h
+A  stm32/self-prj/Core/Inc/ackermann.h
+A  stm32/self-prj/Core/Inc/adc.h
+A  stm32/self-prj/Core/Inc/can.h
+A  stm32/self-prj/Core/Inc/can_protocol.h
+A  stm32/self-prj/Core/Inc/dma.h
+A  stm32/self-prj/Core/Inc/encoder.h
+A  stm32/self-prj/Core/Inc/gimbal.h
+A  stm32/self-prj/Core/Inc/gpio.h
+A  stm32/self-prj/Core/Inc/i2c.h
+A  stm32/self-prj/Core/Inc/imu.h
+A  stm32/self-prj/Core/Inc/main.h
+A  stm32/self-prj/Core/Inc/motor.h
+A  stm32/self-prj/Core/Inc/motor_protocol.h
+A  stm32/self-prj/Core/Inc/oled.h
+A  stm32/self-prj/Core/Inc/pid.h
+A  stm32/self-prj/Core/Inc/rtt_console.h
+A  stm32/self-prj/Core/Inc/rtt_debug.h
+A  stm32/self-prj/Core/Inc/servo.h
+A  stm32/self-prj/Core/Inc/spi.h
+A  stm32/self-prj/Core/Inc/stm32f4xx_hal_conf.h
+A  stm32/self-prj/Core/Inc/stm32f4xx_it.h
+A  stm32/self-prj/Core/Inc/tim.h
+A  stm32/self-prj/Core/Src/ackermann.c
+A  stm32/self-prj/Core/Src/adc.c
+A  stm32/self-prj/Core/Src/can.c
+A  stm32/self-prj/Core/Src/can_protocol.c
+A  stm32/self-prj/Core/Src/dma.c
+A  stm32/self-prj/Core/Src/encoder.c
+A  stm32/self-prj/Core/Src/freertos.c
+A  stm32/self-prj/Core/Src/gimbal.c
+A  stm32/self-prj/Core/Src/gpio.c
+A  stm32/self-prj/Core/Src/i2c.c
+A  stm32/self-prj/Core/Src/imu.c
+A  stm32/self-prj/Core/Src/main.c
+A  stm32/self-prj/Core/Src/motor.c
+A  stm32/self-prj/Core/Src/oled.c
+A  stm32/self-prj/Core/Src/pid.c
+A  stm32/self-prj/Core/Src/rtt_console.c
+A  stm32/self-prj/Core/Src/servo.c
+A  stm32/self-prj/Core/Src/spi.c
+A  stm32/self-prj/Core/Src/stm32f4xx_hal_msp.c
+A  stm32/self-prj/Core/Src/stm32f4xx_hal_timebase_tim.c
+A  stm32/self-prj/Core/Src/stm32f4xx_it.c
+A  stm32/self-prj/Core/Src/syscalls.c
+A  stm32/self-prj/Core/Src/sysmem.c
+A  stm32/self-prj/Core/Src/system_stm32f4xx.c
+A  stm32/self-prj/Core/Src/tim.c
+A  stm32/self-prj/Drivers/CMSIS/Device/ST/STM32F4xx/Include/stm32f407xx.h
+A  stm32/self-prj/Drivers/CMSIS/Device/ST/STM32F4xx/Include/stm32f4xx.h
+A  stm32/self-prj/Drivers/CMSIS/Device/ST/STM32F4xx/Include/system_stm32f4xx.h
+A  stm32/self-prj/Drivers/CMSIS/Device/ST/STM32F4xx/LICENSE.txt
+A  stm32/self-prj/Drivers/CMSIS/Include/cachel1_armv7.h
+A  stm32/self-prj/Drivers/CMSIS/Include/cmsis_armcc.h
+A  stm32/self-prj/Drivers/CMSIS/Include/cmsis_armclang.h
+A  stm32/self-prj/Drivers/CMSIS/Include/cmsis_armclang_ltm.h
+A  stm32/self-prj/Drivers/CMSIS/Include/cmsis_compiler.h
+A  stm32/self-prj/Drivers/CMSIS/Include/cmsis_gcc.h
+A  stm32/self-prj/Drivers/CMSIS/Include/cmsis_iccarm.h
+A  stm32/self-prj/Drivers/CMSIS/Include/cmsis_version.h
+A  stm32/self-prj/Drivers/CMSIS/Include/core_armv81mml.h
+A  stm32/self-prj/Drivers/CMSIS/Include/core_armv8mbl.h
+A  stm32/self-prj/Drivers/CMSIS/Include/core_armv8mml.h
+A  stm32/self-prj/Drivers/CMSIS/Include/core_cm0.h
+A  stm32/self-prj/Drivers/CMSIS/Include/core_cm0plus.h
+A  stm32/self-prj/Drivers/CMSIS/Include/core_cm1.h
+A  stm32/self-prj/Drivers/CMSIS/Include/core_cm23.h
+A  stm32/self-prj/Drivers/CMSIS/Include/core_cm3.h
+A  stm32/self-prj/Drivers/CMSIS/Include/core_cm33.h
+A  stm32/self-prj/Drivers/CMSIS/Include/core_cm35p.h
+A  stm32/self-prj/Drivers/CMSIS/Include/core_cm4.h
+A  stm32/self-prj/Drivers/CMSIS/Include/core_cm55.h
+A  stm32/self-prj/Drivers/CMSIS/Include/core_cm7.h
+A  stm32/self-prj/Drivers/CMSIS/Include/core_cm85.h
+A  stm32/self-prj/Drivers/CMSIS/Include/core_sc000.h
+A  stm32/self-prj/Drivers/CMSIS/Include/core_sc300.h
+A  stm32/self-prj/Drivers/CMSIS/Include/core_starmc1.h
+A  stm32/self-prj/Drivers/CMSIS/Include/mpu_armv7.h
+A  stm32/self-prj/Drivers/CMSIS/Include/mpu_armv8.h
+A  stm32/self-prj/Drivers/CMSIS/Include/pac_armv81.h
+A  stm32/self-prj/Drivers/CMSIS/Include/pmu_armv8.h
+A  stm32/self-prj/Drivers/CMSIS/Include/tz_context.h
+A  stm32/self-prj/Drivers/CMSIS/LICENSE.txt
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/Legacy/stm32_hal_legacy.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_adc.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_adc_ex.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_can.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_cortex.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_def.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_dma.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_dma_ex.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_exti.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_flash.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_flash_ex.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_flash_ramfunc.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_gpio.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_gpio_ex.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_i2c.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_i2c_ex.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pwr.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pwr_ex.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_rcc.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_rcc_ex.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_spi.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_tim.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_tim_ex.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_adc.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_bus.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_cortex.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_dma.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_exti.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_gpio.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_i2c.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_pwr.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_rcc.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_spi.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_system.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_tim.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_utils.h
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/LICENSE.txt
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal.c
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_adc.c
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_adc_ex.c
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_can.c
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_cortex.c
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_dma.c
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_dma_ex.c
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_exti.c
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_flash.c
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_flash_ex.c
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_flash_ramfunc.c
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_gpio.c
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_i2c.c
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_i2c_ex.c
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_pwr.c
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_pwr_ex.c
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_rcc.c
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_rcc_ex.c
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_spi.c
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_tim.c
+A  stm32/self-prj/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_tim_ex.c
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os.h
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os2.c
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os2.h
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/freertos_mpool.h
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/freertos_os2.h
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/LICENSE
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/croutine.c
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/event_groups.c
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/include/StackMacros.h
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/include/atomic.h
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/include/croutine.h
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/include/deprecated_definitions.h
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/include/event_groups.h
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/include/list.h
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/include/message_buffer.h
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/include/mpu_prototypes.h
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/include/mpu_wrappers.h
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/include/portable.h
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/include/projdefs.h
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/include/queue.h
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/include/semphr.h
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/include/stack_macros.h
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/include/stream_buffer.h
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/include/task.h
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/include/timers.h
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/list.c
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/portable/GCC/ARM_CM4F/port.c
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/portable/GCC/ARM_CM4F/portmacro.h
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/portable/MemMang/heap_4.c
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/queue.c
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/stream_buffer.c
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/tasks.c
+A  stm32/self-prj/Middlewares/Third_Party/FreeRTOS/Source/timers.c
+A  stm32/self-prj/STM32F407xx_FLASH.ld
+A  stm32/self-prj/Third_Party/RTT/SEGGER_RTT.c
+A  stm32/self-prj/Third_Party/RTT/SEGGER_RTT.h
+A  stm32/self-prj/Third_Party/RTT/SEGGER_RTT_Conf.h
+A  stm32/self-prj/Third_Party/RTT/SEGGER_RTT_printf.c
+A  stm32/self-prj/Third_Party/U8g2/mui.c
+A  stm32/self-prj/Third_Party/U8g2/mui.h
+A  stm32/self-prj/Third_Party/U8g2/mui_u8g2.c
+A  stm32/self-prj/Third_Party/U8g2/mui_u8g2.h
+A  stm32/self-prj/Third_Party/U8g2/u8g2.h
+A  stm32/self-prj/Third_Party/U8g2/u8g2_bitmap.c
+A  stm32/self-prj/Third_Party/U8g2/u8g2_box.c
+A  stm32/self-prj/Third_Party/U8g2/u8g2_buffer.c
+A  stm32/self-prj/Third_Party/U8g2/u8g2_button.c
+A  stm32/self-prj/Third_Party/U8g2/u8g2_circle.c
+A  stm32/self-prj/Third_Party/U8g2/u8g2_cleardisplay.c
+A  stm32/self-prj/Third_Party/U8g2/u8g2_d_memory.c
+A  stm32/self-prj/Third_Party/U8g2/u8g2_d_setup.c
+A  stm32/self-prj/Third_Party/U8g2/u8g2_font.c
+A  stm32/self-prj/Third_Party/U8g2/u8g2_fonts.c
+A  stm32/self-prj/Third_Party/U8g2/u8g2_hvline.c
+A  stm32/self-prj/Third_Party/U8g2/u8g2_input_value.c
+A  stm32/self-prj/Third_Party/U8g2/u8g2_intersection.c
+A  stm32/self-prj/Third_Party/U8g2/u8g2_kerning.c
+A  stm32/self-prj/Third_Party/U8g2/u8g2_line.c
+A  stm32/self-prj/Third_Party/U8g2/u8g2_ll_hvline.c
+A  stm32/self-prj/Third_Party/U8g2/u8g2_message.c
+A  stm32/self-prj/Third_Party/U8g2/u8g2_polygon.c
+A  stm32/self-prj/Third_Party/U8g2/u8g2_selection_list.c
+A  stm32/self-prj/Third_Party/U8g2/u8g2_setup.c
+A  stm32/self-prj/Third_Party/U8g2/u8log.c
+A  stm32/self-prj/Third_Party/U8g2/u8log_u8g2.c
+A  stm32/self-prj/Third_Party/U8g2/u8log_u8x8.c
+A  stm32/self-prj/Third_Party/U8g2/u8x8.h
+A  stm32/self-prj/Third_Party/U8g2/u8x8_8x8.c
+A  stm32/self-prj/Third_Party/U8g2/u8x8_byte.c
+A  stm32/self-prj/Third_Party/U8g2/u8x8_cad.c
+A  stm32/self-prj/Third_Party/U8g2/u8x8_capture.c
+A  stm32/self-prj/Third_Party/U8g2/u8x8_d_ssd1306_128x32.c
+A  stm32/self-prj/Third_Party/U8g2/u8x8_d_ssd1306_128x64_noname.c
+A  stm32/self-prj/Third_Party/U8g2/u8x8_d_stdio.c
+A  stm32/self-prj/Third_Party/U8g2/u8x8_debounce.c
+A  stm32/self-prj/Third_Party/U8g2/u8x8_display.c
+A  stm32/self-prj/Third_Party/U8g2/u8x8_fonts.c
+A  stm32/self-prj/Third_Party/U8g2/u8x8_gpio.c
+A  stm32/self-prj/Third_Party/U8g2/u8x8_input_value.c
+A  stm32/self-prj/Third_Party/U8g2/u8x8_message.c
+A  stm32/self-prj/Third_Party/U8g2/u8x8_selection_list.c
+A  stm32/self-prj/Third_Party/U8g2/u8x8_setup.c
+A  stm32/self-prj/Third_Party/U8g2/u8x8_string.c
+A  stm32/self-prj/Third_Party/U8g2/u8x8_u16toa.c
+A  stm32/self-prj/Third_Party/U8g2/u8x8_u8toa.c
+A  stm32/self-prj/cmake/gcc-arm-none-eabi.cmake
+A  stm32/self-prj/cmake/starm-clang.cmake
+A  stm32/self-prj/cmake/stm32cubemx/CMakeLists.txt
+A  stm32/self-prj/self-prj.ioc
+A  stm32/self-prj/startup_stm32f407xx.s
+A  "stm32/\344\270\273\350\212\257\347\211\207Ros Robot ControllerV1.2.pdf"
+?? docs/workflow/evidence/
+--- staged diff stat ---
+ app/src/robot_bringup/CMakeLists.txt               |     25 +-
+ .../config/behavior_tree/navigate_simple.xml       |     39 +-
+ app/src/robot_bringup/config/ekf.yaml              |    144 +-
+ app/src/robot_bringup/config/nav2_params.yaml      |    616 +-
+ app/src/robot_bringup/maps/map.pgm                 |    Bin
+ app/src/robot_bringup/urdf/robot.xacro             |    310 +-
+ app/src/robot_can_gateway/CMakeLists.txt           |    141 +-
+ .../include/robot_can_gateway/can_gateway_node.hpp |    124 +-
+ .../include/robot_can_gateway/can_interface.hpp    |     28 +-
+ .../include/robot_can_gateway/can_protocol.hpp     |    158 +-
+ .../include/robot_can_gateway/kinematics.hpp       |     58 +-
+ .../include/robot_can_gateway/ring_buffer.hpp      |     50 +-
+ app/src/robot_can_gateway/package.xml              |     52 +-
+ app/src/robot_can_gateway/src/can_gateway_node.cpp |   1102 +-
+ app/src/robot_can_gateway/src/can_interface.cpp    |    135 +-
+ app/src/robot_can_gateway/src/can_protocol.cpp     |    217 +-
+ app/src/robot_can_gateway/src/kinematics.cpp       |     67 +-
+ app/src/robot_rplidar/rplidar_A1.png               |    Bin
+ app/src/robot_rplidar/rplidar_A2.png               |    Bin
+ app/src/robot_rplidar/src/rplidar_client.cpp       |      0
+ app/src/robot_rplidar/src/rplidar_node.cpp         |      0
+ app/src/robot_sim/CMakeLists.txt                   |     29 +-
+ app/src/robot_sim/launch/simulation.launch.py      |    142 +-
+ app/src/robot_sim/urdf/robot.gazebo                |    184 +-
+ app/src/robot_sim/urdf/robot.xacro                 |    310 +-
+ app/src/robot_sim/urdf/robot_sim.xacro             |     18 +-
+ app/src/robot_ydlidar/CMakeLists.txt               |    113 +
+ app/src/robot_ydlidar/config/ydlidar.rviz          |    177 +
+ app/src/robot_ydlidar/launch/ydlidar.launch.py     |     52 +
+ app/src/robot_ydlidar/package.xml                  |     26 +
+ app/src/robot_ydlidar/params/G1.yaml               |     23 +
+ app/src/robot_ydlidar/params/G2.yaml               |     24 +
+ app/src/robot_ydlidar/params/G4.yaml               |     25 +
+ app/src/robot_ydlidar/params/G6.yaml               |     23 +
+ app/src/robot_ydlidar/params/GS2.yaml              |     29 +
+ app/src/robot_ydlidar/params/GS5.yaml              |     29 +
+ app/src/robot_ydlidar/params/TEA.yaml              |     24 +
+ app/src/robot_ydlidar/params/TG.yaml               |     24 +
+ app/src/robot_ydlidar/params/TIA.yaml              |     24 +
+ app/src/robot_ydlidar/params/Tmini-Plus-SH.yaml    |     25 +
+ app/src/robot_ydlidar/params/Tmini.yaml            |     25 +
+ app/src/robot_ydlidar/params/X2.yaml               |     30 +
+ app/src/robot_ydlidar/params/X3.yaml               |     25 +
+ app/src/robot_ydlidar/params/X4-Pro.yaml           |     25 +
+ app/src/robot_ydlidar/params/X4.yaml               |     23 +
+ app/src/robot_ydlidar/params/sdm15.yaml            |     25 +
+ app/src/robot_ydlidar/params/ydlidar.yaml          |     25 +
+ app/src/robot_ydlidar/sdk/core/base/datatype.h     |    148 +
+ app/src/robot_ydlidar/sdk/core/base/locker.h       |    359 +
+ app/src/robot_ydlidar/sdk/core/base/thread.h       |    179 +
+ app/src/robot_ydlidar/sdk/core/base/timer.cpp      |     57 +
+ app/src/robot_ydlidar/sdk/core/base/timer.h        |     52 +
+ app/src/robot_ydlidar/sdk/core/base/typedef.h      |     17 +
+ app/src/robot_ydlidar/sdk/core/base/utils.h        |     18 +
+ app/src/robot_ydlidar/sdk/core/base/v8stdint.h     |    144 +
+ app/src/robot_ydlidar/sdk/core/base/ydlidar.h      |    194 +
+ .../robot_ydlidar/sdk/core/common/ChannelDevice.h  |    134 +
+ .../sdk/core/common/DriverInterface.h              |    637 +
+ .../robot_ydlidar/sdk/core/common/YdDataStream.cpp |    187 +
+ .../robot_ydlidar/sdk/core/common/YdDataStream.h   |    103 +
+ .../sdk/core/common/ydlidar_datatype.h             |    123 +
+ .../robot_ydlidar/sdk/core/common/ydlidar_def.cpp  |     39 +
+ .../robot_ydlidar/sdk/core/common/ydlidar_def.h    |    246 +
+ .../robot_ydlidar/sdk/core/common/ydlidar_help.h   |   1237 +
+ .../sdk/core/common/ydlidar_protocol.h             |    546 +
+ app/src/robot_ydlidar/sdk/core/json/cJSON.c        |   3119 +
+ app/src/robot_ydlidar/sdk/core/json/cJSON.h        |    300 +
+ app/src/robot_ydlidar/sdk/core/math/angles.h       |    297 +
+ .../sdk/core/network/ActiveSocket.cpp              |    302 +
+ .../robot_ydlidar/sdk/core/network/ActiveSocket.h  |    100 +
+ .../sdk/core/network/PassiveSocket.cpp             |    315 +
+ .../robot_ydlidar/sdk/core/network/PassiveSocket.h |    128 +
+ .../sdk/core/network/SimpleSocket.cpp              |   1514 +
+ .../robot_ydlidar/sdk/core/network/SimpleSocket.h  |    691 +
+ app/src/robot_ydlidar/sdk/core/network/StatTimer.h |    150 +
+ app/src/robot_ydlidar/sdk/core/serial/common.h     |     48 +
+ .../sdk/core/serial/impl/unix/list_ports_linux.cpp |    331 +
+ .../robot_ydlidar/sdk/core/serial/impl/unix/lock.c |    796 +
+ .../robot_ydlidar/sdk/core/serial/impl/unix/lock.h |    241 +
+ .../robot_ydlidar/sdk/core/serial/impl/unix/unix.h |     27 +
+ .../sdk/core/serial/impl/unix/unix_serial.cpp      |   1727 +
+ .../sdk/core/serial/impl/unix/unix_serial.h        |    162 +
+ .../core/serial/impl/windows/list_ports_win.cpp    |    196 +
+ .../sdk/core/serial/impl/windows/win.h             |     10 +
+ .../sdk/core/serial/impl/windows/win_serial.cpp    |   1077 +
+ .../sdk/core/serial/impl/windows/win_serial.h      |    175 +
+ app/src/robot_ydlidar/sdk/core/serial/serial.cpp   |    409 +
+ app/src/robot_ydlidar/sdk/core/serial/serial.h     |    710 +
+ app/src/robot_ydlidar/sdk/src/CYdLidar.cpp         |   1779 +
+ app/src/robot_ydlidar/sdk/src/CYdLidar.h           |    406 +
+ app/src/robot_ydlidar/sdk/src/DTSLidarDriver.cpp   |    995 +
+ app/src/robot_ydlidar/sdk/src/DTSLidarDriver.h     |    208 +
+ app/src/robot_ydlidar/sdk/src/ETLidarDriver.cpp    |   1278 +
+ app/src/robot_ydlidar/sdk/src/ETLidarDriver.h      |    454 +
+ app/src/robot_ydlidar/sdk/src/GSLidarDriver.cpp    |   2066 +
+ app/src/robot_ydlidar/sdk/src/GSLidarDriver.h      |    514 +
+ app/src/robot_ydlidar/sdk/src/SDMLidarDriver.cpp   |    999 +
+ app/src/robot_ydlidar/sdk/src/SDMLidarDriver.h     |    447 +
+ app/src/robot_ydlidar/sdk/src/TiaLidarDriver.cpp   |    954 +
+ app/src/robot_ydlidar/sdk/src/TiaLidarDriver.h     |    255 +
+ app/src/robot_ydlidar/sdk/src/YDlidarDriver.cpp    |   1661 +
+ app/src/robot_ydlidar/sdk/src/YDlidarDriver.h      |    486 +
+ .../sdk/src/filters/FilterInterface.h              |     35 +
+ .../robot_ydlidar/sdk/src/filters/NoiseFilter.cpp  |    596 +
+ .../robot_ydlidar/sdk/src/filters/NoiseFilter.h    |    101 +
+ .../sdk/src/filters/StrongLightFilter.cpp          |    288 +
+ .../sdk/src/filters/StrongLightFilter.h            |     71 +
+ app/src/robot_ydlidar/sdk/src/ydlidar_sdk.cpp      |    232 +
+ app/src/robot_ydlidar/sdk/src/ydlidar_sdk.h        |    265 +
+ app/src/robot_ydlidar/sdk/ydlidar_config.h         |      8 +
+ app/src/robot_ydlidar/src/ydlidar_client.cpp       |     42 +
+ app/src/robot_ydlidar/src/ydlidar_node.cpp         |    332 +
+ app/src/robot_ydlidar/startup/initenv.sh           |     11 +
+ app/src/robot_ydlidar/test/test_driver_contract.py |     27 +
+ .../openni2/Android-Arm/OniPlatformAndroid-Arm.h   |      0
+ .../astra_camera/include/openni2/SonixCamera.h     |      0
+ .../astra_camera/include/openni2/util.h            |      0
+ app/urdf/robot.gazebo                              |     87 +
+ app/urdf/robot.xacro                               |    145 +
+ app/urdf/robot_sim.xacro                           |      7 +
+ stm32/self-prj/.mxproject                          |     42 +
+ stm32/self-prj/CMakeLists.txt                      |    105 +
+ stm32/self-prj/CMakePresets.json                   |     38 +
+ stm32/self-prj/Core/Inc/FreeRTOSConfig.h           |    185 +
+ stm32/self-prj/Core/Inc/ackermann.h                |     50 +
+ stm32/self-prj/Core/Inc/adc.h                      |     54 +
+ stm32/self-prj/Core/Inc/can.h                      |     52 +
+ stm32/self-prj/Core/Inc/can_protocol.h             |    133 +
+ stm32/self-prj/Core/Inc/dma.h                      |     52 +
+ stm32/self-prj/Core/Inc/encoder.h                  |     40 +
+ stm32/self-prj/Core/Inc/gimbal.h                   |     42 +
+ stm32/self-prj/Core/Inc/gpio.h                     |     49 +
+ stm32/self-prj/Core/Inc/i2c.h                      |     52 +
+ stm32/self-prj/Core/Inc/imu.h                      |     94 +
+ stm32/self-prj/Core/Inc/main.h                     |     98 +
+ stm32/self-prj/Core/Inc/motor.h                    |     56 +
+ stm32/self-prj/Core/Inc/motor_protocol.h           |     34 +
+ stm32/self-prj/Core/Inc/oled.h                     |     17 +
+ stm32/self-prj/Core/Inc/pid.h                      |     29 +
+ stm32/self-prj/Core/Inc/rtt_console.h              |     32 +
+ stm32/self-prj/Core/Inc/rtt_debug.h                |     55 +
+ stm32/self-prj/Core/Inc/servo.h                    |     45 +
+ stm32/self-prj/Core/Inc/spi.h                      |     52 +
+ stm32/self-prj/Core/Inc/stm32f4xx_hal_conf.h       |    495 +
+ stm32/self-prj/Core/Inc/stm32f4xx_it.h             |     73 +
+ stm32/self-prj/Core/Inc/tim.h                      |     63 +
+ stm32/self-prj/Core/Src/ackermann.c                |    160 +
+ stm32/self-prj/Core/Src/adc.c                      |    214 +
+ stm32/self-prj/Core/Src/can.c                      |    123 +
+ stm32/self-prj/Core/Src/can_protocol.c             |    533 +
+ stm32/self-prj/Core/Src/dma.c                      |     62 +
+ stm32/self-prj/Core/Src/encoder.c                  |     57 +
+ stm32/self-prj/Core/Src/freertos.c                 |    459 +
+ stm32/self-prj/Core/Src/gimbal.c                   |    102 +
+ stm32/self-prj/Core/Src/gpio.c                     |    131 +
+ stm32/self-prj/Core/Src/i2c.c                      |    149 +
+ stm32/self-prj/Core/Src/imu.c                      |    305 +
+ stm32/self-prj/Core/Src/main.c                     |    255 +
+ stm32/self-prj/Core/Src/motor.c                    |    307 +
+ stm32/self-prj/Core/Src/oled.c                     |    168 +
+ stm32/self-prj/Core/Src/pid.c                      |     77 +
+ stm32/self-prj/Core/Src/rtt_console.c              |    363 +
+ stm32/self-prj/Core/Src/servo.c                    |     87 +
+ stm32/self-prj/Core/Src/spi.c                      |    156 +
+ stm32/self-prj/Core/Src/stm32f4xx_hal_msp.c        |     83 +
+ .../self-prj/Core/Src/stm32f4xx_hal_timebase_tim.c |    138 +
+ stm32/self-prj/Core/Src/stm32f4xx_it.c             |    312 +
+ stm32/self-prj/Core/Src/syscalls.c                 |    244 +
+ stm32/self-prj/Core/Src/sysmem.c                   |     87 +
+ stm32/self-prj/Core/Src/system_stm32f4xx.c         |    747 +
+ stm32/self-prj/Core/Src/tim.c                      |    446 +
+ .../Device/ST/STM32F4xx/Include/stm32f407xx.h      |  15613 +
+ .../CMSIS/Device/ST/STM32F4xx/Include/stm32f4xx.h  |    301 +
+ .../Device/ST/STM32F4xx/Include/system_stm32f4xx.h |    104 +
+ .../Drivers/CMSIS/Device/ST/STM32F4xx/LICENSE.txt  |      6 +
+ .../self-prj/Drivers/CMSIS/Include/cachel1_armv7.h |    411 +
+ stm32/self-prj/Drivers/CMSIS/Include/cmsis_armcc.h |    888 +
+ .../Drivers/CMSIS/Include/cmsis_armclang.h         |   1503 +
+ .../Drivers/CMSIS/Include/cmsis_armclang_ltm.h     |   1928 +
+ .../Drivers/CMSIS/Include/cmsis_compiler.h         |    283 +
+ stm32/self-prj/Drivers/CMSIS/Include/cmsis_gcc.h   |   2211 +
+ .../self-prj/Drivers/CMSIS/Include/cmsis_iccarm.h  |   1002 +
+ .../self-prj/Drivers/CMSIS/Include/cmsis_version.h |     39 +
+ .../Drivers/CMSIS/Include/core_armv81mml.h         |   4228 +
+ .../self-prj/Drivers/CMSIS/Include/core_armv8mbl.h |   2222 +
+ .../self-prj/Drivers/CMSIS/Include/core_armv8mml.h |   3209 +
+ stm32/self-prj/Drivers/CMSIS/Include/core_cm0.h    |    952 +
+ .../self-prj/Drivers/CMSIS/Include/core_cm0plus.h  |   1087 +
+ stm32/self-prj/Drivers/CMSIS/Include/core_cm1.h    |    979 +
+ stm32/self-prj/Drivers/CMSIS/Include/core_cm23.h   |   2297 +
+ stm32/self-prj/Drivers/CMSIS/Include/core_cm3.h    |   1943 +
+ stm32/self-prj/Drivers/CMSIS/Include/core_cm33.h   |   3277 +
+ stm32/self-prj/Drivers/CMSIS/Include/core_cm35p.h  |   3277 +
+ stm32/self-prj/Drivers/CMSIS/Include/core_cm4.h    |   2129 +
+ stm32/self-prj/Drivers/CMSIS/Include/core_cm55.h   |   4817 +
+ stm32/self-prj/Drivers/CMSIS/Include/core_cm7.h    |   2366 +
+ stm32/self-prj/Drivers/CMSIS/Include/core_cm85.h   |   4672 +
+ stm32/self-prj/Drivers/CMSIS/Include/core_sc000.h  |   1030 +
+ stm32/self-prj/Drivers/CMSIS/Include/core_sc300.h  |   1917 +
+ .../self-prj/Drivers/CMSIS/Include/core_starmc1.h  |   3592 +
+ stm32/self-prj/Drivers/CMSIS/Include/mpu_armv7.h   |    275 +
+ stm32/self-prj/Drivers/CMSIS/Include/mpu_armv8.h   |    352 +
+ stm32/self-prj/Drivers/CMSIS/Include/pac_armv81.h  |    206 +
+ stm32/self-prj/Drivers/CMSIS/Include/pmu_armv8.h   |    337 +
+ stm32/self-prj/Drivers/CMSIS/Include/tz_context.h  |     70 +
+ stm32/self-prj/Drivers/CMSIS/LICENSE.txt           |    201 +
+ .../Inc/Legacy/stm32_hal_legacy.h                  |   4422 +
+ .../STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal.h       |    297 +
+ .../STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_adc.h   |    898 +
+ .../Inc/stm32f4xx_hal_adc_ex.h                     |    407 +
+ .../STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_can.h   |    857 +
+ .../Inc/stm32f4xx_hal_cortex.h                     |    410 +
+ .../STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_def.h   |    212 +
+ .../STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_dma.h   |    802 +
+ .../Inc/stm32f4xx_hal_dma_ex.h                     |    102 +
+ .../STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_exti.h  |    366 +
+ .../STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_flash.h |    425 +
+ .../Inc/stm32f4xx_hal_flash_ex.h                   |   1063 +
+ .../Inc/stm32f4xx_hal_flash_ramfunc.h              |     76 +
+ .../STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_gpio.h  |    325 +
+ .../Inc/stm32f4xx_hal_gpio_ex.h                    |   1590 +
+ .../STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_i2c.h   |    741 +
+ .../Inc/stm32f4xx_hal_i2c_ex.h                     |    115 +
+ .../STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pwr.h   |    436 +
+ .../Inc/stm32f4xx_hal_pwr_ex.h                     |    340 +
+ .../STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_rcc.h   |   1458 +
+ .../Inc/stm32f4xx_hal_rcc_ex.h                     |   7190 +
+ .../STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_spi.h   |    733 +
+ .../STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_tim.h   |   2157 +
+ .../Inc/stm32f4xx_hal_tim_ex.h                     |    357 +
+ .../STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_adc.h    |   4782 +
+ .../STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_bus.h    |   2105 +
+ .../STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_cortex.h |    647 +
+ .../STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_dma.h    |   2868 +
+ .../STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_exti.h   |    954 +
+ .../STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_gpio.h   |    981 +
+ .../STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_i2c.h    |   1890 +
+ .../STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_pwr.h    |    985 +
+ .../STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_rcc.h    |   7101 +
+ .../STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_spi.h    |   2042 +
+ .../STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_system.h |   1711 +
+ .../STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_tim.h    |   4096 +
+ .../STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_utils.h  |    307 +
+ .../Drivers/STM32F4xx_HAL_Driver/LICENSE.txt       |      6 +
+ .../STM32F4xx_HAL_Driver/Src/stm32f4xx_hal.c       |    616 +
+ .../STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_adc.c   |   2110 +
+ .../Src/stm32f4xx_hal_adc_ex.c                     |   1115 +
+ .../STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_can.c   |   2466 +
+ .../Src/stm32f4xx_hal_cortex.c                     |    538 +
+ .../STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_dma.c   |   1305 +
+ .../Src/stm32f4xx_hal_dma_ex.c                     |    313 +
+ .../STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_exti.c  |    553 +
+ .../STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_flash.c |    776 +
+ .../Src/stm32f4xx_hal_flash_ex.c                   |   1344 +
+ .../Src/stm32f4xx_hal_flash_ramfunc.c              |    172 +
+ .../STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_gpio.c  |    533 +
+ .../STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_i2c.c   |   7567 +
+ .../Src/stm32f4xx_hal_i2c_ex.c                     |    182 +
+ .../STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_pwr.c   |    598 +
+ .../Src/stm32f4xx_hal_pwr_ex.c                     |    600 +
+ .../STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_rcc.c   |   1124 +
+ .../Src/stm32f4xx_hal_rcc_ex.c                     |   3833 +
+ .../STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_spi.c   |   3945 +
+ .../STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_tim.c   |   7629 +
+ .../Src/stm32f4xx_hal_tim_ex.c                     |   2410 +
+ .../FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os.h       |    846 +
+ .../FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os2.c      |   2482 +
+ .../FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os2.h      |    734 +
+ .../FreeRTOS/Source/CMSIS_RTOS_V2/freertos_mpool.h |     63 +
+ .../FreeRTOS/Source/CMSIS_RTOS_V2/freertos_os2.h   |    310 +
+ .../Third_Party/FreeRTOS/Source/LICENSE            |     18 +
+ .../Third_Party/FreeRTOS/Source/croutine.c         |    353 +
+ .../Third_Party/FreeRTOS/Source/event_groups.c     |    753 +
+ .../Third_Party/FreeRTOS/Source/include/FreeRTOS.h |   1295 +
+ .../FreeRTOS/Source/include/StackMacros.h          |    133 +
+ .../Third_Party/FreeRTOS/Source/include/atomic.h   |    414 +
+ .../Third_Party/FreeRTOS/Source/include/croutine.h |    720 +
+ .../Source/include/deprecated_definitions.h        |    279 +
+ .../FreeRTOS/Source/include/event_groups.h         |    757 +
+ .../Third_Party/FreeRTOS/Source/include/list.h     |    412 +
+ .../FreeRTOS/Source/include/message_buffer.h       |    803 +
+ .../FreeRTOS/Source/include/mpu_prototypes.h       |    160 +
+ .../FreeRTOS/Source/include/mpu_wrappers.h         |    189 +
+ .../Third_Party/FreeRTOS/Source/include/portable.h |    199 +
+ .../Third_Party/FreeRTOS/Source/include/projdefs.h |    124 +
+ .../Third_Party/FreeRTOS/Source/include/queue.h    |   1655 +
+ .../Third_Party/FreeRTOS/Source/include/semphr.h   |   1140 +
+ .../FreeRTOS/Source/include/stack_macros.h         |    129 +
+ .../FreeRTOS/Source/include/stream_buffer.h        |    859 +
+ .../Third_Party/FreeRTOS/Source/include/task.h     |   2543 +
+ .../Third_Party/FreeRTOS/Source/include/timers.h   |   1309 +
+ .../Middlewares/Third_Party/FreeRTOS/Source/list.c |    198 +
+ .../FreeRTOS/Source/portable/GCC/ARM_CM4F/port.c   |    775 +
+ .../Source/portable/GCC/ARM_CM4F/portmacro.h       |    243 +
+ .../FreeRTOS/Source/portable/MemMang/heap_4.c      |    492 +
+ .../Third_Party/FreeRTOS/Source/queue.c            |   2945 +
+ .../Third_Party/FreeRTOS/Source/stream_buffer.c    |   1263 +
+ .../Third_Party/FreeRTOS/Source/tasks.c            |   5310 +
+ .../Third_Party/FreeRTOS/Source/timers.c           |   1127 +
+ stm32/self-prj/STM32F407xx_FLASH.ld                |    270 +
+ stm32/self-prj/Third_Party/RTT/SEGGER_RTT.c        |   1375 +
+ stm32/self-prj/Third_Party/RTT/SEGGER_RTT.h        |    236 +
+ stm32/self-prj/Third_Party/RTT/SEGGER_RTT_Conf.h   |    259 +
+ stm32/self-prj/Third_Party/RTT/SEGGER_RTT_printf.c |    505 +
+ stm32/self-prj/Third_Party/U8g2/mui.c              |    941 +
+ stm32/self-prj/Third_Party/U8g2/mui.h              |    609 +
+ stm32/self-prj/Third_Party/U8g2/mui_u8g2.c         |   2243 +
+ stm32/self-prj/Third_Party/U8g2/mui_u8g2.h         |    307 +
+ stm32/self-prj/Third_Party/U8g2/u8g2.h             |   3998 +
+ stm32/self-prj/Third_Party/U8g2/u8g2_bitmap.c      |    218 +
+ stm32/self-prj/Third_Party/U8g2/u8g2_box.c         |    210 +
+ stm32/self-prj/Third_Party/U8g2/u8g2_buffer.c      |    213 +
+ stm32/self-prj/Third_Party/U8g2/u8g2_button.c      |    313 +
+ stm32/self-prj/Third_Party/U8g2/u8g2_circle.c      |    479 +
+ .../self-prj/Third_Party/U8g2/u8g2_cleardisplay.c  |     54 +
+ stm32/self-prj/Third_Party/U8g2/u8g2_d_memory.c    |     15 +
+ stm32/self-prj/Third_Party/U8g2/u8g2_d_setup.c     |     19 +
+ stm32/self-prj/Third_Party/U8g2/u8g2_font.c        |   1541 +
+ stm32/self-prj/Third_Party/U8g2/u8g2_fonts.c       | 356227 ++++++++++++++++++
+ stm32/self-prj/Third_Party/U8g2/u8g2_hvline.c      |    255 +
+ stm32/self-prj/Third_Party/U8g2/u8g2_input_value.c |    150 +
+ .../self-prj/Third_Party/U8g2/u8g2_intersection.c  |    176 +
+ stm32/self-prj/Third_Party/U8g2/u8g2_kerning.c     |     94 +
+ stm32/self-prj/Third_Party/U8g2/u8g2_line.c        |     92 +
+ stm32/self-prj/Third_Party/U8g2/u8g2_ll_hvline.c   |    371 +
+ stm32/self-prj/Third_Party/U8g2/u8g2_message.c     |    197 +
+ stm32/self-prj/Third_Party/U8g2/u8g2_polygon.c     |    346 +
+ .../Third_Party/U8g2/u8g2_selection_list.c         |    284 +
+ stm32/self-prj/Third_Party/U8g2/u8g2_setup.c       |    470 +
+ stm32/self-prj/Third_Party/U8g2/u8log.c            |    260 +
+ stm32/self-prj/Third_Party/U8g2/u8log_u8g2.c       |     98 +
+ stm32/self-prj/Third_Party/U8g2/u8log_u8x8.c       |     75 +
+ stm32/self-prj/Third_Party/U8g2/u8x8.h             |   1107 +
+ stm32/self-prj/Third_Party/U8g2/u8x8_8x8.c         |    493 +
+ stm32/self-prj/Third_Party/U8g2/u8x8_byte.c        |    666 +
+ stm32/self-prj/Third_Party/U8g2/u8x8_cad.c         |    904 +
+ stm32/self-prj/Third_Party/U8g2/u8x8_capture.c     |    256 +
+ .../Third_Party/U8g2/u8x8_d_ssd1306_128x32.c       |    323 +
+ .../U8g2/u8x8_d_ssd1306_128x64_noname.c            |    544 +
+ stm32/self-prj/Third_Party/U8g2/u8x8_d_stdio.c     |    101 +
+ stm32/self-prj/Third_Party/U8g2/u8x8_debounce.c    |    205 +
+ stm32/self-prj/Third_Party/U8g2/u8x8_display.c     |    204 +
+ stm32/self-prj/Third_Party/U8g2/u8x8_fonts.c       |  19833 +
+ stm32/self-prj/Third_Party/U8g2/u8x8_gpio.c        |     51 +
+ stm32/self-prj/Third_Party/U8g2/u8x8_input_value.c |    123 +
+ stm32/self-prj/Third_Party/U8g2/u8x8_message.c     |    152 +
+ .../Third_Party/U8g2/u8x8_selection_list.c         |    173 +
+ stm32/self-prj/Third_Party/U8g2/u8x8_setup.c       |    147 +
+ stm32/self-prj/Third_Party/U8g2/u8x8_string.c      |    170 +
+ stm32/self-prj/Third_Party/U8g2/u8x8_u16toa.c      |     78 +
+ stm32/self-prj/Third_Party/U8g2/u8x8_u8toa.c       |     67 +
+ stm32/self-prj/cmake/gcc-arm-none-eabi.cmake       |     47 +
+ stm32/self-prj/cmake/starm-clang.cmake             |     65 +
+ stm32/self-prj/cmake/stm32cubemx/CMakeLists.txt    |    125 +
+ stm32/self-prj/self-prj.ioc                        |    417 +
+ stm32/self-prj/startup_stm32f407xx.s               |    508 +
+ ...12\257\347\211\207Ros Robot ControllerV1.2.pdf" |    Bin 0 -> 365866 bytes
+ 357 files changed, 638919 insertions(+), 2020 deletions(-)
+--- self-prj artifact ---
+stm32/self-prj/build/Debug/self-prj.elf|2370304 bytes|mtime=2026-12-14 16:35:50.241943991 +0800
+   text	   data	    bss	    dec	    hex	filename
+ 121840	    568	  37704	 160112	  27170	stm32/self-prj/build/Debug/self-prj.elf
+.gitignore:22:build/	stm32/self-prj/build/Debug/self-prj.elf
+08014d6c W Reset_Handler
+200001d4 D SystemCoreClock
+200086c4 B _SEGGER_RTT

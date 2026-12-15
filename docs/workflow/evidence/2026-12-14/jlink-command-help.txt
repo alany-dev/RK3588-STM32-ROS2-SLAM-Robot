@@ -1,0 +1,15 @@
+# J-Link / STM32 baseline
+captured=2026-12-14T22:20+08:00
+
+## Build
+`stm32/self-prj` Debug preset build completed 82/82. `text=121840`, `data=568`, `bss=37704`; current ELF size 2,370,252 bytes. See `stm32/self-prj/README-debug.md`.
+
+## Commander V10.12 help
+Probe: J-Link V9, hardware 9.70, S/N 602717758, VTref ~3.31 V.
+
+The local `JLinkExe -?` option is rejected (`Unknown command line option -?.`). Interactive `?` help confirms:
+- `EoE 1/0` (`ExitOnError`) controls exit on error.
+- `LoadFile <FileName>, [<Addr> (.bin only)]` supports `*.elf`, `*.mot`, `*.hex`, `*.srec`, `*.elf`, `*.out`, `*.axf`.
+- `VerifyBin` is for explicit `.bin` verification; `LoadFile` is the normal ELF programming entry and the SEGGER command reference states it verifies programmed data by default.
+
+No programming, reset, or target-memory mutation was performed in this help-only probe. The command-file template in `stm32/self-prj/README-debug.md` therefore remains a user-executed hardware gate.

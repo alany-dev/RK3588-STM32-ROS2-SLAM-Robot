@@ -1,0 +1,27 @@
+[INFO] [1797326172.533684879] [can_gateway]: Opened CAN interface 'can0'
+[WARN] [1797326172.543362575] [can_gateway]: Failed to set SCHED_FIFO 75 for executor: Operation not permitted
+[WARN] [1797326172.543438991] [can_gateway]: Failed to set SCHED_FIFO 80 for CAN read thread: Operation not permitted
+[INFO] [1797326172.547343203] [rclcpp]: Currently used middleware can't loan messages. Local allocator will be used.
+[INFO] [1797326172.547481743] [rclcpp]: Currently used middleware can't loan messages. Local allocator will be used.
+[WARN] [1797326172.893300228] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[WARN] [1797326172.893375769] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[INFO] [1797326173.543414481] [can_gateway]: diag: speed=126 PWM=10 accel=251 gyro=246 status=1 total=635 drop=0 invalid=1
+[INFO] [1797326174.543337183] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=633 drop=0 invalid=2
+[INFO] [1797326175.543345930] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=246 status=1 total=633 drop=0 invalid=1
+[INFO] [1797326176.543361096] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=247 status=1 total=639 drop=0 invalid=6
+[INFO] [1797326177.543347684] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=247 status=1 total=635 drop=0 invalid=2
+[INFO] [1797326178.543343607] [can_gateway]: diag: speed=124 PWM=10 accel=248 gyro=243 status=1 total=631 drop=0 invalid=5
+[INFO] [1797326179.543347701] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=246 status=1 total=634 drop=0 invalid=2
+[INFO] [1797326180.543345090] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=246 status=1 total=635 drop=0 invalid=3
+[INFO] [1797326181.543343941] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=633 drop=0 invalid=2
+[INFO] [1797326182.543338712] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=632 drop=0 invalid=1
+[INFO] [1797326183.543350403] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=633 drop=0 invalid=2
+[INFO] [1797326184.543368806] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=633 drop=0 invalid=2
+[INFO] [1797326185.543514669] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=635 drop=0 invalid=4
+[INFO] [1797326186.543343205] [can_gateway]: diag: speed=122 PWM=10 accel=244 gyro=239 status=1 total=619 drop=0 invalid=3
+[WARN] [1797326186.623360008] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[WARN] [1797326186.643329938] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[INFO] [1797326187.543345576] [can_gateway]: diag: speed=64 PWM=5 accel=102 gyro=124 status=1 total=321 drop=0 invalid=25
+[INFO] [1797326188.543340368] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=632 drop=0 invalid=1
+[INFO] [1797326188.667060953] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[INFO] [1797326188.669331848] [can_gateway]: CAN read thread exiting

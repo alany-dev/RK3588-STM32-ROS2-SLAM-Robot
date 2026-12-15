@@ -1,0 +1,508 @@
+diff --git a/stm32/self-prj/Core/Src/freertos.c b/stm32/self-prj/Core/Src/freertos.c
+index b1d9710..11957ec 100644
+--- a/stm32/self-prj/Core/Src/freertos.c
++++ b/stm32/self-prj/Core/Src/freertos.c
+@@ -75,21 +75,23 @@ const osThreadAttr_t imuTask_attributes = {
+ osThreadId_t cantxTaskHandle;
+ const osThreadAttr_t cantxTask_attributes = {
+   .name = "cantxTask",
+-  .stack_size = 192 * 4,
++  .stack_size = 384 * 4,
+   .priority = (osPriority_t) osPriorityNormal,
+ };
+ /* Definitions for cmdTask */
+ osThreadId_t cmdTaskHandle;
+ const osThreadAttr_t cmdTask_attributes = {
+   .name = "cmdTask",
+-  .stack_size = 256 * 4,
++  /* RTT console commands run sscanf/printf on this stack; measured water-mark
++   * dropped to 6 words at 256*4 while parsing a usage error. */
++  .stack_size = 512 * 4,
+   .priority = (osPriority_t) osPriorityAboveNormal1,
+ };
+ /* Definitions for rttTask */
+ osThreadId_t rttTaskHandle;
+ const osThreadAttr_t rttTask_attributes = {
+   .name = "rttTask",
+-  .stack_size = 192 * 4,
++  .stack_size = 512 * 4,
+   .priority = (osPriority_t) osPriorityLow,
+ };
+ /* Definitions for imu_mutex */
+@@ -114,33 +116,64 @@ void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */
+ /* Hook prototypes */
+ void configureTimerForRunTimeStats(void);
+ unsigned long getRunTimeCounterValue(void);
+-void vApplicationStackOverflowHook(xTaskHandle xTask, signed char *pcTaskName);
++void vApplicationStackOverflowHook(xTaskHandle xTask, char *pcTaskName);
+ void vApplicationMallocFailedHook(void);
+ 
++/* Retained for post-mortem inspection via J-Link/GDB after a hook spin. */
++volatile uint8_t g_rtos_fault_code;      /* 1=stack overflow, 2=malloc failed */
++volatile char g_rtos_fault_task[16];
++
+ /* USER CODE BEGIN 1 */
+-/* Functions needed when configGENERATE_RUN_TIME_STATS is on */
++/* Functions needed when configGENERATE_RUN_TIME_STATS is on.
++ * DWT->CYCCNT is a 32-bit core-cycle counter and wraps every 25.57 s at
++ * 168 MHz. The old code divided it by 168 and returned microseconds; when
++ * the raw counter wrapped, FreeRTOS saw total < switched-in and dropped the
++ * interval while task counters kept accumulating, producing bogus >100%
++ * percentages. Extend the counter in software and expose CYCCNT >> 14
++ * (~10.25 kHz, >10x tick, 32-bit wrap after ~4.85 days) so statistics stay
++ * consistent across the raw cycle-counter wrap. */
++static uint32_t s_rt_last_cyc;
++static uint64_t s_rt_cyc_accum;
++
+ void configureTimerForRunTimeStats(void)
+ {
+-	// DWT 周期计数器作为运行时统计时基：168MHz → 1MHz，约 71 分钟回绕
+ 	CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+ 	DWT->CYCCNT = 0;
+ 	DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
++	s_rt_last_cyc = 0;
++	s_rt_cyc_accum = 0;
+ }
+ 
+ unsigned long getRunTimeCounterValue(void)
+ {
+-	return DWT->CYCCNT / (SystemCoreClock / 1000000UL);
++	uint32_t now = DWT->CYCCNT;
++	s_rt_cyc_accum += (uint32_t)(now - s_rt_last_cyc);
++	s_rt_last_cyc = now;
++	return (unsigned long)(s_rt_cyc_accum >> 14);
+ }
+ /* USER CODE END 1 */
+ 
+ /* USER CODE BEGIN 4 */
+-void vApplicationStackOverflowHook(xTaskHandle xTask, signed char *pcTaskName)
++void vApplicationStackOverflowHook(xTaskHandle xTask, char *pcTaskName)
+ {
+    /* Run time stack overflow checking is performed if
+    configCHECK_FOR_STACK_OVERFLOW is defined to 1 or 2. This hook function is
+    called if a stack overflow is detected. */
++   int i;
+    (void)xTask;
+-   (void)pcTaskName;
++   g_rtos_fault_code = 1;
++   for (i = 0; i < (int)(sizeof(g_rtos_fault_task) - 1u); i++) {
++      char c = (pcTaskName != NULL) ? pcTaskName[i] : '\0';
++      g_rtos_fault_task[i] = c;
++      if (c == '\0')
++         break;
++   }
++   g_rtos_fault_task[sizeof(g_rtos_fault_task) - 1u] = '\0';
++   /* Keep the hook's stack use minimal: the overflowing task's stack is the
++    * one that just failed its check. */
++   SEGGER_RTT_WriteString(0, "\r\n[FATAL] stack overflow task=");
++   SEGGER_RTT_WriteString(0, (const char *)g_rtos_fault_task);
++   SEGGER_RTT_WriteString(0, "\r\n");
+    taskDISABLE_INTERRUPTS();
+    for (;;) {}
+ }
+@@ -151,14 +184,12 @@ void vApplicationMallocFailedHook(void)
+ {
+    /* vApplicationMallocFailedHook() will only be called if
+    configUSE_MALLOC_FAILED_HOOK is set to 1 in FreeRTOSConfig.h. It is a hook
+-   function that will get called if a call to pvPortMalloc() fails.
+-   pvPortMalloc() is called internally by the kernel whenever a task, queue,
+-   timer or semaphore is created. It is also called by various parts of the
+-   demo application. If heap_1.c or heap_2.c are used, then the size of the
+-   heap available to pvPortMalloc() is defined by configTOTAL_HEAP_SIZE in
+-   FreeRTOSConfig.h, and the xPortGetFreeHeapSize() API function can be used
+-   to query the size of free heap space that remains (although it does not
+-   provide information on how the remaining heap might be fragmented). */
++   function that will get called if a call to pvPortMalloc() fails. */
++   g_rtos_fault_code = 2;
++   g_rtos_fault_task[0] = '\0';
++   RTT_ERR("[FATAL] malloc failed, heap free=%lu min=%lu\n",
++           (unsigned long)xPortGetFreeHeapSize(),
++           (unsigned long)xPortGetMinimumEverFreeHeapSize());
+    taskDISABLE_INTERRUPTS();
+    for (;;) {}
+ }
+@@ -294,6 +325,10 @@ void vIMUAcquireTask(void *argument)
+ 				g_imu_data.temp = raw.temp;
+ 				g_imu_data.temp_centi_c = raw.temp_centi_c;
+ 				osMutexRelease(imu_mutexHandle);
++			} else {
++				/* A 10 ms DMA timeout outruns the 4 ms period. Re-anchor so
++				 * recovery does not spin through catch-up iterations. */
++				xLastWakeTime = xTaskGetTickCount();
+ 			}
+ 		}
+ 		vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(4));
+@@ -362,8 +397,11 @@ void vCANTxSchedulerTask(void *argument)
+ 			}
+ 		}
+ 		if ((uint32_t)(now - last_status) >= 1000u) {
+-			last_status = now;
+-			(void)can_send_sys_status();
++			/* Status is the only frame the host needs to arm/release E-stop:
++			 * retry on the next loop instead of dropping a full second when all
++			 * TX mailboxes are busy with telemetry. */
++			if (can_send_sys_status() == 0)
++				last_status = now;
+ 		}
+ 		vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(1));
+ 	}
+@@ -381,7 +419,6 @@ void vCommandDispatchTask(void *argument)
+ {
+   /* USER CODE BEGIN vCommandDispatchTask */
+ 	/* Poll periodically so RTT input and the velocity watchdog run without CAN RX. */
+-	TickType_t xLastWakeTime = xTaskGetTickCount();
+ 	static uint8_t can_started;
+ 	(void)argument;
+ 
+@@ -405,11 +442,14 @@ void vCommandDispatchTask(void *argument)
+ 			}
+ 			can_started = 1;
+ 		}
+-		(void)ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(10));
++		/* Wait up to 5 ms for CAN RX/console work; a pending frame wakes us
++		 * immediately. Do not also call vTaskDelayUntil with a stale wake
++		 * time: the two delay sources confuse the schedule. */
++		(void)ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(5));
+ 		can_command_process();
+ 		can_command_watchdog_process();
+ 		rtt_console_poll();
+-		vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(5));
++		rtt_scope_output();
+ 	}
+   /* USER CODE END vCommandDispatchTask */
+ }
+@@ -433,18 +473,29 @@ void vRTTTelemetryTask(void *argument)
+ 	for (;;) {
+ 		vTaskDelay(pdMS_TO_TICKS(500));
+ 
+-		RTT_INF("=== STACK ===\n");
+-		RTT_INF("  motor %5lu  imu %5lu  cantx %5lu  cmd %5lu  rtt %5lu\n",
+-			(unsigned long)uxTaskGetStackHighWaterMark(motorTaskHandle),
+-			(unsigned long)uxTaskGetStackHighWaterMark(imuTaskHandle),
+-			(unsigned long)uxTaskGetStackHighWaterMark(cantxTaskHandle),
+-			(unsigned long)uxTaskGetStackHighWaterMark(cmdTaskHandle),
+-			(unsigned long)uxTaskGetStackHighWaterMark(rttTaskHandle));
++		{
++			const unsigned long hw_motor = (unsigned long)uxTaskGetStackHighWaterMark(motorTaskHandle);
++			const unsigned long hw_imu   = (unsigned long)uxTaskGetStackHighWaterMark(imuTaskHandle);
++			const unsigned long hw_cantx = (unsigned long)uxTaskGetStackHighWaterMark(cantxTaskHandle);
++			const unsigned long hw_cmd   = (unsigned long)uxTaskGetStackHighWaterMark(cmdTaskHandle);
++			const unsigned long hw_rtt   = (unsigned long)uxTaskGetStackHighWaterMark(rttTaskHandle);
++
++			RTT_INF("=== STACK (free words) ===\n");
++			RTT_INF("  motor %5lu  imu %5lu  cantx %5lu  cmd %5lu  rtt %5lu\n",
++				hw_motor, hw_imu, hw_cantx, hw_cmd, hw_rtt);
++			if (hw_motor < 64ul || hw_imu < 64ul || hw_cantx < 64ul ||
++			    hw_cmd < 64ul || hw_rtt < 64ul)
++				RTT_ERR("[STACK] LOW watermark: motor=%lu imu=%lu cantx=%lu cmd=%lu rtt=%lu\n",
++					hw_motor, hw_imu, hw_cantx, hw_cmd, hw_rtt);
++			RTT_INF("=== HEAP (bytes) ===\n  free %5lu  min %5lu\n",
++				(unsigned long)xPortGetFreeHeapSize(),
++				(unsigned long)xPortGetMinimumEverFreeHeapSize());
++		}
+ 
+ 		{
+ 			static char rt_buf[512];
+ 			vTaskGetRunTimeStats(rt_buf);
+-			RTT_INF("=== RUNTIME ===\n%s", rt_buf);
++			RTT_INF("=== RUNTIME (CYCCNT>>14 ticks) ===\n%s", rt_buf);
+ 		}
+ 		rtt_telemetry_output();
+ 		oled_update();
+diff --git a/stm32/self-prj/Core/Src/imu.c b/stm32/self-prj/Core/Src/imu.c
+index f8e726c..a57ea45 100644
+--- a/stm32/self-prj/Core/Src/imu.c
++++ b/stm32/self-prj/Core/Src/imu.c
+@@ -21,7 +21,7 @@ static uint16_t s_addr = QMI8658_I2C_ADDR_A; // HAL 已左移的地址
+ // --- DMA 读取状态 ---
+ static uint8_t s_dma_buf[14];
+ static volatile uint8_t s_dma_err;
+-static TaskHandle_t s_imu_task;
++static volatile TaskHandle_t s_imu_task;
+ 
+ // --- 底层 I2C ---
+ 
+@@ -253,15 +253,18 @@ int imu_read_6axis_dma(ImuRaw6Axis *raw)
+ 	if (ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(10)) == 0)
+ 	{
+ 		s_imu_task = NULL;
+-		// 超时：复位 I2C，避免总线/DMA 卡死
++		// 超时：复位 I2C，避免总线/DMA 卡死；丢弃可能迟到的完成通知
+ 		HAL_I2C_DeInit(&hi2c2);
+ 		MX_I2C2_Init();
++		(void)ulTaskNotifyTake(pdTRUE, 0);
+ 		return -1;
+ 	}
+ 
+ 	s_imu_task = NULL;
+-	if (s_dma_err)
++	if (s_dma_err) {
++		(void)ulTaskNotifyTake(pdTRUE, 0);
+ 		return -1;
++	}
+ 
+ 	parse_14(s_dma_buf, raw);
+ 	return 0;
+@@ -277,7 +280,7 @@ void HAL_I2C_MemRxCpltCallback(I2C_HandleTypeDef *hi2c)
+ 
+ 	if (s_imu_task != NULL)
+ 	{
+-		vTaskNotifyGiveFromISR(s_imu_task, &woken);
++		vTaskNotifyGiveFromISR((TaskHandle_t)s_imu_task, &woken);
+ 		portYIELD_FROM_ISR(woken);
+ 	}
+ }
+@@ -293,7 +296,7 @@ void HAL_I2C_ErrorCallback(I2C_HandleTypeDef *hi2c)
+ 	s_dma_err = 1;
+ 	if (s_imu_task != NULL)
+ 	{
+-		vTaskNotifyGiveFromISR(s_imu_task, &woken);
++		vTaskNotifyGiveFromISR((TaskHandle_t)s_imu_task, &woken);
+ 		portYIELD_FROM_ISR(woken);
+ 	}
+ }
+diff --git a/stm32/self-prj/Core/Src/main.c b/stm32/self-prj/Core/Src/main.c
+index 6081e82..3c47c72 100644
+--- a/stm32/self-prj/Core/Src/main.c
++++ b/stm32/self-prj/Core/Src/main.c
+@@ -230,7 +230,11 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+ void Error_Handler(void)
+ {
+   /* USER CODE BEGIN Error_Handler_Debug */
+-  /* User can add his own implementation to report the HAL error return state */
++  /* Retain the failing caller (return address) and report over RTT before
++   * spinning with interrupts off. */
++  volatile uint32_t lr;
++  __asm volatile ("mov %0, lr" : "=r" (lr));
++  RTT_ERR("[FATAL] HAL Error_Handler at LR=0x%08lX\n", (unsigned long)lr);
+   __disable_irq();
+   while (1)
+   {
+diff --git a/stm32/self-prj/Core/Src/rtt_console.c b/stm32/self-prj/Core/Src/rtt_console.c
+index 5cd3c91..350db3c 100644
+--- a/stm32/self-prj/Core/Src/rtt_console.c
++++ b/stm32/self-prj/Core/Src/rtt_console.c
+@@ -90,6 +90,10 @@ static void cmd_help(void)
+ // --- view command ---
+ static void cmd_view(const char *arg)
+ {
++	if (arg[0] == '\0') {
++		RTT_CON("usage: view motor|imu|all|off\n");
++		return;
++	}
+ 	if (strcmp(arg, "imu") == 0) {
+ 		g_view = VIEW_IMU;
+ 		RTT_CON( "Telemetry: IMU only\n");
+@@ -113,12 +117,13 @@ static void cmd_can(void)
+ 		"  Prescaler: %lu  Baud: 500kbps\n"
+ 		"  TSR=0x%08lX  ESR=0x%08lX\n"
+ 		"  RX ringbuf: empty=%d full=%d (depth %d)\n"
+-		"  E-stop=%u timeout=%u\n",
++		"  E-stop=%u timeout=%u fault=%u\n",
+ 		hcan1.Init.Prescaler,
+ 		(unsigned long)READ_REG(hcan1.Instance->TSR),
+ 		(unsigned long)READ_REG(hcan1.Instance->ESR),
+ 		can_ringbuf_is_empty(), can_ringbuf_is_full(), CAN_RX_RINGBUF_SIZE,
+-		(unsigned)can_estop_is_active(), (unsigned)can_command_timed_out());
++		(unsigned)can_estop_is_active(), (unsigned)can_command_timed_out(),
++		(unsigned)can_get_fault_code());
+ }
+ 
+ // --- status ---
+@@ -223,6 +228,10 @@ static void cmd_gimbal(const char *a1, const char *a2) {
+ 		RTT_CON("Gimbal center.\n");
+ 		return;
+ 	}
++	if (a1[0] == '\0' || a2[0] == '\0') {
++		RTT_CON("usage: gimbal <pan> <tilt> | gimbal center\n");
++		return;
++	}
+ 	float pan = (float)atof(a1);
+ 	float tilt = (float)atof(a2);
+ 	gimbal_set_angle(pan, tilt, GIMBAL_CENTER_MS);
+@@ -231,47 +240,72 @@ static void cmd_gimbal(const char *a1, const char *a2) {
+ 		(int)tilt, (int)(fabsf(tilt) * 10) % 10);
+ }
+ static void cmd_steer(const char *a1) {
++	if (a1[0] == '\0') {
++		RTT_CON("usage: steer <deg>\n");
++		return;
++	}
+ 	float deg = (float)atof(a1);
+ 	ackermann_set_steer(deg * 0.0174532925f);
+ 	RTT_CON("Steer %d.%d deg\n",
+ 		(int)deg, (int)(fabsf(deg) * 10) % 10);
+ }
+ 
++static void cmd_pid_arg(char t, const char *idx_s, const char *val_s)
++{
++	if (idx_s[0] == '\0' || val_s[0] == '\0') {
++		RTT_CON("usage: kp/ki/kd/kf <N|all> <val>\n");
++		return;
++	}
++	float v = (float)atof(val_s);
++	if (strcmp(idx_s, "all") == 0) {
++		for (int j = 0; j < MOTOR_COUNT; j++)
++			cmd_pid(j, t, v);
++		return;
++	}
++	int i = parse_idx(idx_s);
++	if (i < 0) {
++		RTT_CON("bad motor index '%s' (use 1..%d or all)\n",
++			idx_s, MOTOR_COUNT);
++		return;
++	}
++	cmd_pid(i, t, v);
++}
++
+ static void process_command(const char *line)
+ {
+ 	while (*line==' '||*line=='\t') line++;
+ 	if (*line=='\0') return;
+-	char cmd[16],a1[16],a2[16];
+-	sscanf(line,"%15s%15s%15s",cmd,a1,a2);
++	char cmd[16] = {0}, a1[16] = {0}, a2[16] = {0};
++	int n = sscanf(line, "%15s%15s%15s", cmd, a1, a2);
++	if (n < 1) return;
++
+ 	if (!strcmp(cmd,"help")) cmd_help();
+ 	else if (!strcmp(cmd,"can")) cmd_can();
+ 	else if (!strcmp(cmd,"status")) cmd_status();
+ 	else if (!strcmp(cmd,"imu")) cmd_imu();
+ 	else if (!strcmp(cmd,"view")) cmd_view(a1);
+-	else if (!strcmp(cmd,"gimbal")) cmd_gimbal(a1, a2);
++	else if (!strcmp(cmd,"gimbal")) {
++		if (!strcmp(a1,"center")) cmd_gimbal(a1, a2);
++		else if (n < 3) RTT_CON("usage: gimbal <pan> <tilt> | gimbal center\n");
++		else cmd_gimbal(a1, a2);
++	}
+ 	else if (!strcmp(cmd,"steer")) cmd_steer(a1);
+ 	else if (!strcmp(cmd,"s")) cmd_stop();
+-	else if (!strncmp(cmd,"all",3)) cmd_all((int16_t)atoi(a1));
++	else if (!strcmp(cmd,"all")) {
++		if (a1[0] == '\0') RTT_CON("usage: all <speed>\n");
++		else cmd_all((int16_t)atoi(a1));
++	}
+ 	else if (cmd[0]=='m' && cmd[1]>='1' && cmd[2]=='\0' &&
+-		 cmd[1] < (char)('1' + MOTOR_COUNT))
+-		{ int i=parse_idx(&cmd[1]); if(i>=0)cmd_motor(i,(int16_t)atoi(a1)); }
+-	else if (!strncmp(cmd,"kp",2)){
+-		int i=(a1[0]=='a')?-1:parse_idx(a1);
+-		float v=(float)atof(a2);
+-		if(i>=0)cmd_pid(i,'p',v); else for(int j=0;j<MOTOR_COUNT;j++)cmd_pid(j,'p',v);
+-	}else if (!strncmp(cmd,"ki",2)){
+-		int i=(a1[0]=='a')?-1:parse_idx(a1);
+-		float v=(float)atof(a2);
+-		if(i>=0)cmd_pid(i,'i',v); else for(int j=0;j<MOTOR_COUNT;j++)cmd_pid(j,'i',v);
+-	}else if (!strncmp(cmd,"kd",2)){
+-		int i=(a1[0]=='a')?-1:parse_idx(a1);
+-		float v=(float)atof(a2);
+-		if(i>=0)cmd_pid(i,'d',v); else for(int j=0;j<MOTOR_COUNT;j++)cmd_pid(j,'d',v);
+-	}else if (!strncmp(cmd,"kf",2)){
+-		int i=(a1[0]=='a')?-1:parse_idx(a1);
+-		float v=(float)atof(a2);
+-		if(i>=0)cmd_pid(i,'f',v); else for(int j=0;j<MOTOR_COUNT;j++)cmd_pid(j,'f',v);
+-	}else RTT_CON("?: %s\n",cmd);
++		 cmd[1] < (char)('1' + MOTOR_COUNT)) {
++		int i = parse_idx(&cmd[1]);
++		if (a1[0] == '\0') RTT_CON("usage: m1/m2 <speed>\n");
++		else if (i >= 0) cmd_motor(i, (int16_t)atoi(a1));
++	}
++	else if (!strcmp(cmd,"kp")) cmd_pid_arg('p', a1, a2);
++	else if (!strcmp(cmd,"ki")) cmd_pid_arg('i', a1, a2);
++	else if (!strcmp(cmd,"kd")) cmd_pid_arg('d', a1, a2);
++	else if (!strcmp(cmd,"kf")) cmd_pid_arg('f', a1, a2);
++	else RTT_CON("?: %s (type 'help')\n", cmd);
+ }
+ 
+ void rtt_console_poll(void)
+diff --git a/stm32/self-prj/Core/Src/stm32f4xx_it.c b/stm32/self-prj/Core/Src/stm32f4xx_it.c
+index 540da4e..12a611b 100644
+--- a/stm32/self-prj/Core/Src/stm32f4xx_it.c
++++ b/stm32/self-prj/Core/Src/stm32f4xx_it.c
+@@ -23,6 +23,7 @@
+ /* Private includes ----------------------------------------------------------*/
+ /* USER CODE BEGIN Includes */
+ #include "i2c.h"
++#include "rtt_debug.h"
+ /* USER CODE END Includes */
+ 
+ /* Private typedef -----------------------------------------------------------*/
+@@ -52,7 +53,31 @@
+ 
+ /* Private user code ---------------------------------------------------------*/
+ /* USER CODE BEGIN 0 */
+-
++/* Minimal post-mortem dump for Cortex-M faults. The stacked frame and the
++ * fault status registers are written to RTT before the debugger keeps the
++ * core halted; keep this path free of RTOS calls. */
++static void fault_report(const char *name)
++{
++  uint32_t lr;
++  uint32_t *sp;
++  __asm volatile ("mov %0, lr" : "=r" (lr));
++  sp = (uint32_t *)(((lr & 4u) != 0u) ? __get_PSP() : __get_MSP());
++  /* Do not dereference a corrupt stack pointer (would re-fault in the handler). */
++  if ((uintptr_t)sp < 0x20000000u || (uintptr_t)sp >= 0x20020000u)
++    sp = NULL;
++  RTT_ERR("[FAULT] %s EXC_RETURN=0x%08lX PC=0x%08lX LR=0x%08lX PSR=0x%08lX\n",
++          name, (unsigned long)lr,
++          (unsigned long)(sp ? sp[6] : 0u),
++          (unsigned long)(sp ? sp[5] : 0u),
++          (unsigned long)(sp ? sp[7] : 0u));
++  RTT_ERR("[FAULT] R0=0x%08lX R1=0x%08lX R2=0x%08lX R3=0x%08lX R12=0x%08lX\n",
++          (unsigned long)(sp ? sp[0] : 0u), (unsigned long)(sp ? sp[1] : 0u),
++          (unsigned long)(sp ? sp[2] : 0u), (unsigned long)(sp ? sp[3] : 0u),
++          (unsigned long)(sp ? sp[4] : 0u));
++  RTT_ERR("[FAULT] CFSR=0x%08lX HFSR=0x%08lX MMFAR=0x%08lX BFAR=0x%08lX\n",
++          (unsigned long)SCB->CFSR, (unsigned long)SCB->HFSR,
++          (unsigned long)SCB->MMFAR, (unsigned long)SCB->BFAR);
++}
+ /* USER CODE END 0 */
+ 
+ /* External variables --------------------------------------------------------*/
+@@ -78,7 +103,7 @@ extern TIM_HandleTypeDef htim6;
+ void NMI_Handler(void)
+ {
+   /* USER CODE BEGIN NonMaskableInt_IRQn 0 */
+-
++  RTT_ERR("[FAULT] NMI\n");
+   /* USER CODE END NonMaskableInt_IRQn 0 */
+   /* USER CODE BEGIN NonMaskableInt_IRQn 1 */
+    while (1)
+@@ -93,7 +118,7 @@ void NMI_Handler(void)
+ void HardFault_Handler(void)
+ {
+   /* USER CODE BEGIN HardFault_IRQn 0 */
+-
++  fault_report("HardFault");
+   /* USER CODE END HardFault_IRQn 0 */
+   while (1)
+   {
+@@ -108,7 +133,7 @@ void HardFault_Handler(void)
+ void MemManage_Handler(void)
+ {
+   /* USER CODE BEGIN MemoryManagement_IRQn 0 */
+-
++  fault_report("MemManage");
+   /* USER CODE END MemoryManagement_IRQn 0 */
+   while (1)
+   {
+@@ -123,7 +148,7 @@ void MemManage_Handler(void)
+ void BusFault_Handler(void)
+ {
+   /* USER CODE BEGIN BusFault_IRQn 0 */
+-
++  fault_report("BusFault");
+   /* USER CODE END BusFault_IRQn 0 */
+   while (1)
+   {
+@@ -138,7 +163,7 @@ void BusFault_Handler(void)
+ void UsageFault_Handler(void)
+ {
+   /* USER CODE BEGIN UsageFault_IRQn 0 */
+-
++  fault_report("UsageFault");
+   /* USER CODE END UsageFault_IRQn 0 */
+   while (1)
+   {

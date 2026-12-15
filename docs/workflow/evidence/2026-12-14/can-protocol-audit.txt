@@ -1,0 +1,36 @@
+CAN 协议与联调基线（源码核对，2026-12-14）
+
+目标边界
+- MCU：stm32/self-prj；Linux/ROS：app/src/robot_can_gateway；目标 ROS 环境：LubanCat-5 V1 上 /opt/ros/jazzy。
+- 板端本次只读状态：uname 6.1.172；SPI0 runtime status disabled；/sys/bus/spi/devices 仅 spi2.0；ip -details link show type can 无输出；ROS_DISTRO=jazzy、colcon、candump 可用。
+- 用户保证实体接线正确，用户执行 MCU flash 与板端写入/重启。
+
+位时序（源码及配置计算）
+- stm32/self-prj/Core/Inc/stm32f4xx_hal_conf.h: HSE_VALUE=16000000。
+- stm32/self-prj/Core/Src/main.c: PLL M=8,N=168,P=2；APB1 /4，SYSCLK 168MHz、PCLK1=42MHz。
+- stm32/self-prj/Core/Src/can.c: Prescaler=14, BS1=4TQ, BS2=1TQ, SJW=1TQ。
+- Nominal bitrate=42MHz/(14*(1+4+1))=500000 bit/s；sample point=(1+4)/6=83.33%。
+- MCP2515 外部晶振 8MHz 是控制器时钟；在此 CAN bitrate 配置下对应总线名义速率仍必须 500kbit/s。合法采样点可不同。
+
+STM32 当前帧协议：stm32/self-prj/Core/Inc/can_protocol.h、Core/Src/can_protocol.c、Core/Src/freertos.c
+- 所有帧标准 11-bit data frame；主机控制 ID 0x101 motor cmd DLC6，0x102 E-stop DLC2，0x103 gimbal DLC7；MCU 遥测 ID 0x201 speed DLC5、0x202 PWM DLC5、0x203 accel DLC7、0x204 gyro+temp DLC8、0x205 status DLC8。多字节量 little-endian int16。
+- 0x101 bytes: velocity_mm_s int16, omega_mrad_s int16, sequence u8, flags u8（仅 valid bit 0 可置位）。速度范围 ±2000 mm/s，角速度 ±3000 mrad/s；固件拒收未设 valid bit、非法 flags、非法范围或过期/重复序号。
+- 0x102: [command, token]；ENGAGE=1 立即锁存；RELEASE=2，必须先在当前固件会话 ENGAGE，再使用当前停止 token+1；启动后安全状态需显式握手。不能任意用 0 token 发 release。
+- 0x103: pan/tilt cdeg int16, enabled u8, sequence u8, flags u8；有效位必须为 1；角度 pan ±40°、tilt ±25°。
+- 0x201/202: 两轮 left/right int16 + sequence u8；不是四轮帧。
+- 0x203: 三轴加速度 int16 + sequence；0x204: 三轴 gyro int16 + signed centi-C 温度；0x205: flags, fault, battery mV u16, sequence, gimbal-enabled, E-stop token, E-stop state。
+- MCU 周期发送 0x201 约125Hz、0x202 10Hz、0x203/204 约250Hz（IMU ready 时）、0x205 1Hz。速度命令 watchdog 250ms；ROS gateway 100Hz 命令发送并在未有fresh status/安全释放前 fail-closed。
+
+ROS gateway 源码核查
+- app/src/robot_can_gateway/include/robot_can_gateway/can_protocol.hpp 与 src/can_protocol.cpp 的 ID/DLC/LE 解码及 0x101 控制帧/0x102 E-stop/0x103 gimbal 字段匹配当前 STM32 self-prj 协议；当前代码并无原子subprotocol字段差异。
+- app/src/robot_can_gateway/src/can_gateway_node.cpp 需要 status 心跳、执行 E-stop ENGAGE/RELEASE token 握手后才允许运动，发布 /odom_raw、/imu、/battery_state、/joint_states、/diagnostics。
+- ROS 包 C++17 + ament_cmake；板端 Jazzy 环境存在；实际 Jazzy colcon 构建尚未执行。包未含测试文件。
+
+错误旧手册示例已修复
+- tools/README.md 原命令 cansend can0 101#6400000064000000 是 DLC8、velocity+omega 数值及 valid bit 都错；固件要求 DLC6。
+- 已替换为只在驱动断开时发送零速 valid 帧：`cansend can0 101#000000000001`。这是安全的编码示例，不等价于 MCU 已接收/状态确认。
+- 清理该手册中针对网关的 Humble 构建指令，改为 Jazzy 定向编译 robot_can_gateway；把运动示例改为零速单次命令。
+
+当前真正阻塞
+- 当前板端没有 can interface，因运行 SPI0 disabled 和无 MCP2515 SPI child；最终使用用户指定官方 repo https://github.com/xiahang10/LubanCat-SDK.git 重建 BSP，再纳入正确 MCP2515 overlay/config。板端 kernel 6.1.172 不是本轮协议工作阻塞，也不应以缺失 CAN 接口伪造测试目标。
+- 后续门：审阅官方 BSP 构建步骤/版本锁；完成 ROS gateway Jazzy 构建；生成/构建 MCP2515 BSP 差量供用户部署；用户回传 runtime probe/`ip link`/`candump` 与 STM32 RTT/J-Link 输出；进行真实 CAN + ROS 数据面验证。未收到这些硬件证据前不能称 E2E 已通过。

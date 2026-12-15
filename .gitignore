@@ -57,3 +57,7 @@ sdk/rootfs/
 # 烧录工具生成的配置二进制
 targets/rk3588/config.cfg
 
+
+# 验收证据日志/二进制（docs/workflow/evidence 下需要随文档入库）
+!docs/workflow/evidence/**/*.log
+!docs/workflow/evidence/**/*.bin

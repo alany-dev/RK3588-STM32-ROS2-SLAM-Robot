@@ -1,0 +1,46 @@
+=== status ===
+OK  session_active=false synced=true last_result=0 steer_center_us=1435 steer_min_deg=-25 steer_max_deg=25 wheelbase_mm=218 track_width_mm=195
+=== dump ===
+参数                                        值  单位       说明
+tilt.center_us                         1455  us       云台俯仰中位脉宽
+tilt.min_us                             940  us       云台俯仰最小脉宽
+tilt.max_us                            1970  us       云台俯仰最大脉宽
+tilt.us_per_deg                        20.6  us/deg   云台俯仰每度脉宽（带符号）
+tilt.min_deg                            -25  deg      云台俯仰负向角度上限
+tilt.max_deg                             25  deg      云台俯仰正向角度上限
+pan.center_us                          1400  us       云台水平中位脉宽
+pan.min_us                              700  us       云台水平最小脉宽
+pan.max_us                             2100  us       云台水平最大脉宽
+pan.us_per_deg                         17.5  us/deg   云台水平每度脉宽（带符号）
+pan.min_deg                             -40  deg      云台水平负向角度上限
+pan.max_deg                              40  deg      云台水平正向角度上限
+steer.center_us                        1435  us       前轮转向中位脉宽（直行）
+steer.min_us                            660  us       前轮转向最小脉宽
+steer.max_us                           2210  us       前轮转向最大脉宽
+steer.us_per_deg                         31  us/deg   前轮转向每度脉宽（带符号）
+steer.min_deg                           -25  deg      前轮转向负向角度上限
+steer.max_deg                            25  deg      前轮转向正向角度上限
+chassis.wheel_diameter_mm                65  mm       驱动轮直径
+chassis.gear_ratio                       30  -        电机到车轮减速比
+chassis.encoder_lines                    13  lines    编码器每转线数
+chassis.wheelbase_mm                    218  mm       前后轴距
+chassis.track_width_mm                  195  mm       左右轮距
+=== enter ===
+OK  calibration session started; wheels locked and steering/gimbal centered
+=== servo steer 1500 ===
+OK  axis 3 raw pulse 1500 us
+=== steer -10 ===
+OK  steer -10.000000 deg -> pulse 1125 us
+=== set steer.center_us 1445 ===
+已设置并回读确认：steer.center_us = 1445 us
+=== get steer.center_us ===
+steer.center_us = 1445 us
+=== set steer.center_us 2200 (expect reject) ===
+错误：设置被拒绝：steer: center_us must be at least 20 us inside [min_us,max_us]
+rc=1
+=== get steer.center_us after reject ===
+steer.center_us = 1445 us
+=== save ===
+OK  calibration saved to MCU flash
+=== exit ===
+OK  calibration session ended; steering/gimbal centered, wheels braked

@@ -1,0 +1,13 @@
+=== after MCU reset: persisted 1445 ===
+steer.center_us = 1445 us
+=== defaults --yes ===
+OK  defaults restored; resyncing parameters from MCU
+=== after defaults resync ===
+steer.center_us = 1435 us
+=== save defaults ===
+OK  calibration saved to MCU flash
+=== status ===
+OK  session_active=false synced=true last_result=0 steer_center_us=1435 steer_min_deg=-25 steer_max_deg=25 wheelbase_mm=218 track_width_mm=195
+=== after MCU reset: defaults persisted ===
+steer.center_us = 1435 us
+chassis.wheelbase_mm = 218 mm

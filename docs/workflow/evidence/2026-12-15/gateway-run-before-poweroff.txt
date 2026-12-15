@@ -1,0 +1,183 @@
+[INFO] [1797315304.677729209] [can_gateway]: Opened CAN interface 'can0'
+[WARN] [1797315304.687035562] [can_gateway]: Failed to set SCHED_FIFO 75 for executor: Operation not permitted
+[WARN] [1797315304.687177305] [can_gateway]: Failed to set SCHED_FIFO 80 for CAN read thread: Operation not permitted
+[INFO] [1797315304.690987167] [rclcpp]: Currently used middleware can't loan messages. Local allocator will be used.
+[INFO] [1797315304.691117536] [rclcpp]: Currently used middleware can't loan messages. Local allocator will be used.
+[INFO] [1797315305.687362331] [can_gateway]: diag: speed=124 PWM=10 accel=248 gyro=244 status=0 total=627 drop=0 invalid=1
+[INFO] [1797315306.687166281] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=0 total=630 drop=0 invalid=0
+[INFO] [1797315307.687168669] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=0 total=630 drop=0 invalid=0
+[WARN] [1797315308.037163048] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[WARN] [1797315308.047094406] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[INFO] [1797315308.687271501] [can_gateway]: diag: speed=39 PWM=3 accel=77 gyro=75 status=0 total=194 drop=0 invalid=0
+[INFO] [1797315309.687418780] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315310.687567342] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315311.687051929] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315312.687213851] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[WARN] [1797315313.057086663] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[WARN] [1797315313.087107033] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[INFO] [1797315313.687222774] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315314.687225108] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315315.687289976] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315316.687329591] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315317.687228167] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[WARN] [1797315318.057087830] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[WARN] [1797315318.137102903] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[INFO] [1797315318.687233319] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315319.687234218] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315320.687216575] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315321.687228222] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315322.687237076] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[WARN] [1797315323.057089428] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[WARN] [1797315323.137102684] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[INFO] [1797315323.687222432] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315324.687226871] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315325.687326223] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315326.687229713] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315327.687221410] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[WARN] [1797315328.067097819] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[WARN] [1797315328.137106188] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[INFO] [1797315328.687204193] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315329.687233479] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315330.687008575] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315331.687006915] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315332.687003344] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[WARN] [1797315333.077084624] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[WARN] [1797315333.187392463] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[INFO] [1797315333.687007196] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315334.687228170] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315335.687224412] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315336.687185207] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315337.687013435] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[WARN] [1797315338.086953384] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[WARN] [1797315338.236959829] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[INFO] [1797315338.687221527] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315339.687004236] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315340.687065607] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315341.687011039] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315342.687003854] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[WARN] [1797315343.096955872] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[WARN] [1797315343.236962946] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[INFO] [1797315343.687002349] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315344.687010606] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315345.687231033] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315346.687209238] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315347.686998593] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[WARN] [1797315348.106949255] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[WARN] [1797315348.236968641] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[INFO] [1797315348.687005952] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315349.687152571] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315350.687215335] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315351.687208829] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315352.687012893] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[WARN] [1797315353.106953326] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[WARN] [1797315353.286955983] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[INFO] [1797315353.687003758] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315354.687007599] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315355.687053291] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315356.687006676] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315357.687002788] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[WARN] [1797315358.116956728] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[WARN] [1797315358.286958563] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[INFO] [1797315358.687000212] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315359.687010325] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315360.687011253] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315361.687008246] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315362.687003637] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[WARN] [1797315363.116958436] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[WARN] [1797315363.286966857] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[INFO] [1797315363.687227249] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315364.687219440] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315365.687225198] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315366.687209816] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315367.687229875] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[WARN] [1797315368.117085501] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[WARN] [1797315368.287110135] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[INFO] [1797315368.687218588] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315369.687222328] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315370.687304967] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315371.687010073] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315372.687003775] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[WARN] [1797315373.126952227] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[WARN] [1797315373.336961343] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[INFO] [1797315373.687212870] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315374.687232255] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315375.687010311] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315376.687003761] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315377.687002909] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[WARN] [1797315378.126951939] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[WARN] [1797315378.386960147] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[INFO] [1797315378.687229701] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315379.687009261] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315380.687004801] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315381.687007790] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315382.687012689] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[WARN] [1797315383.127094127] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[WARN] [1797315383.387064248] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[INFO] [1797315383.687221902] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315384.687002844] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315385.687066263] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315386.687004434] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315387.687211085] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[WARN] [1797315388.137087273] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[WARN] [1797315388.387109073] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[INFO] [1797315388.687192745] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315389.687009787] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315390.687010149] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315391.687006883] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315392.687005240] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[WARN] [1797315393.146954699] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[WARN] [1797315393.436961124] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[INFO] [1797315393.687005512] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315394.687008283] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315395.687005679] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315396.687004408] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315397.687013220] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[WARN] [1797315398.147097716] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[WARN] [1797315398.437103668] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[INFO] [1797315398.687218188] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315399.687227627] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315400.687363519] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315401.687009611] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315402.687000891] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[WARN] [1797315403.156958577] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[WARN] [1797315403.486957254] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[INFO] [1797315403.686998759] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315404.687007587] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315405.687011629] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315406.687009134] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315407.687007686] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[WARN] [1797315408.156965089] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[WARN] [1797315408.486957443] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[INFO] [1797315408.687007577] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315409.687009683] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315410.687006421] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315411.687005665] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315412.687011208] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[WARN] [1797315413.156967458] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[WARN] [1797315413.486957868] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[INFO] [1797315413.687002927] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315414.686999195] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315415.687050761] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315416.687007718] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315417.687005681] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[WARN] [1797315418.166954399] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[WARN] [1797315418.486958879] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[INFO] [1797315418.687001780] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315419.687012056] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315420.687009385] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315421.687009225] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315422.687007785] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[WARN] [1797315423.167032059] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[WARN] [1797315423.536966487] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[INFO] [1797315423.687006525] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315424.687008944] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315425.687006877] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315426.687002366] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315427.687017867] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[WARN] [1797315428.176957315] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[WARN] [1797315428.586956070] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[INFO] [1797315428.687002052] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315429.687003918] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315430.687059629] [can_gateway]: diag: speed=0 PWM=0 accel=0 gyro=0 status=0 total=0 drop=0 invalid=0
+[INFO] [1797315431.101200555] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[INFO] [1797315431.148058715] [can_gateway]: CAN read thread exiting

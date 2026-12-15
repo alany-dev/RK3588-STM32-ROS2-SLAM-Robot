@@ -1,0 +1,92 @@
+[INFO] [1797322571.335066691] [can_gateway]: Opened CAN interface 'can0'
+[WARN] [1797322571.344903459] [can_gateway]: Failed to set SCHED_FIFO 75 for executor: Operation not permitted
+[WARN] [1797322571.344976946] [can_gateway]: Failed to set SCHED_FIFO 80 for CAN read thread: Operation not permitted
+[INFO] [1797322571.348883133] [rclcpp]: Currently used middleware can't loan messages. Local allocator will be used.
+[INFO] [1797322571.349014068] [rclcpp]: Currently used middleware can't loan messages. Local allocator will be used.
+[INFO] [1797322572.344954257] [can_gateway]: diag: speed=126 PWM=10 accel=251 gyro=246 status=1 total=634 drop=0 invalid=0
+[INFO] [1797322573.345520151] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=632 drop=0 invalid=1
+[INFO] [1797322574.345047677] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=631 drop=0 invalid=0
+[INFO] [1797322575.345110380] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=246 status=1 total=633 drop=0 invalid=1
+[INFO] [1797322576.345101389] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=631 drop=0 invalid=0
+[INFO] [1797322577.345107883] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=631 drop=0 invalid=0
+[INFO] [1797322578.345107681] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=631 drop=0 invalid=0
+[INFO] [1797322579.345108934] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=633 drop=0 invalid=2
+[INFO] [1797322580.345047176] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=632 drop=0 invalid=1
+[INFO] [1797322581.345106696] [can_gateway]: diag: speed=125 PWM=10 accel=249 gyro=245 status=1 total=631 drop=0 invalid=1
+[WARN] [1797322581.985019847] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[WARN] [1797322581.994934681] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[INFO] [1797322582.345110174] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=246 status=1 total=633 drop=0 invalid=1
+[INFO] [1797322583.345110377] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=634 drop=0 invalid=3
+[INFO] [1797322584.345099708] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=633 drop=0 invalid=2
+[INFO] [1797322585.345150473] [can_gateway]: diag: speed=125 PWM=10 accel=251 gyro=245 status=1 total=633 drop=0 invalid=1
+[INFO] [1797322586.345113055] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=246 status=1 total=632 drop=0 invalid=0
+[INFO] [1797322587.345095922] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=631 drop=0 invalid=0
+[INFO] [1797322588.345097602] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=631 drop=0 invalid=0
+[INFO] [1797322589.345116033] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=633 drop=0 invalid=2
+[INFO] [1797322590.345110377] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=631 drop=0 invalid=0
+[INFO] [1797322591.345100743] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=632 drop=0 invalid=1
+[INFO] [1797322592.345092074] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=246 status=1 total=633 drop=0 invalid=1
+[WARN] [1797322592.944990720] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[WARN] [1797322592.954962337] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[INFO] [1797322593.344886924] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=244 status=1 total=630 drop=0 invalid=0
+[INFO] [1797322594.345062700] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=246 status=1 total=632 drop=0 invalid=0
+[INFO] [1797322595.345034682] [can_gateway]: diag: speed=52 PWM=4 accel=78 gyro=101 status=1 total=261 drop=0 invalid=25
+[INFO] [1797322596.345051608] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=632 drop=0 invalid=1
+[INFO] [1797322597.345055138] [can_gateway]: diag: speed=124 PWM=10 accel=248 gyro=244 status=1 total=630 drop=0 invalid=3
+[INFO] [1797322598.345050800] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=633 drop=0 invalid=2
+[WARN] [1797322598.994968746] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[WARN] [1797322598.995174929] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[INFO] [1797322599.345104196] [can_gateway]: diag: speed=74 PWM=6 accel=148 gyro=145 status=1 total=376 drop=0 invalid=2
+[INFO] [1797322600.345091369] [can_gateway]: diag: speed=111 PWM=9 accel=199 gyro=219 status=1 total=567 drop=0 invalid=28
+[INFO] [1797322601.344888947] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=634 drop=0 invalid=3
+[INFO] [1797322602.344884201] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=632 drop=0 invalid=1
+[INFO] [1797322603.344879686] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=631 drop=0 invalid=0
+[INFO] [1797322604.345110151] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=631 drop=0 invalid=0
+[INFO] [1797322605.345105472] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=631 drop=0 invalid=0
+[INFO] [1797322606.345096608] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=632 drop=0 invalid=1
+[INFO] [1797322607.344880278] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=631 drop=0 invalid=0
+[INFO] [1797322608.345110313] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=246 status=1 total=633 drop=0 invalid=1
+[INFO] [1797322609.345107484] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=631 drop=0 invalid=0
+[INFO] [1797322610.344889567] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=246 status=1 total=636 drop=0 invalid=4
+[INFO] [1797322611.344881754] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=246 status=1 total=633 drop=0 invalid=1
+[INFO] [1797322612.345106491] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=632 drop=0 invalid=1
+[INFO] [1797322613.345098603] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=635 drop=0 invalid=4
+[INFO] [1797322614.345104221] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=634 drop=0 invalid=3
+[INFO] [1797322615.345120124] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=635 drop=0 invalid=4
+[INFO] [1797322616.345127635] [can_gateway]: diag: speed=124 PWM=10 accel=247 gyro=243 status=1 total=628 drop=0 invalid=3
+[WARN] [1797322616.994863326] [can_gateway]: CAN write error (0x103): write() failed: No buffer space available
+[WARN] [1797322617.004863342] [can_gateway]: CAN write error (0x101): write() failed: No buffer space available
+[INFO] [1797322617.344904805] [can_gateway]: diag: speed=76 PWM=6 accel=151 gyro=150 status=1 total=386 drop=0 invalid=2
+[INFO] [1797322618.345105181] [can_gateway]: diag: speed=107 PWM=8 accel=188 gyro=211 status=1 total=541 drop=0 invalid=26
+[INFO] [1797322619.345052444] [can_gateway]: diag: speed=125 PWM=10 accel=249 gyro=245 status=1 total=632 drop=0 invalid=2
+[INFO] [1797322620.344889193] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=632 drop=0 invalid=1
+[INFO] [1797322621.345095459] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=631 drop=0 invalid=0
+[INFO] [1797322622.345110988] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=632 drop=0 invalid=1
+[INFO] [1797322623.345233242] [can_gateway]: diag: speed=125 PWM=10 accel=226 gyro=246 status=1 total=634 drop=0 invalid=26
+[INFO] [1797322624.345117489] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=634 drop=0 invalid=3
+[INFO] [1797322625.345167060] [can_gateway]: diag: speed=126 PWM=10 accel=250 gyro=246 status=1 total=633 drop=0 invalid=0
+[INFO] [1797322626.345257119] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=246 status=1 total=637 drop=0 invalid=5
+[INFO] [1797322627.345055480] [can_gateway]: diag: speed=124 PWM=10 accel=250 gyro=246 status=1 total=632 drop=0 invalid=1
+[INFO] [1797322628.345109249] [can_gateway]: diag: speed=126 PWM=10 accel=250 gyro=246 status=1 total=635 drop=0 invalid=2
+[INFO] [1797322629.345094109] [can_gateway]: diag: speed=125 PWM=10 accel=251 gyro=245 status=1 total=633 drop=0 invalid=1
+[INFO] [1797322630.345135746] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=632 drop=0 invalid=1
+[INFO] [1797322631.344882427] [can_gateway]: diag: speed=125 PWM=10 accel=249 gyro=245 status=1 total=630 drop=0 invalid=0
+[INFO] [1797322632.345170870] [can_gateway]: diag: speed=125 PWM=10 accel=251 gyro=246 status=1 total=636 drop=0 invalid=3
+[INFO] [1797322633.345231998] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=631 drop=0 invalid=0
+[INFO] [1797322634.344900143] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=632 drop=0 invalid=1
+[INFO] [1797322635.344893036] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=632 drop=0 invalid=1
+[INFO] [1797322636.344885483] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=246 status=1 total=633 drop=0 invalid=1
+[INFO] [1797322637.344880096] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=244 status=1 total=630 drop=0 invalid=0
+[INFO] [1797322638.344889408] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=246 status=1 total=636 drop=0 invalid=4
+[INFO] [1797322639.344884827] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=631 drop=0 invalid=0
+[INFO] [1797322640.344883841] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=632 drop=0 invalid=1
+[INFO] [1797322641.344877984] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=632 drop=0 invalid=1
+[INFO] [1797322642.344887076] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=246 status=1 total=633 drop=0 invalid=1
+[INFO] [1797322643.344886319] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=632 drop=0 invalid=1
+[INFO] [1797322644.344884161] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=246 status=1 total=633 drop=0 invalid=1
+[INFO] [1797322645.344884383] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=247 status=1 total=633 drop=0 invalid=0
+[INFO] [1797322646.344887268] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=631 drop=0 invalid=0
+[INFO] [1797322647.344876765] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=246 status=1 total=634 drop=0 invalid=2
+[INFO] [1797322648.344984984] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=631 drop=0 invalid=0
+[INFO] [1797322649.344894014] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=245 status=1 total=633 drop=0 invalid=2
+[INFO] [1797322650.344895207] [can_gateway]: diag: speed=125 PWM=10 accel=250 gyro=246 status=1 total=633 drop=0 invalid=1
