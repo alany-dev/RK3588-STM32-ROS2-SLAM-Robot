@@ -1,0 +1,34 @@
+1797435787.620885 [61]    python3: selected interface "lo" is not multicast-capable: disabling multicast
+probe: waiting for clock
+probe: warming up 3 sim seconds
+stationary window sim=3.000s
+  /sim/imu msgs=292 rate=97.33Hz
+  imu first=6.410 last=9.320 wz_mean=-0.00000 az_mean=9.8000 orient_cov0=0
+  imu dt min=0.0100 max=0.0100 mean=0.0100
+  /sim/odom msgs=146 rate=48.67Hz
+  /odom msgs=146 rate=48.67Hz
+  /scan msgs=30 rate=10.00Hz
+  /joint_states msgs=6187 gz joint_state msgs=0
+[initial] sim_clock=9.324
+  /sim/odom pos=(-0.0000,0.0000) yaw=-0.0000 vx=-0.0000 wz=-0.0000
+  /odom     pos=(-0.0000,0.0000) yaw=-0.0000 vx=-0.0000 wz=-0.0000
+  /joint_states steering_left_joint=0.0000 steering_right_joint=0.0000 wheel_front_left_joint=0.0000 wheel_front_right_joint=-0.0000 wheel_rear_left_joint=0.0000 wheel_rear_right_joint=-0.0000
+probe: straight +0.10 m/s for 2 sim seconds
+[after_straight] sim_clock=11.826
+  /sim/odom pos=(0.2097,0.0000) yaw=0.0000 vx=0.0000 wz=0.0000
+  /odom     pos=(0.2097,0.0000) yaw=0.0000 vx=-0.0004 wz=-0.0000
+  /joint_states steering_left_joint=0.0000 steering_right_joint=0.0000 wheel_front_left_joint=6.4523 wheel_front_right_joint=6.4523 wheel_rear_left_joint=6.4523 wheel_rear_right_joint=6.4523
+  straight imu wz_mean=0.00000
+probe: left turn vx=0.10 wz=+0.30 for 2.5 sim seconds
+[after_left] sim_clock=14.828
+  /sim/odom pos=(0.4664,0.0315) yaw=0.3187 vx=-0.0000 wz=-0.0000
+  /odom     pos=(0.4663,0.0324) yaw=0.3238 vx=-0.0004 wz=0.0000
+  /joint_states steering_left_joint=0.4350 steering_right_joint=0.3204 wheel_front_left_joint=12.9923 wheel_front_right_joint=15.9062 wheel_rear_left_joint=12.9923 wheel_rear_right_joint=15.9062
+  left imu wz_mean=0.10794 wz_min=-0.0000 wz_max=0.1765
+probe: right turn vx=0.10 wz=-0.30 for 2.5 sim seconds
+[after_right] sim_clock=17.830
+  /sim/odom pos=(0.7139,0.1081) yaw=0.1504 vx=0.0000 wz=-0.0000
+  /odom     pos=(0.7182,0.0913) yaw=0.0620 vx=-0.0004 wz=0.0000
+  /joint_states steering_left_joint=-0.2984 steering_right_joint=-0.4338 wheel_front_left_joint=22.4352 wheel_front_right_joint=22.4387 wheel_rear_left_joint=22.4352 wheel_rear_right_joint=22.4387
+  right imu wz_mean=-0.08643 wz_min=-0.1548 wz_max=0.0301
+probe: totals imu=1473 sim_odom=736 ekf_odom=736 scan=147

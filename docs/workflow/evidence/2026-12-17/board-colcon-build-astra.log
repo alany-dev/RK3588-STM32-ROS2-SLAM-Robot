@@ -1,0 +1,122 @@
+Starting >>> astra_camera
+[Processing: astra_camera]
+[Processing: astra_camera]
+--- output: astra_camera
+[  5%] Building CXX object CMakeFiles/clean_shm_node.dir/src/clean_up_shm_node.cpp.o
+[ 10%] Building CXX object CMakeFiles/astra_camera.dir/src/point_cloud_proc/point_cloud_xyzrgb.cpp.o
+[ 21%] Building CXX object CMakeFiles/astra_camera.dir/src/ob_camera_node.cpp.o
+[ 21%] Building CXX object CMakeFiles/astra_camera.dir/src/ob_camera_node_factory.cpp.o
+[ 26%] Building CXX object CMakeFiles/astra_camera.dir/src/point_cloud_proc/point_cloud_xyz.cpp.o
+[ 31%] Building CXX object CMakeFiles/astra_camera.dir/src/ros_param_backend.cpp.o
+[ 42%] Building CXX object CMakeFiles/astra_camera.dir/src/dynamic_params.cpp.o
+[ 42%] Building CXX object CMakeFiles/astra_camera.dir/src/ob_camera_info.cpp.o
+[ 47%] Linking CXX executable clean_shm_node
+[ 47%] Built target clean_shm_node
+[ 52%] Building CXX object CMakeFiles/astra_camera.dir/src/ros_service.cpp.o
+[ 57%] Building CXX object CMakeFiles/astra_camera.dir/src/utils.cpp.o
+[ 63%] Building CXX object CMakeFiles/astra_camera.dir/src/uvc_camera_driver.cpp.o
+[ 68%] Linking CXX shared library libastra_camera.so
+[ 78%] Built target astra_camera
+[ 84%] Building CXX object CMakeFiles/list_devices_node.dir/src/list_devices_node.cpp.o
+[ 89%] Building CXX object CMakeFiles/astra_camera_node.dir/src/main.cpp.o
+[ 94%] Linking CXX executable list_devices_node
+[ 94%] Built target list_devices_node
+[100%] Linking CXX executable astra_camera_node
+[100%] Built target astra_camera_node
+-- Install configuration: "Release"
+-- Execute custom install script
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/lib/libastra_camera.so
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/lib/astra_camera/astra_camera_node
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/lib/astra_camera/list_devices_node
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/lib/astra_camera/clean_shm_node
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/astra_camera/constants.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/astra_camera/dynamic_params.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/astra_camera/json.hpp
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/astra_camera/ob_camera_node.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/astra_camera/ob_camera_node_factory.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/astra_camera/ob_context.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/astra_camera/ob_timer_filter.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/astra_camera/point_cloud_proc/depth_traits.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/astra_camera/point_cloud_proc/point_cloud_proc.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/astra_camera/point_cloud_proc/point_cloud_xyz.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/astra_camera/point_cloud_proc/point_cloud_xyzrgb.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/astra_camera/ros_param_backend.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/astra_camera/types.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/astra_camera/utils.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/astra_camera/uvc_camera_driver.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/magic_enum/magic_enum.hpp
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/openni2/Android-Arm/OniPlatformAndroid-Arm.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/openni2/Driver/OniDriverAPI.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/openni2/Driver/OniDriverTypes.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/openni2/KinectProperties.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/openni2/Linux-Arm/OniPlatformLinux-Arm.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/openni2/Linux-x86/OniPlatformLinux-x86.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/openni2/MacOSX/OniPlatformMacOSX.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/openni2/OniCAPI.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/openni2/OniCEnums.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/openni2/OniCProperties.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/openni2/OniCTypes.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/openni2/OniEnums.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/openni2/OniPlatform.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/openni2/OniProperties.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/openni2/OniTest.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/openni2/OniVersion.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/openni2/OpenNI.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/openni2/PS1080.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/openni2/PSLink.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/openni2/PrimeSense.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/openni2/SonixCamera.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/include/openni2/util.h
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/launch/.gitkeep
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/launch/astra.launch.xml
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/launch/astra_pro.launch.xml
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/launch/astro_pro_plus.launch.xml
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/launch/dabai_dc1.launch.xml
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/launch/dabai_dcw.launch.xml
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/launch/dabai_dw.launch.xml
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/launch/dabai_pro.launch.xml
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/launch/dabai_u3.launch.xml
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/launch/deeyea.launch.xml
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/launch/embedded_s.launch.xml
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/launch/embedded_u3.launch.xml
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/launch/gemini.launch.xml
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/launch/gemini_e.launch.xml
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/launch/gemini_e_lite.launch.xml
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/launch/list_devices.launch.xml
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/launch/multi_astra.launch.xml
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/launch/multi_dabai_dcw.launch.xml
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/launch/multi_dabai_pro.launch.xml
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/launch/multi_deeyea.launch.xml
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/launch/multi_gemini.launch.xml
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/launch/stereo_s.launch.xml
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/launch/stereo_s_u3.launch.xml
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/rviz/.gitkeep
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/rviz/multi_camera.rviz
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/rviz/pointcloud.rviz
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/lib/astra_camera/depth_to_color.py
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/lib/astra_camera/format_output_camera_params.py
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/lib/astra_camera/format_output_supported_video_modes.py
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/environment/library_path.sh
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/environment/library_path.dsv
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/ament_index/resource_index/package_run_dependencies/astra_camera
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/ament_index/resource_index/parent_prefix_path/astra_camera
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/environment/ament_prefix_path.sh
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/environment/ament_prefix_path.dsv
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/environment/path.sh
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/environment/path.dsv
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/local_setup.bash
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/local_setup.sh
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/local_setup.zsh
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/local_setup.dsv
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/package.dsv
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/ament_index/resource_index/packages/astra_camera
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/cmake/ament_cmake_export_include_directories-extras.cmake
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/cmake/ament_cmake_export_libraries-extras.cmake
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/cmake/ament_cmake_export_dependencies-extras.cmake
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/cmake/astra_cameraConfig.cmake
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/cmake/astra_cameraConfig-version.cmake
+-- Symlinking: /home/cat/work/robot-jazzy/install/astra_camera/share/astra_camera/package.xml
+---
+Finished <<< astra_camera [1min 27s]
+
+Summary: 1 package finished [1min 27s]

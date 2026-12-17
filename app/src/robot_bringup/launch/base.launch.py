@@ -1,7 +1,7 @@
 """Base bringup — chassis + TF + state estimation.
 
 Algorithm stack:
-  - robot_can_gateway (自研):      SPSC Ring Buffer + CAN v3 + 四驱运动学
+  - robot_can_gateway (自研):      SPSC Ring Buffer + CAN v4 + 阿克曼双后驱运动学
   - robot_state_publisher (开源):  URDF → tf_static
   - ekf_node (开源):              robot_localization Extended Kalman Filter 2D
 
@@ -12,14 +12,15 @@ Usage:
 import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch_ros.actions import Node
 from launch.substitutions import Command
+from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description():
 	pkg_bringup = get_package_share_directory('robot_bringup')
-	xacro_file = os.path.join(pkg_bringup, 'urdf', 'robot.xacro')
+	pkg_description = get_package_share_directory('robot_description')
+	xacro_file = os.path.join(pkg_description, 'urdf', 'robot.xacro')
 
 	# CAN gateway (STM32 <-> ROS2) — bound to A76 cores 4,5
 	can_gateway = Node(

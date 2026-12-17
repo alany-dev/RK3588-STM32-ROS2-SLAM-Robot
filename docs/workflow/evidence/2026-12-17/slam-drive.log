@@ -1,0 +1,59 @@
+1797472681.788501 [69]    python3: selected interface "lo" is not multicast-capable: disabling multicast
+ready clock=2.62 map_count=1 map=157x157 res=0.050 origin=(-3.93,-3.93) occ=86 free=6592 unk=17971
+DRIVE wp=0 sim=4.63 pose=(-0.00,0.00,yaw=-0.00) err=-0.64 v=0.13 wz=-0.60 map=157x157 res=0.050 origin=(-3.93,-3.93) occ=86 free=6592 unk=17971
+DRIVE wp=0 sim=8.63 pose=(0.52,-0.14,yaw=-0.61) err=-0.12 v=0.16 wz=-0.16 map=157x157 res=0.050 origin=(-3.93,-3.93) occ=86 free=6592 unk=17971
+DRIVE wp=0 sim=12.63 pose=(1.00,-0.57,yaw=-0.73) err=0.00 v=0.16 wz=0.00 map=158x158 res=0.050 origin=(-3.95,-3.94) occ=520 free=15202 unk=9242
+DRIVE wp=0 sim=16.63 pose=(1.48,-0.99,yaw=-0.72) err=-0.00 v=0.16 wz=-0.00 map=158x158 res=0.050 origin=(-3.95,-3.94) occ=745 free=21593 unk=2626
+DRIVE wp=0 sim=20.63 pose=(1.96,-1.41,yaw=-0.72) err=-0.00 v=0.16 wz=-0.00 map=158x158 res=0.050 origin=(-3.95,-3.94) occ=814 free=22915 unk=1235
+WAYPOINT 0 reached (2.4,-1.8) at sim=22.92 pose=(2.24,-1.66,-0.72)
+DRIVE wp=1 sim=24.63 pose=(2.31,-1.72,yaw=-0.61) err=2.16 v=0.05 wz=0.60 map=158x158 res=0.050 origin=(-3.95,-3.94) occ=858 free=23426 unk=680
+DRIVE wp=1 sim=28.63 pose=(2.49,-1.80,yaw=-0.24) err=1.84 v=0.05 wz=0.60 map=158x158 res=0.050 origin=(-3.95,-3.94) occ=858 free=23426 unk=680
+DRIVE wp=1 sim=32.63 pose=(2.69,-1.81,yaw=0.12) err=1.53 v=0.05 wz=0.60 map=158x158 res=0.050 origin=(-3.95,-3.94) occ=881 free=23551 unk=532
+DRIVE wp=1 sim=36.63 pose=(2.88,-1.75,yaw=0.50) err=1.21 v=0.05 wz=0.60 map=158x158 res=0.050 origin=(-3.95,-3.94) occ=881 free=23551 unk=532
+DRIVE wp=1 sim=40.63 pose=(3.08,-1.57,yaw=0.99) err=0.78 v=0.11 wz=0.60 map=158x158 res=0.050 origin=(-3.95,-3.94) occ=906 free=23579 unk=479
+DRIVE wp=1 sim=44.63 pose=(3.15,-1.02,yaw=1.81) err=0.02 v=0.16 wz=0.03 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=907 free=23575 unk=482
+DRIVE wp=1 sim=48.63 pose=(2.98,-0.40,yaw=1.82) err=0.00 v=0.16 wz=0.01 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=904 free=23591 unk=469
+DRIVE wp=1 sim=52.63 pose=(2.81,0.22,yaw=1.83) err=-0.00 v=0.16 wz=-0.00 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=908 free=23625 unk=431
+DRIVE wp=1 sim=56.63 pose=(2.65,0.84,yaw=1.83) err=-0.00 v=0.16 wz=-0.00 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=923 free=23682 unk=359
+DRIVE wp=1 sim=60.63 pose=(2.49,1.46,yaw=1.83) err=-0.00 v=0.16 wz=-0.00 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=923 free=23686 unk=355
+WAYPOINT 1 reached (2.4,1.8) at sim=61.48 pose=(2.45,1.59,1.83)
+DRIVE wp=2 sim=64.63 pose=(2.40,1.75,yaw=2.05) err=1.08 v=0.05 wz=0.60 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=916 free=23718 unk=330
+DRIVE wp=2 sim=68.63 pose=(2.11,2.01,yaw=2.74) err=0.44 v=0.14 wz=0.60 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=934 free=23729 unk=301
+DRIVE wp=2 sim=72.63 pose=(1.49,2.04,yaw=-3.04) err=-0.04 v=0.16 wz=-0.06 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=948 free=23750 unk=266
+DRIVE wp=2 sim=76.63 pose=(0.85,2.00,yaw=-3.08) err=0.00 v=0.16 wz=0.00 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=952 free=23756 unk=256
+DRIVE wp=2 sim=80.63 pose=(0.21,1.96,yaw=-3.08) err=0.00 v=0.16 wz=0.00 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=955 free=23762 unk=247
+DRIVE wp=2 sim=84.63 pose=(-0.43,1.92,yaw=-3.08) err=0.00 v=0.16 wz=0.00 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=952 free=23782 unk=230
+DRIVE wp=2 sim=88.63 pose=(-1.07,1.88,yaw=-3.08) err=0.00 v=0.16 wz=0.00 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=951 free=23790 unk=223
+DRIVE wp=2 sim=92.63 pose=(-1.71,1.84,yaw=-3.08) err=0.00 v=0.16 wz=0.00 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=952 free=23818 unk=194
+WAYPOINT 2 reached (-2.4,1.8) at sim=95.60 pose=(-2.18,1.81,-3.08)
+DRIVE wp=3 sim=96.63 pose=(-2.24,1.81,yaw=-3.05) err=1.43 v=0.05 wz=0.60 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=951 free=23826 unk=187
+DRIVE wp=3 sim=100.63 pose=(-2.44,1.76,yaw=-2.70) err=1.14 v=0.05 wz=0.60 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=951 free=23826 unk=187
+DRIVE wp=3 sim=104.63 pose=(-2.68,1.54,yaw=-2.10) err=0.62 v=0.13 wz=0.60 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=955 free=23826 unk=183
+DRIVE wp=3 sim=108.63 pose=(-2.74,0.95,yaw=-1.40) err=-0.05 v=0.16 wz=-0.06 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=955 free=23828 unk=181
+DRIVE wp=3 sim=112.63 pose=(-2.66,0.31,yaw=-1.46) err=0.01 v=0.16 wz=0.01 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=954 free=23830 unk=180
+DRIVE wp=3 sim=116.63 pose=(-2.58,-0.32,yaw=-1.45) err=-0.00 v=0.16 wz=-0.00 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=952 free=23833 unk=179
+DRIVE wp=3 sim=120.63 pose=(-2.50,-0.96,yaw=-1.45) err=0.00 v=0.16 wz=0.00 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=946 free=23839 unk=179
+WAYPOINT 3 reached (-2.4,-1.8) at sim=124.56 pose=(-2.43,-1.58,-1.45)
+DRIVE wp=4 sim=124.63 pose=(-2.43,-1.59,yaw=-1.45) err=1.14 v=0.05 wz=0.60 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=938 free=23847 unk=179
+DRIVE wp=4 sim=128.63 pose=(-2.36,-1.82,yaw=-1.09) err=0.89 v=0.10 wz=0.60 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=940 free=23845 unk=179
+DRIVE wp=4 sim=132.63 pose=(-1.95,-2.14,yaw=-0.26) err=0.21 v=0.16 wz=0.30 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=930 free=23849 unk=185
+DRIVE wp=4 sim=136.63 pose=(-1.32,-2.16,yaw=-0.04) err=-0.01 v=0.16 wz=-0.02 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=932 free=23851 unk=181
+WAYPOINT 4 reached (-0.5,-2.2) at sim=140.38 pose=(-0.72,-2.19,-0.04)
+DRIVE wp=5 sim=140.63 pose=(-0.69,-2.19,yaw=-0.04) err=1.30 v=0.05 wz=0.60 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=931 free=23853 unk=180
+DRIVE wp=5 sim=144.63 pose=(-0.49,-2.17,yaw=0.26) err=1.08 v=0.05 wz=0.60 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=929 free=23856 unk=179
+DRIVE wp=5 sim=148.63 pose=(-0.19,-1.97,yaw=0.92) err=0.55 v=0.14 wz=0.60 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=931 free=23855 unk=178
+DRIVE wp=5 sim=152.63 pose=(-0.05,-1.38,yaw=1.60) err=-0.06 v=0.16 wz=-0.09 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=951 free=23839 unk=174
+DRIVE wp=5 sim=156.63 pose=(-0.03,-0.74,yaw=1.52) err=0.01 v=0.16 wz=0.02 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=946 free=23844 unk=174
+WAYPOINT 5 reached (0.0,0.0) at sim=159.90 pose=(-0.01,-0.22,1.53)
+DONE wp=6/6 sim=164.34 path_len=20.10 map=158x158 res=0.050 origin=(-3.95,-3.95) occ=961 free=23829 unk=174
+MAP_SAVER rc= 0
+map_saver]: Occupied threshold unspecified. Setting it to default value: 0.650000
+[WARN] [1797472870.340601787] [map_io]: Image format unspecified. Setting it to: pgm
+[INFO] [1797472870.343366171] [map_io]: Received a 158 X 158 map @ 0.05 m/pix
+[INFO] [1797472870.368160644] [map_io]: Writing map occupancy data to /verify/out/slam_map.pgm
+[INFO] [1797472870.377145912] [map_io]: Writing map metadata to /verify/out/slam_map.yaml
+[INFO] [1797472870.377673138] [map_io]: Map saved
+[INFO] [1797472870.377697505] [map_saver]: Map saved successfully
+[INFO] [1797472870.379862876] [map_saver]: Destroying
+
+FINAL_MAP 158x158 res=0.050 origin=(-3.95,-3.95) occ=961 free=23829 unk=174

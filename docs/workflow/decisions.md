@@ -1,5 +1,36 @@
 # 决策记录：LubanCat-5 V1 迁移验收
 
+## D-2026-12-17-05：E-stop 只锁驱动电机，云台/转向保持可控（CAN v6）
+- **状态**：已采纳；固件与网关实现、构建和协议测试通过；尚未烧录实车，实车 E-stop 下的转向/云台动作待用户按安全门复验
+- **背景**：用户 2026-12-17 明确“E-stop 期间云台/转向允许转动，驱动电机仍需停止”，解决 `D-2026-12-15-02` 留下的“E-stop 是否冻结云台/转向”未决项。
+- **决定**：
+  1. E-stop（`/emergency_stop` → CAN `0x102`）只锁存驱动电机。云台 `0x103` 保持接受；转向新增 `0x106`（`/steer_cmd`，`std_msgs/Float32`，单位度），仅在 E-stop 激活且非标定会话时执行。协议升为 v6，`0x101..0x105` 与 `0x201..0x206` 不变。
+  2. 固件 E-stop engage/release 改为 `ackermann_stop_drive()`：轮速、v、ω 归零，保留当前转向脉宽；不再调用会回中的 `ackermann_stop()`。E-stop 期间的 0x101 超时同样只停驱动。`0x101` 在 E-stop 期间仍被忽略，`/cmd_vel` 仍被拒绝。**注意**：E-stop 解除后网关仍以 100 Hz 发送零 0x101 保活，固件按既有零速逻辑执行 `ackermann_set_cmd(0,0)` 回正转向；该回正来自正常零速命令，不是 E-stop 锁存路径。
+  3. 固件 `0x106` 解析 ±90°，由 `ackermann_set_steer()` 按标定表 `min_deg..max_deg` 与脉宽限幅；由于 E-stop 已把 v 置零，只移动转向舵机，不驱动车轮。标定会话仍由 `0x105` 独占转向。
+  4. 网关仅在 E-stop 激活（ROS 请求、MCU 状态或 release pending）且已收到 `/steer_cmd` 时以 20 Hz 发送 `0x106`；E-stop engage/release 清空转向目标缓存；非 E-stop 时拒绝 `/steer_cmd`；`/joint_states` 在 E-stop 转向时发布缓存角度。云台保活路径未改。
+  5. 硬件安全语义不变：E-stop 是唯一物理停止；驱动电机锁存制动，转向/云台不提供推进力。该改动不把 ROS 软件租约升级为硬件截止。
+- **验证**：STM32 固件 clean build 通过（text 132132 / data 616 / bss 37856，FLASH 25.33%）；板端 `robot_can_gateway` 构建通过，`can_protocol` 与 `motion_test_lease` CTest 2/2 通过；`vcan_test` 回环捕获 86 帧 `0x106`（10.00°），40.00° 被拒绝（0 帧）。未烧录、未在实车 E-stop 状态执行转向/云台动作。
+- **证据**：`docs/workflow/evidence/2026-12-17/estop-steer-gimbal.md`、`firmware-build-estop-steer.log`、`board-tests.log`。
+
+## D-2026-12-17-06：RK3588/Jazzy 目标平台、RKNN 与 Astra 验收
+- **状态**：已采纳；RK3588/aarch64 Jazzy 全工作区 9 包构建通过，RKNN 在 NPU 上实测推理；Astra 驱动以官方 SDK 构建并加载，但板端无 Astra 设备（枚举 0 个），设备链路未验收
+- **决定**：
+  1. 目标平台以 LubanCat-5 板端 ROS 2 Jazzy 工作区为准；本轮 `/home/cat/work/robot-jazzy` 构建 `robot_can_gateway`、`robot_ai`、`robot_camera`、`robot_bringup`、`robot_description`、`robot_sim`、`robot_ydlidar`、`astra_camera`、`astra_camera_msgs` 共 9 包全部成功。
+  2. Jazzy API/构建修复：`cv_bridge/cv_bridge.hpp`（robot_ai 与 astra）、`image_geometry/pinhole_camera_model.hpp`（astra）、`OnSetParametersCallbackType`（astra）、`constants.h` 补 `<cstdint>`；`robot_ai` 相对 `model_path` 通过 `ament_index_cpp` 解析到包 share；`astra_camera` 不再用空缓存变量阻塞 `find_library`，`OPENNI2_ROOT` 增加 `libs`/`sdk/libs` 搜索路径。
+  3. RKNN：使用 RKNN Model Zoo v2.3.0 优化 ONNX 与 RKNN-Toolkit2 2.3.0 重新导出 `target_platform=rk3588` FP16 模型（9 个原始 head 输出）；转换脚本在构建前校验 9 输出契约并拒绝 Ultralytics 默认单输出 ONNX。板端安装 `librknnrt.so` 2.3.0；实测 `object_detector_node` 初始化 `640x640, 9 outputs, quant=0`，30 fps IMX415 输入下 `engine_.run` 约 42–43 ms/帧，5 s 处理 98 帧。
+  4. Astra：使用 Orbbec 官方 OpenNI2 SDK 2.3.0.86 arm64（`sdk/libs`），设置 `ASTRA_CAMERA_BUILD_DRIVER=1` 与 `-DOPENNI2_ROOT` 构建通过；`list_devices_node` 加载厂商 `libOpenNI2.so`/`liborbbec.so` 后输出 `Found 0 devices`。板端 `lsusb` 无 `0x2bc5` 设备，因此不把驱动构建或库加载写作 Astra 设备验收；不得用系统通用 OpenNI2 冒充厂商 SDK。
+- **验证边界**：RKNN 推理是板端 NPU 实测；Astra 只到目标架构构建 + SDK 加载 + 空枚举；未做 Astra 图像/深度/CameraInfo/外参验收。COCO mAP 未重测。RKNN 导出非逐字节确定性，校验目标、契约和板端推理而非文件哈希。
+- **证据**：`docs/workflow/evidence/2026-12-17/target-jazzy-rknn-astra.md`、`board-colcon-build-full.log`、`board-rknn-detector.log`、`board-astra-list-devices.log`、`tools/npu/README.md`。
+
+## D-2026-12-16-01：ROS Jazzy 与导航/相机集成采用分阶段硬件门
+- **状态**：已采纳；ROS/Jazzy 迁移与 VMware 集成 smoke 已实现并部分验证，完整软件目标与硬件阶段仍未验收
+- **决定**：新建独立根任务 `ROBOT-2026-12-16-JAZZY`，不合并或覆盖正在进行的 `ROBOT-2026-12-14` CAN/BSP 任务。先完整审计所有 ROS 包与实际目标架构；以 `app/src/robot_description` 为唯一 ROS 模型源；YDLIDAR X2 唯一默认雷达，删除 RPLIDAR，Astra 保留但绝不默认；以 VMware Docker + Jazzy + Gazebo Harmonic/`ros_gz` 完成 SLAM/Nav2 仿真；其后才准许通过既有底盘安全门开展真车校准/导航。IMX415 + 相机背部 MPU6050 最后接入，先离线评估稳像，数据验收后才将 cam0 加入默认整机启动。
+- **理由**：用户已明确目标设备无深度相机、实际雷达型号为 X2、硬件运动要等待仿真与急停/零速安全门，且需要可复现的 Linux 外设教学记录；独立任务边界保留原 CAN/BSP 验收事实，不让导航更改稀释它。
+- **安全边界**：用户执行板端写入、重启、内核/DTB 操作和真机测试；缺少可读备份/恢复路线不安排板端写。当前可用 SSH 主机列表未配置 LubanCat 连接，板端摄像头阶段等待主机访问或用户提供原始只读输出。
+- **验证与回退**：以可重复 Docker 构建、实际 X11 Gazebo/RViz 操作、SLAM 保存/重载、Nav2 障碍导航、分平台 Jazzy 构建测试、真机原始安全/传感器证据验收；每阶段失败仅停止其依赖后续，保留在途改动与启动/标定恢复路径。
+- **当前进度**：VMware x86_64 Jazzy 五包构建、Gazebo Harmonic spawn、地图加载/AMCL、关键 TF 与一次宽容差短 Nav2 goal 已验证。oracle map 上 NavFn 规划器生成绕过 cylinder 的路径，但 Nav2 车辆跟踪停滞、重试后取消，根因未定位，因此障碍绕行未通过；SLAM 覆盖/回环、碰撞停止、RViz 交互/实时性能、RK3588 目标构建、真车与 IMX415/MPU6050 阶段均未验收。相机仍依赖板端接线和 kernel source 事实。**2026-12-17 更新**：仿真 RPP/SLAM/StopZone、板端相机/IMU、RK3588 Jazzy 全包构建/RKNN/Astra 构建与 E-stop v6 见后续决策与审计；Astra 设备、相机标定/稳像与真车阶段仍未验收。
+- **证据**：`docs/workflow/tasks/ROBOT-2026-12-16-jazzy-navigation-camera.md`、`docs/workflow/audit/ROBOT-2026-12-16-JAZZY.md`、`docs/workflow/evidence/2026-12-16/jazzy-harmonic-nav-smoke.md`。
+
 ## D-2026-12-14-01：最小 CAN 网关先端到端跑通
 - **状态**：已采纳（取代原先按系统各层繁琐串行验收的首轮安排）
 - **背景**：用户明确希望先用 J-Link 调试 STM32，同时把 ROS 2 上位机提升到 Jazzy 并在板端远程构建、运行、调试；首个闭环限定为 CAN gateway，先跑通再优化。
@@ -69,7 +100,7 @@
   - 故障诊断：栈溢出/malloc 失败钩子记录 `g_rtos_fault_code/g_rtos_fault_task` 并输出 RTT；`Error_Handler` 输出 LR；HardFault/MemManage/BusFault/UsageFault 输出异常栈帧与 CFSR/HFSR/MMFAR/BFAR（栈指针检查 RAM 范围）；
   - IMU DMA：`s_imu_task` 改 `volatile`，超时/错误路径清迟到通知；
   - `rtt_scope_output()` 原本无调用点，接入 cmdTask（10 ms 节流），实测 J-Scope ch1 输出 4304 字节。
-- **未改变约定**：E-stop 期间网关仍以 20 Hz 发送 0x103 保活，协议未规定 E-stop 冻结云台；固件未加拦截，作为待用户确认的设计问题记录（若要 fail-closed 覆盖云台/转向需同步改网关与协议审计）。
+- **未改变约定**：E-stop 期间网关仍以 20 Hz 发送 0x103 保活，协议未规定 E-stop 冻结云台；固件未加拦截，作为待用户确认的设计问题记录（若要 fail-closed 覆盖云台/转向需同步改网关与协议审计）。**后续**：用户 2026-12-17 明确 E-stop 允许云台/转向转动、驱动电机仍需停止，已由 `D-2026-12-17-05` 实现 CAN v6 `0x106` 与 `/steer_cmd`。
 - **证据**：`docs/workflow/evidence/2026-12-15/rtt-final-after-reliability-fixes.log`、`rtt-console-missing-arg-test.txt`、`final-bus-after-reliability-fixes.txt`、`gateway-final-after-reliability-fixes.log`、`rtt-scope-ch1-after-fix.bin`、`stm32-reliability-fixes.diff`；方法沉淀 `docs/workflow/practices/004-stm32-freertos-reliability-debugging.md`。
 
 ## D-2026-12-15-03：总供电现场四现象的下位机修复（IMU 阻塞读、8870 制动、舵机 PWM、OLED 整帧）
@@ -105,3 +136,32 @@
   - Flash/重启：`jlink-flash-sector7.txt` 记录 `43414C31 00440001 ... C85E6B74`；`rtt-calib-boot.log` 打印 `CALIB: loaded flash (steer center=1435 us, wheel=65.00 mm)`；`jlink-calib-pulse.txt` 会话中 pan=1550/steer=1500、raw 标志置位，退出后回 1400/1435、raw 清零。
   - 网关：`gateway-calib-build.log` colcon build 与 `can_protocol` CTest 通过；`cli-calibration-session.log` enter/servo/steer/set/get/拒绝 2200/save/exit 全通过；`cli-defaults-persist.log` 复位后读回 1445、defaults 后 1435、save 后再复位仍 1435；`gateway-calib-run.log` 显示启动与复位后 `Calibration sync complete (23 MCU parameters)`；`cli-servo-retry-test.log` 连续 10 次原始脉宽与转向测试全部成功。
 - **未决/待总供电**：真实舵机机械限位、直行中位、转向方向、云台启动杂音是否消失、编码器线数/轮径实测、低速里程计与转向方向；当前只验证了寄存器/脉宽/协议/Flash/网关，不把 J-Link 供电测试当作执行器实车验收。
+
+## D-2026-12-17-01：仿真 IMU 插件与 Ackermann 控制器切换（MPPI → RPP）
+- **状态**：已采纳；headless 仿真验证通过
+- **背景**：`/sim/imu` 零消息因 world 未加载 `gz-sim-imu-system`（SDF 传感器存在但无发布者）。修后 97–100 Hz。MPPI 在 0.20 m/s Ackermann 上稳定输出 0.0404 m/s；离线副本（1000×40 固定噪声、Savitzky-Golay、Ackermann 约束）复现同一固定点，消融显示非对称加速度裁剪（`ax_min=-0.8/ax_max=0.5`）使采样速度向下偏置、softmax 平坦（ESS≈400/1000）；GoalCritic 权重 50 才能到 0.19。非传感器/桥/EKF/执行器问题。
+- **决定**：world 加载 `gz-sim-imu-system`；`FollowPath` 改 `RegulatedPurePursuitController`（`desired_linear_vel=0.18`、`lookahead_dist=0.40`、`use_rotate_to_heading=false`、`allow_reversing=false`、曲率/代价减速）；Smac Hybrid-A* DUBIN（0.50 m）保留；`global_costmap.robot_radius=0.30`/`inflation_radius=0.45` 与 `local_costmap.robot_radius=0.20`/`inflation_radius=0.30` 形成 0.10 m 规划余量（否则纯追踪切弯触发 RPP footprint 碰撞检查）；目标容差 0.12 m/0.30 rad；`simulation.launch.py` 增 `gui:=false`。
+- **理由**：RPP 确定性、无采样、与 RTF 解耦，适合 0.2 m/s Ackermann；0.30/0.20 规划/控制半径避免路径贴障；容差收紧到可判断精度。
+- **验证**：oracle map `open_short` odom 0.116 m / AMCL 0.113 m / yaw 0.011；`obstacle_route` odom 0.062 m / AMCL 0.136 m / yaw 0.151；StopZone 距墙 0.326 m 触发 STOP、触发后位移 7 mm；SLAM 158×158@0.05 m、unknown 0.7%、保存/重载 + AMCL 导航成功。证据 `docs/workflow/evidence/2026-12-17/jazzy-rpp-nav.md`。
+- **残留**：回环闭合未单独证明；AMCL 0.1 m 更新步长使停车后 AMCL 误差可达 0.165 m；仅 headless，GUI/RViz 未复验。
+
+## D-2026-12-17-02：LubanCat-5 相机/MPU6050 设备树与数据链
+- **状态**：已采纳；板端验证通过（标定/稳像未做）
+- **背景**：用户授权板端 DTS/驱动/重启并说明 MPU6050 在 I2C3、IMX415 在 cam0。旧 DTB 中 i2c1/i2c3 与相机链 disabled；`CONFIG_INV_MPU6050_I2C` 未启用但 Rockchip `mpu6500_acc/mpu6500_gyro` 模块存在且不检查 WHO_AM_I。
+- **决定**：备份当前 DTB 后静态合并 `rk3588-lubancat-i2c3-m0-overlay` + `rk3588-lubancat-5-cam0-imx415-1920x1080-60fps-overlay` + 项目 `mpu6050-i2c3-overlay`（i2c3 0x68 双 client：`mpu6500_acc`/`mpu6500_gyro`，`irq_enable=0`、`poll_delay_ms=10`、`layout=1`）；重启后 `imx415 1-001a` 枚举、`/dev/video11=rkisp_mainpath` 流式；`/etc/modules-load.d/robot-camera-imu.conf` 与 udev 规则（misc + evdev → root:video 0660）持久化；停旧 `eis-live.service` 释放 `/dev/video11`；新增 `app/src/robot_camera`（GStreamer 相机节点 + sensor-framework IMU 节点 + launch/config/README），帧名沿用模型 `mix415_optical_frame`/`camera_imu_link`。
+- **验证**：相机 GStreamer 1280×720 NV12 取帧成功，ROS `/image_raw` rgb8 ~40 fps、`/camera_info`；MPU6050 原始 accel ≈0.926 g（chip X 为主）、gyro 零偏 ≈(−6.5,−4.6,−0.3) dps，100 Hz；5.29 s rosbag 211 图/211 CameraInfo/530 IMU，stamp 延迟约 12/4 ms。证据 `docs/workflow/evidence/2026-12-17/lubancat-camera-imu-bringup.md`。
+- **未决**：相机内参/畸变、相机↔IMU 外参、IMU 轴向 `axis_rotation` 未标定；仅软件时间戳；离线稳像未评估；未纳入默认 bringup。
+
+## D-2026-12-17-03：相机/IMU 数据链 C++ 化（V4L2 DMABUF + RGA + 内核时间戳 + 标定工具）
+- **状态**：已采纳；板端构建与合成/实时验证通过，实机标定待用户实操
+- **背景**：用户要求 camera 节点不能是 Python demo，需走原厂 V4L2/ISP/3A/RGA/零拷贝硬件链路，并补充可照做的标定步骤，为后续端侧实时防抖做准备。实测 Python GStreamer 节点约 40 fps、时间戳为软件时刻；rkisp mainpath 支持 multi-planar NV12 与 DMABUF import（不支持 EXPBUF）；RGA `imcvtcolor` 可用。
+- **决定**：`robot_camera` 改为 ament_cmake C++ 包：`camera_node` 用 `/dev/dma_heap/cma` 分配 DMABUF 以 `V4L2_MEMORY_DMABUF` 采集 `/dev/video11`，RGA NV12→RGB888，发布 `/image_raw`(rgb8) 与 `/camera_info`（camera_info_manager 加载标定 YAML）；时间戳用内核 V4L2 `CLOCK_MONOTONIC` SOF 时间戳转换为系统时间；`max_fps` 限 30/60。`mpu6050_node` 用 C++ 读 evdev，`poll_delay_ms=4`（实测 100 Hz；10 ms 时 73/13 Hz 为 sensor-dev 行为），支持 `calibration_file`（gyro_bias_dps/accel_bias_mps2/accel_scale/axis_rotation）。`camera_node` 订阅 `/imu`，在帧时间戳+`sync_time_offset_sec` 处线性插值发布 `/camera/imu_sync`。新增标定工具（标定板生成、相机内参、IMU 静态/六面、相机-IMU 外参+时间偏移）与手册 `docs/hardware/CAMERA-IMU-CALIBRATION.md`。
+- **验证**：30 fps 发布 CPU≈13%（单核）/60 fps≈21%；30/60 fps 与 `/camera/imu_sync` 同 stamp（240/240、150/150，稳态 0 miss）；`calibrate_camera.py --self-test` 焦距误差 0.53%、RMS 0.113 px；`calibrate_imu.py` 静态 gyro 噪声 0.09–0.12 dps；`calibrate_camera_imu.py` 自检 12.5 vs 12.3 ms、合成 bag 端到端 11.0 vs 11.5 ms、旋转误差 0.53°；`camera_info_url` 与 `calibration_file` 加载日志验证。
+- **未决/限制**：实机内参、外参、轴向映射待用户按手册操作；软件时间戳对齐非硬件触发同步；ISP/3A 模式切换与内核驱动重构未实施；防抖（离线/实时）未实现；未纳入默认 bringup。
+
+## D-2026-12-17-04：仿真默认 headless 与性能/定位优化
+- **状态**：已采纳；headless 验证通过
+- **背景**：用户要求默认关闭 GUI/RViz 显示并继续优化仿真。此前 headless 全 Nav2 RTF 约 0.43–0.49（GUI 更差），AMCL 停车后误差 0.165 m，回环闭合无独立证据。
+- **决定**：`simulation.launch.py` 默认 `gui:=false rviz:=false`；`empty.world` 物理步长 1 ms→2 ms（1000→500 Hz）；`navigation.launch.py` 使用 `use_composition:=True`（`component_container_isolated`）；AMCL `update_min_d/a=0.05`、`alpha1..4=0.05`（仿真低噪声里程计，真车需重调）、目标容差 0.10 m/0.25 rad。回环闭合用 `slam_toolbox/graph_visualization` 的非相邻图约束作为可观测证据，不再依赖日志。
+- **验证**：仅机器人 RTF 0.745→0.995（4 ms 为 0.88，lidar 720→360 无额外收益）；全 Nav2 RTF 0.43–0.49→0.861–0.971（scan 8.6–9.7 Hz、IMU 86–97 Hz、odom 43–49 Hz）；`open_short` odom 0.094/AMCL 0.111/yaw 0.006、`obstacle_route` odom 0.060/AMCL 0.109/yaw 0.035，均 SUCCEEDED，0 RPP collision/missed-rate；默认 launch 建图 20.11 m，44 节点/48 边含 5 条非相邻回环约束 (1,35)(1,36)(2,37)(2,38)(2,39)，地图 158×158@0.05 m、unknown 0.47%，`serialize_map` rc 0。证据 `docs/workflow/evidence/2026-12-17/jazzy-rpp-nav.md` §7。
+- **残留**：GUI/RViz 交互与软件渲染实时率未复测；AMCL 参数需按真车重调；2 ms 步长/0.50 m 最小转弯半径仍是暂定参数；仿真地图非产品地图。

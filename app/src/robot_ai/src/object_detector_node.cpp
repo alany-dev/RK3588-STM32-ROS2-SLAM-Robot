@@ -1,9 +1,11 @@
 // object_detector_node.cpp — /camera/color/image_raw → NPU → /detections
 #include <chrono>
+#include <filesystem>
 #include <memory>
 #include <string>
 
-#include <cv_bridge/cv_bridge.h>
+#include <ament_index_cpp/get_package_share_directory.hpp>
+#include <cv_bridge/cv_bridge.hpp>
 #include <opencv2/core.hpp>
 #include <opencv2/imgproc.hpp>
 #include <rclcpp/rclcpp.hpp>
@@ -39,7 +41,13 @@ public:
   explicit ObjectDetectorNode(const rclcpp::NodeOptions& opts = rclcpp::NodeOptions())
     : rclcpp::Node("object_detector", opts)
   {
-    model_path_  = declare_parameter("model_path", "model/yolov8n_fp16.rknn");
+    model_path_  = declare_parameter("model_path", "model/yolov8n_fp16_rk3588.rknn");
+    if (std::filesystem::path(model_path_).is_relative()) {
+      model_path_ = (std::filesystem::path(
+        ament_index_cpp::get_package_share_directory("robot_ai")) / model_path_).string();
+    }
+    image_topic_ = declare_parameter("image_topic", "/camera/color/image_raw");
+    camera_frame_ = declare_parameter("camera_frame", "");
     conf_thresh_ = declare_parameter("conf_threshold", 0.5f);
     nms_thresh_  = declare_parameter("nms_threshold", 0.45f);
     pub_annot_   = declare_parameter("publish_annotated_image", true);
@@ -56,7 +64,7 @@ public:
                 engine_.is_quantized() ? 1 : 0);
 
     sub_img_ = create_subscription<sensor_msgs::msg::Image>(
-      "/camera/color/image_raw", rclcpp::SensorDataQoS(),
+      image_topic_, rclcpp::SensorDataQoS(),
       std::bind(&ObjectDetectorNode::on_image, this, std::placeholders::_1));
 
     pub_dets_ = create_publisher<vision_msgs::msg::Detection2DArray>(
@@ -70,6 +78,13 @@ public:
 
 private:
   void on_image(const sensor_msgs::msg::Image::ConstSharedPtr& msg) {
+    if (!camera_frame_.empty() && msg->header.frame_id != camera_frame_) {
+      RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 5000,
+        "Ignoring image in frame '%s'; configured camera_frame is '%s'",
+        msg->header.frame_id.c_str(), camera_frame_.c_str());
+      return;
+    }
+
     cv::Mat frame;
     try {
       frame = cv_bridge::toCvCopy(msg, "rgb8")->image;
@@ -120,7 +135,6 @@ private:
     // Publish Detection2DArray
     vision_msgs::msg::Detection2DArray arr;
     arr.header = msg->header;
-    arr.header.frame_id = "camera_color_frame";
     for (const auto& d : dets) {
       vision_msgs::msg::Detection2D det2d;
       det2d.header = arr.header;
@@ -160,6 +174,8 @@ private:
   int model_w_ = 640, model_h_ = 640;
   float conf_thresh_ = 0.5f, nms_thresh_ = 0.45f;
   std::string model_path_;
+  std::string image_topic_;
+  std::string camera_frame_;
   bool pub_annot_ = true;
 
   rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr sub_img_;

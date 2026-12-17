@@ -1,14 +1,16 @@
 amcl:
   ros__parameters:
     use_sim_time: false
-    # Motion model noise (differential drive)
-    alpha1: 0.2     # rotation noise from rotation
-    alpha2: 0.2     # rotation noise from translation
-    alpha3: 0.2     # translation noise from translation
-    alpha4: 0.2     # translation noise from rotation
+    # Motion model noise (Ackermann rear-drive; noise terms remain tuneable)
+    # Simulated odometry is low-noise; trust it more so AMCL does not add
+    # particle jitter to the stopped pose. Re-tune for the real chassis later.
+    alpha1: 0.05    # rotation noise from rotation
+    alpha2: 0.05    # rotation noise from translation
+    alpha3: 0.05    # translation noise from translation
+    alpha4: 0.05    # translation noise from rotation
     alpha5: 0.2     # extra noise (unused in diff model)
     base_frame_id: base_footprint
-    # Laser model: likelihood_field (best for RPLIDAR)
+    # Laser model: likelihood_field (YDLIDAR X2 scan)
     beam_skip_distance: 0.5
     beam_skip_error_threshold: 0.9
     beam_skip_threshold: 0.3
@@ -25,17 +27,16 @@ amcl:
     odom_frame_id: odom
     pf_err: 0.01
     pf_z: 0.99
-    # ★ Kidnapping recovery: inject random particles when scan mismatches
-    recovery_alpha_fast: 0.5      # aggressive re-localize (was 0.1→0.3)
-    recovery_alpha_slow: 0.01     # gradual injection (was 0.001)
+    recovery_alpha_fast: 0.1
+    recovery_alpha_slow: 0.001
     resample_interval: 1
     robot_model_type: nav2_amcl::DifferentialMotionModel
     save_pose_rate: 0.5
     sigma_hit: 0.1                # tight match required (was 0.2)
     tf_broadcast: true
     transform_tolerance: 1.0
-    update_min_a: 0.1             # update even on small rotation (was 0.2)
-    update_min_d: 0.1             # update even on small translation (was 0.15)
+    update_min_a: 0.05            # finer update granularity so the final pose is current at stop
+    update_min_d: 0.05
     # Sensor model weights
     z_hit: 0.6                    # weight laser hits more (was 0.5)
     z_max: 0.05
@@ -58,44 +59,18 @@ bt_navigator:
     odom_topic: /odom
     bt_loop_duration: 10
     default_server_timeout: 20
-    # Use same BT for both to avoid through_poses extra plugin requirements
-    # ★ 替换默认BT: PipelineSequence+RateController导致ComputePathToPose永远RUNNING,
-    #    FollowPath永远不被tick → cmd_vel 0Hz. 改用简单Sequence
-    default_nav_to_pose_bt_xml: /app/src/robot_bringup/config/behavior_tree/navigate_simple.xml
-    default_nav_through_poses_bt_xml: /app/src/robot_bringup/config/behavior_tree/navigate_simple.xml
-    # Humble default 22 plugins — required by default BT XML
-    # (navigate_w_replanning_and_recovery.xml)
-    plugin_lib_names:
-      - nav2_compute_path_to_pose_action_bt_node
-      - nav2_compute_path_through_poses_action_bt_node
-      - nav2_follow_path_action_bt_node
-      - nav2_back_up_action_bt_node
-      - nav2_spin_action_bt_node
-      - nav2_wait_action_bt_node
-      - nav2_clear_costmap_service_bt_node
-      - nav2_is_stuck_condition_bt_node
-      - nav2_goal_reached_condition_bt_node
-      - nav2_goal_updated_condition_bt_node
-      - nav2_initial_pose_received_condition_bt_node
-      - nav2_reinitialize_global_localization_service_bt_node
-      - nav2_rate_controller_bt_node
-      - nav2_distance_controller_bt_node
-      - nav2_speed_controller_bt_node
-      - nav2_recovery_node_bt_node
-      - nav2_pipeline_sequence_bt_node
-      - nav2_round_robin_node_bt_node
-      - nav2_transform_available_condition_bt_node
-      - nav2_time_expired_condition_bt_node
-      - nav2_distance_traveled_condition_bt_node
-      - nav2_single_trigger_bt_node
+    default_nav_to_pose_bt_xml: "$(find-pkg-share robot_bringup)/config/behavior_tree/navigate_simple.xml"
+    default_nav_through_poses_bt_xml: "$(find-pkg-share robot_bringup)/config/behavior_tree/navigate_through_poses.xml"
+    # Jazzy auto-loads its standard BT action/condition libraries. Keep this
+    # unset to avoid registering built-in node IDs a second time.
 
 controller_server:
   ros__parameters:
     use_sim_time: false
     controller_frequency: 20.0
-    min_x_velocity_threshold: 0.12    # PWM死区~0.15, 低于此算"已停止"
-    min_y_velocity_threshold: 0.5
-    min_theta_velocity_threshold: 0.8  # 旋转死区
+    min_x_velocity_threshold: 0.01
+    min_y_velocity_threshold: 0.01
+    min_theta_velocity_threshold: 0.01
     failure_tolerance: 0.3
     progress_checker_plugin: progress_checker
     goal_checker_plugins: ["general_goal_checker"]
@@ -103,52 +78,52 @@ controller_server:
 
     progress_checker:
       plugin: nav2_controller::SimpleProgressChecker
-      required_movement_radius: 0.3       # was 0.5, 更敏感检测停止
-      movement_time_allowance: 2.0         # was 10.0 — 2秒无进展即触发replan
+      required_movement_radius: 0.10
+      movement_time_allowance: 10.0
 
     general_goal_checker:
-      stateful: false              # ★ 关键修复: 满足即到, 不要求连续稳定
+      stateful: false
       plugin: nav2_controller::SimpleGoalChecker
-      xy_goal_tolerance: 0.35
-      yaw_goal_tolerance: 1.5      # was 1.5, 朝向当建议不强制
+      xy_goal_tolerance: 0.10
+      yaw_goal_tolerance: 0.25     # 朝向误差可判断；Ackermann 不能原地补转
 
     FollowPath:
-      plugin: dwb_core::DWBLocalPlanner
-      debug_trajectory_details: true
-      min_vel_x: -0.25          # 允许全速倒退, 狭窄空间可倒车
-      max_vel_x: 0.25             # was 0.4, 降速保安全
-      max_vel_theta: 1.0         # was 1.5
-      min_speed_xy: 0.0               # 不限制, 让DWB自己决定最低速
-      max_speed_xy: 0.25
-      min_speed_theta: 0.0            # 不限制
-      acc_lim_x: 0.5
-      acc_lim_y: 0.0
-      acc_lim_theta: 3.2
-      decel_lim_x: -1.0
-      decel_lim_y: 0.0
-      decel_lim_theta: -3.2
-      xy_goal_tolerance: 0.35       # 与 goal_checker 一致
-      yaw_goal_tolerance: 1.5      # was 1.5, 朝向当建议不强制      # 与 goal_checker 一致
+      # Deterministic path follower for the low-speed Ackermann chassis. MPPI's
+      # stochastic optimizer was reproduced holding ~0.04 m/s here because its
+      # asymmetric acceleration clipping biased the fixed noise samples below
+      # the measured speed; RPP needs no sampling and is independent of the
+      # wall-rate loop period when the simulation runs slower than real time.
+      plugin: nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
+      desired_linear_vel: 0.18
+      lookahead_dist: 0.40
+      min_lookahead_dist: 0.30
+      max_lookahead_dist: 0.70
+      lookahead_time: 1.5
+      use_velocity_scaled_lookahead_dist: false
+      use_fixed_curvature_lookahead: false
+      curvature_lookahead_dist: 0.40
+      interpolate_curvature_after_goal: false
       transform_tolerance: 0.3
-      shortest_path_orientation: true
-      critics:
-        - dwb_critics::RotateToGoal
-        - dwb_critics::Oscillation
-        - dwb_critics::BaseObstacle
-        - dwb_critics::GoalAlign
-        - dwb_critics::PathAlign
-        - dwb_critics::PathDist
-        - dwb_critics::GoalDist
-      BaseObstacle.scale: 0.5              # 0.02(撞)→0.3(折中)→0.5(更强避障)
-      PathAlign.scale: 8.0               # was 12, 降低让避障能压过路径跟随
-      PathAlign.forward_point_distance: 0.1
-      GoalAlign.scale: 12.0              # was 24→8→12
-      GoalAlign.forward_point_distance: 0.1
-      PathDist.scale: 8.0                # was 12, 降低让避障优先级更高
-      GoalDist.scale: 12.0               # was 24→8→12
-      RotateToGoal.scale: 20.0           # 强旋转对准, 到了目标必须朝向对
-      RotateToGoal.slowing_factor: 3.0
-      RotateToGoal.lookahead_time: 2.0  # 提前2秒开始旋转对准, 避免到目标才转
+      max_robot_pose_search_dist: 1.5
+      # An Ackermann chassis cannot rotate in place or reverse out of Nav2 recovery.
+      use_rotate_to_heading: false
+      rotate_to_heading_min_angle: 0.785
+      rotate_to_heading_angular_vel: 0.6
+      max_angular_accel: 1.0
+      allow_reversing: false
+      # Slow down in tight curves (minimum turning radius 0.50 m) and near obstacles.
+      use_regulated_linear_velocity_scaling: true
+      regulated_linear_scaling_min_radius: 0.50
+      regulated_linear_scaling_min_speed: 0.05
+      use_cost_regulated_linear_velocity_scaling: true
+      cost_scaling_dist: 0.30
+      cost_scaling_gain: 1.0
+      inflation_cost_scaling_factor: 5.0
+      min_approach_linear_velocity: 0.04
+      approach_velocity_scaling_dist: 0.50
+      max_allowed_time_to_collision_up_to_carrot: 1.0
+      use_collision_detection: true
+      stateful: true
 
 local_costmap:
   local_costmap:
@@ -162,18 +137,20 @@ local_costmap:
       width: 3
       height: 3
       resolution: 0.05
-      robot_radius: 0.15             # 实车轮距0.275m, 半对角线~0.22→取0.20留余量
+      # Control footprint: measured chassis is 0.264 x 0.195 m, so 0.20 m
+      # already includes margin over its 0.165 m circumscribed radius.
+      robot_radius: 0.20
       plugins: ["obstacle_layer", "inflation_layer"]
       inflation_layer:
         plugin: nav2_costmap_2d::InflationLayer
-        cost_scaling_factor: 5.0     # 标准值
-        inflation_radius: 0.15       # 0.3(原)→0.4(太怂)→0.25
+        cost_scaling_factor: 5.0
+        inflation_radius: 0.30
       obstacle_layer:
         plugin: nav2_costmap_2d::ObstacleLayer
         enabled: true
         footprint_clearing_enabled: true
         max_obstacle_height: 2.0
-        observation_sources: scan detection
+        observation_sources: scan
         scan:
           topic: /scan
           max_obstacle_height: 2.0
@@ -183,16 +160,6 @@ local_costmap:
           raytrace_max_range: 3.0
           raytrace_min_range: 0.2
           obstacle_max_range: 2.5
-          obstacle_min_range: 0.2
-        detection:
-          topic: /detection_obstacles
-          max_obstacle_height: 2.0
-          clearing: false
-          marking: true
-          data_type: PointCloud2
-          min_obstacle_range: 0.2
-          max_obstacle_range: 3.0
-          obstacle_max_range: 3.0
           obstacle_min_range: 0.2
 
 global_costmap:
@@ -205,7 +172,11 @@ global_costmap:
       publish_frequency: 2.0    # was 1.0
       rolling_window: false
       resolution: 0.05
-      robot_radius: 0.20             # 与 local_costmap 一致
+      # Planning footprint is deliberately 0.10 m larger than the control
+      # footprint in local_costmap. Smac treats the inflation layer's inscribed
+      # cells as lethal, so this keeps the planned path clear of the tight
+      # Ackermann pure-pursuit arc instead of grazing the cylinder.
+      robot_radius: 0.30
       plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
       static_layer:
         plugin: nav2_costmap_2d::StaticLayer
@@ -213,7 +184,7 @@ global_costmap:
       inflation_layer:
         plugin: nav2_costmap_2d::InflationLayer
         cost_scaling_factor: 3.0
-        inflation_radius: 0.25       # was 0.1→0.25, 与local一致, A*正视障碍物
+        inflation_radius: 0.45       # >= planning robot_radius, with a soft outer band
       obstacle_layer:
         plugin: nav2_costmap_2d::ObstacleLayer
         enabled: true
@@ -237,10 +208,12 @@ planner_server:
     expected_planner_frequency: 5.0    # was 3.0, 更快重规划
     planner_plugins: ["GridBased"]
     GridBased:
-      plugin: nav2_navfn_planner/NavfnPlanner
-      tolerance: 0.15          # was 0.05, 放宽以应对狭窄卡死
-      use_astar: true               # A* 启发式搜索, 比Dijkstra路径更优
+      plugin: nav2_smac_planner::SmacPlannerHybrid
+      tolerance: 0.15
       allow_unknown: true
+      motion_model_for_search: "DUBIN"
+      minimum_turning_radius: 0.50
+      angle_quantization_bins: 72
 
 smoother_server:
   ros__parameters:
@@ -260,22 +233,13 @@ behavior_server:
     local_footprint_topic: local_costmap/published_footprint
     global_footprint_topic: global_costmap/published_footprint
     cycle_frequency: 10.0
-    behavior_plugins: ["spin", "backup", "drive_on_heading", "wait"]
-    spin:
-      plugin: nav2_behaviors/Spin
-    backup:
-      plugin: nav2_behaviors/BackUp
-    drive_on_heading:
-      plugin: nav2_behaviors/DriveOnHeading
+    # Spin recovery is disabled: a single-steer Ackermann chassis cannot rotate in place.
+    behavior_plugins: ["wait"]
     wait:
-      plugin: nav2_behaviors/Wait
+      plugin: nav2_behaviors::Wait
     global_frame: map
     robot_base_frame: base_footprint
     transform_tolerance: 0.3
-    simulate_ahead_time: 2.0
-    max_rotational_vel: 2.0
-    min_rotational_vel: 0.4
-    rotational_acc_lim: 3.2
 
 waypoint_follower:
   ros__parameters:
@@ -294,15 +258,84 @@ velocity_smoother:
     smoothing_frequency: 20.0
     scale_velocities: false
     feedback: OPEN_LOOP
-    max_velocity: [0.25, 0.0, 2.5]
-    min_velocity: [-0.25, 0.0, -2.5]
-    max_accel: [0.5, 0.0, 3.2]
-    max_decel: [-1.5, 0.0, -3.2]      # 紧急减速更狠
+    max_velocity: [0.20, 0.0, 0.45]
+    min_velocity: [0.0, 0.0, -0.45]
+    max_accel: [0.5, 0.0, 0.8]
+    max_decel: [-0.8, 0.0, -0.8]
     odom_topic: /odom
     odom_duration: 0.1
     deadband_velocity: [0.0, 0.0, 0.0]   # 不做死区过滤, 信任下位机
     velocity_timeout: 1.0
 
+collision_monitor:
+  ros__parameters:
+    use_sim_time: false
+    base_frame_id: base_footprint
+    odom_frame_id: odom
+    cmd_vel_in_topic: cmd_vel_smoothed
+    cmd_vel_out_topic: cmd_vel
+    state_topic: collision_monitor_state
+    transform_tolerance: 0.2
+    source_timeout: 1.0
+    base_shift_correction: true
+    stop_pub_timeout: 2.0
+    polygons: ["StopZone"]
+    StopZone:
+      type: polygon
+      points: "[[0.32, 0.22], [0.32, -0.22], [-0.32, -0.22], [-0.32, 0.22]]"
+      action_type: stop
+      min_points: 3
+      visualize: false
+      enabled: true
+    observation_sources: ["scan"]
+    scan:
+      type: scan
+      topic: /scan
+      min_height: 0.0
+      max_height: 2.0
+      enabled: true
+
+docking_server:
+  ros__parameters:
+    controller_frequency: 50.0
+    initial_perception_timeout: 5.0
+    wait_charge_timeout: 5.0
+    dock_approach_timeout: 30.0
+    undock_linear_tolerance: 0.05
+    undock_angular_tolerance: 0.1
+    max_retries: 3
+    base_frame: base_footprint
+    fixed_frame: odom
+    dock_backwards: false
+    dock_prestaging_tolerance: 0.5
+    dock_plugins: ["simple_charging_dock"]
+    simple_charging_dock:
+      plugin: opennav_docking::SimpleChargingDock
+      docking_threshold: 0.05
+      staging_x_offset: -0.7
+      use_external_detection_pose: true
+      use_battery_status: false
+      use_stall_detection: false
+      external_detection_timeout: 1.0
+      external_detection_translation_x: -0.18
+      external_detection_translation_y: 0.0
+      external_detection_rotation_roll: -1.57
+      external_detection_rotation_pitch: -1.57
+      external_detection_rotation_yaw: 0.0
+      filter_coef: 0.1
+    controller:
+      k_phi: 3.0
+      k_delta: 2.0
+      v_linear_min: 0.15
+      v_linear_max: 0.15
+      use_collision_detection: true
+      costmap_topic: local_costmap/costmap_raw
+      footprint_topic: local_costmap/published_footprint
+      transform_tolerance: 0.1
+      projection_time: 5.0
+      simulation_step: 0.1
+      dock_collision_threshold: 0.3
+
 map_server:
   ros__parameters:
-    yaml_filename: /app/src/robot_bringup/maps/map.yaml
+    yaml_filename: ""

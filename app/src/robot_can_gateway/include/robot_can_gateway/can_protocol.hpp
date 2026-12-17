@@ -8,13 +8,17 @@ namespace robot_can_gateway
 namespace protocol
 {
 
-// Protocol v5 (backward-compatible extension of v4: 0x101..0x205 unchanged).
+// Protocol v6 (backward-compatible extension of v5: 0x101..0x105 and
+// 0x201..0x206 unchanged).
 // v5 adds runtime calibration: 0x104 CalibCmd, 0x105 SteerTest, 0x206 CalibReply.
+// v6 adds 0x106 SteerCmd: steering angle while E-stop is active. E-stop latches
+// the drive motors only; the gimbal and steering stay controllable.
 constexpr uint32_t CAN_ID_MOTOR_CMD = 0x101;  // host -> MCU, DLC 6
 constexpr uint32_t CAN_ID_ESTOP = 0x102;      // host -> MCU, DLC 2
 constexpr uint32_t CAN_ID_GIMBAL_CMD = 0x103; // host -> MCU, DLC 7
 constexpr uint32_t CAN_ID_CALIB_CMD = 0x104;  // host -> MCU, DLC 8
 constexpr uint32_t CAN_ID_STEER_TEST = 0x105; // host -> MCU, DLC 4
+constexpr uint32_t CAN_ID_STEER_CMD = 0x106;  // host -> MCU, DLC 4 (E-stop only)
 constexpr uint32_t CAN_ID_MOTOR_SPEED = 0x201; // MCU -> host, DLC 5
 constexpr uint32_t CAN_ID_MOTOR_PWM = 0x202;   // MCU -> host, DLC 5
 constexpr uint32_t CAN_ID_IMU_ACCEL = 0x203;   // MCU -> host, DLC 7
@@ -27,6 +31,7 @@ constexpr uint8_t ESTOP_DLC = 2;
 constexpr uint8_t GIMBAL_CMD_DLC = 7;
 constexpr uint8_t CALIB_CMD_DLC = 8;
 constexpr uint8_t STEER_TEST_DLC = 4;
+constexpr uint8_t STEER_CMD_DLC = 4;
 constexpr uint8_t MOTOR_SPEED_DLC = 5;
 constexpr uint8_t MOTOR_PWM_DLC = 5;
 constexpr uint8_t IMU_ACCEL_DLC = 7;
@@ -160,6 +165,13 @@ struct SteerTestCommand
 	uint8_t flags;
 };
 
+struct SteerCommand
+{
+	int16_t steer_deg_x100;
+	uint8_t sequence;
+	uint8_t flags;
+};
+
 struct ImuAccelSI
 {
 	float ax;
@@ -181,6 +193,7 @@ uint8_t encode_estop(uint8_t *data_out, uint8_t state, uint8_t sequence);
 uint8_t encode_gimbal_command(uint8_t *data_out, const GimbalCommand &cmd);
 uint8_t encode_calib_command(uint8_t *data_out, const CalibCommandFrame &cmd);
 uint8_t encode_steer_test(uint8_t *data_out, const SteerTestCommand &cmd);
+uint8_t encode_steer_command(uint8_t *data_out, const SteerCommand &cmd);
 
 bool decode_motor_speeds(const struct can_frame &frame, TwoWheelSpeeds &out);
 bool decode_motor_pwm(const struct can_frame &frame, TwoWheelPwm &out);

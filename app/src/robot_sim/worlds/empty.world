@@ -1,114 +1,87 @@
 <?xml version="1.0"?>
-<sdf version="1.6">
-	<world name="empty">
-		<physics type="ode">
-			<max_step_size>0.001</max_step_size>
-			<real_time_factor>1</real_time_factor>
-			<real_time_update_rate>1000</real_time_update_rate>
-		</physics>
+<sdf version="1.9">
+  <world name="empty">
+    <physics name="2ms" type="ignored">
+      <max_step_size>0.002</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+      <real_time_update_rate>500</real_time_update_rate>
+    </physics>
 
-		<model name="ground_plane">
-			<static>true</static>
-			<link name="link">
-				<collision name="collision">
-					<geometry><plane><normal>0 0 1</normal><size>20 20</size></plane></geometry>
-				</collision>
-				<visual name="visual">
-					<geometry><plane><normal>0 0 1</normal><size>20 20</size></plane></geometry>
-					<material><ambient>0.8 0.8 0.8 1</ambient></material>
-				</visual>
-			</link>
-		</model>
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+    <!-- The IMU sensor data is published by the IMU system, not by the
+         generic Sensors system. Without this plugin /sim/imu has no
+         Gazebo publisher even though the sensor exists in the SDF. -->
+    <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"/>
 
-		<light name="sun" type="directional">
-			<pose>0 0 10 0 0 0</pose>
-			<diffuse>0.8 0.8 0.8 1</diffuse>
-		</light>
+    <light name="sun" type="directional">
+      <pose>0 0 10 0 0 0</pose>
+      <cast_shadows>true</cast_shadows>
+      <diffuse>0.8 0.8 0.8 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <direction>-0.5 0.1 -0.9</direction>
+    </light>
 
-		<!-- Simple room walls for LiDAR to see -->
-		<model name="wall_north">
-			<static>true</static>
-			<link name="link">
-				<collision name="collision">
-					<geometry><box><size>10 0.15 2</size></box></geometry>
-				</collision>
-				<visual name="visual">
-					<geometry><box><size>10 0.15 2</size></box></geometry>
-					<material><ambient>0.7 0.6 0.5 1</ambient></material>
-				</visual>
-			</link>
-			<pose>0 4 1 0 0 0</pose>
-		</model>
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry><plane><normal>0 0 1</normal><size>20 20</size></plane></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><plane><normal>0 0 1</normal><size>20 20</size></plane></geometry>
+          <material><ambient>0.8 0.8 0.8 1</ambient><diffuse>0.8 0.8 0.8 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
 
-		<model name="wall_south">
-			<static>true</static>
-			<link name="link">
-				<collision name="collision">
-					<geometry><box><size>10 0.15 2</size></box></geometry>
-				</collision>
-				<visual name="visual">
-					<geometry><box><size>10 0.15 2</size></box></geometry>
-					<material><ambient>0.7 0.6 0.5 1</ambient></material>
-				</visual>
-			</link>
-			<pose>0 -4 1 0 0 0</pose>
-		</model>
+    <!-- Four walls make a compact loop-closure area for SLAM exercises. -->
+    <model name="wall_north">
+      <static>true</static><pose>0 4 1 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>8 0.15 2</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>8 0.15 2</size></box></geometry><material><ambient>0.7 0.6 0.5 1</ambient><diffuse>0.7 0.6 0.5 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="wall_south">
+      <static>true</static><pose>0 -4 1 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>8 0.15 2</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>8 0.15 2</size></box></geometry><material><ambient>0.7 0.6 0.5 1</ambient><diffuse>0.7 0.6 0.5 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="wall_east">
+      <static>true</static><pose>4 0 1 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.15 8 2</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.15 8 2</size></box></geometry><material><ambient>0.65 0.55 0.45 1</ambient><diffuse>0.65 0.55 0.45 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="wall_west">
+      <static>true</static><pose>-4 0 1 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.15 8 2</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.15 8 2</size></box></geometry><material><ambient>0.65 0.55 0.45 1</ambient><diffuse>0.65 0.55 0.45 1</diffuse></material></visual>
+      </link>
+    </model>
 
-		<model name="wall_east">
-			<static>true</static>
-			<link name="link">
-				<collision name="collision">
-					<geometry><box><size>0.15 8 2</size></box></geometry>
-				</collision>
-				<visual name="visual">
-					<geometry><box><size>0.15 8 2</size></box></geometry>
-					<material><ambient>0.65 0.55 0.45 1</ambient></material>
-				</visual>
-			</link>
-			<pose>4 0 1 0 0 0</pose>
-		</model>
-
-		<model name="wall_west">
-			<static>true</static>
-			<link name="link">
-				<collision name="collision">
-					<geometry><box><size>0.15 8 2</size></box></geometry>
-				</collision>
-				<visual name="visual">
-					<geometry><box><size>0.15 8 2</size></box></geometry>
-					<material><ambient>0.65 0.55 0.45 1</ambient></material>
-				</visual>
-			</link>
-			<pose>-4 0 1 0 0 0</pose>
-		</model>
-
-		<model name="cylinder_obs">
-			<static>true</static>
-			<link name="link">
-				<collision name="collision">
-					<geometry><cylinder><radius>0.3</radius><length>1.5</length></cylinder></geometry>
-				</collision>
-				<visual name="visual">
-					<geometry><cylinder><radius>0.3</radius><length>1.5</length></cylinder></geometry>
-					<material><ambient>0.3 0.7 0.3 1</ambient></material>
-				</visual>
-			</link>
-			<pose>1.5 0.8 0.75 0 0 0</pose>
-		</model>
-
-		<model name="box_obs">
-			<static>true</static>
-			<link name="link">
-				<collision name="collision">
-					<geometry><box><size>0.5 0.5 1.0</size></box></geometry>
-				</collision>
-				<visual name="visual">
-					<geometry><box><size>0.5 0.5 1.0</size></box></geometry>
-					<material><ambient>0.3 0.3 0.7 1</ambient></material>
-				</visual>
-			</link>
-			<pose>-1.5 -0.8 0.5 0 0 0</pose>
-		</model>
-
-	</world>
+    <model name="cylinder_obs">
+      <static>true</static><pose>1.5 0.8 0.75 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><cylinder><radius>0.3</radius><length>1.5</length></cylinder></geometry></collision>
+        <visual name="visual"><geometry><cylinder><radius>0.3</radius><length>1.5</length></cylinder></geometry><material><ambient>0.3 0.7 0.3 1</ambient><diffuse>0.3 0.7 0.3 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="box_obs">
+      <static>true</static><pose>-1.5 -0.8 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.5 0.5 1.0</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.5 0.5 1.0</size></box></geometry><material><ambient>0.3 0.3 0.7 1</ambient><diffuse>0.3 0.3 0.7 1</diffuse></material></visual>
+      </link>
+    </model>
+  </world>
 </sdf>

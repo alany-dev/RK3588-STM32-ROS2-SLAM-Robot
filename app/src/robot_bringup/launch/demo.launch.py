@@ -1,31 +1,30 @@
-"""Interview demo — 一键启动全栈自主导航.
+"""Bring up the chassis and default X2 lidar, with optional Astra, AI and Nav2.
 
-Algorithm stack (one launch, full autonomous pipeline):
-  - robot_can_gateway (自研):      CAN↔ROS2 SPSC Ring Buffer
-  - robot_state_publisher (开源):  URDF → static TF
-  - ekf_node (开源):              EKF 2D sensor fusion
-  - robot_rplidar (自研 SDK v2.1): /scan
-  - astra_camera (开源 OpenNI2):  /depth/image_raw
-  - nav2_bringup (开源):
-      amcl (粒子滤波) + Navfn (Dijkstra) + DWB (动态窗口) + BT.CPP (行为树)
-  - object_detector_node (自研):
-      YOLOv8n FP16 NPU 推理 → /detections + /detection_image
-
-  Timing: base(t=0) → sensors(t=3s: lidar+深度, t=5s: RGB) → nav(t=8s) → ai(t=12s: 等RGB就绪)
+Astra and AI require their camera SDK/runtime and measured camera extrinsics.
+Nav2 requires a reviewed map supplied explicitly by the caller.
 
 Usage:
     ros2 launch robot_bringup demo.launch.py
+    ros2 launch robot_bringup demo.launch.py use_astra:=true
+    ros2 launch robot_bringup demo.launch.py use_navigation:=true map:=/path/to/map.yaml
 """
 import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import IncludeLaunchDescription, TimerAction
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, TimerAction
+from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
+from launch_ros.substitutions import FindPackageShare
 
 
 def generate_launch_description():
 	pkg_bringup = get_package_share_directory('robot_bringup')
-	pkg_ai = get_package_share_directory('robot_ai')
+	use_astra = LaunchConfiguration('use_astra')
+	use_ai = LaunchConfiguration('use_ai')
+	use_navigation = LaunchConfiguration('use_navigation')
+	map_file = LaunchConfiguration('map')
+	use_sim_time = LaunchConfiguration('use_sim_time')
 
 	base = IncludeLaunchDescription(
 		PythonLaunchDescriptionSource(
@@ -36,24 +35,44 @@ def generate_launch_description():
 	sensors = IncludeLaunchDescription(
 		PythonLaunchDescriptionSource(
 			os.path.join(pkg_bringup, 'launch', 'sensors.launch.py')
-		)
+		),
+		launch_arguments={'use_astra': use_astra}.items(),
 	)
 
 	nav = IncludeLaunchDescription(
 		PythonLaunchDescriptionSource(
 			os.path.join(pkg_bringup, 'launch', 'navigation.launch.py')
-		)
+		),
+		launch_arguments={
+			'map': map_file,
+			'use_sim_time': use_sim_time,
+		}.items(),
 	)
 
 	ai = IncludeLaunchDescription(
-		PythonLaunchDescriptionSource(
-			os.path.join(pkg_ai, 'launch', 'ai.launch.py')
+		PythonLaunchDescriptionSource(PathJoinSubstitution([
+			FindPackageShare('robot_ai'), 'launch', 'ai.launch.py'])
 		)
 	)
 
 	return LaunchDescription([
+		DeclareLaunchArgument(
+			'use_astra', default_value='false',
+			description='Start optional Astra RGB-D sensor; install its vendor driver first'),
+		DeclareLaunchArgument(
+			'use_ai', default_value='false',
+			description='Start optional RKNN detector; requires RKNN runtime and camera topics'),
+		DeclareLaunchArgument(
+			'use_navigation', default_value='false',
+			description='Start Nav2 localization/navigation with an explicitly supplied reviewed map'),
+		DeclareLaunchArgument(
+			'map', default_value='',
+			description='Reviewed map YAML required when use_navigation is true'),
+		DeclareLaunchArgument(
+			'use_sim_time', default_value='false',
+			description='Use simulation clock for Nav2 when use_navigation is true'),
 		base,
 		TimerAction(period=3.0, actions=[sensors]),
-		TimerAction(period=8.0, actions=[nav]),
-		TimerAction(period=12.0, actions=[ai]),
+		TimerAction(period=8.0, actions=[nav], condition=IfCondition(use_navigation)),
+		TimerAction(period=12.0, actions=[ai], condition=IfCondition(use_ai)),
 	])

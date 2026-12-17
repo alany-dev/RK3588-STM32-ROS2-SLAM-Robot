@@ -22,6 +22,7 @@
 #include <geometry_msgs/msg/twist.hpp>
 #include <geometry_msgs/msg/vector3.hpp>
 #include <std_msgs/msg/bool.hpp>
+#include <std_msgs/msg/float32.hpp>
 #include <diagnostic_msgs/msg/diagnostic_array.hpp>
 #include <diagnostic_msgs/msg/diagnostic_status.hpp>
 
@@ -30,6 +31,8 @@
 #include "robot_can_gateway/kinematics.hpp"
 #include "robot_can_gateway/ring_buffer.hpp"
 #include "robot_can_gateway/srv/calib_command.hpp"
+#include "robot_can_gateway/srv/motion_test_lease.hpp"
+#include "robot_can_gateway/motion_test_lease.hpp"
 
 namespace robot_can_gateway
 {
@@ -78,6 +81,9 @@ private:
 	void estop_callback(const std_msgs::msg::Bool::SharedPtr msg,
 		const rclcpp::MessageInfo &info);
 	void gimbal_callback(const geometry_msgs::msg::Vector3::SharedPtr msg);
+	// /steer_cmd (degrees): steering angle while E-stop is active. E-stop
+	// latches propulsion only, so steering and the gimbal stay controllable.
+	void steer_callback(const std_msgs::msg::Float32::SharedPtr msg);
 
 	// 100 Hz: transmit command watchdog, E-stop keepalive, and 20 Hz gimbal target.
 	void can_tx_timer_callback();
@@ -93,6 +99,7 @@ private:
 	// so a queued /emergency_stop message cannot re-authorize motion.
 	void latch_stop_epoch(int64_t system_ns);
 	bool send_gimbal_target();
+	bool send_steer_target();
 	bool can_ready() const;
 
 	// ---- Runtime calibration (protocol v5) ----
@@ -139,9 +146,13 @@ private:
 	void update_geometry_from_calib();
 	bool validate_calib(const CalibValues &v, std::string &reason) const;
 	bool idle_safe() const;
+	std::string motion_test_precheck() const;
 	void handle_calib_service(
 		const std::shared_ptr<robot_can_gateway::srv::CalibCommand::Request> request,
 		std::shared_ptr<robot_can_gateway::srv::CalibCommand::Response> response);
+	void handle_motion_test_lease(
+		const std::shared_ptr<robot_can_gateway::srv::MotionTestLease::Request> request,
+		std::shared_ptr<robot_can_gateway::srv::MotionTestLease::Response> response);
 	bool send_service_request(uint8_t opcode, uint8_t param, int32_t value,
 		bool use_steer, int16_t steer_deg_x100, std::chrono::milliseconds timeout,
 		uint8_t &result, int32_t &reply_value);
@@ -168,6 +179,7 @@ private:
 	rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmd_vel_sub_;
 	rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr estop_sub_;
 	rclcpp::Subscription<geometry_msgs::msg::Vector3>::SharedPtr gimbal_sub_;
+	rclcpp::Subscription<std_msgs::msg::Float32>::SharedPtr steer_sub_;
 
 	// Timers
 	rclcpp::TimerBase::SharedPtr process_timer_; // 250 Hz drain/decode timer
@@ -179,6 +191,7 @@ private:
 	// CAN reply while the 100 Hz timers keep running on the executor.
 	rclcpp::CallbackGroup::SharedPtr calib_service_group_;
 	rclcpp::Service<robot_can_gateway::srv::CalibCommand>::SharedPtr calib_srv_;
+	rclcpp::Service<robot_can_gateway::srv::MotionTestLease>::SharedPtr motion_test_lease_srv_;
 	rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr param_cb_handle_;
 
 	// Cached /cmd_vel; encoded directly as v [mm/s] and omega [mrad/s].
@@ -226,6 +239,11 @@ private:
 	std::atomic<bool> gimbal_enabled_;
 	std::atomic<uint8_t> gimbal_sequence_;
 	uint8_t tx_tick_;
+	// Cached E-stop steering target (degrees x100). Only transmitted while
+	// E-stop is engaged; a command received outside E-stop is rejected.
+	std::atomic<int16_t> steer_deg_x100_;
+	std::atomic<uint8_t> steer_sequence_;
+	std::atomic<bool> steer_cmd_seen_;
 
 	// Odometry integration (executor thread only)
 	OdometryPose odom_pose_;
@@ -278,6 +296,13 @@ private:
 	PendingOp pending_;
 	std::condition_variable_any calib_cv_;
 	std::mutex service_call_mutex_;
+	std::mutex motion_mutex_;
+	std::mutex motion_service_mutex_;
+	MotionTestLease motion_test_lease_{1};
+	std::atomic<bool> motion_test_locked_{false};
+	std::atomic<uint64_t> last_motion_source_ns_{0};
+	std::atomic<uint64_t> motion_test_source_epoch_ns_{0};
+	std::atomic<int64_t> motion_test_source_epoch_system_ns_{0};
 	// Atomics used by the service thread for safety checks and limits.
 	std::atomic<uint64_t> last_status_mono_ns_{0};
 	std::atomic<uint64_t> last_speed_mono_ns_{0};

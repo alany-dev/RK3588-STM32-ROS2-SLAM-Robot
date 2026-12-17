@@ -9,15 +9,17 @@ extern "C" {
 #include "main.h"
 #include "can.h"
 
-// Protocol v5 (backward-compatible extension of v4):
+// Protocol v6 (backward-compatible extension of v5):
 // Host control: 0x101 velocity, 0x102 explicit E-stop, 0x103 gimbal,
-//                0x104 calibration command, 0x105 steering angle test.
+//                0x104 calibration command, 0x105 steering angle test,
+//                0x106 steering command (honoured only while E-stop is active).
 // MCU telemetry: 0x201..0x205, 0x206 calibration reply. Standard data frames.
 #define CAN_ID_MOTOR_CMD	0x101
 #define CAN_ID_ESTOP		0x102
 #define CAN_ID_GIMBAL_CMD	0x103
 #define CAN_ID_CALIB_CMD	0x104
 #define CAN_ID_STEER_TEST	0x105
+#define CAN_ID_STEER_CMD	0x106
 #define CAN_ID_MOTOR_SPEED	0x201
 #define CAN_ID_MOTOR_PWM	0x202
 #define CAN_ID_IMU_ACCEL	0x203
@@ -30,6 +32,7 @@ extern "C" {
 #define CAN_GIMBAL_CMD_DLC	7
 #define CAN_CALIB_CMD_DLC	8
 #define CAN_STEER_TEST_DLC	4
+#define CAN_STEER_CMD_DLC	4
 #define CAN_CALIB_REPLY_DLC	8
 #define CAN_CMD_VALID		(1u << 0)
 // 0x102 byte0 command codes.

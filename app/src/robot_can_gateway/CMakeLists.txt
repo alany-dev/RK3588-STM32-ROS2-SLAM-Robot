@@ -25,6 +25,7 @@ find_package(Threads REQUIRED)
 # ---- Service interfaces (calibration command) ---------------------
 rosidl_generate_interfaces(${PROJECT_NAME}
 	"srv/CalibCommand.srv"
+	"srv/MotionTestLease.srv"
 )
 
 # ---- Library: can_gateway_core ------------------------------------
@@ -82,6 +83,9 @@ if(BUILD_TESTING)
 	add_executable(test_can_protocol test/test_can_protocol.cpp)
 	target_link_libraries(test_can_protocol can_gateway_core)
 	add_test(NAME can_protocol COMMAND test_can_protocol)
+	add_executable(test_motion_test_lease test/test_motion_test_lease.cpp)
+	target_link_libraries(test_motion_test_lease can_gateway_core)
+	add_test(NAME motion_test_lease COMMAND test_motion_test_lease)
 endif()
 
 ament_export_dependencies(rosidl_default_runtime)

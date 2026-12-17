@@ -35,9 +35,9 @@ static volatile uint8_t g_sys_fault_code;
 static volatile uint8_t g_cmd_timeout;
 static volatile uint8_t g_cmd_seen;
 static volatile uint32_t g_last_cmd_ms;
-static uint8_t g_seq_seen[3];
-static uint8_t g_last_seq[3];
-static uint32_t g_sequence_ms[3];
+static uint8_t g_seq_seen[4];
+static uint8_t g_last_seq[4];
+static uint32_t g_sequence_ms[4];
 static uint8_t g_status_seq;
 // Task-owned stop state. `g_estop_sequence` is the recovery tag of the current
 // E-stop transaction: while engaged it is the accepted engage tag + 1, while
@@ -257,7 +257,9 @@ static int process_pending_stop(void)
 	if (retry)
 		return 0;	/* keep processing the current frame */
 	motor_control_latch_estop();
-	ackermann_stop();
+	/* E-stop stops propulsion only. Steering and the camera gimbal remain
+	 * controllable (steering via 0x106), so keep the current steering pulse. */
+	ackermann_stop_drive();
 	return 1;
 }
 
@@ -325,8 +327,8 @@ int can_protocol_init(void)
 		return -1;
 	}
 
-	/* Exact standard-ID list, 16-bit mode: v5 accepts 0x101..0x105. Four IDs
-	 * fit per bank (two in FR1, two in FR2); 0x105 needs bank 1. */
+	/* Exact standard-ID list, 16-bit mode: v6 accepts 0x101..0x106. Four IDs
+	 * fit per bank; 0x105/0x106 share bank 1. */
 	CAN_FilterTypeDef f = {0};
 	f.FilterMode = CAN_FILTERMODE_IDLIST;
 	f.FilterScale = CAN_FILTERSCALE_16BIT;
@@ -346,7 +348,7 @@ int can_protocol_init(void)
 	}
 	f.FilterBank = 1;
 	f.FilterIdLow = (CAN_ID_STEER_TEST << 5);
-	f.FilterMaskIdLow = (CAN_ID_STEER_TEST << 5);
+	f.FilterMaskIdLow = (CAN_ID_STEER_CMD << 5);
 	f.FilterIdHigh = (CAN_ID_STEER_TEST << 5);
 	f.FilterMaskIdHigh = (CAN_ID_STEER_TEST << 5);
 	if (HAL_CAN_ConfigFilter(&hcan1, &f) != HAL_OK) {
@@ -480,7 +482,7 @@ void can_command_process(void)
 			    g_sys_fault_code == CAN_FAULT_INIT)
 				break;
 			motor_control_latch_estop();
-			ackermann_stop();
+			ackermann_stop_drive();
 			/* A calibration session holds the wheels braked independently of
 			 * the CAN E-stop state; do not release the motor latch here. */
 			if (!calib_session_active())
@@ -606,6 +608,26 @@ void can_command_process(void)
 			break;
 		}
 
+		case CAN_ID_STEER_CMD: {
+			if (f.header.DLC != CAN_STEER_CMD_DLC ||
+			    (f.data[3] & (uint8_t)~CAN_CMD_VALID) != 0u ||
+			    !(f.data[3] & CAN_CMD_VALID))
+				break;
+			/* Dedicated E-stop steering path. It is deliberately rejected
+			 * outside E-stop (0x101 owns steering while driving) and during a
+			 * calibration session (0x105 owns steering there). Drive motors
+			 * stay latched because ackermann_set_steer only moves the servo
+			 * when v is zero. */
+			if (!g_estop_active || calib_session_active())
+				break;
+			const int16_t deg_x100 = get_i16(&f.data[0]);
+			if (deg_x100 < -9000 || deg_x100 > 9000 ||
+			    !sequence_is_new(3, f.data[2], f.received_ms))
+				break;
+			ackermann_set_steer((float)deg_x100 * 0.01f * 0.0174532925f);
+			break;
+		}
+
 		default:
 			break;
 		}
@@ -621,7 +643,10 @@ void can_command_watchdog_process(void)
 	if (g_cmd_seen && !g_cmd_timeout &&
 	    (uint32_t)(now - g_last_cmd_ms) >= CAN_COMMAND_TIMEOUT_MS) {
 		g_cmd_timeout = 1;
-		ackermann_stop();
+		if (g_estop_active)
+			ackermann_stop_drive();
+		else
+			ackermann_stop();
 	}
 }
 

@@ -128,7 +128,9 @@ CanGatewayNode::CanGatewayNode(const std::string &can_iface)
 	  estop_stop_epoch_system_ns_(0), estop_stop_epoch_monotonic_ns_(0),
 	  rx_timestamp_supported_(false),
 	  gimbal_pan_deg_x100_(0), gimbal_tilt_deg_x100_(0), gimbal_enabled_(false),
-	  gimbal_sequence_(0), tx_tick_(0), odom_pose_{0.0, 0.0, 0.0},
+	  gimbal_sequence_(0), tx_tick_(0),
+	  steer_deg_x100_(0), steer_sequence_(0), steer_cmd_seen_(false),
+	  odom_pose_{0.0, 0.0, 0.0},
 	  have_accel_(false), last_accel_received_monotonic_ns_(0),
 	  previous_speed_monotonic_ns_(0), cached_accel_x_(0.0), cached_accel_y_(0.0),
 	  cached_accel_z_(0.0), cached_imu_temperature_c_(25.0),
@@ -137,6 +139,10 @@ CanGatewayNode::CanGatewayNode(const std::string &can_iface)
 	  last_battery_mv_(0), last_battery_valid_(false), last_gimbal_enabled_(false),
 	  running_(false)
 {
+	{
+		std::lock_guard<std::mutex> lock(motion_mutex_);
+		motion_test_lease_.seed_tokens(monotonic_now_ns());
+	}
 	this->declare_parameter("can_interface", can_iface);
 	declare_calibration_parameters();
 	const std::string ifname = this->get_parameter("can_interface").as_string();
@@ -174,6 +180,9 @@ CanGatewayNode::CanGatewayNode(const std::string &can_iface)
 	gimbal_sub_ = create_subscription<geometry_msgs::msg::Vector3>("/gimbal_cmd",
 		rclcpp::QoS(10).reliable(),
 		std::bind(&CanGatewayNode::gimbal_callback, this, std::placeholders::_1));
+	steer_sub_ = create_subscription<std_msgs::msg::Float32>("/steer_cmd",
+		rclcpp::QoS(10).reliable(),
+		std::bind(&CanGatewayNode::steer_callback, this, std::placeholders::_1));
 
 	process_timer_ = create_wall_timer(std::chrono::milliseconds(4),
 		std::bind(&CanGatewayNode::process_telemetry, this));
@@ -189,7 +198,12 @@ CanGatewayNode::CanGatewayNode(const std::string &can_iface)
 		"/calibration/command",
 		std::bind(&CanGatewayNode::handle_calib_service, this,
 			std::placeholders::_1, std::placeholders::_2),
-		rclcpp::ServicesQoS(), calib_service_group_);
+		rmw_qos_profile_services_default, calib_service_group_);
+	motion_test_lease_srv_ = create_service<robot_can_gateway::srv::MotionTestLease>(
+		"/motion_test/lease",
+		std::bind(&CanGatewayNode::handle_motion_test_lease, this,
+			std::placeholders::_1, std::placeholders::_2),
+		rmw_qos_profile_services_default, calib_service_group_);
 }
 
 CanGatewayNode::~CanGatewayNode()
@@ -513,11 +527,22 @@ void CanGatewayNode::process_telemetry()
 
 void CanGatewayNode::can_tx_timer_callback()
 {
-	if (!can_ready()) return;
 	const uint64_t now_ns = monotonic_now_ns();
+	if (!can_ready()) {
+		std::lock_guard<std::mutex> lock(motion_mutex_);
+		motion_test_lease_.lock(now_ns);
+		motion_test_locked_.store(true, std::memory_order_release);
+		motion_test_source_epoch_ns_.store(now_ns, std::memory_order_release);
+		motion_test_source_epoch_system_ns_.store(system_now_ns(), std::memory_order_release);
+		cached_vx_.store(0.0, std::memory_order_relaxed);
+		cached_wz_.store(0.0, std::memory_order_relaxed);
+		last_cmd_vel_ns_.store(0, std::memory_order_relaxed);
+		return;
+	}
 	const int64_t last_ns = last_cmd_vel_ns_.load(std::memory_order_relaxed);
-	const bool status_fresh = last_status_monotonic_ns_ > 0 &&
-		now_ns - last_status_monotonic_ns_ <= 3'000'000'000ULL;
+	const uint64_t status_ns = last_status_mono_ns_.load(std::memory_order_acquire);
+	const bool status_fresh = status_ns > 0 && now_ns >= status_ns &&
+		now_ns - status_ns <= 3'000'000'000ULL;
 	const bool rx_fault = can_rx_fault_.load(std::memory_order_acquire);
 	if (rx_fault || (last_status_monotonic_ns_ > 0 && !status_fresh)) {
 		latch_stop_epoch(system_now_ns());
@@ -528,12 +553,30 @@ void CanGatewayNode::can_tx_timer_callback()
 	const bool calib = calibration_active_.load(std::memory_order_acquire);
 	// rx_timestamp_supported_ is diagnostics only: a missing RMW receive stamp
 	// must not permanently block motion, the callbacks bound staleness instead.
-	const bool motion_allowed = !calib && !estop && status_fresh && !rx_fault &&
+	const bool safety_ok = !calib && !estop && status_fresh && !rx_fault &&
 		!mcu_estop_active_.load(std::memory_order_relaxed) &&
 		!estop_release_pending_.load(std::memory_order_relaxed) &&
-		!(last_status_flags_.load(std::memory_order_relaxed) & protocol::SYS_FLAG_FAULT);
-	const double v = fresh && motion_allowed ? cached_vx_.load(std::memory_order_relaxed) : 0.0;
-	const double w = fresh && motion_allowed ? cached_wz_.load(std::memory_order_relaxed) : 0.0;
+		!(last_status_flags_.load(std::memory_order_relaxed) & protocol::SYS_FLAG_FAULT) &&
+		calib_sync_done_atomic_.load(std::memory_order_relaxed);
+	double v = 0.0;
+	double w = 0.0;
+	std::unique_lock<std::mutex> motion_lock(motion_mutex_);
+	if (motion_test_lease_.tick(now_ns, safety_ok)) {
+		motion_test_locked_.store(true, std::memory_order_release);
+		motion_test_source_epoch_ns_.store(now_ns, std::memory_order_release);
+		motion_test_source_epoch_system_ns_.store(system_now_ns(), std::memory_order_release);
+		cached_vx_.store(0.0, std::memory_order_relaxed);
+		cached_wz_.store(0.0, std::memory_order_relaxed);
+		last_cmd_vel_ns_.store(0, std::memory_order_relaxed);
+	}
+	if (motion_test_lease_.state() == MotionTestLease::State::ACTIVE) {
+		v = motion_test_lease_.vx();
+		w = motion_test_lease_.wz();
+	} else if (motion_test_lease_.state() == MotionTestLease::State::READY &&
+		!motion_test_locked_.load(std::memory_order_acquire) && fresh && safety_ok) {
+		v = cached_vx_.load(std::memory_order_relaxed);
+		w = cached_wz_.load(std::memory_order_relaxed);
+	}
 
 	if (!calib) {
 		protocol::MotorCommand cmd{};
@@ -545,10 +588,35 @@ void CanGatewayNode::can_tx_timer_callback()
 		motor_frame.can_id = protocol::CAN_ID_MOTOR_CMD;
 		motor_frame.can_dlc = protocol::encode_motor_command(motor_frame.data, cmd);
 		if (!can_iface_.write(&motor_frame)) {
-			RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 5000,
-				"CAN write error (0x101): %s", can_iface_.get_last_error().c_str());
+			const std::string write_error = can_iface_.get_last_error();
+			motion_test_lease_.lock(now_ns);
+			motion_test_locked_.store(true, std::memory_order_release);
+			motion_test_source_epoch_ns_.store(now_ns, std::memory_order_release);
+			motion_test_source_epoch_system_ns_.store(system_now_ns(), std::memory_order_release);
+			cached_vx_.store(0.0, std::memory_order_relaxed);
+			cached_wz_.store(0.0, std::memory_order_relaxed);
+			last_cmd_vel_ns_.store(0, std::memory_order_relaxed);
+			v = 0.0;
+			w = 0.0;
+
+			// Fail closed in software and make one immediate best-effort zero
+			// write. If CAN is unavailable this cannot guarantee physical stop;
+			// keep the lease locked and retry zero on the next TX timer tick.
+			cmd.velocity_mm_s = 0;
+			cmd.omega_mrad_s = 0;
+			cmd.sequence = motor_sequence_.fetch_add(1, std::memory_order_relaxed);
+			motor_frame.can_dlc = protocol::encode_motor_command(motor_frame.data, cmd);
+			if (!can_iface_.write(&motor_frame)) {
+				RCLCPP_ERROR_THROTTLE(get_logger(), *get_clock(), 1000,
+					"CAN zero retry failed after write error (%s): %s",
+					write_error.c_str(), can_iface_.get_last_error().c_str());
+			} else {
+				RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 5000,
+					"CAN write error (0x101), sent zero retry: %s", write_error.c_str());
+			}
 		}
 	}
+	motion_lock.unlock();
 
 	if (estop) {
 		(void)send_estop(protocol::ESTOP_ENGAGE);
@@ -574,6 +642,14 @@ void CanGatewayNode::can_tx_timer_callback()
 	if (++tx_tick_ >= 5) {
 		tx_tick_ = 0;
 		(void)send_gimbal_target();
+		// Steering is only accepted while E-stop is engaged. The firmware
+		// rejects 0x106 outside E-stop; sending only then keeps the bus quiet
+		// and avoids a cached angle taking effect on the next stop.
+		const bool estop_engaged = estop_active_.load(std::memory_order_relaxed) ||
+			mcu_estop_active_.load(std::memory_order_relaxed) ||
+			estop_release_pending_.load(std::memory_order_relaxed);
+		if (estop_engaged && steer_cmd_seen_.load(std::memory_order_relaxed))
+			(void)send_steer_target();
 	}
 }
 
@@ -593,8 +669,8 @@ void CanGatewayNode::request_estop_release()
 		!estop_release_authorized_.load(std::memory_order_acquire) ||
 		can_rx_fault_.load(std::memory_order_acquire)) return;
 	const uint64_t now_ns = monotonic_now_ns();
-	if (last_status_monotonic_ns_ == 0 ||
-		now_ns - last_status_monotonic_ns_ > 3'000'000'000ULL) return;
+	const uint64_t status_ns = last_status_mono_ns_.load(std::memory_order_acquire);
+	if (status_ns == 0 || now_ns < status_ns || now_ns - status_ns > 3'000'000'000ULL) return;
 	// A MCU that has not armed this session reports BOOT and refuses every
 	// release. Sending an engage while motion is latched is always safe, so the
 	// gateway arms the session first and only mints the release token once the
@@ -655,12 +731,51 @@ bool CanGatewayNode::send_gimbal_target()
 	return true;
 }
 
+bool CanGatewayNode::send_steer_target()
+{
+	if (calibration_active_.load(std::memory_order_acquire)) return true;
+	protocol::SteerCommand command{};
+	command.steer_deg_x100 = steer_deg_x100_.load(std::memory_order_relaxed);
+	command.sequence = steer_sequence_.fetch_add(1, std::memory_order_relaxed);
+	command.flags = protocol::CMD_FLAG_VALID;
+	struct can_frame frame = {};
+	frame.can_id = protocol::CAN_ID_STEER_CMD;
+	frame.can_dlc = protocol::encode_steer_command(frame.data, command);
+	if (!can_iface_.write(&frame)) {
+		RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 5000,
+			"CAN write error (0x106): %s", can_iface_.get_last_error().c_str());
+		return false;
+	}
+	return true;
+}
+
 void CanGatewayNode::cmd_vel_callback(const geometry_msgs::msg::Twist::SharedPtr msg,
 	const rclcpp::MessageInfo &info)
 {
 	const uint64_t now_ns = monotonic_now_ns();
+	last_motion_source_ns_.store(now_ns, std::memory_order_release);
+	std::lock_guard<std::mutex> motion_lock(motion_mutex_);
+	const uint64_t lease_epoch = motion_test_source_epoch_ns_.load(std::memory_order_acquire);
+	const int64_t lease_epoch_system_ns =
+		motion_test_source_epoch_system_ns_.load(std::memory_order_acquire);
 	const int64_t received_ns = rmw_receive_stamp(info);
 	const int64_t system_ns = system_now_ns();
+	const bool pre_epoch = received_ns > 0 && lease_epoch_system_ns > 0 &&
+		received_ns <= lease_epoch_system_ns;
+	if (pre_epoch || (lease_epoch != 0 && now_ns >= lease_epoch &&
+		now_ns - lease_epoch < COMMAND_SETTLE_NS)) {
+		cached_vx_.store(0.0, std::memory_order_relaxed);
+		cached_wz_.store(0.0, std::memory_order_relaxed);
+		last_cmd_vel_ns_.store(0, std::memory_order_relaxed);
+		return;
+	}
+	if (motion_test_lease_.state() != MotionTestLease::State::READY ||
+		motion_test_locked_.load(std::memory_order_acquire)) {
+		cached_vx_.store(0.0, std::memory_order_relaxed);
+		cached_wz_.store(0.0, std::memory_order_relaxed);
+		last_cmd_vel_ns_.store(0, std::memory_order_relaxed);
+		return;
+	}
 	// Two ordering strategies, chosen by what the RMW actually provides:
 	//  - with a receive stamp: a command must be strictly newer than the last
 	//    stop epoch and no older than CMD_TIMEOUT_NS;
@@ -688,8 +803,10 @@ void CanGatewayNode::cmd_vel_callback(const geometry_msgs::msg::Twist::SharedPtr
 	if (estop_active_.load(std::memory_order_relaxed) ||
 		estop_release_pending_.load(std::memory_order_relaxed) ||
 		mcu_estop_active_.load(std::memory_order_relaxed) ||
-		can_rx_fault_.load(std::memory_order_acquire) || last_status_monotonic_ns_ == 0 ||
-		now_ns - last_status_monotonic_ns_ > 3'000'000'000ULL ||
+		can_rx_fault_.load(std::memory_order_acquire) ||
+		last_status_mono_ns_.load(std::memory_order_acquire) == 0 ||
+		now_ns < last_status_mono_ns_.load(std::memory_order_acquire) ||
+		now_ns - last_status_mono_ns_.load(std::memory_order_acquire) > 3'000'000'000ULL ||
 		(last_status_flags_.load(std::memory_order_relaxed) & protocol::SYS_FLAG_FAULT) ||
 		stale) {
 		cached_vx_.store(0.0, std::memory_order_relaxed);
@@ -751,6 +868,7 @@ void CanGatewayNode::estop_callback(const std_msgs::msg::Bool::SharedPtr msg,
 	const bool previous = estop_active_.load(std::memory_order_relaxed);
 	if (engage) {
 		latch_stop_epoch(system_ns);
+		steer_cmd_seen_.store(false, std::memory_order_relaxed);
 		last_estop_release_attempt_ns_.store(0, std::memory_order_relaxed);
 		last_estop_release_sent_monotonic_ns_.store(0, std::memory_order_relaxed);
 		// Keep the engage request sequence fixed throughout this stop event.
@@ -786,6 +904,7 @@ void CanGatewayNode::estop_callback(const std_msgs::msg::Bool::SharedPtr msg,
 	}
 	if (!previous && !mcu_estop_active_.load(std::memory_order_relaxed)) return;
 	estop_active_.store(false, std::memory_order_relaxed);
+	steer_cmd_seen_.store(false, std::memory_order_relaxed);
 	estop_release_authorized_.store(true, std::memory_order_release);
 	estop_release_pending_.store(true, std::memory_order_release);
 	release_sequence_valid_ = false;
@@ -820,6 +939,29 @@ void CanGatewayNode::gimbal_callback(const geometry_msgs::msg::Vector3::SharedPt
 	gimbal_enabled_.store(msg->z == 1.0, std::memory_order_relaxed);
 }
 
+void CanGatewayNode::steer_callback(const std_msgs::msg::Float32::SharedPtr msg)
+{
+	if (calibration_active_.load(std::memory_order_acquire)) return;
+	const bool estop_engaged = estop_active_.load(std::memory_order_acquire) ||
+		mcu_estop_active_.load(std::memory_order_acquire) ||
+		estop_release_pending_.load(std::memory_order_acquire);
+	if (!estop_engaged) {
+		RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 2000,
+			"Rejecting /steer_cmd outside E-stop; 0x101 owns steering while driving");
+		return;
+	}
+	const double lo = steer_min_deg_.load(std::memory_order_relaxed);
+	const double hi = steer_max_deg_.load(std::memory_order_relaxed);
+	if (!valid_command_input(msg->data, 90.0) || msg->data < lo || msg->data > hi) {
+		RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 2000,
+			"Rejecting invalid /steer_cmd; retaining last safe E-stop target");
+		return;
+	}
+	steer_deg_x100_.store(static_cast<int16_t>(std::lround(msg->data * 100.0)),
+		std::memory_order_relaxed);
+	steer_cmd_seen_.store(true, std::memory_order_release);
+}
+
 void CanGatewayNode::publish_odom_raw(const nav_msgs::msg::Odometry &msg)
 {
 	auto loaned = odom_raw_pub_->borrow_loaned_message();
@@ -851,8 +993,15 @@ void CanGatewayNode::publish_joint_states()
 	msg.position.resize(2, 0.0);
 	const double v = cached_vx_.load(std::memory_order_relaxed);
 	const double w = cached_wz_.load(std::memory_order_relaxed);
-	// The MCU applies δ=atan(ω*wheelbase/v) and clamps to calibrated limits.
-	if (std::abs(v) >= 0.02 && std::isfinite(v) && std::isfinite(w)) {
+	const bool estop_engaged = estop_active_.load(std::memory_order_relaxed) ||
+		mcu_estop_active_.load(std::memory_order_relaxed) ||
+		estop_release_pending_.load(std::memory_order_relaxed);
+	if (estop_engaged && steer_cmd_seen_.load(std::memory_order_relaxed)) {
+		msg.position[0] = static_cast<double>(
+			steer_deg_x100_.load(std::memory_order_relaxed)) * 0.01 * DEG_TO_RAD;
+		msg.position[1] = msg.position[0];
+	} else if (std::abs(v) >= 0.02 && std::isfinite(v) && std::isfinite(w)) {
+		// The MCU applies δ=atan(ω*wheelbase/v) and clamps to calibrated limits.
 		const double delta = std::atan(w * wheelbase_m_.load(std::memory_order_relaxed) / v);
 		const double lo = steer_min_deg_.load(std::memory_order_relaxed) * DEG_TO_RAD;
 		const double hi = steer_max_deg_.load(std::memory_order_relaxed) * DEG_TO_RAD;
@@ -1143,9 +1292,9 @@ bool CanGatewayNode::idle_safe() const
 {
 	const uint64_t now_ns = monotonic_now_ns();
 	const uint64_t status_ns = last_status_mono_ns_.load(std::memory_order_relaxed);
-	if (status_ns == 0 || now_ns - status_ns > 3'000'000'000ULL) return false;
+	if (status_ns == 0 || now_ns < status_ns || now_ns - status_ns > 3'000'000'000ULL) return false;
 	const uint64_t speed_ns = last_speed_mono_ns_.load(std::memory_order_relaxed);
-	if (speed_ns == 0 || now_ns - speed_ns > 500'000'000ULL) return false;
+	if (speed_ns == 0 || now_ns < speed_ns || now_ns - speed_ns > 500'000'000ULL) return false;
 	if (std::abs(static_cast<int>(last_left_mm_s_.load(std::memory_order_relaxed))) > 20 ||
 		std::abs(static_cast<int>(last_right_mm_s_.load(std::memory_order_relaxed))) > 20)
 		return false;
@@ -1156,6 +1305,34 @@ bool CanGatewayNode::idle_safe() const
 		std::abs(cached_wz_.load(std::memory_order_relaxed)) < 1e-9;
 	return cmd_stale || cmd_zero || estop_active_.load(std::memory_order_relaxed) ||
 		mcu_estop_active_.load(std::memory_order_relaxed);
+}
+
+std::string CanGatewayNode::motion_test_precheck() const
+{
+	const uint64_t now_ns = monotonic_now_ns();
+	const uint64_t status_ns = last_status_mono_ns_.load(std::memory_order_acquire);
+	const uint64_t speed_ns = last_speed_mono_ns_.load(std::memory_order_acquire);
+	if (!can_ready()) return "CAN interface is unavailable";
+	if (calibration_active_.load(std::memory_order_acquire)) return "calibration session is active";
+	if (!calib_sync_done_atomic_.load(std::memory_order_acquire)) return "calibration sync is incomplete";
+	if (estop_active_.load(std::memory_order_acquire) || mcu_estop_active_.load(std::memory_order_acquire) ||
+		estop_release_pending_.load(std::memory_order_acquire)) return "E-stop is active or release is pending";
+	if (can_rx_fault_.load(std::memory_order_acquire)) return "CAN receive fault is active";
+	if (last_status_flags_.load(std::memory_order_acquire) & protocol::SYS_FLAG_FAULT)
+		return "STM32 fault is active";
+	if (status_ns == 0 || now_ns < status_ns || now_ns - status_ns > 3'000'000'000ULL)
+		return "STM32 status is missing or stale";
+	if (speed_ns == 0 || now_ns < speed_ns || now_ns - speed_ns > 500'000'000ULL)
+		return "wheel speed feedback is missing or stale";
+	if (std::abs(static_cast<int>(last_left_mm_s_.load(std::memory_order_relaxed))) > 20 ||
+		std::abs(static_cast<int>(last_right_mm_s_.load(std::memory_order_relaxed))) > 20)
+		return "wheels are not stationary";
+	const uint64_t source_ns = last_motion_source_ns_.load(std::memory_order_acquire);
+	if (source_ns != 0 && (now_ns < source_ns || now_ns - source_ns < MotionTestLease::MIN_RESET_QUIET_NS))
+		return "/cmd_vel activity has not been quiet for one second";
+	if (!get_publishers_info_by_topic("/cmd_vel").empty())
+		return "stop all /cmd_vel publishers before acquiring the motion-test lease";
+	return {};
 }
 
 void CanGatewayNode::declare_calibration_parameters()
@@ -1185,6 +1362,7 @@ void CanGatewayNode::declare_calibration_parameters()
 rcl_interfaces::msg::SetParametersResult CanGatewayNode::on_set_parameters(
 	const std::vector<rclcpp::Parameter> &params)
 {
+	std::lock_guard<std::recursive_mutex> calibration_lock(calib_mutex_);
 	rcl_interfaces::msg::SetParametersResult result;
 	result.successful = true;
 	if (calib_internal_change_) {
@@ -1221,6 +1399,13 @@ rcl_interfaces::msg::SetParametersResult CanGatewayNode::on_set_parameters(
 		changed.push_back(static_cast<std::size_t>(idx));
 	}
 	if (changed.empty()) return result;
+	std::lock_guard<std::mutex> motion_lock(motion_mutex_);
+	if (motion_test_lease_.state() != MotionTestLease::State::READY ||
+		motion_test_locked_.load(std::memory_order_acquire)) {
+		result.successful = false;
+		result.reason = "motion-test lease is active or locked; reset it before changing calibration geometry";
+		return result;
+	}
 	std::string reason;
 	if (!validate_calib(candidate, reason)) {
 		result.successful = false;
@@ -1620,6 +1805,142 @@ bool CanGatewayNode::send_service_request(uint8_t opcode, uint8_t param, int32_t
 	return true;
 }
 
+void CanGatewayNode::handle_motion_test_lease(
+	const std::shared_ptr<robot_can_gateway::srv::MotionTestLease::Request> request,
+	std::shared_ptr<robot_can_gateway::srv::MotionTestLease::Response> response)
+{
+	std::unique_lock<std::mutex> call_lock(service_call_mutex_, std::try_to_lock);
+	if (!call_lock.owns_lock()) {
+		response->ok = false;
+		response->message = "another calibration or motion-test service call is in progress";
+		return;
+	}
+	std::lock_guard<std::mutex> service_lock(motion_service_mutex_);
+	const uint64_t now_ns = monotonic_now_ns();
+	const auto clear_motion = [&] {
+		motion_test_locked_.store(true, std::memory_order_release);
+		motion_test_source_epoch_ns_.store(now_ns, std::memory_order_release);
+		motion_test_source_epoch_system_ns_.store(system_now_ns(), std::memory_order_release);
+		cached_vx_.store(0.0, std::memory_order_relaxed);
+		cached_wz_.store(0.0, std::memory_order_relaxed);
+		last_cmd_vel_ns_.store(0, std::memory_order_relaxed);
+	};
+	const std::string &action = request->action;
+	if (action == "acquire") {
+		const double duration_sec = request->requested_duration_sec;
+		if (!std::isfinite(duration_sec) || duration_sec < 0.0 ||
+			duration_sec > static_cast<double>(MotionTestLease::MAX_DURATION_NS) / 1e9) {
+			response->ok = false;
+			response->message = "requested duration must be between 0 and 2 seconds";
+			return;
+		}
+		const uint64_t duration_ns = duration_sec == 0.0 ? MotionTestLease::MAX_DURATION_NS :
+			static_cast<uint64_t>(duration_sec * 1e9);
+		std::lock_guard<std::mutex> lock(motion_mutex_);
+		const std::string precheck = motion_test_precheck();
+		if (!precheck.empty()) {
+			response->ok = false;
+			response->message = precheck;
+			return;
+		}
+		const double wheelbase = wheelbase_m_.load(std::memory_order_acquire);
+		const double steer_min = steer_min_deg_.load(std::memory_order_acquire) * DEG_TO_RAD;
+		const double steer_max = steer_max_deg_.load(std::memory_order_acquire) * DEG_TO_RAD;
+		uint64_t token = 0;
+		if (motion_test_locked_.load(std::memory_order_acquire) ||
+			!motion_test_lease_.acquire(now_ns, duration_ns, request->vx, request->wz,
+				wheelbase, steer_min, steer_max, token)) {
+			response->ok = false;
+			response->message = "lease is locked or command violates duration/speed/Ackermann limits";
+			return;
+		}
+		motion_test_source_epoch_ns_.store(now_ns, std::memory_order_release);
+		motion_test_source_epoch_system_ns_.store(system_now_ns(), std::memory_order_release);
+		cached_vx_.store(0.0, std::memory_order_relaxed);
+		cached_wz_.store(0.0, std::memory_order_relaxed);
+		last_cmd_vel_ns_.store(0, std::memory_order_relaxed);
+		response->ok = true;
+		response->token = token;
+		response->message = "best-effort motion test active; ROS process timing is not a hard safety cutoff";
+		return;
+	}
+	if (action == "command") {
+		std::lock_guard<std::mutex> lock(motion_mutex_);
+		const double wheelbase = wheelbase_m_.load(std::memory_order_acquire);
+		const double steer_min = steer_min_deg_.load(std::memory_order_acquire) * DEG_TO_RAD;
+		const double steer_max = steer_max_deg_.load(std::memory_order_acquire) * DEG_TO_RAD;
+		const bool safety_ok = can_ready() && !calibration_active_.load(std::memory_order_acquire) &&
+			calib_sync_done_atomic_.load(std::memory_order_acquire) &&
+			!estop_active_.load(std::memory_order_acquire) &&
+			!mcu_estop_active_.load(std::memory_order_acquire) &&
+			!estop_release_pending_.load(std::memory_order_acquire) &&
+			!can_rx_fault_.load(std::memory_order_acquire) &&
+			!(last_status_flags_.load(std::memory_order_acquire) & protocol::SYS_FLAG_FAULT) &&
+			last_status_mono_ns_.load(std::memory_order_acquire) != 0 &&
+			now_ns >= last_status_mono_ns_.load(std::memory_order_acquire) &&
+			now_ns - last_status_mono_ns_.load(std::memory_order_acquire) <= 3'000'000'000ULL &&
+			last_speed_mono_ns_.load(std::memory_order_acquire) != 0 &&
+			now_ns >= last_speed_mono_ns_.load(std::memory_order_acquire) &&
+			now_ns - last_speed_mono_ns_.load(std::memory_order_acquire) <= 500'000'000ULL;
+		if (!safety_ok) {
+			motion_test_lease_.lock(now_ns);
+			clear_motion();
+			response->ok = false;
+			response->message = "motion-test safety precondition failed; lease locked";
+			return;
+		}
+		if (motion_test_lease_.command(now_ns, request->token, request->vx, request->wz,
+			wheelbase, steer_min, steer_max)) {
+			response->ok = true;
+			response->token = request->token;
+			response->message = "motion-test heartbeat and target accepted";
+			return;
+		}
+		if (motion_test_lease_.state() == MotionTestLease::State::LOCKED) clear_motion();
+		response->ok = false;
+		response->message = "invalid token, expired lease, or command outside motion-test limits";
+		return;
+	}
+	if (action == "release") {
+		std::lock_guard<std::mutex> lock(motion_mutex_);
+		if (!motion_test_lease_.release(now_ns, request->token)) {
+			response->ok = false;
+			response->message = "invalid token or no active motion-test lease";
+			return;
+		}
+		clear_motion();
+		response->ok = true;
+		response->message = "motion-test stopped; lockout requires a safe reset";
+		return;
+	}
+	if (action == "reset") {
+		std::lock_guard<std::mutex> lock(motion_mutex_);
+		const std::string precheck = motion_test_precheck();
+		if (!precheck.empty()) {
+			response->ok = false;
+			response->message = precheck;
+			return;
+		}
+		const uint64_t last_source_ns = last_motion_source_ns_.load(std::memory_order_acquire);
+		if (!motion_test_lease_.reset(now_ns, last_source_ns, true)) {
+			response->ok = false;
+			response->message = "motion-test lockout has not been quiet for one second";
+			return;
+		}
+		motion_test_locked_.store(false, std::memory_order_release);
+		motion_test_source_epoch_ns_.store(now_ns, std::memory_order_release);
+		motion_test_source_epoch_system_ns_.store(system_now_ns(), std::memory_order_release);
+		cached_vx_.store(0.0, std::memory_order_relaxed);
+		cached_wz_.store(0.0, std::memory_order_relaxed);
+		last_cmd_vel_ns_.store(0, std::memory_order_relaxed);
+		response->ok = true;
+		response->message = "motion-test lockout reset; ordinary /cmd_vel may be accepted after the settle window";
+		return;
+	}
+	response->ok = false;
+	response->message = "unknown motion-test action; use acquire, command, release, or reset";
+}
+
 void CanGatewayNode::handle_calib_service(
 	const std::shared_ptr<robot_can_gateway::srv::CalibCommand::Request> request,
 	std::shared_ptr<robot_can_gateway::srv::CalibCommand::Response> response)
@@ -1650,6 +1971,12 @@ void CanGatewayNode::handle_calib_service(
 	}
 	if (cmd == "enter") {
 		std::lock_guard<std::recursive_mutex> lock(calib_mutex_);
+		std::lock_guard<std::mutex> motion_lock(motion_mutex_);
+		if (motion_test_lease_.state() == MotionTestLease::State::ACTIVE) {
+			response->ok = false;
+			response->message = "motion-test lease is active; release or wait for its timeout before calibration";
+			return;
+		}
 		if (calibration_active_.load()) {
 			response->ok = true;
 			response->message = "calibration session already active";
@@ -1661,9 +1988,9 @@ void CanGatewayNode::handle_calib_service(
 			response->message = "calibration sync in progress; retry shortly";
 			return;
 		}
-		if (!idle_safe()) {
+		if (!idle_safe() || motion_test_locked_.load(std::memory_order_acquire)) {
 			response->ok = false;
-			response->message = "robot not idle-safe (wheels moving or command still active); stop and retry";
+			response->message = "robot not idle-safe or motion-test lockout is active; stop and reset before calibration";
 			return;
 		}
 		calibration_active_.store(true, std::memory_order_release);

@@ -3,97 +3,106 @@ project(astra_camera)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_C_STANDARD 11)
-set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fPIC -O3")
-set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}  -fPIC -g")
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fPIC -O3")
-set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -fPIC -g")
-set(CMAKE_BUILD_TYPE "Debug")
+
 if (CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic)
 endif ()
 
-# find dependencies
 find_package(ament_cmake REQUIRED)
-find_package(ament_cmake REQUIRED)
-find_package(ament_index_cpp REQUIRED)
+
+# The driver requires an Orbbec-compatible OpenNI2 redistributable and camera
+# system dependencies. Keep it optional for generic workspace builds.
+if (NOT "$ENV{ASTRA_CAMERA_BUILD_DRIVER}" STREQUAL "1")
+  message(STATUS
+    "Skipping Astra camera driver. Set ASTRA_CAMERA_BUILD_DRIVER=1 to build it.")
+  ament_package()
+  return()
+endif ()
+
+set(OPENNI2_ROOT "" CACHE PATH "Orbbec-compatible OpenNI2 redistributable root")
+if (NOT OPENNI2_LIBRARY)
+  if (NOT OPENNI2_ROOT)
+    message(FATAL_ERROR
+      "Astra camera driver requires the external Orbbec OpenNI2 redistributable. "
+      "Set -DOPENNI2_ROOT to its root; this package does not bundle the runtime.")
+  endif ()
+  find_library(OPENNI2_LIBRARY
+    NAMES OpenNI2
+    HINTS
+      "${OPENNI2_ROOT}"
+      "${OPENNI2_ROOT}/lib"
+      "${OPENNI2_ROOT}/lib64"
+      "${OPENNI2_ROOT}/lib/${CMAKE_LIBRARY_ARCHITECTURE}"
+      "${OPENNI2_ROOT}/libs"
+      "${OPENNI2_ROOT}/sdk/libs"
+      "${OPENNI2_ROOT}/Lib"
+      "${OPENNI2_ROOT}/Lib64"
+      "${OPENNI2_ROOT}/Redist"
+      "${OPENNI2_ROOT}/x64"
+    NO_DEFAULT_PATH
+  )
+endif ()
+if (NOT OPENNI2_LIBRARY OR NOT EXISTS "${OPENNI2_LIBRARY}")
+  message(FATAL_ERROR
+    "No libOpenNI2.so was found in OPENNI2_ROOT or at OPENNI2_LIBRARY. "
+    "Provide the vendor redistributable explicitly; the system OpenNI2 ABI "
+    "is not assumed to provide Orbbec device support.")
+endif ()
+get_filename_component(OPENNI2_LIBRARY_DIR "${OPENNI2_LIBRARY}" DIRECTORY)
+message(STATUS "Using external OpenNI2 library: ${OPENNI2_LIBRARY}")
+message(STATUS
+  "At runtime, set OPENNI2_REDIST to the external directory containing OpenNI2/Drivers.")
+
 find_package(astra_camera_msgs REQUIRED)
-find_package(builtin_interfaces REQUIRED)
 find_package(camera_info_manager REQUIRED)
-find_package(class_loader REQUIRED)
 find_package(cv_bridge REQUIRED)
-find_package(message_filters REQUIRED)
-find_package(camera_info_manager REQUIRED)
 find_package(Eigen3 REQUIRED)
+find_package(geometry_msgs REQUIRED)
 find_package(image_geometry REQUIRED)
-find_package(image_publisher REQUIRED)
 find_package(image_transport REQUIRED)
+find_package(message_filters REQUIRED)
 find_package(OpenCV REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_components REQUIRED)
-find_package(rcutils REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
 find_package(tf2 REQUIRED)
-find_package(tf2_eigen REQUIRED)
-find_package(tf2_msgs REQUIRED)
 find_package(tf2_ros REQUIRED)
-find_package(tf2_sensor_msgs REQUIRED)
 find_package(PkgConfig REQUIRED)
 
-pkg_search_module(LIBUVC REQUIRED libuvc)
-if (NOT LIBUVC_FOUND)
-  message(FATAL_ERROR "libuvc is not found")
-endif ()
-pkg_search_module(GLOG REQUIRED libglog)
+pkg_check_modules(LIBUVC REQUIRED IMPORTED_TARGET libuvc)
+pkg_check_modules(GLOG REQUIRED IMPORTED_TARGET libglog)
 
-if (NOT GLOG_FOUND)
-  message(FATAL_ERROR "glog is not found")
-endif ()
+add_library(OpenNI2::OpenNI2 UNKNOWN IMPORTED)
+set_target_properties(OpenNI2::OpenNI2 PROPERTIES
+  IMPORTED_LOCATION "${OPENNI2_LIBRARY}"
+)
 
-
-execute_process(COMMAND uname -m OUTPUT_VARIABLE MACHINES)
-execute_process(COMMAND getconf LONG_BIT OUTPUT_VARIABLE MACHINES_BIT)
-message(STATUS "ORRBEC Machine : ${MACHINES}")
-message(STATUS "ORRBEC Machine Bits : ${MACHINES_BIT}")
-
-if ((${MACHINES} MATCHES "x86_64") AND (${MACHINES_BIT} MATCHES "64"))
-  set(HOST_PLATFORM "x64")
-elseif (${MACHINES} MATCHES "arm")
-  set(HOST_PLATFORM "arm")
-elseif ((${MACHINES} MATCHES "aarch64") AND (${MACHINES_BIT} MATCHES "64"))
-  set(HOST_PLATFORM "arm64")
-elseif ((${MACHINES} MATCHES "aarch64") AND (${MACHINES_BIT} MATCHES "32"))
-  set(HOST_PLATFORM "arm")
-endif ()
-
-message(STATUS "ORRBEC : ${HOST_PLATFORM}")
-set(ORBBEC_OPENNI2_REDIST
-  "${CMAKE_CURRENT_SOURCE_DIR}/openni2_redist/${HOST_PLATFORM}")
-
-set(dependencies
-  ament_index_cpp
+set(ROS_DEPENDENCIES
   astra_camera_msgs
-  builtin_interfaces
-  class_loader
+  geometry_msgs
+  camera_info_manager
   cv_bridge
-  Eigen3
   image_geometry
-  image_publisher
   image_transport
+  message_filters
   rclcpp
   rclcpp_components
-  rcutils
   sensor_msgs
   std_msgs
   std_srvs
   tf2
-  tf2_msgs
   tf2_ros
-  tf2_sensor_msgs
-  message_filters
-  camera_info_manager
-  )
+)
+
+set(ASTRA_CAMERA_LINK_LIBRARIES
+  Eigen3::Eigen
+  ${OpenCV_LIBS}
+  OpenNI2::OpenNI2
+  PkgConfig::GLOG
+  PkgConfig::LIBUVC
+)
 
 add_library(${PROJECT_NAME} SHARED
   src/point_cloud_proc/point_cloud_xyz.cpp
@@ -108,155 +117,82 @@ add_library(${PROJECT_NAME} SHARED
   src/ros_service.cpp
   src/utils.cpp
   src/uvc_camera_driver.cpp
-  )
-
+)
 target_include_directories(${PROJECT_NAME} PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>
-  ${OpenCV_INCLUDED_DIRS}
-  ${LIBUVC_INCLUDE_DIRS}
-  ${LIBUVC_INCLUDE_DIRS}
-  ${GLOG__INCLUDE_DIRS}
-  )
+  ${OpenCV_INCLUDE_DIRS}
+)
+ament_target_dependencies(${PROJECT_NAME} ${ROS_DEPENDENCIES})
+target_link_libraries(${PROJECT_NAME} ${ASTRA_CAMERA_LINK_LIBRARIES})
 
-ament_target_dependencies(${PROJECT_NAME}
-  ${dependencies}
-  )
-
-target_link_libraries(${PROJECT_NAME}
-  ${OpenCV_LIBS}
-  Eigen3::Eigen
-  ${GLOG_LIBRARIES}
-  ${LIBUVC_LIBRARIES}
-  -lOpenNI2
-  -L${ORBBEC_OPENNI2_REDIST}
-  )
-
-add_executable(${PROJECT_NAME}_node
-  src/main.cpp
-  )
-
-target_include_directories(${PROJECT_NAME}_node PUBLIC
+add_executable(${PROJECT_NAME}_node src/main.cpp)
+target_include_directories(${PROJECT_NAME}_node PRIVATE
   $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-  $<INSTALL_INTERFACE:include>
-  ${OpenCV_INCLUDED_DIRS}
-  ${LIBUVC_INCLUDE_DIRS}
-  ${LIBUVC_INCLUDE_DIRS}
-  ${GLOG__INCLUDE_DIRS}
-  )
-
-ament_target_dependencies(${PROJECT_NAME}_node
-  ${dependencies}
-  )
-
+)
+ament_target_dependencies(${PROJECT_NAME}_node ${ROS_DEPENDENCIES})
 target_link_libraries(${PROJECT_NAME}_node
-  ${OpenCV_LIBS}
-  Eigen3::Eigen
-  ${GLOG_LIBRARIES}
-  ${LIBUVC_LIBRARIES}
-  -lOpenNI2
-  -L${ORBBEC_OPENNI2_REDIST}
+  ${ASTRA_CAMERA_LINK_LIBRARIES}
   ${PROJECT_NAME}
-  )
-
-add_executable(list_devices_node
-  src/list_devices_node.cpp
-  )
-target_include_directories(list_devices_node PUBLIC
-  $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>
-  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-  $<INSTALL_INTERFACE:include>
-  ${OpenCV_INCLUDED_DIRS}
-  ${LIBUVC_INCLUDE_DIRS}
-  ${GLOG__INCLUDE_DIRS}
-  )
-
-ament_target_dependencies(list_devices_node
-  ${dependencies}
-  )
-target_link_libraries(list_devices_node
-  ${OpenCV_LIBS}
-  Eigen3::Eigen
-  ${GLOG_LIBRARIES}
-  ${LIBUVC_LIBRARIES}
-  -lOpenNI2
-  -L${ORBBEC_OPENNI2_REDIST}
-  ${PROJECT_NAME}
-  )
-
-add_executable(clean_shm_node
-  src/clean_up_shm_node.cpp
-  )
-
-target_include_directories(clean_shm_node PUBLIC
-  $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>
-  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-  $<INSTALL_INTERFACE:include>
-  ${OpenCV_INCLUDED_DIRS}
-  ${LIBUVC_INCLUDE_DIRS}
-  ${GLOG__INCLUDE_DIRS}
-  )
-
-ament_target_dependencies(clean_shm_node
-  ${dependencies}
-  )
-
-target_link_libraries(clean_shm_node
-  ${OpenCV_LIBS}
-  Eigen3::Eigen
-  ${GLOG_LIBRARIES}
-  ${LIBUVC_LIBRARIES}
-  -lOpenNI2
-  -L${ORBBEC_OPENNI2_REDIST}
-  ${PROJECT_NAME}
-  )
-
-install(TARGETS ${PROJECT_NAME}
-  ARCHIVE DESTINATION lib
-  LIBRARY DESTINATION lib
-  RUNTIME DESTINATION bin
-  )
-
-
-install(FILES openni2_redist/${HOST_PLATFORM}/libOpenNI2.so
-  DESTINATION lib/
-  )
-
-install(DIRECTORY openni2_redist/${HOST_PLATFORM}/OpenNI2
-  DESTINATION lib/
-  )
-
-install(TARGETS list_devices_node
-  clean_shm_node
-  ${PROJECT_NAME}_node
-  DESTINATION lib/${PROJECT_NAME}/
-  )
-
-install(
-  DIRECTORY include/
-  DESTINATION include
 )
 
-install(DIRECTORY
-  launch
-  DESTINATION share/${PROJECT_NAME}/
-  )
+add_executable(list_devices_node src/list_devices_node.cpp)
+target_include_directories(list_devices_node PRIVATE
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+)
+ament_target_dependencies(list_devices_node ${ROS_DEPENDENCIES})
+target_link_libraries(list_devices_node
+  ${ASTRA_CAMERA_LINK_LIBRARIES}
+  ${PROJECT_NAME}
+)
 
+add_executable(clean_shm_node src/clean_up_shm_node.cpp)
+target_include_directories(clean_shm_node PRIVATE
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+)
+set_target_properties(
+  ${PROJECT_NAME}
+  ${PROJECT_NAME}_node
+  list_devices_node
+  PROPERTIES
+    BUILD_RPATH "${OPENNI2_LIBRARY_DIR}"
+    INSTALL_RPATH "${OPENNI2_LIBRARY_DIR}"
+)
+
+install(TARGETS
+  ${PROJECT_NAME}
+  ${PROJECT_NAME}_node
+  list_devices_node
+  clean_shm_node
+  ARCHIVE DESTINATION lib
+  LIBRARY DESTINATION lib
+  RUNTIME DESTINATION lib/${PROJECT_NAME}
+)
+
+install(DIRECTORY include/ DESTINATION include)
+install(DIRECTORY launch rviz DESTINATION share/${PROJECT_NAME})
+install(PROGRAMS
+  scripts/depth_to_color.py
+  scripts/format_output_camera_params.py
+  scripts/format_output_supported_video_modes.py
+  DESTINATION lib/${PROJECT_NAME}
+)
 
 if (BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
-  # the following line skips the linter which checks for copyrights
-  # uncomment the line when a copyright and license is not present in all source files
-  #set(ament_cmake_copyright_FOUND TRUE)
-  # the following line skips cpplint (only works in a git repo)
-  # uncomment the line when this package is not in a git repo
-  #set(ament_cmake_cpplint_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
 endif ()
-ament_export_include_directories(include)
-ament_export_libraries(${PROJECT_NAME})
-ament_export_dependencies(${dependencies})
 
+ament_export_include_directories(
+  include
+  ${OpenCV_INCLUDE_DIRS}
+  ${LIBUVC_INCLUDE_DIRS}
+  ${GLOG_INCLUDE_DIRS}
+)
+ament_export_libraries(${PROJECT_NAME})
+ament_export_dependencies(${ROS_DEPENDENCIES} Eigen3 OpenCV)
 ament_package()

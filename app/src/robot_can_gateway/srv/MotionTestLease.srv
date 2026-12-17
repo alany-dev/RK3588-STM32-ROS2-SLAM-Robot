@@ -1,0 +1,11 @@
+# Actions: acquire, command (token-authenticated heartbeat + target), release, reset.
+string action
+uint64 token
+float64 vx
+float64 wz
+# acquire duration in seconds; 0 selects the fixed 2 s maximum.
+float64 requested_duration_sec
+---
+bool ok
+uint64 token
+string message

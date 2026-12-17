@@ -1,142 +1,159 @@
-// obstacle_publisher.cpp — subscribe /detections + depth → publish PointCloud2 for Nav2 costmap
-// Each detection's bbox center is projected to 3D using real depth from Astra Pro.
+// Project detections into a registered depth camera frame for optional Nav2 use.
+#include <cmath>
+#include <functional>
 #include <memory>
 #include <string>
-#include <cmath>
-#include <limits>
-#include <algorithm>
+#include <vector>
 
+#include <message_filters/subscriber.h>
+#include <message_filters/sync_policies/approximate_time.h>
+#include <message_filters/synchronizer.h>
 #include <rclcpp/rclcpp.hpp>
-#include <sensor_msgs/msg/point_cloud2.hpp>
+#include <rmw/qos_profiles.h>
+#include <sensor_msgs/msg/camera_info.hpp>
 #include <sensor_msgs/msg/image.hpp>
+#include <sensor_msgs/msg/point_cloud2.hpp>
 #include <sensor_msgs/point_cloud2_iterator.hpp>
 #include <vision_msgs/msg/detection2_d_array.hpp>
 
+#include "robot_ai/depth_projection.hpp"
+
 class ObstaclePublisher : public rclcpp::Node {
+  using DetectionArray = vision_msgs::msg::Detection2DArray;
+  using ColorImage = sensor_msgs::msg::Image;
+  using DepthImage = sensor_msgs::msg::Image;
+  using CameraInfo = sensor_msgs::msg::CameraInfo;
+  using SyncPolicy = message_filters::sync_policies::ApproximateTime<
+    DetectionArray, ColorImage, DepthImage, CameraInfo>;
+  static constexpr double kMaxSyncSlopSec = 0.05;
+
 public:
-	explicit ObstaclePublisher(const rclcpp::NodeOptions& opts = rclcpp::NodeOptions())
-		: rclcpp::Node("obstacle_publisher", opts)
-	{
-		depth_topic_ = declare_parameter("depth_topic", "/depth/image_raw");
-		sub_dets_ = create_subscription<vision_msgs::msg::Detection2DArray>(
-			"/detections", rclcpp::SensorDataQoS(),
-			std::bind(&ObstaclePublisher::on_detections, this, std::placeholders::_1));
-		sub_depth_ = create_subscription<sensor_msgs::msg::Image>(
-			depth_topic_, rclcpp::SensorDataQoS(),
-			std::bind(&ObstaclePublisher::on_depth, this, std::placeholders::_1));
-		pub_cloud_ = create_publisher<sensor_msgs::msg::PointCloud2>("/detection_obstacles", 10);
-		RCLCPP_INFO(get_logger(), "Ready — depth from %s → /detection_obstacles", depth_topic_.c_str());
-	}
+  explicit ObstaclePublisher(const rclcpp::NodeOptions& opts = rclcpp::NodeOptions())
+    : rclcpp::Node("obstacle_publisher", opts)
+  {
+    image_topic_ = declare_parameter("image_topic", "/camera/color/image_raw");
+    depth_topic_ = declare_parameter("depth_topic", "/depth/image_raw");
+    camera_info_topic_ = declare_parameter("camera_info_topic", "/depth/camera_info");
+    depth_registered_ = declare_parameter("depth_registered", false);
+
+    detections_sub_.subscribe(this, "/detections", rmw_qos_profile_sensor_data);
+    color_sub_.subscribe(this, image_topic_, rmw_qos_profile_sensor_data);
+    depth_sub_.subscribe(this, depth_topic_, rmw_qos_profile_sensor_data);
+    camera_info_sub_.subscribe(this, camera_info_topic_, rmw_qos_profile_sensor_data);
+    synchronizer_ = std::make_shared<message_filters::Synchronizer<SyncPolicy>>(
+      SyncPolicy(10), detections_sub_, color_sub_, depth_sub_, camera_info_sub_);
+    synchronizer_->setMaxIntervalDuration(rclcpp::Duration::from_seconds(kMaxSyncSlopSec));
+    synchronizer_->registerCallback(std::bind(
+      &ObstaclePublisher::on_synchronized, this,
+      std::placeholders::_1, std::placeholders::_2,
+      std::placeholders::_3, std::placeholders::_4));
+
+    pub_cloud_ = create_publisher<sensor_msgs::msg::PointCloud2>("/detection_obstacles", 10);
+    if (!depth_registered_) {
+      RCLCPP_WARN(get_logger(),
+        "Depth obstacle projection is disabled: set depth_registered=true only when depth is aligned to the detection image");
+    }
+  }
 
 private:
-	static constexpr float kFallbackDist = 1.0f;  // fallback if depth pixel invalid
+  void on_synchronized(const DetectionArray::ConstSharedPtr& detections,
+                       const ColorImage::ConstSharedPtr& color,
+                       const DepthImage::ConstSharedPtr& depth,
+                       const CameraInfo::ConstSharedPtr& camera_info) {
+    const auto& image_header = depth->header;
+    const auto& info_header = camera_info->header;
+    if (!robot_ai::synchronized_registered_depth(
+          depth_registered_, detections->header.frame_id, color->header.frame_id,
+          image_header.frame_id, info_header.frame_id,
+          rclcpp::Time(detections->header.stamp).nanoseconds(),
+          rclcpp::Time(color->header.stamp).nanoseconds(),
+          rclcpp::Time(image_header.stamp).nanoseconds(),
+          rclcpp::Time(info_header.stamp).nanoseconds(),
+          color->width, color->height, depth->width, depth->height,
+          camera_info->width, camera_info->height, kMaxSyncSlopSec)) {
+      if (depth_registered_) {
+        RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 5000,
+          "Skipping depth projection: require synchronized detections, matching registered image/depth/CameraInfo frames and dimensions");
+      }
+      return;
+    }
 
-	void on_depth(const sensor_msgs::msg::Image::ConstSharedPtr& msg) {
-		if (!depth_checked_) {
-			RCLCPP_INFO(get_logger(), "Depth: %dx%d, encoding=%s, step=%d",
-				msg->width, msg->height, msg->encoding.c_str(), msg->step);
-			depth_checked_ = true;
-		}
-		last_depth_ = msg;
-	}
+    const robot_ai::DepthImageView depth_view{
+      depth->width, depth->height, depth->step, depth->encoding,
+      depth->is_bigendian != 0, depth->data.data(), depth->data.size()};
+    if (!robot_ai::valid_depth_layout(depth_view)) {
+      RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 5000,
+        "Skipping depth projection: unsupported encoding or invalid image step/data bounds");
+      return;
+    }
 
-	void on_detections(const vision_msgs::msg::Detection2DArray::ConstSharedPtr& msg) {
-		if (msg->detections.empty()) return;
+    std::vector<robot_ai::Point3f> points;
+    points.reserve(detections->detections.size());
+    for (const auto& detection : detections->detections) {
+      if (detection.results.empty()) {
+        continue;
+      }
+      const double u = detection.bbox.center.position.x;
+      const double v = detection.bbox.center.position.y;
+      if (!std::isfinite(u) || !std::isfinite(v) || u < 0.0 || v < 0.0 ||
+          u >= depth->width || v >= depth->height) {
+        continue;
+      }
+      float distance = 0.0f;
+      if (!robot_ai::median_depth_in_window(
+            depth_view, static_cast<int>(std::lround(u)), static_cast<int>(std::lround(v)), &distance)) {
+        continue;
+      }
+      robot_ai::Point3f point{};
+      if (robot_ai::project_pixel(u, v, distance, camera_info->k, camera_info->d,
+                                  camera_info->distortion_model, &point)) {
+        points.push_back(point);
+      }
+    }
+    if (points.empty()) {
+      return;
+    }
 
-		auto depth = last_depth_;  // snapshot to avoid race
-		int dw = 0, dh = 0;
-		const uint16_t* ddata = nullptr;
-		if (depth && depth->width > 0 && depth->height > 0) {
-			bool ok = (depth->encoding == "16UC1" || depth->encoding == "mono16");
-			if (!ok && !depth_checked_) {
-				RCLCPP_WARN(get_logger(), "Depth encoding '%s' not 16UC1/mono16 — fallback to 1.0m",
-					depth->encoding.c_str());
-				depth_checked_ = true;
-			}
-			if (ok) {
-				dw = static_cast<int>(depth->width);
-				dh = static_cast<int>(depth->height);
-				ddata = reinterpret_cast<const uint16_t*>(depth->data.data());
-			}
-		}
+    sensor_msgs::msg::PointCloud2 cloud;
+    cloud.header = depth->header;
+    cloud.height = 1;
+    cloud.width = static_cast<uint32_t>(points.size());
+    cloud.is_dense = true;
+    sensor_msgs::PointCloud2Modifier modifier(cloud);
+    modifier.setPointCloud2Fields(3,
+      "x", 1, sensor_msgs::msg::PointField::FLOAT32,
+      "y", 1, sensor_msgs::msg::PointField::FLOAT32,
+      "z", 1, sensor_msgs::msg::PointField::FLOAT32);
+    modifier.resize(points.size());
+    sensor_msgs::PointCloud2Iterator<float> x(cloud, "x");
+    sensor_msgs::PointCloud2Iterator<float> y(cloud, "y");
+    sensor_msgs::PointCloud2Iterator<float> z(cloud, "z");
+    for (const auto& point : points) {
+      *x = point.x;
+      *y = point.y;
+      *z = point.z;
+      ++x;
+      ++y;
+      ++z;
+    }
+    pub_cloud_->publish(cloud);
+  }
 
-		sensor_msgs::msg::PointCloud2 cloud;
-		cloud.header = msg->header;
-		cloud.header.frame_id = "camera_color_optical_frame";
-		cloud.height = 1;
-		cloud.width = static_cast<uint32_t>(msg->detections.size());
-		cloud.is_dense = false;
-
-		sensor_msgs::PointCloud2Modifier mod(cloud);
-		mod.setPointCloud2Fields(3,
-			"x", 1, sensor_msgs::msg::PointField::FLOAT32,
-			"y", 1, sensor_msgs::msg::PointField::FLOAT32,
-			"z", 1, sensor_msgs::msg::PointField::FLOAT32);
-		mod.resize(cloud.width);
-
-		sensor_msgs::PointCloud2Iterator<float> ix(cloud, "x");
-		sensor_msgs::PointCloud2Iterator<float> iy(cloud, "y");
-		sensor_msgs::PointCloud2Iterator<float> iz(cloud, "z");
-
-		for (const auto& det : msg->detections) {
-			if (det.results.empty()) {
-				*ix = *iy = *iz = std::numeric_limits<float>::quiet_NaN();
-				++ix; ++iy; ++iz;
-				continue;
-			}
-
-			float cx = det.bbox.center.position.x;  // color pixel x
-			float cy = det.bbox.center.position.y;  // color pixel y
-
-			// Sample 25×25 ROI with baseline shift (+12px), take min (closest = object)
-			float dist = kFallbackDist;
-			if (ddata && dw > 0 && dh > 0) {
-				int u0 = std::clamp(static_cast<int>(cx * dw / 640) + 12, 0, dw - 1);
-				int v0 = std::clamp(static_cast<int>(cy * dh / 480), 0, dh - 1);
-				uint16_t samples[625];
-				int ns = 0;
-				for (int dv = -12; dv <= 12; ++dv) {
-					for (int du = -12; du <= 12; ++du) {
-						int u = std::clamp(u0 + du, 0, dw - 1);
-						int v = std::clamp(v0 + dv, 0, dh - 1);
-						uint16_t raw = ddata[v * dw + u];
-						if (raw > 0 && raw < 10000) samples[ns++] = raw;
-					}
-				}
-				if (ns >= 5) {
-					// Min
-					std::sort(samples, samples + ns);
-					dist = samples[0] * 0.001f;  // min — closest valid depth is the object
-				} else if (ns > 0) {
-					dist = samples[0] * 0.001f;
-				}
-			}
-
-			// Pinhole projection with Astra Pro intrinsics (fx=fy=570.34, cx=320, cy=240)
-			static constexpr float kFx = 570.34f;
-			static constexpr float kFy = 570.34f;
-			static constexpr float kCx = 320.0f;
-			static constexpr float kCy = 240.0f;
-			*ix = (cx - kCx) * dist / kFx;
-			*iy = (cy - kCy) * dist / kFy;
-			*iz = dist;
-			++ix; ++iy; ++iz;
-		}
-
-		pub_cloud_->publish(cloud);
-	}
-
-	rclcpp::Subscription<vision_msgs::msg::Detection2DArray>::SharedPtr sub_dets_;
-	rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr sub_depth_;
-	rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr pub_cloud_;
-	sensor_msgs::msg::Image::ConstSharedPtr last_depth_;
-	std::string depth_topic_;
-	bool depth_checked_ = false;
+  std::string image_topic_;
+  std::string depth_topic_;
+  std::string camera_info_topic_;
+  bool depth_registered_ = false;
+  message_filters::Subscriber<DetectionArray> detections_sub_;
+  message_filters::Subscriber<ColorImage> color_sub_;
+  message_filters::Subscriber<DepthImage> depth_sub_;
+  message_filters::Subscriber<CameraInfo> camera_info_sub_;
+  std::shared_ptr<message_filters::Synchronizer<SyncPolicy>> synchronizer_;
+  rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr pub_cloud_;
 };
 
 int main(int argc, char** argv) {
-	rclcpp::init(argc, argv);
-	rclcpp::spin(std::make_shared<ObstaclePublisher>());
-	rclcpp::shutdown();
-	return 0;
+  rclcpp::init(argc, argv);
+  rclcpp::spin(std::make_shared<ObstaclePublisher>());
+  rclcpp::shutdown();
+  return 0;
 }

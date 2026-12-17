@@ -1,0 +1,48 @@
+camera:
+  ros__parameters:
+    video_device: /dev/video11
+    width: 1280
+    height: 720
+    max_fps: 30                 # 0 = publish every frame (sensor mode is 60 fps)
+    num_buffers: 4
+    frame_id: mix415_optical_frame
+    image_topic: image_raw
+    camera_info_topic: camera_info
+    camera_name: imx415_cam0
+    # Set to file:///home/cat/robot-calibration/camera_info.yaml after calibration.
+    camera_info_url: ""
+    # Uncalibrated fallbacks used only when camera_info_url is empty/unreadable.
+    fx: 0.0
+    fy: 0.0
+    cx: 0.0
+    cy: 0.0
+    # RGA NV12->RGB color conversion mode: bt601_full | bt601_limit | bt709_limit.
+    color_space: bt601_full
+    dma_heap: /dev/dma_heap/cma
+    output_heap: /dev/dma_heap/system-uncached
+    sync_enabled: true
+    imu_topic: /imu
+    sync_topic: /camera/imu_sync
+    # From calibrate_camera_imu.py (gyro(t_cam + offset) matches frame t_cam).
+    sync_time_offset_sec: 0.0
+
+mpu6050:
+  ros__parameters:
+    accel_misc: /dev/mma8452_daemon
+    gyro_misc: /dev/gyrosensor
+    accel_event_name: gsensor
+    gyro_event_name: gyro
+    frame_id: camera_imu_link
+    gyro_lsb_per_dps: 131.0
+    accel_lsb_per_g: 16384.0
+    poll_delay_ms: 4
+    calibrate_on_start: true
+    calibrate_samples: 100
+    # Set to /home/cat/robot-calibration/imu_calibration.yaml after calibration.
+    calibration_file: ""
+    imu_topic: imu
+    # Row-major rotation mapping the current /imu vectors to camera_imu_link;
+    # identity until calibrate_camera_imu.py provides the calibrated matrix.
+    axis_rotation: [1.0, 0.0, 0.0,
+                    0.0, 1.0, 0.0,
+                    0.0, 0.0, 1.0]

@@ -92,6 +92,12 @@ int main()
 	if (protocol::encode_steer_test(steer_bytes.data(), steer_cmd) != protocol::STEER_TEST_DLC ||
 		steer_bytes != expected_steer) return 10;
 
+	std::array<uint8_t, protocol::STEER_CMD_DLC> estop_steer_bytes{};
+	const protocol::SteerCommand estop_steer_cmd{1250, 0x7f, protocol::CMD_FLAG_VALID};
+	const std::array<uint8_t, 4> expected_estop_steer{0xe2, 0x04, 0x7f, 0x01};
+	if (protocol::encode_steer_command(estop_steer_bytes.data(), estop_steer_cmd) !=
+		protocol::STEER_CMD_DLC || estop_steer_bytes != expected_estop_steer) return 14;
+
 	frame = {};
 	frame.can_id = protocol::CAN_ID_CALIB_REPLY;
 	frame.can_dlc = protocol::CALIB_REPLY_DLC;
@@ -111,6 +117,7 @@ int main()
 	if (!protocol::is_known_telemetry_id(protocol::CAN_ID_CALIB_REPLY) ||
 		protocol::expected_dlc(protocol::CAN_ID_CALIB_CMD) != protocol::CALIB_CMD_DLC ||
 		protocol::expected_dlc(protocol::CAN_ID_STEER_TEST) != protocol::STEER_TEST_DLC ||
+		protocol::expected_dlc(protocol::CAN_ID_STEER_CMD) != protocol::STEER_CMD_DLC ||
 		protocol::expected_dlc(protocol::CAN_ID_CALIB_REPLY) != protocol::CALIB_REPLY_DLC) return 13;
 
 	if (protocol::CAN_ID_MOTOR_CMD != 0x101 || protocol::MOTOR_CMD_DLC != 6 ||

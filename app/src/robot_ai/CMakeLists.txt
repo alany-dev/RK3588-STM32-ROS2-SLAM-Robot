@@ -6,32 +6,50 @@ if(NOT CMAKE_CXX_STANDARD)
 endif()
 
 find_package(ament_cmake REQUIRED)
+find_package(ament_index_cpp REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(vision_msgs REQUIRED)
 find_package(cv_bridge REQUIRED)
+find_package(message_filters REQUIRED)
+find_package(rmw REQUIRED)
 find_package(OpenCV REQUIRED)
-
-find_library(RKNN_LIB rknnrt /usr/lib REQUIRED)
-message(STATUS "RKNN: ${RKNN_LIB}")
-
-add_library(rknn_engine STATIC src/rknn_engine.cpp)
-target_include_directories(rknn_engine PUBLIC include ${OpenCV_INCLUDE_DIRS})
 
 add_library(yolo_postprocess STATIC src/yolo_postprocess.cpp)
 target_include_directories(yolo_postprocess PUBLIC include)
 
-add_executable(object_detector_node src/object_detector_node.cpp)
-target_link_libraries(object_detector_node rknn_engine yolo_postprocess ${RKNN_LIB}
-  ${OpenCV_LIBRARIES})
-target_include_directories(object_detector_node PRIVATE include ${OpenCV_INCLUDE_DIRS})
-ament_target_dependencies(object_detector_node rclcpp sensor_msgs vision_msgs cv_bridge)
+find_library(RKNN_LIB NAMES rknnrt PATHS /usr/lib /usr/local/lib /usr/lib/aarch64-linux-gnu)
+if(RKNN_LIB)
+  message(STATUS "RKNN runtime found: ${RKNN_LIB}; building the NPU detector")
+  add_library(rknn_engine STATIC src/rknn_engine.cpp)
+  target_include_directories(rknn_engine PUBLIC include ${OpenCV_INCLUDE_DIRS})
+
+  add_executable(object_detector_node src/object_detector_node.cpp)
+  target_link_libraries(object_detector_node rknn_engine yolo_postprocess ${RKNN_LIB}
+    ${OpenCV_LIBRARIES})
+  target_include_directories(object_detector_node PRIVATE include ${OpenCV_INCLUDE_DIRS})
+  ament_target_dependencies(object_detector_node rclcpp sensor_msgs vision_msgs cv_bridge ament_index_cpp)
+else()
+  message(STATUS "RKNN runtime not found; building depth projection only, not the NPU detector")
+endif()
 
 add_executable(obstacle_publisher src/keepout_publisher.cpp)
-ament_target_dependencies(obstacle_publisher rclcpp sensor_msgs vision_msgs)
+target_include_directories(obstacle_publisher PRIVATE include ${OpenCV_INCLUDE_DIRS})
+target_link_libraries(obstacle_publisher ${OpenCV_LIBRARIES})
+ament_target_dependencies(obstacle_publisher rclcpp sensor_msgs vision_msgs message_filters rmw)
 
 install(DIRECTORY model DESTINATION share/${PROJECT_NAME})
-install(TARGETS object_detector_node obstacle_publisher DESTINATION lib/${PROJECT_NAME})
+install(TARGETS obstacle_publisher DESTINATION lib/${PROJECT_NAME})
+if(TARGET object_detector_node)
+  install(TARGETS object_detector_node DESTINATION lib/${PROJECT_NAME})
+endif()
 install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
+
+if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_depth_projection test/test_depth_projection.cpp)
+  target_include_directories(test_depth_projection PRIVATE include ${OpenCV_INCLUDE_DIRS})
+  target_link_libraries(test_depth_projection ${OpenCV_LIBRARIES})
+endif()
 
 ament_package()

@@ -38,6 +38,10 @@ void ackermann_init(void);
 void ackermann_apply_calib(void);
 void ackermann_set_cmd(float v_mms, float omega_rads);
 void ackermann_set_steer(float steer_rad);
+/* Stop both drive wheels and zero v/omega while keeping the current steering
+ * angle. Used by the E-stop latch: E-stop stops propulsion but steering and
+ * the camera gimbal stay controllable. */
+void ackermann_stop_drive(void);
 void ackermann_stop(void);
 void ackermann_set_enabled(uint8_t en);
 const Ackermann *ackermann_get(void);

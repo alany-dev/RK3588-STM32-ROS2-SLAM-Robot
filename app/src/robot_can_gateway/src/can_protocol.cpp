@@ -87,6 +87,14 @@ uint8_t encode_steer_test(uint8_t *data_out, const SteerTestCommand &cmd)
 	return STEER_TEST_DLC;
 }
 
+uint8_t encode_steer_command(uint8_t *data_out, const SteerCommand &cmd)
+{
+	put_i16(&data_out[0], cmd.steer_deg_x100);
+	data_out[2] = cmd.sequence;
+	data_out[3] = cmd.flags;
+	return STEER_CMD_DLC;
+}
+
 bool decode_calib_reply(const struct can_frame &frame, CalibReply &out)
 {
 	if (!has_dlc(frame, CALIB_REPLY_DLC)) return false;
@@ -198,6 +206,7 @@ uint8_t expected_dlc(uint32_t can_id)
 	case CAN_ID_GIMBAL_CMD: return GIMBAL_CMD_DLC;
 	case CAN_ID_CALIB_CMD: return CALIB_CMD_DLC;
 	case CAN_ID_STEER_TEST: return STEER_TEST_DLC;
+	case CAN_ID_STEER_CMD: return STEER_CMD_DLC;
 	case CAN_ID_MOTOR_SPEED: return MOTOR_SPEED_DLC;
 	case CAN_ID_MOTOR_PWM: return MOTOR_PWM_DLC;
 	case CAN_ID_IMU_ACCEL: return IMU_ACCEL_DLC;
@@ -216,6 +225,7 @@ const char *can_id_name(uint32_t can_id)
 	case CAN_ID_GIMBAL_CMD: return "0x103 GimbalCmd";
 	case CAN_ID_CALIB_CMD: return "0x104 CalibCmd";
 	case CAN_ID_STEER_TEST: return "0x105 SteerTest";
+	case CAN_ID_STEER_CMD: return "0x106 SteerCmd";
 	case CAN_ID_MOTOR_SPEED: return "0x201 Speeds";
 	case CAN_ID_MOTOR_PWM: return "0x202 PWM";
 	case CAN_ID_IMU_ACCEL: return "0x203 Accel";

@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 import rclpy
 from astra_camera_msgs.srv import GetCameraParams
 from rclpy.node import Node

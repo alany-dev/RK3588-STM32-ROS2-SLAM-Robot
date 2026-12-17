@@ -32,7 +32,7 @@ sudo bash /home/cat/work/robot-can-gateway/rollback_mcp2515_overlay.sh
 
 规则只允许 `systemctl reboot`、移除本项目唯一 overlay 文件，以及三条参数固定的 `can0` down / 500000 bitrate / up 命令；不允许任意 root shell、其他接口配置、发送 CAN 帧或修改 sudoers。其他 root 操作仍需密码。
 
-## 运行时标定（CAN v5）
+## 运行时标定（CAN v6，兼容 v5 标定帧）
 
 固件把舵机中位/限位/每度脉宽、云台角度范围、轮径/减速比/编码器线数/轴距/轮距做成运行时标定表；上位机通过 ROS 参数和 `/calibration/command` 服务读写，MCU 写入 Flash Sector 7 持久化。同步脚本会把网关和 `robot_calibration.py` 一起复制到板端 `/home/cat/work/robot-can-gateway/`。
 
@@ -111,11 +111,11 @@ ros2 launch robot_bringup base.launch.py
 # 终端2: 传感器
 ros2 launch robot_bringup sensors.launch.py
 
-# 终端3: SLAM 建图
+# 终端3: SLAM 建图；保存地图后先结束这个 launch
 ros2 launch robot_bringup slam.launch.py
 
-# 终端3: 导航 (map 已内置)
-ros2 launch robot_bringup navigation.launch.py
+# 停止 SLAM 后，用已保存并审核的地图启动定位与导航
+ros2 launch robot_bringup navigation.launch.py map:=/absolute/path/to/reviewed-map.yaml
 
 # 终端4：启动ai 推理
 ros2 launch robot_ai ai.launch.py
@@ -147,10 +147,10 @@ ros2 action send_goal /navigate_to_pose nav2_msgs/action/NavigateToPose "{
   }
 }" --feedback
 
-# 取消导航
-ros2 action cancel /navigate_to_pose
+# 取消 /navigate_to_pose 上的所有活动目标（会影响该 action 的全部客户端）
+ros2 service call /navigate_to_pose/_action/cancel_goal action_msgs/srv/CancelGoal "{goal_info: {goal_id: {uuid: [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}, stamp: {sec: 0, nanosec: 0}}}"
 
-# Rviz2: Fixed Frame=map, Map Durability=Transient Local
+# RViz2: Fixed Frame=map, Map Durability=Transient Local
 ```
 
 ## 巡航脚本 (PC 端执行)
@@ -189,6 +189,30 @@ source /opt/ros/jazzy/setup.bash
 source /home/cat/work/robot-can-gateway/install/setup.bash
 ros2 run robot_can_gateway can_gateway_node
 ```
+
+## E-stop 与转向/云台（CAN v6）
+
+E-stop（`/emergency_stop` → CAN `0x102`）只锁驱动电机；云台（`0x103`）和转向保持可控。
+这是 2026-12-17 用户确认的语义，取代此前“E-stop 是否冻结云台/转向”的未决项。
+
+- 云台：E-stop 期间 `/gimbal_cmd` 仍按 20 Hz 保活并执行，固件不拦截 `0x103`。
+- 转向：E-stop 激活时，网关接受 `/steer_cmd`（`std_msgs/Float32`，单位度），以 20 Hz
+  发送 CAN `0x106`；固件仅在 E-stop 期间、非标定会话内执行 `ackermann_set_steer`，
+  角度限幅为标定表 `steer.min_deg..steer.max_deg`。非 E-stop 时 `/steer_cmd` 被拒绝，
+  行驶中的转向仍由 `0x101` 的阿克曼运动学决定。
+- E-stop 触发时不再自动回正转向；解除后网关仍以 100 Hz 发送零 `0x101`，固件按既有零速逻辑回正转向。驱动电机在 E-stop 时保持锁存制动，`/cmd_vel` 仍被拒绝。
+- 网关在 E-stop 触发/解除时清空 `/steer_cmd` 缓存，下次 E-stop 不会自动套用旧角度。
+
+```bash
+# E-stop 激活时，手动把前轮转到 +10°，再回正
+ros2 topic pub -r 10 /steer_cmd std_msgs/msg/Float32 "{data: 10.0}"
+ros2 topic pub -r 10 /steer_cmd std_msgs/msg/Float32 "{data: 0.0}"
+```
+
+**验证边界**：固件 ELF 构建通过，网关 `can_protocol`/`motion_test_lease` 测试通过；
+尚未烧录到实车，也未在实车 E-stop 状态下执行转向动作。烧录与架空/断动力条件下的
+E-stop 转向/云台复验由用户按安全门执行。证据见
+`docs/workflow/evidence/2026-12-17/estop-steer-gimbal.md`。
 
 ## 实时优先级授权 (首次部署必做)
 
@@ -296,26 +320,41 @@ ping 192.168.0.129
 
 ## 标定
 
-### 轮径 (WHEEL_RADIUS)
+### 轮径与里程计检查
+
+只在 ROBOT-2026-12-14 总供电/实体急停安全门通过后做低速测量。先确认车辆可由实体急停立即停下、封闭场地无人、操作者全程监护；用 `robot_motion_test.py hold` 在 Joy deadman 持续按住时分段做极短直行，单段不超过 2 秒且网关限制 0.05 m/s。每段结束确认静止后读取 `/odom_raw`，与卷尺实测距离比较；不要手动杀网关来“归零”，也不要把短租约视为保证停车。异常立即使用实体急停。
 
 ```bash
-# 1. 标记 1m 起点/终点
-# 2. 重启节点归零
-pkill can_gateway_node && ros2 run robot_can_gateway can_gateway_node &
-# 3. 手柄推直线到终点
-# 4. 读数 / 1m → 修正 WHEEL_RADIUS *= d_actual / d_odom
-ros2 topic echo /odom_raw --once | grep "position:" | grep "x:"
+ros2 topic echo /odom_raw --once
+python3 tools/robot_motion_test.py hold --vx 0.03 --wz 0.0 --seconds 1 \
+  --deadman-topic /joy --button-index <按住时为1的索引> --odom-topic /odom_raw
 ```
 
-### 协方差 (twist.covariance)
+轮径修正只能应用于有足够样本、明确起终点与速度工况的测量；保存修改前后的参数快照及原始里程计/距离读数。
+### 里程计速度协方差（只读采样）
 
 ```bash
-# 直线速度方差 → twist.covariance[0]
-tools/calib_linear.sh 0.3
+# 被动采样 /odom 的 twist.twist.linear.x，最多等待 15 秒
+bash tools/calib_linear.sh 100 /odom
 
-# 角速度方差 → twist.covariance[35]
-tools/calib_angular.sh 0.5
+# 被动采样 twist.twist.angular.z
+bash tools/calib_angular.sh 100 /odom
 ```
+
+两个工具只订阅里程计，不发布 `/cmd_vel`；不足指定样本数时返回失败，不输出协方差。方差使用当前静止/运动状态的总体样本方差，写回配置前须确认数据工况与单位。
+
+### 低速运动测试（ROS 网关软件租约）
+
+仅在完成 ROBOT-2026-12-14 总供电与实体急停安全门后，由操作者在封闭场地、实体急停可及且全程监护时使用；按具体手柄配置查明 `/joy` deadman 按钮索引。工具/网关尽力限制为 0.05 m/s、最多 2 秒、250 ms 心跳租约，松开或手柄/里程计失联时请求零速并锁住网关，重置需单独人工确认。
+
+```bash
+source /opt/ros/jazzy/setup.bash
+source app/install/setup.bash
+python3 tools/robot_motion_test.py hold --vx 0.03 --wz 0.0 --seconds 1 \
+  --deadman-topic /joy --button-index <按住时为1的索引> --odom-topic /odom_raw
+```
+
+这属于 ROS 进程内的尽力限制，不是硬件安全截止；调度/进程停顿、CAN 写失败或另一个 `/cmd_vel` 发布者可能破坏停止预期。物理急停和现场监护不能由工具替代。发生异常立即使用实体急停；只有车辆确认静止且运动发布者已停止后才运行 `reset` 子命令。
 
 ### 陀螺零偏验证 (RK3588)
 
@@ -324,89 +363,85 @@ tools/calib_angular.sh 0.5
 ros2 topic echo /imu --no-arr --once | grep -A3 angular_velocity
 ```
 
-### 标定结果 (2026-06-20, 陀螺校准后)
+### 历史标定记录 (2026-06-20；未按当前硬件与软件复测)
+
+下表仅供追溯旧工况，不作为当前机器人配置或复验结果。重新使用前须按上文的安全门和有限样本流程重新测量。
 
 | 参数 | 值 | 方法 |
 |------|-----|------|
-| gyro_bias | STM32 启动 200 帧采样 | 静止 1s, Gz 0.6→<0.2°/s |
-| WHEEL_BASE | 0.275m | 卷尺实测 (±3mm) |
-| WHEEL_RADIUS | 0.0323m | 直线 1m×3 平均 (复验有效) |
-| WHEEL_BALANCE | **0.005** | ~~0.001~~ 地面打滑肉眼标定 (B=0.004偏左 B=0.006偏右→0.005) |
-| twist.cov[0] | 0.0226 | 0.3m/s 方差 (复验有效) |
-| twist.cov[35] | 0.0613 | 0.5rad/s 方差 (复验有效) |
+| gyro_bias | STM32 启动 200 帧采样 | 静止 1s, Gz 0.6→<0.2°/s；旧记录 |
+| WHEEL_BASE | 0.275m | 卷尺实测 (±3mm)；旧记录 |
+| WHEEL_RADIUS | 0.0323m | 旧记录：直线 1m×3 平均；当前未复测 |
+| WHEEL_BALANCE | **0.005** | 旧记录：地面打滑目测微调；当前未复测 |
+| twist.cov[0] | 0.0226 | 旧记录：0.3m/s 方差；当前未复测 |
+| twist.cov[35] | 0.0613 | 旧记录：0.5rad/s 方差；当前未复测 |
 
-> 旧 BALANCE=0.003 在用轮速差对冲陀螺假旋转信号，陀螺校准后仅需 0.001。
+> 旧记录曾称 BALANCE=0.003 用轮速差对冲陀螺假旋转信号、陀螺校准后“仅需 0.001”；这是历史说明，尚未用当前底盘和软件复核。
 
-## Astra Pro 相机 (RK3588)
+## Astra Pro（可选，默认关闭）
 
-Astra Pro 深度走 OpenNI2，彩色走 UVC，需两个驱动分开跑。
-
-```bash
-# 深度 (OpenNI2, 640x480@30Hz)
-ros2 launch astra_camera astra.launch.xml enable_color:=false enable_ir:=false &
-
-# 彩色 (UVC, 640x480@30Hz, YUYV)
-ros2 run v4l2_camera v4l2_camera_node --ros-args \
-  -p video_device:="/dev/video41" \
-  -p pixel_format:="YUYV" \
-  -p image_size:="[640,480]" &
-```
-
-### 调试
+当前 Astra launch 仅作为可选路径。2026-12-17 在板端用 Orbbec 官方 OpenNI2 SDK
+2.3.0.86（arm64，发布页 `https://github.com/orbbec/OpenNI_SDK/releases/tag/v2.3.0.86-beat6`，
+取 `sdk/libs`）构建 `astra_camera` 驱动通过，`list_devices_node` 加载厂商
+`libOpenNI2.so`/`liborbbec.so` 后枚举到 **0 个设备**（板端未连接 Astra 相机，
+`lsusb` 无 `0x2bc5` 设备）。因此只有“目标架构构建 + SDK 加载”验收，设备图像/深度、
+内参和相对底盘外参仍未验收。只有确认设备节点、匹配 SDK、真实 topic、内参和外参后，
+才启用 `use_astra:=true`。不要套用固定 `/dev/video*` 编号或把旧 topic 速率当作当前验收结果。
 
 ```bash
-# 查看 Astra Pro USB 设备
-lsusb | grep -i orbbec        # 2bc5:0401 (深度) + 2bc5:0501 (彩色)
-# 或
-cat /sys/bus/usb/devices/*/idVendor | sort -u | grep 2bc5
+# 构建（板端；SDK 解压后的 sdk/libs 目录含 libOpenNI2.so 和 OpenNI2/Drivers/）
+export ASTRA_CAMERA_BUILD_DRIVER=1
+colcon build --packages-select astra_camera \
+  --cmake-args -DOPENNI2_ROOT=/home/cat/work/astra-openni2
+source install/setup.bash
+export OPENNI2_REDIST=/home/cat/work/astra-openni2
 
-# 查找彩色 UVC 设备
-v4l2-ctl --list-devices | grep -A2 "Astra"
-
-# 查看 topic
-ros2 topic list | grep -E "color|depth|image"
-ros2 topic hz /depth/image_raw    # 深度 ~30Hz
-ros2 topic hz /image_raw                 # 彩色 ~30Hz
-
-# 看一帧
-ros2 topic echo /depth/image_raw --qos-reliability reliable --once
-ros2 topic echo /image_raw --qos-reliability reliable --once
-
-# 检查厂商标定
-ros2 topic echo /camera/depth/camera_info --once | grep -E "k:|d:"
+# 检查设备枚举、实际 ROS 图像与 CameraInfo，再确认时间戳和 frame
+lsusb
+v4l2-ctl --list-devices
+ros2 run astra_camera list_devices_node
+ros2 topic list | grep -E 'image|camera_info|depth'
+ros2 topic hz /camera/color/image_raw
+ros2 topic echo /camera/color/camera_info --once
 ```
 
-### 已知问题
+未设置 `ASTRA_CAMERA_BUILD_DRIVER=1` 时驱动跳过构建；设置为 `1` 但找不到
+`libOpenNI2.so` 时 CMake 明确报错，不会用系统通用 OpenNI2 冒充 Orbbec SDK。
 
-- **IR/Color 互斥**: Astra Pro 的 IR 和 Color 共用一个传感器，不能同时开。关 IR 才能出 Color。
-- **MJPG 不支持**: v4l2_camera 的 MJPG 解码有问题，必须用 YUYV 格式。
-- **需两个驱动**: 深度走 OpenNI2 (astra_camera)，彩色走 UVC (v4l2_camera)，不能一个节点搞定。
+## RKNN YOLOv8n（RK3588）
 
-## RPLIDAR A1 (RK3588)
-
-**驱动**: SLAMTEC 官方 SDK `robot_rplidar` (v2.1.0)，非 apt 的 `rplidar_ros`。
-Sensitivity 模式 + angle_compensate + HQ scan + CRC32 校验。
+模型转换、输出契约和板端实测见 [`tools/npu/README.md`](npu/README.md)。要点：
 
 ```bash
-# 确认串口
-ls /dev/ttyUSB0
-
-# 单跑验证
-ros2 run robot_rplidar rplidar_node --ros-args \
-  -p serial_port:="/dev/ttyUSB0" \
-  -p serial_baudrate:=115200 \
-  -p frame_id:="laser" \
-  -p angle_compensate:=true \
-  -p scan_mode:="Sensitivity" \
-  -p scan_frequency:=10.0
-
-# 验证
-ros2 topic hz /scan    # ~8.6Hz
-ros2 topic echo /scan --no-arr --once | grep frame_id  # 应为 'laser'
+cd tools/npu
+~/rknn-venv/bin/python convert_yolov8_to_rknn.py \
+  --onnx yolov8n_rknn_model_zoo.onnx --output yolov8n_fp16_rk3588.rknn
 ```
 
-> frame_id `laser`，与 URDF link 名一致。内核需开启 `CONFIG_USB_SERIAL_CH341=y`。
-> 旧 apt 驱动 (`rplidar_ros`) 已废弃，建图质量差是**驱动问题**。
+转换脚本会拒绝只有单个 `[1, 84, 8400]` 输出的 Ultralytics 默认 ONNX；模型输入
+`(1,3,640,640)`、9 个原始 head 输出，`target_platform=rk3588`，FP16。板端需要
+`librknnrt.so` 2.3.0；2026-12-17 实测 `object_detector_node` 初始化 `640x640,
+9 outputs, quant=0`，30 fps 相机输入下推理约 42–43 ms/帧。
+
+## YDLIDAR X2（默认 2D LiDAR）
+
+驱动包 `robot_ydlidar` 默认使用 `params/X2.yaml`，串口默认 `/dev/ttyUSB0`，扫描 frame 为 `laser`。确认设备权限与型号/波特率后启动：
+
+```bash
+ls -l /dev/ttyUSB0
+ros2 launch robot_ydlidar ydlidar.launch.py
+
+# 验证 scan 发布与坐标 frame
+ros2 topic hz /scan
+ros2 topic echo /scan --once
+ros2 run tf2_ros tf2_echo base_link laser
+```
+
+若使用其他串口或经审核的参数文件，可显式传入：
+
+```bash
+ros2 launch robot_ydlidar ydlidar.launch.py port:=/dev/ttyUSB1 params_file:=/path/to/X2.yaml
+```
 
 ## TF 调试 (RK3588)
 
@@ -416,90 +451,6 @@ ros2 run tf2_tools view_frames
 ros2 run tf2_ros tf2_echo odom laser
 ```
 
-## Gazebo 仿真 (PC)
+## VMware Gazebo Harmonic 仿真
 
-### 依赖
-
-```bash
-sudo apt install ros-jazzy-nav2-bringup
-```
-
-### 编译
-
-```bash
-cd ~/code/RK3588-STM32-ROS2-SLAM-Robot/app
-colcon build --packages-select robot_sim
-source install/setup.bash
-```
-
-### SLAM 建图
-
-```bash
-# 启动仿真 + SLAM
-ros2 launch robot_sim simulation.launch.py
-
-# 键盘遥控 (i前进 ,后退 j左转 l右转)
-ros2 run teleop_twist_keyboard teleop_twist_keyboard
-
-# 手柄遥控
-ros2 run joy joy_node --ros-args -p dev:="/dev/input/js1"
-ros2 run teleop_twist_joy teleop_node \
-  --ros-args --params-file tools/betop_gamepad.yaml
-```
-
-走一圈覆盖所有区域，最后回到起点触发回环。
-
-### 保存地图
-
-```bash
-ros2 run nav2_map_server map_saver_cli -f ~/sim_map
-# 生成 ~/sim_map.yaml + ~/sim_map.pgm
-```
-
-### Nav2 导航 (加载已保存地图)
-
-```bash
-# 终端1: 仿真 (关闭 SLAM, Nav2 自带 AMCL)
-ros2 launch robot_sim simulation.launch.py slam:=false
-
-# 终端2: Nav2 (map_server + AMCL + planner + controller)
-ros2 launch nav2_bringup bringup_launch.py \
-  map:=/home/ww/sim_map.yaml \
-  use_sim_time:=true \
-  slam:=False
-
-# 终端3: Rviz
-rviz2
-```
-
-**Rviz 操作:**
-
-1. Fixed Frame → `map`
-2. Add → `/map` `/scan` `/plan` `/local_plan`
-3. 工具栏 "2D Pose Estimate"(紫色箭头) → 地图上拖箭头给初始位姿
-4. 工具栏 "Nav2 Goal"(红色旗帜) → 地图上拖箭头选目标
-
-> Goal 拖拽不触发时用命令行:
-> `ros2 action send_goal /navigate_to_pose nav2_msgs/action/NavigateToPose "{pose: {header: {frame_id: map}, pose: {position: {x: 2.0, y: 0.0}, orientation: {z: 0.0, w: 1.0}}}}"`
-
-### 验证
-
-```bash
-ros2 action list | grep nav
-ros2 topic echo /cmd_vel --once     # Nav2 输出给机器人
-ros2 topic echo /plan --once 2>&1 | head -5
-```
-
-### TF 调试
-
-```bash
-ros2 run tf2_tools view_frames
-ros2 run tf2_ros tf2_echo map laser
-```
-
-| 文件 | 用途 | 位置 |
-|------|------|------|
-| `robot.xacro` | 核心 URDF (真机/仿真共用) | RK3588/PC |
-| `robot_sim.xacro` | 仿真 wrapper (=robot.xacro+robot.gazebo) | PC |
-| `robot.gazebo` | Gazebo 插件+材质+摩擦 | PC |
-| `robot.sdf` | 旧 SDF 模型 (已废弃) | — |
+维护中的 Docker / Jazzy / Gazebo Harmonic 流程、SLAM 建图、地图保存及 Nav2 重载命令见 [`docs/hardware/VM-SIMULATION.md`](../docs/hardware/VM-SIMULATION.md)。地图保存在容器绑定的 `app/maps/`，必须与现场地图区分。当前脚本和参数已经过部分 Jazzy 构建；Gazebo 图形交互、完整话题/TF 闭环、SLAM 地图与障碍导航仍需在 VMware 实际验收。

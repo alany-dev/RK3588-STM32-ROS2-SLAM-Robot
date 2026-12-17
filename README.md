@@ -1,6 +1,6 @@
 # RK3588-STM32-ROS2-SLAM-Robot
 
-基于 RK3588 + STM32F407 异构架构的 ROS2 全栈自主导航机器人
+基于 RK3588 + STM32F407 的 ROS 2 Jazzy Ackermann 机器人；导航与相机硬件能力按阶段验收
 
 [![ROS2](https://img.shields.io/badge/ROS2-Jazzy-blue)](https://docs.ros.org/en/jazzy/)
 [![FreeRTOS](https://img.shields.io/badge/FreeRTOS-10.3.1-green)](https://www.freertos.org/)
@@ -23,11 +23,10 @@
 └──┬───────┬──────────┬────────────────┬──────────────┘
    │USB    │USB       │CAN1 (原生)     │WiFi
    ▼       ▼          ▼                ▼
-┌───────┐ ┌────────┐ ┌─────────┐    ┌────────┐
-│ Astra │ │RPLIDAR │ │MCP2515  │    │ 远程PC  │
-│ Pro   │ │A1      │ │SPI CAN  │    │ Rviz2  │
-│ RGB-D │ │2D LiDAR│ └────┬─────┘   │ 监控    │
-└───────┘ └────────┘      │         └────────┘
+┌──────────────┐ ┌───────────────┐ ┌─────────┐    ┌────────┐
+│ Astra (可选) │ │ YDLIDAR X2   │ │MCP2515  │    │ VMware │
+│ RGB-D        │ │ 2D LiDAR     │ │SPI CAN  │    │ Gazebo │
+└──────────────┘ └───────────────┘ └────┬─────┘    └────────┘
                           │ CAN Bus (500 kbps)
                           ▼
                     ┌─────────────┐
@@ -60,13 +59,13 @@
 ## 核心特性
 
 - 🤖 **异构架构** — RK3588 (ROS2 + NPU) + STM32F407 (FreeRTOS) 通过 CAN 500kbps 实时通信
-- 🗺️ **自主导航** — slam_toolbox 激光 SLAM 建图 + Navigation2 (AMCL 定位 + DWB 局部规划)
-- ⚡ **硬实时控制** — STM32 1kHz PID 双后驱速度闭环，前馈补偿 + 积分分离/钳位/抗饱和
-- 👁️ **AI 视觉推理** — YOLOv8n RKNN 部署于 RK3588 NPU (6 TOPS)，CPU 算力留给导航
-- 🔧 **Linux 实时性** — LubanCat-5 V1 Linux 6.1.172 + CPU 隔离 + 线程优先级配置
-- 🔌 **全栈自研** — 独立完成硬件选型/采购/接线/调试，CAN/I2C/USB 总线全部独立调通
-- 📡 **CAN 协议 v5** — 500kbit/s，0x101/0x102/0x103 控制 + 0x104/0x105 运行时标定 + 0x201..0x206 遥测/标定回复；E-stop token 握手、邮箱满重试、Flash 持久化
-- 🎮 **仿真支持** — Gazebo + URDF，真机/仿真 topic 接口一致，参数可复用
+- 🗺️ **导航栈** — slam_toolbox + Nav2（Smac Hybrid-A* DUBIN + Regulated Pure Pursuit，Ackermann）；运行前需提供已审阅地图
+- ⚡ **底盘控制** — STM32 1kHz PID 双后驱速度闭环；ROS Nav2 参数仍需按实测几何校准
+- 👁️ **视觉路径** — RKNN 检测器与深度障碍点云节点分离；IMX415 cam0 + 相机背部 MPU6050 C++ 数据链（`robot_camera`：V4L2 DMABUF + RGA，30/60 fps 图像 + 100 Hz IMU + 同 stamp 同步；标定手册见 `docs/hardware/CAMERA-IMU-CALIBRATION.md`）
+- 🔧 **Linux 平台** — 板端既有记录为 LubanCat-5 V1 Ubuntu 24.04.5、Linux 6.1.172、ROS 2 Jazzy
+- 📡 **CAN 协议 v6** — 500 kbit/s，运动控制、运行时标定与遥测；含 E-stop token 握手、E-stop 期间独立转向 `0x106` 和 Flash 持久化
+- 🛑 **E-stop 语义** — 锁驱动电机；云台与转向保持可控（`/steer_cmd` → `0x106`，按标定限幅）；驱动电机保持锁存制动，`/cmd_vel` 被拒绝
+- 🎮 **隔离仿真** — VMware Docker + Gazebo Harmonic；默认 headless（`gui:=false rviz:=false`，2 ms 物理步长 + Nav2 composition，全 Nav2 RTF≈0.86–0.97）；已验证 open/obstacle 目标（RPP+Smac）、StopZone 停止、SLAM 建图/回环约束（5 条非相邻边）、保存/重载 + AMCL 导航；GUI/RViz 交互与真实场地 SLAM 仍待验收
 
 ---
 
@@ -76,9 +75,9 @@
 |------|------|------|------|
 | **主控** | LubanCat-5 V1 (RK3588) | — | 4×A76 + 4×A55, 6 TOPS NPU, Ubuntu 24.04, ROS 2 Jazzy |
 | **MCU** | STM32F407VET6 | CAN + I2C + GPIO | Cortex-M4 @168MHz, FreeRTOS |
-| **激光雷达** | SLAMTEC RPLIDAR A1 | UART→USB | 360° 2D 扫描, 8.8Hz |
-| **深度相机** | 奥比中光 Astra Pro | USB 2.0 | RGB-D, 640×480@30Hz |
-| **IMU** | QMI8658 | I2C (400kHz) | 6 轴 (加速度计+陀螺仪) |
+| **激光雷达** | YDLIDAR X2 | USB 串口 | 默认 ROS 传感器；端口与参数以 `robot_ydlidar` 配置为准 |
+| **深度相机** | IMX415 cam0（已接入数据链） / Astra（可选） | CSI / USB | 板端 IMX415 已枚举；C++ 节点输出 `/image_raw`（rgb8，30/60 fps，V4L2 DMABUF+RGA）；内参/外参待标定；Astra 不默认启动 |
+| **IMU** | MCU QMI8658；相机背部 MPU6050（I2C3 0x68） | I2C | 内核 `mpu6500_acc/mpu6500_gyro` 驱动；ROS `/imu` 100 Hz；轴向/外参待标定 |
 | **电机驱动** | SA870 半桥 | PWM + GPIO | 两路半桥驱动后驱电机 M1/M2 |
 | **编码器电机** | 520 编码器电机 ×2 | HX254 | 后驱双电机，线数 11, 减速比 ~30:1；前轮转向 SERVO4 |
 | **CAN 控制器** | MCP2515 (SPI0, 8MHz) | SPI | RK3588 侧 SocketCAN can0；STM32 侧为原生 CAN1 |
@@ -96,10 +95,10 @@
 │  ┌─────────────────┐  ┌─────────────────┐                    │
 │  │   导航与感知     │  │   硬件接口       │                    │
 │  │  · SLAM Toolbox │  │  · CAN Gateway  │                    │
-│  │  · AMCL 定位    │  │  · RPLIDAR A1   │                    │
-│  │  · Costmap 代价 │  │  · Astra Camera │                    │
-│  │  · Planner 规划 │  │  · Teleop 手柄  │                    │
-│  │  · DWB 控制     │  │  · Diagnostics  │                    │
+│  │  · AMCL 定位    │  │  · YDLIDAR X2  │                    │
+│  │  · Costmap 代价 │  │  · Astra 可选  │                    │
+│  │  · Planner 规划 │  │  · Teleop 手柄 │                    │
+│  │  · RPP + Smac   │ │  · Diagnostics │                    │
 │  │  · BehaviorTree │  └────────┬────────┘                    │
 │  └────────┬────────┘           │                             │
 │           │           ┌────────┴────────┐                    │
@@ -124,6 +123,8 @@
 
 ### STM32 固件 (FreeRTOS)
 
+下表是仓库既有固件记录，未在本轮 Jazzy/导航集成中复测；不要把它们当作当前机器人验收结果。
+
 | 任务 | 频率 | CPU 占比 | 优先级 | 说明 |
 |------|------|:---:|:---:|------|
 | `vMotorControlTask` | 1kHz | 2% | High | 编码器读取 → 滑动窗口滤波 → 前馈+PID → PWM（双后驱+前轮转向） |
@@ -132,7 +133,7 @@
 | `vCommandDispatchTask` | 事件驱动 | <1% | AboveNormal1 | CAN RX ISR → TaskNotify 唤醒, 命令分发 |
 | `vRTTTelemetryTask` | 2Hz | <1% | Low | 栈水位 + 运行时统计 + 遥测输出 |
 
-**总 CPU 占用 < 17%**，IDLE 时间 > 83%。
+历史构建记录曾报告总 CPU 占用 < 17%、IDLE 时间 > 83%；采样工况与当前固件版本需复核。
 
 ---
 
@@ -161,15 +162,20 @@
 
 当前板端内核为 `6.1.172`（未启用 PREEMPT_RT）；gateway 线程优先级配置在无 `CAP_SYS_NICE` 时会降级，属已知限制。
 
-### AI 推理 (RK3588 NPU)
+### AI 推理（2026-12-17 RK3588 板端实测）
 
 | 指标 | 数值 |
 |------|------|
-| 模型 | YOLOv8n (FP16 量化) |
-| 精度 (COCO mAP) | 37.3% |
-| 纯 NPU 推理 | ~90 ms |
-| 含前后处理 (CPU) | ~175 ms (~5-6 FPS) |
-| NPU 负载 | ~30% (单核) |
+| 模型 | YOLOv8n RKNN，`target_platform=rk3588`，FP16，640×640，9 个原始 head 输出 |
+| 转换 | RKNN-Toolkit2 2.3.0；输入为 RKNN Model Zoo 优化 ONNX（见 `tools/npu/README.md`） |
+| 板端运行时 | `librknnrt.so` 2.3.0，内核 `RKNPU driver: v0.9.8` |
+| 单帧推理（`engine_.run`） | 约 42–43 ms |
+| 节点吞吐 | 30 fps IMX415 `/image_raw` 输入下 5 s 处理 98 帧（约 20 帧/s，含前后处理与等待） |
+| COCO mAP | 本轮未重新评测；不要引用旧记录中的精度数字 |
+
+证据：`docs/workflow/evidence/2026-12-17/board-rknn-detector.log` 与 `target-jazzy-rknn-astra.md`。
+旧版 README 中的“纯 NPU ~90 ms / 含前后处理 ~175 ms”来自未与当前代码对应的历史记录，
+不再作为当前性能指标。
 
 ---
 
@@ -197,26 +203,50 @@ cd stm32/self-prj
 cmake --preset Debug && cmake --build --preset Debug -j 4
 ```
 
-### 3. ROS2 构建
+### 3. ROS 2 Jazzy 构建
+
+板端 Jazzy 主机或已准备好目标架构依赖的环境中，按目标设备解析 `rosdep` 后构建。VMware 隔离仿真步骤见 [`docs/hardware/VM-SIMULATION.md`](docs/hardware/VM-SIMULATION.md)；其容器无网络、无 RKNN runtime，也不含 Astra 厂商 SDK。
 
 ```bash
-cd app/
-rosdep install --from-paths src --ignore-src -r -y
-colcon build --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=Release
+cd app
+source /opt/ros/jazzy/setup.bash
+colcon build --symlink-install --packages-up-to robot_bringup
 source install/setup.bash
 ```
 
-### 4. 启动机器人
+2026-12-17 板端（`/home/cat/work/robot-jazzy`）Jazzy 全工作区构建结果：9 个包全部通过（`robot_can_gateway`、
+`robot_ai`、`robot_camera`、`robot_bringup`、`robot_description`、`robot_sim`、
+`robot_ydlidar`、`astra_camera`、`astra_camera_msgs`）。其中：
+
+- RKNN 检测器需要板端安装与 Toolkit 2.3.0 匹配的 `librknnrt.so`（`/usr/local/lib`），
+  构建与转换见 `tools/npu/README.md`；找不到 RKNN 库时只构建深度投影节点。
+- Astra 驱动默认跳过；设置 `ASTRA_CAMERA_BUILD_DRIVER=1` 并传入
+  `-DOPENNI2_ROOT=<Orbbec OpenNI2 SDK 的 sdk/libs 目录>` 才构建。用 Orbbec 官方
+  OpenNI2 2.3.0.86 arm64 SDK 构建已通过；板端未连接 Astra 相机时 `list_devices_node`
+  枚举到 0 个设备，设备图像/深度链路仍未验收。
+- 未安装厂商 SDK 而强制开启 Astra 时 CMake 明确失败，不会用系统通用 OpenNI2 冒充。
+
+Jazzy 迁移中修正了 `cv_bridge/cv_bridge.hpp`、`image_geometry/pinhole_camera_model.hpp`
+头文件、`OnSetParametersCallbackType` 回调类型、`<cstdint>` 缺失，以及
+`astra_camera` 的 `OPENNI2_ROOT` 查找逻辑。
+
+### 4. 启动底盘与传感器
 
 ```bash
-# 一键全栈启动 (CAN + EKF + 传感器 + Nav2 + AI)
+# CAN 网关 + EKF + 默认 YDLIDAR X2（Astra 默认关闭）
 ros2 launch robot_bringup demo.launch.py
 
-# 或分步启动:
-ros2 launch robot_bringup base.launch.py       # CAN 网关 + EKF
-ros2 launch robot_bringup sensors.launch.py    # LiDAR + 相机
-ros2 launch robot_bringup navigation.launch.py # Nav2 导航
-ros2 launch robot_ai ai.launch.py              # AI 目标检测
+# Astra RGB-D 与 AI 显式启用；需准备 SDK、相机 topic 与测量外参
+ros2 launch robot_bringup demo.launch.py use_astra:=true use_ai:=true
+
+# Nav2 仅在提供现场审阅过的地图后显式启用
+ros2 launch robot_bringup demo.launch.py use_navigation:=true map:=/absolute/path/to/reviewed-map.yaml
+
+# VMware Docker / Gazebo Harmonic 仿真
+bash app/docker/build.sh
+bash app/docker/run.sh
+# 容器中：colcon build --symlink-install --packages-up-to robot_sim
+# 然后：ros2 launch robot_sim simulation.launch.py
 ```
 
 ### 5. 手柄遥控
@@ -231,13 +261,13 @@ ros2 launch robot_bringup teleop.launch.py
 
 | 包名 | 描述 | 类型 |
 |------|------|------|
-| `robot_can_gateway` | socketCAN ↔ ROS2 桥接, SPSC 环形缓冲区, 阿克曼双后驱运动学 | 自研 |
-| `robot_bringup` | 真机启动编排 (CAN + EKF + 传感器 + SLAM + Nav2) | 自研 |
-| `robot_ai` | YOLOv8n RKNN NPU 推理, 目标检测 + 障碍物发布 | 自研 |
-| `robot_sim` | Gazebo 仿真 (URDF + diff_drive 插件 + 世界) | 自研 |
-| `robot_rplidar` | RPLIDAR A1/A2 驱动 | 适配 |
-| `robot_ydlidar` | YDLIDAR 驱动 | 适配 |
-| `astra_camera` | 奥比中光 Astra Pro RGB-D 驱动 (OpenNI2) | 适配 |
+| `robot_description` | 统一 Xacro/URDF 与传感器 TF（几何目前仍需实测） | 自研 |
+| `robot_can_gateway` | socketCAN ↔ ROS2 桥接、阿克曼双后驱运动学与诊断 | 自研 |
+| `robot_bringup` | CAN/EKF/默认 X2 传感器与可选 SLAM/Nav2 编排 | 自研 |
+| `robot_ai` | 深度障碍发布；RKNN 检测器按目标库条件构建 | 自研 |
+| `robot_sim` | Gazebo Harmonic/ros_gz Ackermann 仿真 | 自研 |
+| `robot_ydlidar` | YDLIDAR 驱动；默认参数选择 X2 | 适配 |
+| `astra_camera` / `astra_camera_msgs` | Astra RGB-D；需兼容的 Orbbec OpenNI2 SDK | 适配 |
 
 ---
 
@@ -253,13 +283,13 @@ RK3588-STM32-ROS2-SLAM-Robot/
 │       └── Third_Party/    # RTT / U8g2
 ├── app/                    # ROS2 工作空间
 │   └── src/
+│       ├── robot_description/  # 唯一安装模型源 (Xacro/URDF)
 │       ├── robot_can_gateway/  # CAN ↔ ROS2 桥接
 │       ├── robot_bringup/      # 启动文件 + 配置 (YAML)
-│       ├── robot_ai/           # NPU AI 推理
-│       ├── robot_sim/          # Gazebo 仿真
-│       ├── robot_rplidar/      # RPLIDAR 驱动
-│       ├── robot_ydlidar/      # YDLIDAR 驱动
-│       └── ros2_astra_camera/  # Astra 相机驱动
+│       ├── robot_ai/           # 深度障碍 / 可选 RKNN 检测器
+│       ├── robot_sim/          # Gazebo Harmonic 仿真
+│       ├── robot_ydlidar/      # 默认 YDLIDAR X2
+│       └── astra_camera/       # 可选 Astra 相机驱动（需厂商 SDK）
 ├── targets/
 │   ├── lubancat-5/         # LubanCat-5 设备树 overlay
 │   └── rk3588/             # 旧 ATK 目标配置（历史）

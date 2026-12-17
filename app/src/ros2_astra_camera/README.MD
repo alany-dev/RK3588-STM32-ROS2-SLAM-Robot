@@ -7,7 +7,7 @@ A ROS2 driver for Orbbec 3D cameras
 ### ROS2
 
 ● Please refer to the
-official [ROS 2 installation guide](https://docs.ros.org/en/galactic/Installation/Ubuntu-Install-Debians.html)
+official [ROS 2 installation guide](https://docs.ros.org/en/jazzy/Installation/Ubuntu-Install-Debians.html)
 
 ### other dependencies
 
@@ -42,6 +42,8 @@ mkdir -p ~/ros2_ws/src
 ```
 
 ● Extract and copy openNISDk_ROS2_xxx.tar.gz to ~/ros2_ws/src/
+  (this workspace also supports the Orbbec OpenNI SDK release; see `astra_camera/README.md`
+  for `ASTRA_CAMERA_BUILD_DRIVER=1` and `-DOPENNI2_ROOT=.../sdk/libs`)
 ● Install libusb rules
 
 ```bash
@@ -54,7 +56,7 @@ sudo udevadm control --reload-rules && sudo udevadm trigger
 
 ```bash
  cd ~/ros2_ws
-source /opt/ros/galactic/setup.bash 
+source /opt/ros/jazzy/setup.bash 
 colcon build --event-handlers  console_direct+  --cmake-args  -DCMAKE_BUILD_TYPE=Release
 ```
 
@@ -63,7 +65,7 @@ Starting the camera
 ● In terminal 1
 
 ```bash
-source /opt/ros/galactic/setup.bash 
+source /opt/ros/jazzy/setup.bash 
 source ./install/setup.bash 
 ros2 launch astra_camera astra.launch.xml
 ```
@@ -71,7 +73,7 @@ ros2 launch astra_camera astra.launch.xml
 ● In terminal 2
 
 ```bash
-source /opt/ros/galactic/setup.bash 
+source /opt/ros/jazzy/setup.bash 
 source ./install/setup.bash 
 rviz2
 ```
@@ -79,7 +81,7 @@ rviz2
 ● List topics / services/ parameters (open a new terminal)
 
 ```bash
-source /opt/ros/galactic/setup.bash 
+source /opt/ros/jazzy/setup.bash 
 ros2 topic list
 ros2 service list 
 ros2 param list

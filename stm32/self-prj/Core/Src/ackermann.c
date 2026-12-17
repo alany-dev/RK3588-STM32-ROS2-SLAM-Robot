@@ -74,6 +74,13 @@ void ackermann_stop(void)
 	servo_set_pulse_us(SERVO_IDX_STEERING, (uint16_t)s_ack.steer_pulse_us);
 }
 
+void ackermann_stop_drive(void)
+{
+	s_ack.v_mms = 0.0f;
+	s_ack.omega_rads = 0.0f;
+	apply_wheel_speeds(0.0f, 0.0f);
+}
+
 void ackermann_set_cmd(float v_mms, float omega_rads)
 {
 	if (!s_ack.enabled || !isfinite(v_mms) || !isfinite(omega_rads))

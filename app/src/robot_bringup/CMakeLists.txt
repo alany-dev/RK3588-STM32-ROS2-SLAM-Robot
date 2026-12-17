@@ -3,8 +3,10 @@ project(robot_bringup)
 
 find_package(ament_cmake REQUIRED)
 
-install(DIRECTORY launch config urdf
+install(DIRECTORY launch config maps
 	DESTINATION share/${PROJECT_NAME}
+	PATTERN "__pycache__" EXCLUDE
+	PATTERN "*.pyc" EXCLUDE
 )
 
 ament_package()

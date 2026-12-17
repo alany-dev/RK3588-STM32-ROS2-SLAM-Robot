@@ -1,0 +1,7 @@
+OPENNI2_REDIST=/home/cat/work/astra-openni2
+[INFO] [1797482649.957095208] [device_listener]: Found 0 devices
+rc=0
+lsusb Orbbec:
+none
+ldd:
+	/home/cat/work/astra-openni2/libOpenNI2.so (0x0000ffff865a0000)

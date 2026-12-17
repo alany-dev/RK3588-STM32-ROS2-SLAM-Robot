@@ -4,11 +4,13 @@
 Requires: pip3 install onnxruntime
 Usage:  python3 bench_cpu.py
 """
+import os
 import time
 import numpy as np
 import onnxruntime as ort
 
-MODEL = "/home/ww/code/RK3588-STM32-ROS2-SLAM-Robot/sdk/rk3588_sdk/external/rknn_model_zoo-2.3.0/examples/yolov8/model/yolov8n.onnx"
+MODEL = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                     "yolov8n_rknn_model_zoo.onnx")
 
 def main():
     print(f"Loading: {MODEL}")
@@ -34,8 +36,8 @@ def main():
     std = np.std(times) * 1000
     fps = 1000.0 / avg
     print(f"\nCPU (onnxruntime): {avg:.0f} ms +-{std:.0f} ms  -> {fps:.1f} FPS")
-    print(f"NPU (RKNN FP16):   ~110 ms                -> ~9.0 FPS")
-    print(f"\nNPU speedup: {avg/110:.1f}x")
+    print("NPU latency: run robot_ai/object_detector_node on the RK3588 board;")
+    print("the detector logs its per-frame inference time.")
 
 if __name__ == "__main__":
     main()

@@ -1,0 +1,27 @@
+1797472924.647003 [70]    python3: selected interface "lo" is not multicast-capable: disabling multicast
+ready clock= 4.516 server= True
+[initial] t=6.52 odom=(-0.000,0.000,yaw=-0.000) simodom=(-0.000,0.000,yaw=-0.000) amcl=(0.000,0.000,yaw=0.000) nav=none out=none steer=(0.000,0.000) local=60x60 occ=0 unk=0 imu=651 scan=66 cm=None cmn=0
+=== GOAL open_short target=(1.000,0.000,0.000) sim=6.52
+[open_short progress] t=9.01 odom=(0.406,0.000,yaw=0.001) simodom=(0.406,0.000,yaw=0.001) amcl=(0.300,-0.003,yaw=-0.007) nav=(0.180,0.008) out=(0.180,0.008) steer=(0.004,0.004) local=60x60 occ=300 unk=0 imu=900 scan=91 cm=None cmn=0
+[open_short progress] t=12.01 odom=(0.814,0.005,yaw=0.036) simodom=(0.814,0.005,yaw=0.035) amcl=(0.727,-0.007,yaw=0.013) nav=(0.076,0.016) out=(0.078,0.016) steer=(0.047,0.044) local=60x60 occ=300 unk=0 imu=1201 scan=120 cm=None cmn=0
+GOAL_RESULT open_short status=4 sim=13.04 wall=11.8 max_nav=(0.180,0.035)
+[open_short final] t=13.56 odom=(0.885,0.008,yaw=0.046) simodom=(0.885,0.008,yaw=0.046) amcl=(0.835,-0.005,yaw=0.034) nav=(0.000,0.000) out=(0.000,0.000) steer=(0.007,0.007) local=60x60 occ=290 unk=0 imu=1356 scan=136 cm=None cmn=0
+  ERR odom: dx=-0.115 dy=+0.008 dist=0.115 yaw_err=+0.046
+  ERR amcl: dx=-0.165 dy=-0.005 dist=0.165 yaw_err=+0.034
+  ERR simodom: dx=-0.115 dy=+0.008 dist=0.115 yaw_err=+0.046
+  PLAN poses=15 first=(0.00,0.00) last=(1.00,0.00)
+=== GOAL obstacle_route target=(3.000,1.500,0.000) sim=13.56
+[obstacle_route progress] t=16.28 odom=(1.330,-0.005,yaw=-0.081) simodom=(1.333,-0.005,yaw=-0.088) amcl=(1.252,-0.006,yaw=-0.068) nav=(0.180,0.123) out=(0.180,0.118) steer=(0.013,0.006) local=60x60 occ=304 unk=0 imu=1627 scan=163 cm=None cmn=0
+[obstacle_route progress] t=19.26 odom=(1.855,0.032,yaw=0.313) simodom=(1.859,0.027,yaw=0.299) amcl=(1.751,0.023,yaw=0.271) nav=(0.161,0.360) out=(0.162,0.360) steer=(0.259,0.209) local=60x60 occ=365 unk=0 imu=1926 scan=193 cm=None cmn=0
+[obstacle_route progress] t=22.46 odom=(2.259,0.321,yaw=0.936) simodom=(2.265,0.306,yaw=0.919) amcl=(2.133,0.273,yaw=0.845) nav=(0.178,0.360) out=(0.177,0.360) steer=(0.297,0.236) local=60x60 occ=415 unk=0 imu=2245 scan=225 cm=None cmn=0
+[obstacle_route progress] t=25.72 odom=(2.448,0.869,yaw=1.400) simodom=(2.455,0.853,yaw=1.418) amcl=(2.314,0.752,yaw=1.401) nav=(0.180,-0.234) out=(0.180,-0.228) steer=(-0.035,-0.064) local=60x60 occ=462 unk=0 imu=2571 scan=258 cm=None cmn=0
+[obstacle_route progress] t=28.67 odom=(2.628,1.338,yaw=0.939) simodom=(2.618,1.329,yaw=0.992) amcl=(2.456,1.275,yaw=1.034) nav=(0.139,-0.360) out=(0.139,-0.360) steer=(-0.227,-0.288) local=60x60 occ=923 unk=0 imu=2867 scan=287 cm=None cmn=0
+[obstacle_route progress] t=31.67 odom=(2.842,1.528,yaw=0.474) simodom=(2.820,1.532,yaw=0.546) amcl=(2.723,1.520,yaw=0.477) nav=(0.052,-0.204) out=(0.054,-0.207) steer=(-0.332,-0.436) local=60x60 occ=1108 unk=0 imu=3168 scan=317 cm=None cmn=0
+[obstacle_route progress] t=34.83 odom=(2.965,1.573,yaw=0.231) simodom=(2.939,1.585,yaw=0.301) amcl=(2.838,1.567,yaw=0.268) nav=(0.040,-0.301) out=(0.040,-0.299) steer=(-0.341,-0.436) local=60x60 occ=1060 unk=0 imu=3483 scan=349 cm=None cmn=0
+GOAL_RESULT obstacle_route status=4 sim=36.13 wall=37.3 max_nav=(0.180,0.494)
+[obstacle_route final] t=36.73 odom=(3.018,1.583,yaw=0.129) simodom=(2.992,1.599,yaw=0.198) amcl=(2.895,1.578,yaw=0.168) nav=(0.000,0.000) out=(0.000,0.000) steer=(-0.322,-0.411) local=60x60 occ=1036 unk=0 imu=3677 scan=368 cm=None cmn=0
+  ERR odom: dx=+0.018 dy=+0.083 dist=0.085 yaw_err=+0.129
+  ERR amcl: dx=-0.105 dy=+0.078 dist=0.131 yaw_err=+0.168
+  ERR simodom: dx=-0.008 dy=+0.099 dist=0.099 yaw_err=+0.198
+  PLAN poses=40 first=(0.86,-0.00) last=(3.00,1.50)
+SUMMARY open_short=4 obstacle_route=4

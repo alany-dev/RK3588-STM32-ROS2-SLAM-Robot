@@ -1,26 +1,43 @@
 #!/usr/bin/env python3
-"""Convert YOLOv8n ONNX → RKNN for RK3588 NPU.
+"""Convert the RKNN Model Zoo YOLOv8n ONNX to an RK3588 RKNN model.
 
-Requires rknn_model_zoo-2.3.0 optimized ONNX (3-branch output format).
-Use model zoo's download_model.sh to get the ONNX first.
+The ROS detector (app/src/robot_ai) expects the RKNN Model Zoo optimized
+ONNX, whose graph exposes nine raw head tensors (3 scales x {box, class,
+score_sum}).  A stock Ultralytics export has one [1, 84, 8400] output and is
+not compatible with robot_ai's yolo_postprocess.cpp.  This script validates the
+contract before invoking RKNN-Toolkit2 so a wrong ONNX fails immediately.
 
-Strategy:
-  1. FP16 (no calibration data) — simple, fast
-  2. INT8 later (need COCO subset for calibration)
+Source of the expected ONNX (v2.3.0):
+  https://ftrg.zbox.filez.com/v2/delivery/data/95f00b0fc900458ba134f8b180b3f7a1/examples/yolov8/yolov8n.onnx
+
+Requires RKNN-Toolkit2 2.3.0 (x86_64) and matching librknnrt 2.3.0 on the
+RK3588 target.  FP16 needs no calibration data.  INT8 requires a representative
+calibration image list (--int8 --dataset <txt>).
 
 Usage:
     cd tools/npu
-    python3 convert_yolov8_to_rknn.py --onnx yolov8n.onnx --output yolov8n_fp16_rk3588.rknn
+    python3 convert_yolov8_to_rknn.py
+    python3 convert_yolov8_to_rknn.py --onnx yolov8n_rknn_model_zoo.onnx \\
+        --output yolov8n_fp16_rk3588.rknn
 """
 
 import argparse
+import hashlib
 import os
 import sys
+
 import numpy as np
 
 from rknn.api import RKNN
 
 MODEL_DIR = "../../app/src/robot_ai/model"
+
+EXPECTED_INPUT_SHAPE = (1, 3, 640, 640)
+EXPECTED_OUTPUT_SHAPES = (
+    (1, 64, 80, 80), (1, 80, 80, 80), (1, 1, 80, 80),
+    (1, 64, 40, 40), (1, 80, 40, 40), (1, 1, 40, 40),
+    (1, 64, 20, 20), (1, 80, 20, 20), (1, 1, 20, 20),
+)
 
 
 def parse_args():
@@ -29,9 +46,48 @@ def parse_args():
                    help="INT8 quantized (needs calibration dataset)")
     p.add_argument("--dataset", default=None,
                    help="Calibration dataset file for INT8")
-    p.add_argument("--onnx", default="yolov8n.onnx")
+    p.add_argument("--onnx", default="yolov8n_rknn_model_zoo.onnx")
     p.add_argument("--output", default=None)
     return p.parse_args()
+
+
+def validate_onnx_contract(onnx_path):
+    """Reject stock Ultralytics exports before spending time in RKNN build."""
+    import onnx
+
+    model = onnx.load(onnx_path, load_external_data=False)
+    inputs = model.graph.input
+    outputs = model.graph.output
+    if len(inputs) != 1:
+        sys.exit(f"Expected exactly 1 ONNX input, got {len(inputs)}: {onnx_path}")
+
+    in_shape = tuple(d.dim_value for d in inputs[0].type.tensor_type.shape.dim)
+    if in_shape != EXPECTED_INPUT_SHAPE:
+        sys.exit(f"Unexpected ONNX input shape {in_shape}; "
+                 f"expected {EXPECTED_INPUT_SHAPE}")
+
+    out_shapes = tuple(
+        tuple(d.dim_value for d in o.type.tensor_type.shape.dim)
+        for o in outputs)
+    if out_shapes != EXPECTED_OUTPUT_SHAPES:
+        sys.exit(
+            "ONNX outputs do not match the RKNN Model Zoo YOLOv8n contract "
+            f"(got {len(out_shapes)} outputs: {out_shapes}).\n"
+            "This looks like a stock Ultralytics export. Download the "
+            "optimized ONNX from the URL in this script's docstring and pass "
+            "it with --onnx.")
+
+    print(f"  ONNX input : {inputs[0].name} {in_shape}")
+    for o, shape in zip(outputs, out_shapes):
+        print(f"  ONNX output: {o.name} {shape}")
+
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def main():
@@ -45,6 +101,14 @@ def main():
 
     if not os.path.exists(onnx_path):
         sys.exit(f"ONNX not found: {onnx_path}")
+
+    if args.int8 and not args.dataset:
+        sys.exit("--int8 requires --dataset <calibration image list>")
+    if args.int8 and not os.path.exists(args.dataset):
+        sys.exit(f"Calibration dataset not found: {args.dataset}")
+
+    print(f"\n[0/5] Validating ONNX contract: {onnx_path}")
+    validate_onnx_contract(onnx_path)
 
     rknn = RKNN(verbose=True)
 
@@ -79,6 +143,7 @@ def main():
         sys.exit(f"export_rknn failed: {ret}")
     size_kb = os.path.getsize(rknn_path) / 1024
     print(f"  Size: {size_kb:.1f} KB")
+    print(f"  SHA256: {sha256_file(rknn_path)}")
 
     # ── Step 5: Sanity check (PC sim) ────────────────────────
     print("\n[5/5] Sanity check — PC simulation inference")

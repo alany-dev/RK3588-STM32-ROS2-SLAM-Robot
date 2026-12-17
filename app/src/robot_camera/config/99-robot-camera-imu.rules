@@ -1,0 +1,8 @@
+# LubanCat-5 camera-back MPU6050 sensor-framework devices (bound on I2C3 0x68)
+# and their evdev input nodes. Install as
+# /etc/udev/rules.d/99-robot-camera-imu.rules; users in the video group can then
+# enable/read the sensors without running the ROS nodes as root.
+KERNEL=="gyrosensor", MODE="0660", GROUP="video"
+KERNEL=="mma8452_daemon", MODE="0660", GROUP="video"
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="gsensor", MODE="0660", GROUP="video"
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="gyro", MODE="0660", GROUP="video"

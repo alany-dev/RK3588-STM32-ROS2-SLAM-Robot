@@ -1,0 +1,27 @@
+// MPU6050 on LubanCat-5 I2C3 (m0 pinmux, enabled by the vendor i2c3-m0 overlay).
+// The in-kernel Rockchip sensor-framework drivers mpu6500_acc/mpu6500_gyro do not
+// check WHO_AM_I and use the same register map for the MPU6050 data/control
+// registers; each sensor type binds to its own i2c client like the Rockchip EVB DTS.
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/sensor-dev.h>
+
+&i2c3 {
+    mpu_acc@68 {
+        compatible = "mpu6500_acc";
+        reg = <0x68>;
+        irq_enable = <0>;
+        poll_delay_ms = <10>;
+        type = <SENSOR_TYPE_ACCEL>;
+        layout = <1>;
+    };
+    mpu_gyro@68 {
+        compatible = "mpu6500_gyro";
+        reg = <0x68>;
+        irq_enable = <0>;
+        poll_delay_ms = <10>;
+        type = <SENSOR_TYPE_GYROSCOPE>;
+        layout = <1>;
+    };
+};

@@ -1,0 +1,40 @@
+1797478289.113725 [73]    python3: selected interface "lo" is not multicast-capable: disabling multicast
+ready clock=2.43 map=157x157 occ=86 free=6592 unk=17971 graph_msgs=0
+DRIVE wp=0 sim=8.00 wall=3.6 pose=(0.46,-0.10) graph_msgs=3 map=157x157 occ=86 free=6592 unk=17971
+DRIVE wp=0 sim=16.00 wall=11.7 pose=(1.43,-0.94) graph_msgs=7 map=158x158 occ=649 free=19669 unk=4646
+WAYPOINT 0 reached (2.4,-1.8) sim=22.72 pose=(2.24,-1.66,-0.72)
+DRIVE wp=1 sim=24.00 wall=19.9 pose=(2.30,-1.70) graph_msgs=11 map=158x158 occ=856 free=23434 unk=674
+DRIVE wp=1 sim=32.00 wall=28.0 pose=(2.67,-1.81) graph_msgs=16 map=158x158 occ=870 free=23577 unk=517
+DRIVE wp=1 sim=40.00 wall=36.6 pose=(3.05,-1.61) graph_msgs=20 map=158x158 occ=902 free=23596 unk=466
+DRIVE wp=1 sim=48.00 wall=44.8 pose=(2.99,-0.47) graph_msgs=24 map=158x158 occ=929 free=23583 unk=452
+DRIVE wp=1 sim=56.00 wall=53.3 pose=(2.67,0.77) graph_msgs=28 map=158x158 occ=950 free=23672 unk=342
+WAYPOINT 1 reached (2.4,1.8) sim=61.28 pose=(2.45,1.59,1.83)
+DRIVE wp=2 sim=64.00 wall=62.0 pose=(2.41,1.73) graph_msgs=33 map=158x158 occ=955 free=23697 unk=312
+DRIVE wp=2 sim=72.00 wall=70.7 pose=(1.56,2.05) graph_msgs=37 map=158x158 occ=1001 free=23714 unk=249
+DRIVE wp=2 sim=80.00 wall=80.5 pose=(0.28,1.96) graph_msgs=42 map=158x158 occ=1010 free=23724 unk=230
+DRIVE wp=2 sim=88.00 wall=88.6 pose=(-0.99,1.89) graph_msgs=46 map=158x158 occ=1012 free=23748 unk=204
+WAYPOINT 2 reached (-2.4,1.8) sim=95.42 pose=(-2.18,1.81,-3.08)
+DRIVE wp=3 sim=96.00 wall=96.8 pose=(-2.22,1.81) graph_msgs=50 map=158x158 occ=1016 free=23776 unk=172
+DRIVE wp=3 sim=104.00 wall=105.7 pose=(-2.64,1.59) graph_msgs=54 map=158x158 occ=1021 free=23772 unk=171
+DRIVE wp=3 sim=112.00 wall=113.7 pose=(-2.66,0.39) graph_msgs=58 map=158x158 occ=1022 free=23771 unk=171
+DRIVE wp=3 sim=120.00 wall=121.8 pose=(-2.51,-0.88) graph_msgs=62 map=158x158 occ=1022 free=23771 unk=171
+WAYPOINT 3 reached (-2.4,-1.8) sim=124.40 pose=(-2.43,-1.58,-1.45)
+DRIVE wp=4 sim=128.00 wall=129.9 pose=(-2.38,-1.78) graph_msgs=66 map=158x158 occ=1026 free=23767 unk=171
+DRIVE wp=4 sim=136.00 wall=138.2 pose=(-1.39,-2.16) graph_msgs=71 map=158x158 occ=839 free=23934 unk=191
+WAYPOINT 4 reached (-0.5,-2.2) sim=140.22 pose=(-0.72,-2.19,-0.04)
+DRIVE wp=5 sim=144.00 wall=146.3 pose=(-0.52,-2.18) graph_msgs=75 map=158x158 occ=836 free=23937 unk=191
+DRIVE wp=5 sim=152.00 wall=154.7 pose=(-0.05,-1.46) graph_msgs=79 map=158x158 occ=840 free=23938 unk=186
+WAYPOINT 5 reached (0.0,0.0) sim=159.74 pose=(-0.01,-0.22,1.53)
+DONE wp=6/6 sim=166.24 wall=169.4 rtf=0.96 path_len=20.11 map=158x158 occ=838 free=23940 unk=186 graph_msgs=86
+EDGE_MARKERS id=0:pts=96 id=1:pts=0
+GRAPH messages=86 nodes=44 edges_pts=96
+EDGES total=48 sequential(|di|<=2)=43 non_sequential(|di|>2)=5
+LOOP_CLOSURE_EDGES 5 max_index_gap=37 pairs=[(1, 35), (1, 36), (2, 37), (2, 38), (2, 39)]
+MAP_SAVER rc= 0
+SERIALIZE rc= 0 ame='/verify/out/posegraph')
+
+response:
+slam_toolbox.srv.SerializePoseGraph_Response(result=0)
+
+1797478467.498661 [73]       ros2: selected interface "lo" is not multicast-capable: disabling multicast
+FINAL_MAP 158x158 occ=838 free=23940 unk=186

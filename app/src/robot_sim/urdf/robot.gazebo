@@ -1,119 +1,73 @@
 <?xml version="1.0"?>
-<robot>
+<!-- Gazebo Harmonic systems and sensors for the Ackermann chassis. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="tars_harmonic_gazebo">
+    <gazebo>
+      <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
+        <!-- Default update rate publishes at the physics step rate (about
+             2 kHz observed through the bridge); 50 Hz is enough for
+             robot_state_publisher and avoids flooding the ROS bridge. -->
+        <update_rate>50</update_rate>
+      </plugin>
+      <plugin filename="gz-sim-ackermann-steering-system" name="gz::sim::systems::AckermannSteering">
+        <left_joint>wheel_front_left_joint</left_joint>
+        <left_joint>wheel_rear_left_joint</left_joint>
+        <right_joint>wheel_front_right_joint</right_joint>
+        <right_joint>wheel_rear_right_joint</right_joint>
+        <left_steering_joint>steering_left_joint</left_steering_joint>
+        <right_steering_joint>steering_right_joint</right_steering_joint>
+        <topic>/cmd_vel</topic>
+        <odom_topic>/sim/odom</odom_topic>
+        <frame_id>odom</frame_id>
+        <child_frame_id>base_footprint</child_frame_id>
+        <kingpin_width>${TRACK_WIDTH}</kingpin_width>
+        <steering_limit>${steering_limit}</steering_limit>
+        <wheel_base>${WHEELBASE}</wheel_base>
+        <wheel_separation>${TRACK_WIDTH}</wheel_separation>
+        <wheel_radius>${wheel_radius}</wheel_radius>
+        <!-- A zero minimum suppresses negative yaw commands in Gazebo's
+             Ackermann system; keep symmetric yaw support without reverse Nav2. -->
+        <min_velocity>-0.20</min_velocity>
+        <max_velocity>0.20</max_velocity>
+        <min_acceleration>-0.5</min_acceleration>
+        <max_acceleration>0.5</max_acceleration>
+      </plugin>
+    </gazebo>
 
-	<!-- Diff drive plugin -->
-	<gazebo>
-		<plugin name="diff_drive" filename="libgazebo_ros_diff_drive.so">
-			<ros>
-				<remapping>cmd_vel:=/cmd_vel</remapping>
-				<remapping>odom:=/odom</remapping>
-			</ros>
-			<update_rate>100</update_rate>
-			<left_joint>wheel_lr_joint</left_joint>
-			<right_joint>wheel_rr_joint</right_joint>
-			<wheel_separation>0.275</wheel_separation>
-			<wheel_diameter>0.0646</wheel_diameter>
-			<max_wheel_torque>20</max_wheel_torque>
-			<max_wheel_acceleration>10</max_wheel_acceleration>
-			<publish_odom>true</publish_odom>
-			<publish_odom_tf>true</publish_odom_tf>
-			<publish_wheel_tf>false</publish_wheel_tf>
-			<odometry_frame>odom</odometry_frame>
-			<robot_base_frame>base_footprint</robot_base_frame>
-		</plugin>
-	</gazebo>
+    <gazebo reference="laser">
+      <sensor name="ydlidar_x2_sim" type="gpu_lidar">
+        <topic>/scan</topic>
+        <gz_frame_id>laser</gz_frame_id>
+        <update_rate>10</update_rate>
+        <always_on>true</always_on>
+        <visualize>true</visualize>
+        <lidar>
+          <scan>
+            <horizontal>
+              <samples>720</samples>
+              <resolution>1</resolution>
+              <min_angle>-3.141592654</min_angle>
+              <max_angle>3.141592654</max_angle>
+            </horizontal>
+          </scan>
+          <range>
+            <min>0.05</min>
+            <max>10.0</max>
+            <resolution>0.01</resolution>
+          </range>
+        </lidar>
+      </sensor>
+    </gazebo>
 
-	<!-- LiDAR -->
-	<gazebo reference="laser_frame">
-		<sensor type="ray" name="laser">
-			<update_rate>8</update_rate>
-			<ray>
-				<scan>
-					<horizontal>
-						<samples>360</samples>
-						<resolution>1</resolution>
-						<min_angle>-3.14</min_angle>
-						<max_angle>3.14</max_angle>
-					</horizontal>
-				</scan>
-				<range>
-					<min>0.15</min><max>12.0</max><resolution>0.001</resolution>
-				</range>
-				<noise>
-					<type>gaussian</type>
-					<mean>0.0</mean>
-					<stddev>0.01</stddev>
-				</noise>
-			</ray>
-			<plugin name="laser_plugin" filename="libgazebo_ros_ray_sensor.so">
-				<ros><remapping>~/out:=/scan</remapping></ros>
-				<output_type>sensor_msgs/LaserScan</output_type>
-				<frame_name>laser_frame</frame_name>
-			</plugin>
-		</sensor>
-	</gazebo>
+    <gazebo reference="imu_link">
+      <sensor name="base_imu_sim" type="imu">
+        <topic>/sim/imu</topic>
+        <gz_frame_id>imu_link</gz_frame_id>
+        <update_rate>100</update_rate>
+        <always_on>true</always_on>
+      </sensor>
+    </gazebo>
 
-	<!-- IMU -->
-	<gazebo reference="imu_link">
-		<sensor type="imu" name="imu">
-			<update_rate>200</update_rate>
-			<imu>
-				<angular_velocity>
-					<x><noise type="gaussian"><mean>0</mean><stddev>0.01</stddev></noise></x>
-					<y><noise type="gaussian"><mean>0</mean><stddev>0.01</stddev></noise></y>
-					<z><noise type="gaussian"><mean>0</mean><stddev>0.01</stddev></noise></z>
-				</angular_velocity>
-				<linear_acceleration>
-					<x><noise type="gaussian"><mean>0</mean><stddev>0.1</stddev></noise></x>
-					<y><noise type="gaussian"><mean>0</mean><stddev>0.1</stddev></noise></y>
-					<z><noise type="gaussian"><mean>0</mean><stddev>0.1</stddev></noise></z>
-				</linear_acceleration>
-			</imu>
-			<plugin name="imu_plugin" filename="libgazebo_ros_imu_sensor.so">
-				<ros><remapping>~/out:=/imu</remapping></ros>
-				<frame_name>imu_link</frame_name>
-			</plugin>
-		</sensor>
-	</gazebo>
-		<!-- Rear wheels: driven, high traction for diff_drive -->
-		<gazebo reference="wheel_lr">
-			<mu1>1.0</mu1>
-			<mu2>0.5</mu2>
-			<kp>1000000.0</kp>
-			<kd>1.0</kd>
-		</gazebo>
-		<gazebo reference="wheel_rr">
-			<mu1>1.0</mu1>
-			<mu2>0.5</mu2>
-			<kp>1000000.0</kp>
-			<kd>1.0</kd>
-		</gazebo>
-
-		<!-- Front wheels: passive casters, low lateral friction for turning -->
-		<gazebo reference="wheel_lf">
-			<mu1>0.01</mu1>
-			<mu2>0.01</mu2>
-		</gazebo>
-		<gazebo reference="wheel_rf">
-			<mu1>0.01</mu1>
-			<mu2>0.01</mu2>
-		</gazebo>
-
-	<!-- Chassis colors -->
-	<gazebo reference="chassis_lower"><material>Gazebo/DarkGrey</material></gazebo>
-	<gazebo reference="chassis_upper"><material>Gazebo/DarkGrey</material></gazebo>
-	<gazebo reference="pillar_fl"><material>Gazebo/Grey</material></gazebo>
-	<gazebo reference="pillar_fr"><material>Gazebo/Grey</material></gazebo>
-	<gazebo reference="pillar_rl"><material>Gazebo/Grey</material></gazebo>
-	<gazebo reference="pillar_rr"><material>Gazebo/Grey</material></gazebo>
-	<!-- LiDAR blue -->
-	<gazebo reference="laser_frame"><material>Gazebo/Blue</material></gazebo>
-	<!-- Camera red -->
-	<gazebo reference="camera_link"><material>Gazebo/Red</material></gazebo>
-	<!-- Wheel black -->
-	<gazebo reference="wheel_lf"><material>Gazebo/Black</material></gazebo>
-	<gazebo reference="wheel_lr"><material>Gazebo/Black</material></gazebo>
-	<gazebo reference="wheel_rf"><material>Gazebo/Black</material></gazebo>
-	<gazebo reference="wheel_rr"><material>Gazebo/Black</material></gazebo>
-
+    <!-- Camera simulation is intentionally omitted from the default model. -->
+  </xacro:macro>
 </robot>
