@@ -1,5 +1,16 @@
 # 决策记录：LubanCat-5 V1 迁移验收
 
+## D-2026-12-19-01：移除 Astra 深度相机与相关集成
+- **状态**：已采纳并完成；用户 2026-12-19 明确“不需要这个深度相机”
+- **背景**：Astra RGB-D 此前仅为可选路径（默认关闭），板端未连接过设备；实际视觉链为 IMX415 cam0（`robot_camera`）。
+- **决定**：
+  1. 删除 `app/src/ros2_astra_camera/`（`astra_camera` 与 `astra_camera_msgs` 两个包）。
+  2. 删除 `robot_bringup/config/astra_params.yaml`、`astra_rgb.yaml`；`sensors.launch.py` 仅保留 YDLIDAR X2，`demo.launch.py` 移除 `use_astra` 参数；`package.xml` 移除 Astra/v4l2_camera 可选集成说明。
+  3. 删除 `targets/rk3588/rootfs/etc/udev/rules.d/56-orbbec-usb.rules`（Astra/Orbbec USB udev 规则）。
+  4. `robot_ai` 默认图像 topic 从 Astra RGB 的 `/camera/color/image_raw` 改为现有 IMX415 的 `/image_raw`（launch 与节点默认参数）；深度障碍节点保留为通用可选能力，默认关闭。
+  5. 更新 README、tools/README、VM-SIMULATION、robot_camera README 的当前说明；历史证据与审计记录保留原样。
+- **验证**：仓库内除历史 workflow 记录与证据文件名外无 `astra`/`use_astra`/Orbbec/OpenNI 引用；修改的 Python launch 通过 `py_compile`，`package.xml` 通过 XML 解析；`app/src` 当前为 7 个 ROS 包。未在板端重跑 colcon。
+
 ## D-2026-12-17-05：E-stop 只锁驱动电机，云台/转向保持可控（CAN v6）
 - **状态**：已采纳；固件与网关实现、构建和协议测试通过；尚未烧录实车，实车 E-stop 下的转向/云台动作待用户按安全门复验
 - **背景**：用户 2026-12-17 明确“E-stop 期间云台/转向允许转动，驱动电机仍需停止”，解决 `D-2026-12-15-02` 留下的“E-stop 是否冻结云台/转向”未决项。

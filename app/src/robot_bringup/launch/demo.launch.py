@@ -1,11 +1,11 @@
-"""Bring up the chassis and default X2 lidar, with optional Astra, AI and Nav2.
+"""Bring up the chassis and default X2 lidar, with optional AI and Nav2.
 
-Astra and AI require their camera SDK/runtime and measured camera extrinsics.
+AI requires the RKNN runtime and camera topics.
 Nav2 requires a reviewed map supplied explicitly by the caller.
 
 Usage:
     ros2 launch robot_bringup demo.launch.py
-    ros2 launch robot_bringup demo.launch.py use_astra:=true
+    ros2 launch robot_bringup demo.launch.py use_ai:=true
     ros2 launch robot_bringup demo.launch.py use_navigation:=true map:=/path/to/map.yaml
 """
 import os
@@ -20,7 +20,6 @@ from launch_ros.substitutions import FindPackageShare
 
 def generate_launch_description():
 	pkg_bringup = get_package_share_directory('robot_bringup')
-	use_astra = LaunchConfiguration('use_astra')
 	use_ai = LaunchConfiguration('use_ai')
 	use_navigation = LaunchConfiguration('use_navigation')
 	map_file = LaunchConfiguration('map')
@@ -36,7 +35,6 @@ def generate_launch_description():
 		PythonLaunchDescriptionSource(
 			os.path.join(pkg_bringup, 'launch', 'sensors.launch.py')
 		),
-		launch_arguments={'use_astra': use_astra}.items(),
 	)
 
 	nav = IncludeLaunchDescription(
@@ -56,9 +54,6 @@ def generate_launch_description():
 	)
 
 	return LaunchDescription([
-		DeclareLaunchArgument(
-			'use_astra', default_value='false',
-			description='Start optional Astra RGB-D sensor; install its vendor driver first'),
 		DeclareLaunchArgument(
 			'use_ai', default_value='false',
 			description='Start optional RKNN detector; requires RKNN runtime and camera topics'),

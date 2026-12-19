@@ -1,4 +1,4 @@
-// object_detector_node.cpp — /camera/color/image_raw → NPU → /detections
+// object_detector_node.cpp — /image_raw → NPU → /detections
 #include <chrono>
 #include <filesystem>
 #include <memory>
@@ -46,7 +46,7 @@ public:
       model_path_ = (std::filesystem::path(
         ament_index_cpp::get_package_share_directory("robot_ai")) / model_path_).string();
     }
-    image_topic_ = declare_parameter("image_topic", "/camera/color/image_raw");
+    image_topic_ = declare_parameter("image_topic", "/image_raw");
     camera_frame_ = declare_parameter("camera_frame", "");
     conf_thresh_ = declare_parameter("conf_threshold", 0.5f);
     nms_thresh_  = declare_parameter("nms_threshold", 0.45f);

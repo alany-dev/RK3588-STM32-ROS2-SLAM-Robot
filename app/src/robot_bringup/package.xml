@@ -23,8 +23,7 @@
 	<exec_depend>nav2_smac_planner</exec_depend>
 	<exec_depend>nav2_regulated_pure_pursuit_controller</exec_depend>
 	<exec_depend>slam_toolbox</exec_depend>
-	<!-- Optional launch integrations: astra_camera, v4l2_camera and robot_ai.
-	     Install the vendor SDK/runtime and those packages before enabling them. -->
+	<!-- Optional launch integration: robot_ai (requires the RKNN runtime). -->
 
 	<test_depend>ament_lint_auto</test_depend>
 	<test_depend>ament_lint_common</test_depend>

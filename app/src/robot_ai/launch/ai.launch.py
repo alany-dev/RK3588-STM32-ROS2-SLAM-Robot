@@ -1,7 +1,7 @@
 """AI perception — RKNN object detection + optional obstacle costmap injection.
 
 Usage:
-    ros2 launch robot_ai ai.launch.py image_topic:=/camera/color/image_raw
+    ros2 launch robot_ai ai.launch.py
     ros2 launch robot_ai ai.launch.py image_topic:=/camera/image_raw camera_frame:=camera_optical_frame
     ros2 launch robot_ai ai.launch.py enable_obstacle_costmap:=true depth_registered:=true
 """
@@ -18,7 +18,7 @@ def generate_launch_description():
     pkg_share = get_package_share_directory('robot_ai')
 
     enable_oc = LaunchConfiguration('enable_obstacle_costmap', default='false')
-    image_topic = LaunchConfiguration('image_topic', default='/camera/color/image_raw')
+    image_topic = LaunchConfiguration('image_topic', default='/image_raw')
     camera_frame = LaunchConfiguration('camera_frame', default='')
     depth_topic = LaunchConfiguration('depth_topic', default='/depth/image_raw')
     camera_info_topic = LaunchConfiguration('camera_info_topic', default='/depth/camera_info')
@@ -26,7 +26,7 @@ def generate_launch_description():
 
     return LaunchDescription([
         DeclareLaunchArgument(
-            'image_topic', default_value='/camera/color/image_raw',
+            'image_topic', default_value='/image_raw',
             description='Camera image topic consumed by the detector'),
         DeclareLaunchArgument(
             'camera_frame', default_value='',

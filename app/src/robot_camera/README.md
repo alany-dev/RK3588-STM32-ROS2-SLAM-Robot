@@ -53,4 +53,4 @@ ros2 launch robot_camera camera_imu.launch.py
 - 相机内参/畸变、相机↔IMU 外参、IMU 轴向映射尚未实机标定（需按手册实操）；`CameraInfo` 未标定时为占位值（`fx=fy=width`）。
 - 相机与 IMU 仅软件时间戳同步（内核 V4L2 SOF 时间戳 + evdev 时间戳，时间偏移离线标定）；无硬件触发线，不承诺微秒级硬件同步。
 - 离线/实时防抖（EIS）尚未实现；`/camera/imu_sync` 为后续端侧防抖提供对齐的角速度数据。
-- 未纳入默认 bringup；Astra 仍为可选路径。
+- 未纳入默认 bringup。

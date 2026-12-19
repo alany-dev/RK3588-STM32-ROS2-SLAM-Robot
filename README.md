@@ -21,11 +21,11 @@
 │  CPU: 4×A76@2.4GHz + 4×A55@1.8GHz  │  NPU: 6 TOPS   │
 │  OS: Ubuntu 24.04 + ROS2 Jazzy + Cyclone DDS        │
 └──┬───────┬──────────┬────────────────┬──────────────┘
-   │USB    │USB       │CAN1 (原生)     │WiFi
+   │CSI    │USB       │CAN1 (原生)     │WiFi
    ▼       ▼          ▼                ▼
 ┌──────────────┐ ┌───────────────┐ ┌─────────┐    ┌────────┐
-│ Astra (可选) │ │ YDLIDAR X2   │ │MCP2515  │    │ VMware │
-│ RGB-D        │ │ 2D LiDAR     │ │SPI CAN  │    │ Gazebo │
+│ IMX415 相机  │ │ YDLIDAR X2   │ │MCP2515  │    │ VMware │
+│ 视觉 (CSI)   │ │ 2D LiDAR     │ │SPI CAN  │    │ Gazebo │
 └──────────────┘ └───────────────┘ └────┬─────┘    └────────┘
                           │ CAN Bus (500 kbps)
                           ▼
@@ -76,7 +76,7 @@
 | **主控** | LubanCat-5 V1 (RK3588) | — | 4×A76 + 4×A55, 6 TOPS NPU, Ubuntu 24.04, ROS 2 Jazzy |
 | **MCU** | STM32F407VET6 | CAN + I2C + GPIO | Cortex-M4 @168MHz, FreeRTOS |
 | **激光雷达** | YDLIDAR X2 | USB 串口 | 默认 ROS 传感器；端口与参数以 `robot_ydlidar` 配置为准 |
-| **深度相机** | IMX415 cam0（已接入数据链） / Astra（可选） | CSI / USB | 板端 IMX415 已枚举；C++ 节点输出 `/image_raw`（rgb8，30/60 fps，V4L2 DMABUF+RGA）；内参/外参待标定；Astra 不默认启动 |
+| **相机** | IMX415 cam0 | CSI | 板端 IMX415 已枚举；C++ 节点输出 `/image_raw`（rgb8，30/60 fps，V4L2 DMABUF+RGA）；内参/外参待标定 |
 | **IMU** | MCU QMI8658；相机背部 MPU6050（I2C3 0x68） | I2C | 内核 `mpu6500_acc/mpu6500_gyro` 驱动；ROS `/imu` 100 Hz；轴向/外参待标定 |
 | **电机驱动** | SA870 半桥 | PWM + GPIO | 两路半桥驱动后驱电机 M1/M2 |
 | **编码器电机** | 520 编码器电机 ×2 | HX254 | 后驱双电机，线数 11, 减速比 ~30:1；前轮转向 SERVO4 |
@@ -96,7 +96,7 @@
 │  │   导航与感知     │  │   硬件接口       │                    │
 │  │  · SLAM Toolbox │  │  · CAN Gateway  │                    │
 │  │  · AMCL 定位    │  │  · YDLIDAR X2  │                    │
-│  │  · Costmap 代价 │  │  · Astra 可选  │                    │
+│  │  · Costmap 代价 │  │  · IMX415 相机 │                    │
 │  │  · Planner 规划 │  │  · Teleop 手柄 │                    │
 │  │  · RPP + Smac   │ │  · Diagnostics │                    │
 │  │  · BehaviorTree │  └────────┬────────┘                    │
@@ -205,7 +205,7 @@ cmake --preset Debug && cmake --build --preset Debug -j 4
 
 ### 3. ROS 2 Jazzy 构建
 
-板端 Jazzy 主机或已准备好目标架构依赖的环境中，按目标设备解析 `rosdep` 后构建。VMware 隔离仿真步骤见 [`docs/hardware/VM-SIMULATION.md`](docs/hardware/VM-SIMULATION.md)；其容器无网络、无 RKNN runtime，也不含 Astra 厂商 SDK。
+板端 Jazzy 主机或已准备好目标架构依赖的环境中，按目标设备解析 `rosdep` 后构建。VMware 隔离仿真步骤见 [`docs/hardware/VM-SIMULATION.md`](docs/hardware/VM-SIMULATION.md)；其容器无网络、无 RKNN runtime。
 
 ```bash
 cd app
@@ -216,28 +216,22 @@ source install/setup.bash
 
 2026-12-17 板端（`/home/cat/work/robot-jazzy`）Jazzy 全工作区构建结果：9 个包全部通过（`robot_can_gateway`、
 `robot_ai`、`robot_camera`、`robot_bringup`、`robot_description`、`robot_sim`、
-`robot_ydlidar`、`astra_camera`、`astra_camera_msgs`）。其中：
+`robot_ydlidar`、`astra_camera`、`astra_camera_msgs`）。2026-12-19 已移除 Astra 相关两个包，
+当前工作区为 7 个包。
 
 - RKNN 检测器需要板端安装与 Toolkit 2.3.0 匹配的 `librknnrt.so`（`/usr/local/lib`），
   构建与转换见 `tools/npu/README.md`；找不到 RKNN 库时只构建深度投影节点。
-- Astra 驱动默认跳过；设置 `ASTRA_CAMERA_BUILD_DRIVER=1` 并传入
-  `-DOPENNI2_ROOT=<Orbbec OpenNI2 SDK 的 sdk/libs 目录>` 才构建。用 Orbbec 官方
-  OpenNI2 2.3.0.86 arm64 SDK 构建已通过；板端未连接 Astra 相机时 `list_devices_node`
-  枚举到 0 个设备，设备图像/深度链路仍未验收。
-- 未安装厂商 SDK 而强制开启 Astra 时 CMake 明确失败，不会用系统通用 OpenNI2 冒充。
 
-Jazzy 迁移中修正了 `cv_bridge/cv_bridge.hpp`、`image_geometry/pinhole_camera_model.hpp`
-头文件、`OnSetParametersCallbackType` 回调类型、`<cstdint>` 缺失，以及
-`astra_camera` 的 `OPENNI2_ROOT` 查找逻辑。
+Jazzy 迁移中修正了 `cv_bridge/cv_bridge.hpp` 头文件与 `robot_ai` 相对模型路径解析。
 
 ### 4. 启动底盘与传感器
 
 ```bash
-# CAN 网关 + EKF + 默认 YDLIDAR X2（Astra 默认关闭）
+# CAN 网关 + EKF + 默认 YDLIDAR X2
 ros2 launch robot_bringup demo.launch.py
 
-# Astra RGB-D 与 AI 显式启用；需准备 SDK、相机 topic 与测量外参
-ros2 launch robot_bringup demo.launch.py use_astra:=true use_ai:=true
+# AI 推理显式启用；需 RKNN runtime，并另行启动相机提供 /image_raw
+ros2 launch robot_bringup demo.launch.py use_ai:=true
 
 # Nav2 仅在提供现场审阅过的地图后显式启用
 ros2 launch robot_bringup demo.launch.py use_navigation:=true map:=/absolute/path/to/reviewed-map.yaml
@@ -267,7 +261,7 @@ ros2 launch robot_bringup teleop.launch.py
 | `robot_ai` | 深度障碍发布；RKNN 检测器按目标库条件构建 | 自研 |
 | `robot_sim` | Gazebo Harmonic/ros_gz Ackermann 仿真 | 自研 |
 | `robot_ydlidar` | YDLIDAR 驱动；默认参数选择 X2 | 适配 |
-| `astra_camera` / `astra_camera_msgs` | Astra RGB-D；需兼容的 Orbbec OpenNI2 SDK | 适配 |
+| `robot_camera` | IMX415 cam0 + MPU6050 相机/IMU 数据链与标定工具 | 自研 |
 
 ---
 
@@ -289,7 +283,7 @@ RK3588-STM32-ROS2-SLAM-Robot/
 │       ├── robot_ai/           # 深度障碍 / 可选 RKNN 检测器
 │       ├── robot_sim/          # Gazebo Harmonic 仿真
 │       ├── robot_ydlidar/      # 默认 YDLIDAR X2
-│       └── astra_camera/       # 可选 Astra 相机驱动（需厂商 SDK）
+│       └── robot_camera/       # IMX415 相机 + MPU6050 IMU 数据链
 ├── targets/
 │   ├── lubancat-5/         # LubanCat-5 设备树 overlay
 │   └── rk3588/             # 旧 ATK 目标配置（历史）

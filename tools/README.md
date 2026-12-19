@@ -378,36 +378,6 @@ ros2 topic echo /imu --no-arr --once | grep -A3 angular_velocity
 
 > 旧记录曾称 BALANCE=0.003 用轮速差对冲陀螺假旋转信号、陀螺校准后“仅需 0.001”；这是历史说明，尚未用当前底盘和软件复核。
 
-## Astra Pro（可选，默认关闭）
-
-当前 Astra launch 仅作为可选路径。2026-12-17 在板端用 Orbbec 官方 OpenNI2 SDK
-2.3.0.86（arm64，发布页 `https://github.com/orbbec/OpenNI_SDK/releases/tag/v2.3.0.86-beat6`，
-取 `sdk/libs`）构建 `astra_camera` 驱动通过，`list_devices_node` 加载厂商
-`libOpenNI2.so`/`liborbbec.so` 后枚举到 **0 个设备**（板端未连接 Astra 相机，
-`lsusb` 无 `0x2bc5` 设备）。因此只有“目标架构构建 + SDK 加载”验收，设备图像/深度、
-内参和相对底盘外参仍未验收。只有确认设备节点、匹配 SDK、真实 topic、内参和外参后，
-才启用 `use_astra:=true`。不要套用固定 `/dev/video*` 编号或把旧 topic 速率当作当前验收结果。
-
-```bash
-# 构建（板端；SDK 解压后的 sdk/libs 目录含 libOpenNI2.so 和 OpenNI2/Drivers/）
-export ASTRA_CAMERA_BUILD_DRIVER=1
-colcon build --packages-select astra_camera \
-  --cmake-args -DOPENNI2_ROOT=/home/cat/work/astra-openni2
-source install/setup.bash
-export OPENNI2_REDIST=/home/cat/work/astra-openni2
-
-# 检查设备枚举、实际 ROS 图像与 CameraInfo，再确认时间戳和 frame
-lsusb
-v4l2-ctl --list-devices
-ros2 run astra_camera list_devices_node
-ros2 topic list | grep -E 'image|camera_info|depth'
-ros2 topic hz /camera/color/image_raw
-ros2 topic echo /camera/color/camera_info --once
-```
-
-未设置 `ASTRA_CAMERA_BUILD_DRIVER=1` 时驱动跳过构建；设置为 `1` 但找不到
-`libOpenNI2.so` 时 CMake 明确报错，不会用系统通用 OpenNI2 冒充 Orbbec SDK。
-
 ## RKNN YOLOv8n（RK3588）
 
 模型转换、输出契约和板端实测见 [`tools/npu/README.md`](npu/README.md)。要点：

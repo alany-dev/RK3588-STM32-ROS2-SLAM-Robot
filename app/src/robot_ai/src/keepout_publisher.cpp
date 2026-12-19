@@ -31,7 +31,7 @@ public:
   explicit ObstaclePublisher(const rclcpp::NodeOptions& opts = rclcpp::NodeOptions())
     : rclcpp::Node("obstacle_publisher", opts)
   {
-    image_topic_ = declare_parameter("image_topic", "/camera/color/image_raw");
+    image_topic_ = declare_parameter("image_topic", "/image_raw");
     depth_topic_ = declare_parameter("depth_topic", "/depth/image_raw");
     camera_info_topic_ = declare_parameter("camera_info_topic", "/depth/camera_info");
     depth_registered_ = declare_parameter("depth_registered", false);
