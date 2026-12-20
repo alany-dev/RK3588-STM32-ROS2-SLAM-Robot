@@ -385,7 +385,8 @@ struct ModelPool {
         if (pin_a55) {
           cpu_set_t set;
           CPU_ZERO(&set);
-          CPU_SET(4 + (int)wi % 4, &set);
+          // RK3588 A55 little cores are CPUs 0-3; A76 big cores are 4-7.
+          CPU_SET((int)wi % 4, &set);
           sched_setaffinity(0, sizeof(set), &set);
         }
         RKEngine* eng = engines[wi];

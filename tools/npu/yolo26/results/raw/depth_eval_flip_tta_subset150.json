@@ -1,0 +1,6 @@
+{
+  "dataset": "NYU Depth V2 Eigen val subset 150",
+  "protocol": "stretch 768, hflip TTA average, log-least-squares alignment",
+  "d1": 0.8384,
+  "abs_rel": 0.1317
+}

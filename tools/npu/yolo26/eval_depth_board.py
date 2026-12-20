@@ -23,13 +23,31 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rknn_ctypes import RKNN
 
 
+def resize_align_corners(img, out_h, out_w):
+    """Bilinear resize matching torch.nn.functional.interpolate(..., align_corners=True)."""
+    h, w = img.shape
+    if (h, w) == (out_h, out_w):
+        return img.astype(np.float32)
+    ys = np.linspace(0, h - 1, out_h)
+    xs = np.linspace(0, w - 1, out_w)
+    y0 = np.floor(ys).astype(np.int64)
+    x0 = np.floor(xs).astype(np.int64)
+    y1 = np.minimum(y0 + 1, h - 1)
+    x1 = np.minimum(x0 + 1, w - 1)
+    fy = (ys - y0)[:, None]
+    fx = (xs - x0)[None, :]
+    top = img[y0][:, x0] * (1.0 - fx) + img[y0][:, x1] * fx
+    bot = img[y1][:, x0] * (1.0 - fx) + img[y1][:, x1] * fx
+    return (top * (1.0 - fy) + bot * fy).astype(np.float32)
+
+
 def infer(rknn, img, imgsz):
     h, w = img.shape[:2]
     stretched = cv2.resize(img, (imgsz, imgsz), interpolation=cv2.INTER_LINEAR)
     rgb = cv2.cvtColor(stretched, cv2.COLOR_BGR2RGB)
     out = rknn.run(rgb.reshape(1, imgsz, imgsz, 3))[0]
     pred = out.reshape(imgsz, imgsz)
-    return cv2.resize(pred, (w, h), interpolation=cv2.INTER_LINEAR)
+    return resize_align_corners(pred, h, w)
 
 
 def image_metrics(pred, gt, align):
@@ -39,13 +57,19 @@ def image_metrics(pred, gt, align):
     p = pred[mask].astype(np.float64)
     g = gt[mask].astype(np.float64)
     if align == "median":
-        p = p * (np.median(g) / max(np.median(np.clip(p, 0.001, None)), 1e-6))
+        finite = np.isfinite(p)
+        if finite.any():
+            scale = np.median(g[finite]) / max(np.median(np.clip(p[finite], 0.001, None)), 1e-6)
+            p = p * scale
     elif align == "logls":
-        lp = np.log(np.clip(p, 0.001, None))
-        lg = np.log(g)
-        a = np.stack([lp, np.ones_like(lp)], axis=1)
-        coef, *_ = np.linalg.lstsq(a, lg, rcond=None)
-        p = np.exp(a @ coef)
+        finite = np.isfinite(p) & (p > 0)
+        if finite.any():
+            lp = np.log(np.clip(p[finite], 0.001, None))
+            lg = np.log(g[finite])
+            a = np.stack([lp, np.ones_like(lp)], axis=1)
+            coef, *_ = np.linalg.lstsq(a, lg, rcond=None)
+            p = p.copy()
+            p[finite] = np.exp(a @ coef)
     p = np.clip(np.nan_to_num(p, nan=100.0, posinf=100.0, neginf=0.001), 0.001, 100.0)
     th = np.maximum(p / g, g / p)
     return {

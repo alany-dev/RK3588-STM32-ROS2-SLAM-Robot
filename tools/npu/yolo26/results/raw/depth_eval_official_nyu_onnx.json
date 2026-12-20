@@ -1,0 +1,15 @@
+{
+  "dataset": "NYU Depth V2 Eigen val (Ultralytics nyu-depth-png val, 654 images)",
+  "model": "official yolo26n-depth.onnx FP32",
+  "protocol": "stretch 768 RGB, torch bilinear align_corners=True output resize, Ultralytics DepthMetrics per-image protocol",
+  "raw": {
+    "d1": 0.5284,
+    "abs_rel": 0.3043,
+    "rmse": 0.8047
+  },
+  "median": {
+    "d1": 0.7828,
+    "abs_rel": 0.1566,
+    "rmse": 0.5714
+  }
+}

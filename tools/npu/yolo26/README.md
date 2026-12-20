@@ -11,11 +11,11 @@ COCO/NYU 精度评测脚本与基准结论。默认参数已回填给票 19（AV
 - 官方双模型（seg 640 + depth 768 FP16）在 RK3588 上单 context `rknn_run` p50：
   seg **59.0 ms**，depth **132.5 ms**（零拷贝 API；标准 API 分别 73.4 / 149.3 ms）。
 - 10 fps 双模型并发（seg×2 + depth×2，队列/in-flight 4，AUTO 绑核）端到端 p95 **144.0 ms**，
-  0 丢帧，满足 p95 ≤250 ms；4 context 内存 RSS 增量 **111.6 MB**（≤256 MB）。
-- 分割精度：COCO val2017 300 图子集 mask mAP50 官方 PyTorch 57.06 vs RKNN FP16 57.01，
-  **差距 0.05 个点（≤2，通过）**。
+  0 丢帧，满足 p95 ≤250 ms；4 context 推理峰值 RSS 增量 **150.9 MB**（init-only 111.6 MB，≤256 MB）。
+- 分割精度：COCO val2017 300 图子集 mask mAP50 官方 PyTorch 57.06 vs RKNN FP16 57.07，
+  **差距 0.01 个点（≤2，通过）**。
 - 深度精度：官方 NYU Depth V2 Eigen val 654 图，单尺度（部署路径）中位对齐
-  δ1 **0.782**、AbsRel **15.7%**，**未达到票面 AbsRel ≤10%、δ1 ≥0.85**；
+  δ1 **0.781**、AbsRel **15.7%**，**未达到票面 AbsRel ≤10%、δ1 ≥0.85**；
   官方文档的多尺度 + 水平翻转 TTA + log-least-squares 对齐值为 δ1 0.882、AbsRel 10.9%
   （δ1 达标，AbsRel 仍略高于 10%）。详见“精度评测与判定”。
 - RGA letterbox 直写 RKNN 输入内存 **可用**：`imfill(0x727272)+improcess` 写
@@ -43,24 +43,29 @@ COCO/NYU 精度评测脚本与基准结论。默认参数已回填给票 19（AV
 
 ## 模型与输入输出契约
 
-模型文件位于 `models/`（`*.rknn` 与 Ultralytics 导出的 `*.metadata.yaml`），导出脚本见
-`export_yolo26_rknn.py`（固定 `target_platform=rk3588`、`quantize=16`）。
+模型文件位于 `models/`（`*.rknn`、Ultralytics 导出的 `*.metadata.yaml` 与
+`export_manifest.json`），导出脚本见 `export_yolo26_rknn.py`（固定 `target_platform=rk3588`、`quantize=16`）。
 
 | 模型 | 文件 / 大小 | 预处理 | 输入 | 输出 |
 |---|---|---|---|---|
 | YOLO26n-seg | `models/yolo26n-seg-rk3588.rknn`，8,280,994 B | **letterbox** 640，灰边 114，RGB | UINT8 NHWC `[1,640,640,3]`（native attr 为 FP16，绑定前改为 UINT8、`pass_through=0`，normalize 由 runtime/NPU 做） | `detections [1,116,8400]` FP16；`prototypes` native NHWC `[1,160,160,32]` FP16（标准 API 返回 NCHW `[1,32,160,160]`） |
 | YOLO26n-depth | `models/yolo26n-depth-rk3588.rknn`，12,621,496 B | **stretch** 到 768×768（`DepthPredictor.scale_fill=True`，不是 letterbox），RGB | UINT8 NHWC `[1,768,768,3]`（同上 UINT8/pass_through=0） | `depth` native NHWC `[1,768,768,1]` FP16（标准 API 为 NCHW `[1,1,768,768]`） |
 
-注意：
-- seg `detections` 的 native 输出有行对齐填充：`NATIVE_OUTPUT size_with_stride=2,016,000 B`
-  = 120×8400×2B（116 行有效 + 4 行填充）。用 `RKNN_QUERY_NATIVE_NHWC_OUTPUT_ATTR` 绑定
-  `size_with_stride=1,948,800` 时 runtime 也只在 1,948,800 B 内写，但为明确无溢出风险，
-  建议绑定 native attr 并只读取前 116×8400 个 FP16 值；标准 API `rknn_outputs_get(want_float=1)`
-  返回的 float32 与 ONNX FP32 输出对齐（seg output0 线性最大误差约 0.016、proto 0.007）。
+注意（两个输出查询的布局不同，不要混用）：
+- **`RKNN_QUERY_NATIVE_NHWC_OUTPUT_ATTR`**（本目录零拷贝路径实际绑定的 attr）给出紧凑布局：
+  seg `detections [1,116,8400]` FP16 = 1,948,800 B、`prototypes [1,160,160,32]` NHWC =
+  1,638,400 B、depth `[1,768,768,1]` = 1,179,648 B；用该 attr 绑定后 guard 区无越界写，
+  输出与标准 API `rknn_outputs_get(want_float=1)` / ONNX FP32 对齐（seg output0 线性最大误差约
+  0.016、proto 0.007）。
+- **`RKNN_QUERY_NATIVE_OUTPUT_ATTR`**（真实 native）则是带填充/NC1HWC2 的布局：
+  seg `detections` size_with_stride = 2,016,000 B = 120×8400×2B（116 行有效 + 4 行填充，
+  只读前 116×8400 个 FP16 值）；`prototypes` NC1HWC2 `[1,12,160,160,8]` = 4,915,200 B；
+  depth size_with_stride = 9,437,184 B（前 589,824 个 FP16 有效）。不要把 NHWC 紧凑尺寸
+  当作 native 尺寸，也不要把 120×8400 填充套到 NHWC 绑定上。
 - depth 输出是米制（ONNX/RKNN 已含 `exp(cal_a*logit+cal_b)` 标定）；输入必须 stretch，
   不要给 depth 模型加 letterbox 灰边（会显著劣化精度）。
-- `prototypes` 在零拷贝路径用 `RKNN_QUERY_NATIVE_NHWC_OUTPUT_ATTR` 绑定为 NHWC
-  `[160,160,32]`，与 ONNX NCHW `[32,160,160]` 转置后逐元素一致（FP16 量化误差）。
+- seg `output0` 的 FP16 原始输出在个别 anchor 上会出现 inf/很大的框值（标准 API 同样出现，
+  不是零拷贝布局问题）；后处理会过滤非有限候选（见 `results/raw/rga_seg_outlier_check.json`）。
 
 ## 文件
 
@@ -74,7 +79,7 @@ COCO/NYU 精度评测脚本与基准结论。默认参数已回填给票 19（AV
 | `eval_depth_board.py` | 板端 depth 推理（stretch 768）+ 逐图 raw/median/logls 指标（Ultralytics DepthMetrics 协议） |
 | `eval_coco.py` | 主机 COCOeval（segm/bbox AP50/AP/AP75） |
 | `results/benchmark_summary.json` | 全部基准数字汇总（含环境、模型、延迟、内存、RGA、精度、判定、回填默认值） |
-| `results/raw/` | 板端原始 JSON 结果（`single_*`、`mem_*`、`pool10_*`、`poolmax_*`、`rga_*`、`depth_eval_*`） |
+| `results/raw/` | 板端原始 JSON 结果（`single_*`、`mem_*`、`pool10_*`、`poolmax_*`、`pool1_seg3_*`、`rga_*`、`depth_eval_*`）及官方/旧模型基线摘要 JSON |
 
 ## 构建与运行
 
@@ -135,17 +140,20 @@ python3 eval_coco.py --gt instances_val2017_subset300.json --pred seg_results.js
 | YOLO26n-depth 768 | 132.46 / 132.80 ms | 132.10 / 153.35 | 135.26 / 136.25 | 135.46 / 136.19 | 149.29 ms |
 | 旧合并 seg+depth（runtime 2.3.0） | 170.68 / 198.71 ms | 170.17 / 197.65 | 175.09 / 202.93 | 174.75 / 203.98 | 186.13 ms |
 
-### 内存（RSS 增量，dup=1 共享权重）
+### 内存（RSS 增量）
 
-| 配置 | context | RSS 增量 | HWM 增量 | 备注 |
+| 配置 | context | init-only RSS 增量（`mem` 模式） | 推理峰值 RSS 增量（`pool` 模式） | 备注 |
 |---|---|---:|---:|---|
-| seg×2 + depth×2 | 4 | 111.6 MB | 107.5 MB | **默认，≤256 MB** |
-| seg×2 + depth×2（dup=0） | 4 | 130.2 MB | 126.1 MB | 不共享权重多 ~18.6 MB |
-| seg×1 + depth×3 | 4 | 118.7 MB | 114.6 MB | 3+1 不推荐（见下） |
-| seg×1 + depth×2 | 3 | 83.4 MB | 79.3 MB | 内存紧张回退 |
-| seg×3 + depth×3 | 6 | 175.0 MB | 170.9 MB | 吞吐更高但 10 fps p95 更差 |
+| seg×2 + depth×2（dup=1） | 4 | 111.6 MB（HWM 107.5 MB） | **150.9 MB**（2+2 AUTO；2+2 显式 150.9 MB，poolmax 153.3 MB） | **默认，≤256 MB** |
+| seg×2 + depth×2（dup=0） | 4 | 130.2 MB（HWM 126.1 MB） | — | 不共享权重多 ~18.6 MB |
+| seg×1 + depth×3 | 4 | 118.7 MB（HWM 114.6 MB） | 160.8 MB（poolmax） | 3+1 不推荐（见下） |
+| seg×1 + depth×2 | 3 | 83.4 MB（HWM 79.3 MB） | 124.9 MB（poolmax；10 fps 运行 122.5 MB） | 内存紧张回退 |
+| seg×3 + depth×3 | 6 | 175.0 MB（HWM 170.9 MB） | 217.1 MB（poolmax） | 吞吐更高但 10 fps p95 更差 |
 
-### 10 fps 并发（15 s，window=4，除注明外）
+说明：`mem` 模式只创建 context/IO mem，不执行推理；`pool` 模式包含推理时 driver/dma-buf 实际分配，
+因此内存验收以推理峰值为准（2+2 峰值 150.9–153.3 MB，仍 ≤256 MB）。
+
+### 10 fps 并发（12–15 s，window=4，除注明外；2+2/2+2 AUTO/1+2/3+1/2+1 为 12 s，w8/w16/3+3 为 15 s）
 
 | 配置（seg cores / depth cores） | 提交/完成/丢弃 | 端到端 p95 | seg run p95 | depth run p95 | 结论 |
 |---|---|---:|---:|---:|---|
@@ -163,61 +171,63 @@ python3 eval_coco.py --gt instances_val2017_subset300.json --pred seg_results.js
 
 | 配置 | 完成帧数 / 实际 fps | 备注 |
 |---|---:|---|
-| 2+2 显式（0,1 / 2,0） | 116 / 12.86 fps | 内存 111.6 MB |
-| 2+2 AUTO | 120 / 13.19 fps | 10 fps 时 p95 最优 |
-| 1+2（0 / 1,2） | 124 / 13.65 fps | 3 context，内存 83.4 MB |
+| 2+2 显式（0,1 / 2,0） | 116 / 12.86 fps | 推理峰值内存 153.3 MB |
+| 2+2 AUTO | 120 / 13.19 fps | 10 fps 时 p95 最优；推理峰值 153.3 MB |
+| 1+2（0 / 1,2） | 124 / 13.65 fps | 3 context，推理峰值 124.9 MB |
 | 3+1（0 / 0,1,2） | 97 / 10.84 fps | 尽管单模型 seg:depth ≈ 1:2.24，仍劣于 2+2/1+2 |
-| 3+3（每核 1 seg + 1 depth） | 144 / 16.46 fps | 接近 3/(t_seg+t_depth) 理论上限，内存 175 MB |
+| 3+3（每核 1 seg + 1 depth） | 144 / 16.46 fps | 接近 3/(t_seg+t_depth) 理论上限，推理峰值 217.1 MB |
 | 旧合并 3 context（2.3.0） | 133 / 14.78 fps | 单 context 5.79 fps |
 | 单模型 seg×3（cores 0,1,2 / 0,0,0 / AUTO） | 43.92 / 22.95 / 44.42 fps | 验证 core mask 生效 |
 
 ### 温升
 
-- 首轮起始 NPU 温度约 39 °C（环境约 33 °C），连续多轮后起始 43–47 °C；12–15 s 满载最高 49 °C，
-  全程 NPU devfreq 维持 1 GHz（`rknpu_ondemand`），无降频或异常温升。
-- 长时稳定性（10 min）与视频编码并发影响由票 19/21 的整机测试覆盖，本票只记录满载温升趋势。
+- 首轮起始 NPU 温度约 39 °C（环境约 33 °C），连续多轮后起始 43–47 °C；运行期间每 0.5 s 采样温度，
+  12–15 s 满载最高 49 °C。devfreq 只在运行结束后读取一次，为 1 GHz（`rknpu_ondemand`）；
+  未记录全程频率曲线，长时降频/稳定性由票 19/21 整机测试覆盖。
 
 ## 精度评测与判定
 
 ### 分割（通过）
 
 - 数据集：COCO val2017 随机子集 300 张（seed 0，含 2148 个标注），`instances_val2017_subset300.json`。
-- 评测：相同 COCOeval 代码（maxDets 300，conf 0.001，IoU 0.7，max_det 300，mask 阈值 0）。
+- 评测：同一 COCOeval 代码（默认 maxDets [1,10,100] 统计口径；预测侧 conf 0.001、IoU 0.7、
+  max_det 300、mask logits 阈值 0）。官方 PyTorch 与 RKNN 使用同一 GT JSON 与 COCOeval 脚本。
 - 结果：
 
-| 模型 | mask AP50 | mask AP | bbox AP50 | bbox AP |
-|---|---:|---:|---:|---:|
-| 官方 PyTorch `yolo26n-seg.pt` | 57.06 | 37.10 | 59.85 | 42.87 |
-| RKNN FP16（板端） | 57.01 | 36.54 | 60.04 | 42.68 |
-| 差距 | **0.05 点** | 0.56 点 | −0.19 点 | 0.19 点 |
+| 模型 | mask AP50 | mask AP | mask AP75 | bbox AP50 | bbox AP |
+|---|---:|---:|---:|---:|---:|
+| 官方 PyTorch `yolo26n-seg.pt` | 57.06 | 37.10 | 40.37 | 59.85 | 42.87 |
+| RKNN FP16（板端） | 57.07 | 36.77 | 40.21 | 60.06 | 42.95 |
+| 差距（官方−RKNN） | **−0.01 点** | 0.33 点 | 0.16 点 | −0.21 点 | −0.08 点 |
 
-前 100 张同子集：官方 60.91 vs RKNN 61.05（RKNN 高 0.14 点）。**mask mAP50 差距 ≤2 点，通过。**
+前 100 张同子集：官方 60.91 vs RKNN 60.80（差 0.11 点）。**mask mAP50 差距 ≤2 点，通过。**
+（RKNN 后处理按 Ultralytics 连续框裁剪 mask、bbox 直接取检测框；bbox AP 与 mask AP50 同口径可比。）
 
 ### 深度（未达到票面阈值）
 
 - 数据集：官方 NYU Depth V2 Eigen test split（Ultralytics `nyu-depth-png` val，654 张，480×640）。
 - 预处理：stretch 768×768，RGB；指标按 Ultralytics `DepthMetrics`（逐图平均、GT∈(0.001,100) m、预测裁剪），
   报告 raw / median 对齐 / log-least-squares 对齐。
-- 结果：
+- 结果（RKNN 输出 resize 使用 bilinear align_corners=True，与 Ultralytics 一致；median 对齐排除非有限值）：
 
 | 模型 / 协议 | δ1 | AbsRel | RMSE (m) |
 |---|---:|---:|---:|
 | 官方 ONNX FP32，单尺度，raw | 0.5284 | 0.3043 | 0.8047 |
 | 官方 ONNX FP32，单尺度，median 对齐 | 0.7828 | 0.1566 | 0.5714 |
-| RKNN FP16，单尺度，raw | 0.5286 | 0.3049 | 0.8040 |
-| RKNN FP16，单尺度，median 对齐 | 0.7817 | 0.1570 | 0.5717 |
-| RKNN FP16，单尺度，log-LS 对齐 | 0.8285 | 0.1350 | 0.5043 |
+| RKNN FP16，单尺度，raw | 0.5286 | 0.3048 | 0.8046 |
+| RKNN FP16，单尺度，median 对齐 | 0.7813 | 0.1572 | 0.5727 |
+| RKNN FP16，单尺度，log-LS 对齐 | 0.8277 | 0.1354 | 0.5058 |
 | RKNN FP16，hflip TTA + log-LS（150 图子集） | 0.8384 | 0.1317 | — |
 | 官方文档：多尺度 + hflip TTA + log-LS | 0.882 | 0.109 | 0.414 |
 
-- RKNN FP16 与官方 ONNX FP32 的单尺度结果一致（δ1 −0.0011，AbsRel +0.0004；含输出 resize 实现差异），
+- RKNN FP16 与官方 ONNX FP32 的单尺度结果一致（δ1 −0.0015，AbsRel +0.0006，RMSE +0.0013），
   FP16 量化损失可忽略。
 - **判定：未达到票面“深度 AbsRel ≤10%、δ1 ≥0.85”。** 官方 `YOLO26n-depth` 在单尺度部署路径为
-  δ1 0.782、AbsRel 15.7%；即使按官方文档的 TTA 协议，AbsRel 10.9% 仍略高于 10%（δ1 0.882 达标）。
+  δ1 0.781、AbsRel 15.7%；即使按官方文档的 TTA 协议，AbsRel 10.9% 仍略高于 10%（δ1 0.882 达标）。
   这是模型规模本身的精度上限，不是 RKNN 转换或预处理错误（官方 ONNX 与 RKNN 数值一致；
   单尺度 δ1 0.783 与 Ultralytics 文档给出的单尺度值 0.783 一致）。
 - 决策选项（需用户/后续票确认）：
-  1. 接受官方基线：单尺度 δ1 0.782 / AbsRel 15.7%，或按官方 TTA 口径 δ1 0.882 / AbsRel 10.9%；
+  1. 接受官方基线：单尺度 δ1 0.781 / AbsRel 15.7%，或按官方 TTA 口径 δ1 0.882 / AbsRel 10.9%；
   2. 放宽票面深度阈值到官方单尺度水平；
   3. 换更大规模：`YOLO26m-depth` 官方 TTA δ1 0.921 / AbsRel 8.9% 可达标，但 depth FLOPs 约
      2.78×（130.4B vs 46.9B），FP16 板端单模型预计约 350–400 ms，会突破单帧 p95 ≤250 ms；
@@ -234,7 +244,7 @@ srect=全图, drect=letterbox 内矩形)` → `rknn_run`。
 
 | 用例 | imfill/improcess | 灰边 | 像素 vs CPU | 模型输出 vs CPU | 耗时 (p50) |
 |---|---|---|---|---|---|
-| seg letterbox 1536×864→640（inner 640×360，pad 140） | 1 / 1（Run successfully） | border_bad 0/179200 | inner MAD 1.96/255，NCC 0.99655 | detections 线性 MAD 0.079（个别 anchor 差异大） | imfill 0.43 ms + improcess 1.71 ms + run 59.2 ms |
+| seg letterbox 1536×864→640（inner 640×360，pad 140） | 1 / 1（Run successfully） | border_bad 0/179200 | inner MAD 1.96/255，NCC 0.99655 | detections 线性 MAD 0.079（个别 anchor 原始 FP16 值溢出/inf，标准 API 同样存在） | imfill 0.43 ms + improcess 1.71 ms + run 59.2 ms |
 | depth stretch 1536×864→768 | 1 / 1 | 无灰边 | inner MAD 1.08/255，NCC 0.99913 | depth MAD 0.066 m（max 0.154） | imfill 0.59 ms + improcess 1.99 ms + run 132.3 ms |
 
 - 源 dma-buf fd 路径与虚拟地址路径：seg 逐字节一致（0 字节差），depth 43 字节差（0.002%，
@@ -259,15 +269,17 @@ srect=全图, drect=letterbox 内矩形)` → `rknn_run`。
 
 - **模型/工具链**：`YOLO26n-seg` 640 FP16 + `YOLO26n-depth` 768 FP16；RKNN Toolkit2/runtime 2.3.2（<2.5）。
 - **Worker/context**：seg×2 + depth×2 = **4 context / 4 worker 线程**，每个模型用
-  `rknn_dup_context` 共享权重（RSS 增量 ~112 MB，满足 ≤256 MB）。内存紧张时退
-  seg×1 + depth×2（3 context，~83 MB，10 fps p95 169 ms）；不推荐 3+1。
+  `rknn_dup_context` 共享权重（推理峰值 RSS 增量 ~151 MB，init-only ~112 MB，满足 ≤256 MB）。
+  内存紧张时退 seg×1 + depth×2（3 context，推理峰值 ~125 MB，10 fps p95 169 ms）；不推荐 3+1
+  （本票实测的 3+1 = seg×1 + depth×3，p95 193 ms、最大 10.8 fps）。
 - **core 分配**：默认每 context `RKNN_NPU_CORE_AUTO`（10 fps p95 144 ms，最大 13.2 fps）；
   需要确定性绑核时用 seg cores `{0,1}`、depth cores `{2,0}`（i%3，10 fps p95 162 ms，
   最大 12.9 fps）。3+3（每核 1 seg+1 depth）仅在需要 >13 fps AI 吞吐时考虑（16.5 fps，
-  但 10 fps p95 180 ms、内存 175 MB）。
+  但 10 fps p95 180 ms、推理峰值内存 217 MB）。
 - **队列容量**：AI in-flight/队列窗口 **4**（4–8 范围，默认 4），目标 10 fps（30 fps 输入 stride=3）；
   窗口满丢最新并计数。窗口加深到 8/16 无吞吐收益且 10 fps p95 升到 ~170 ms。
 - **输入/输出内存**：RGA 直接写 RKNN 输入 mem fd（seg：灰边 114 + `improcess`；depth：`improcess` stretch），
-  UINT8 NHWC、`pass_through=0`；输出用 `RKNN_QUERY_NATIVE_NHWC_OUTPUT_ATTR` 一次性绑定，
-  seg detections native stride 120×8400 行（取前 116 行），prototypes `[160,160,32]`，
-  depth `[768,768,1]`。
+  UINT8 NHWC、`pass_through=0`；输出用 `RKNN_QUERY_NATIVE_NHWC_OUTPUT_ATTR` 一次性绑定紧凑布局
+  （seg detections `[1,116,8400]` 1,948,800 B、prototypes `[160,160,32]` 1,638,400 B、depth
+  `[768,768,1]` 1,179,648 B）；不要与 `RKNN_QUERY_NATIVE_OUTPUT_ATTR` 的 120×8400=2,016,000 B
+  填充/NC1HWC2 布局混用。

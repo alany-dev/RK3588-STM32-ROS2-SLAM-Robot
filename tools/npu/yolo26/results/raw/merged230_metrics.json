@@ -1,0 +1,23 @@
+{
+  "model": "/home/cat/work/robot-webrtc-integration/artifacts/yolo26/yolo26_seg_depth_fp16_rk3588.rknn",
+  "runtime": "2.3.0 only; rknn_init=-6 on runtime 2.3.2",
+  "single_context_p50_ms_zero_copy": 170.68,
+  "single_context_p50_ms_std_api": 186.13,
+  "pool_3ctx_max_fps": 14.78,
+  "pool_1ctx_max_fps": 5.79,
+  "seg_coco_subset100": {
+    "mask_AP50": 39.63,
+    "mask_AP": 23.52,
+    "official_rknn_mask_AP50": 60.59
+  },
+  "depth_custom_nyu_test_subset100": {
+    "raw": {
+      "d1": 0.4566,
+      "abs_rel": 0.2599
+    },
+    "median": {
+      "d1": 0.6499,
+      "abs_rel": 0.2155
+    }
+  }
+}

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Board-side YOLO26n-seg RKNN inference + CPU postprocess -> COCO detection JSON.
 
-Matches Ultralytics segmentation postprocess: conf 0.001, class-aware NMS IoU 0.7,
+Mirrors Ultralytics segmentation postprocess: conf 0.001, class-aware NMS IoU 0.7,
 max_det 300, mask logits = coeff @ proto upsampled bilinearly and thresholded at 0,
-cropped to box and unpadded from the 640 letterbox.
+cropped to the continuous detection box and unpadded from the 640 letterbox.
 
 Usage on RK3588:
   python3 eval_seg_board.py --model yolo26n-seg-rk3588.rknn \
@@ -125,14 +125,12 @@ def postprocess(outs, img_shape, lb, conf_thres=0.001, iou_thres=0.7, max_det=30
         logits = logits[pad_t:pad_t + new_h, pad_l:pad_l + new_w]
         logits = cv2.resize(logits, (w, h), interpolation=cv2.INTER_LINEAR)
         mask = logits > 0.0
-        ix1, iy1 = int(np.floor(ox1)), int(np.floor(oy1))
-        ix2, iy2 = int(np.ceil(ox2)), int(np.ceil(oy2))
-        cropped = np.zeros_like(mask)
-        cropped[iy1:iy2, ix1:ix2] = mask[iy1:iy2, ix1:ix2]
-        ys, xs = np.nonzero(cropped)
-        if ys.size == 0:
+        cols = (np.arange(w) >= ox1) & (np.arange(w) < ox2)
+        rows = (np.arange(h) >= oy1) & (np.arange(h) < oy2)
+        cropped = mask & rows[:, None] & cols[None, :]
+        if not cropped.any():
             continue
-        bbox = [float(xs.min()), float(ys.min()), float(xs.max() - xs.min() + 1), float(ys.max() - ys.min() + 1)]
+        bbox = [float(ox1), float(oy1), float(ox2 - ox1), float(oy2 - oy1)]
         dets.append({
             "image_id": None,
             "category_id": int(COCO_CAT_IDS[int(cls_id[i])]),

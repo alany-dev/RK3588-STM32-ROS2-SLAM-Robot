@@ -1,0 +1,16 @@
+{
+  "dataset": "COCO val2017 random subset 300 (seed 0)",
+  "images": 300,
+  "protocol": "COCOeval segm/bbox, default maxDets [1,10,100]; RKNN FP16 board, same postprocess as Ultralytics",
+  "mask_AP50": 57.07,
+  "mask_AP": 36.77,
+  "mask_AP75": 40.21,
+  "bbox_AP50": 60.06,
+  "bbox_AP": 42.95,
+  "bbox_AP75": 46.92,
+  "same_subset100": {
+    "torch_mask_AP50": 60.91,
+    "rknn_mask_AP50": 60.8,
+    "merged230_mask_AP50": 39.63
+  }
+}

@@ -25,8 +25,7 @@ def main():
     print(f"detections={len(dets)} valid={len(good)}")
     dt = coco.loadRes(good)
     for iou_type in ("segm", "bbox"):
-        ev = COCOeval(coco, dt, iou_type)
-        ev.params.maxDets = [1, 10, 100, 300]
+        ev = COCOeval(coco, dt, iou_type)  # default maxDets [1, 10, 100]; predictions use max_det=300
         ev.evaluate()
         ev.accumulate()
         ev.summarize()

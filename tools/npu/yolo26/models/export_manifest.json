@@ -1,0 +1,100 @@
+{
+  "environment": {
+    "rknn_toolkit2": "2.3.2",
+    "ultralytics": "8.4.250",
+    "torch": "2.4.0+cpu",
+    "onnx": "1.16.1",
+    "onnxruntime": "1.19.2",
+    "numpy": "1.26.4",
+    "opencv-python": "4.11.0.86"
+  },
+  "models": [
+    {
+      "task": "segment",
+      "weights": "yolo26n-seg.pt",
+      "rknn": "yolo26n-seg-rk3588.rknn",
+      "rknn_bytes": 8280994,
+      "imgsz": [
+        640,
+        640
+      ],
+      "target_platform": "rk3588",
+      "quantization": "fp16",
+      "rknn_input": {
+        "type": "UINT8",
+        "layout": "NHWC",
+        "pass_through": 0,
+        "color": "RGB"
+      },
+      "onnx_input": {
+        "type": "FLOAT32",
+        "layout": "NCHW",
+        "range": [
+          0.0,
+          1.0
+        ],
+        "color": "RGB"
+      },
+      "onnx_outputs": {
+        "detections": [
+          1,
+          116,
+          8400
+        ],
+        "prototypes": [
+          1,
+          32,
+          160,
+          160
+        ]
+      },
+      "preprocess": {
+        "mode": "letterbox",
+        "pad_value": 114,
+        "note": "Ultralytics SegmentationPredictor"
+      },
+      "export_seconds": 11.5
+    },
+    {
+      "task": "depth",
+      "weights": "yolo26n-depth.pt",
+      "rknn": "yolo26n-depth-rk3588.rknn",
+      "rknn_bytes": 12621496,
+      "imgsz": [
+        768,
+        768
+      ],
+      "target_platform": "rk3588",
+      "quantization": "fp16",
+      "rknn_input": {
+        "type": "UINT8",
+        "layout": "NHWC",
+        "pass_through": 0,
+        "color": "RGB"
+      },
+      "onnx_input": {
+        "type": "FLOAT32",
+        "layout": "NCHW",
+        "range": [
+          0.0,
+          1.0
+        ],
+        "color": "RGB"
+      },
+      "onnx_outputs": {
+        "depth": [
+          1,
+          1,
+          768,
+          768
+        ]
+      },
+      "preprocess": {
+        "mode": "stretch",
+        "pad_value": null,
+        "note": "Ultralytics DepthPredictor.scale_fill=True"
+      },
+      "export_seconds": 10.1
+    }
+  ]
+}

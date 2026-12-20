@@ -15,6 +15,8 @@ import time
 from importlib import metadata
 from pathlib import Path
 
+from packaging.version import Version
+
 JOBS = [
     ("yolo26n-seg.pt", 640, "yolo26n-seg-rk3588.rknn", "segment"),
     ("yolo26n-depth.pt", 768, "yolo26n-depth-rk3588.rknn", "depth"),
@@ -36,7 +38,7 @@ def main():
     args = ap.parse_args()
 
     toolkit = pkg_version("rknn-toolkit2")
-    if toolkit is None or not ("2.3.2" <= toolkit < "2.5"):
+    if toolkit is None or not (Version("2.3.2") <= Version(toolkit) < Version("2.5")):
         raise SystemExit(f"rknn-toolkit2 2.3.2..<2.5 required, found {toolkit}")
     from ultralytics import YOLO
 

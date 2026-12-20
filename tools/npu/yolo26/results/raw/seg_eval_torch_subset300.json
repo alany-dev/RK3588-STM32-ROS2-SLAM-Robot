@@ -1,0 +1,11 @@
+{
+  "dataset": "COCO val2017 random subset 300 (seed 0)",
+  "images": 300,
+  "protocol": "COCOeval segm/bbox, default maxDets [1,10,100]; predictions conf 0.001, iou 0.7, max_det 300, mask threshold 0 logits",
+  "mask_AP50": 57.06,
+  "mask_AP": 37.1,
+  "mask_AP75": 40.37,
+  "bbox_AP50": 59.85,
+  "bbox_AP": 42.87,
+  "bbox_AP75": 47.22
+}

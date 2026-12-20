@@ -1,0 +1,15 @@
+{
+  "input": "NYU 1536x864 seg letterbox CPU rgb dump",
+  "zero_copy_nhwc_binding": {
+    "max": 11296.0,
+    "nonfinite": 6,
+    "big_gt_1000": 2
+  },
+  "standard_api": {
+    "max": "inf",
+    "min": -5.16015625,
+    "nonfinite": 2,
+    "big_gt_1000": 4
+  },
+  "conclusion": "raw seg output0 FP16 occasionally overflows/large on a few anchors; standard API matches, so not a zero-copy layout artifact; postprocess filters non-finite candidates"
+}

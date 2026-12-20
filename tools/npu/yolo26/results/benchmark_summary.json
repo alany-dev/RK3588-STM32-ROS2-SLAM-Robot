@@ -20,7 +20,8 @@
     },
     "rga": {
       "librga": "2.2.0-1 (runtime API 1.10.1)",
-      "rga_api": "1.10.1_[9]"
+      "rga_api": "1.10.1_[9]",
+      "tested_source": "1536x864 NV12 real image (NYU test frame upscaled) plus dma-buf fd source"
     },
     "npu": {
       "devfreq_governor": "rknpu_ondemand",
@@ -253,7 +254,9 @@
       "hwm_before_kb": 29172,
       "hwm_after_kb": 136644,
       "rss_delta_kb": 111560,
-      "hwm_delta_kb": 107472
+      "hwm_delta_kb": 107472,
+      "pool_peak_rss_delta_kb": 150916,
+      "pool_hwm_kb": 175992
     },
     "2p2_dup0": {
       "mode": "mem",
@@ -289,7 +292,8 @@
       "hwm_before_kb": 29172,
       "hwm_after_kb": 155248,
       "rss_delta_kb": 130164,
-      "hwm_delta_kb": 126076
+      "hwm_delta_kb": 126076,
+      "pool_peak_rss_delta_kb": null
     },
     "3p1_dup1": {
       "mode": "mem",
@@ -325,7 +329,9 @@
       "hwm_before_kb": 29172,
       "hwm_after_kb": 143800,
       "rss_delta_kb": 118716,
-      "hwm_delta_kb": 114628
+      "hwm_delta_kb": 114628,
+      "pool_peak_rss_delta_kb": 160760,
+      "pool_hwm_kb": 185844
     },
     "1p2_dup1": {
       "mode": "mem",
@@ -360,7 +366,9 @@
       "hwm_before_kb": 29156,
       "hwm_after_kb": 108492,
       "rss_delta_kb": 83424,
-      "hwm_delta_kb": 79336
+      "hwm_delta_kb": 79336,
+      "pool_peak_rss_delta_kb": 124852,
+      "pool_hwm_kb": 149920
     },
     "3p3_dup1": {
       "mode": "mem",
@@ -398,7 +406,9 @@
       "hwm_before_kb": 29164,
       "hwm_after_kb": 200064,
       "rss_delta_kb": 174988,
-      "hwm_delta_kb": 170900
+      "hwm_delta_kb": 170900,
+      "pool_peak_rss_delta_kb": 217084,
+      "pool_hwm_kb": 242240
     }
   },
   "pool_10fps": {
@@ -1384,23 +1394,28 @@
       "official_torch": {
         "mask_AP50": 57.06,
         "mask_AP": 37.1,
+        "mask_AP75": 40.37,
         "bbox_AP50": 59.85,
-        "bbox_AP": 42.87
+        "bbox_AP": 42.87,
+        "bbox_AP75": 47.22
       },
       "rknn_fp16": {
-        "mask_AP50": 57.01,
-        "mask_AP": 36.54,
-        "bbox_AP50": 60.04,
-        "bbox_AP": 42.68
+        "mask_AP50": 57.07,
+        "mask_AP": 36.77,
+        "mask_AP75": 40.21,
+        "bbox_AP50": 60.06,
+        "bbox_AP": 42.95,
+        "bbox_AP75": 46.92
       },
-      "mask_AP50_gap_points": 0.05,
+      "mask_AP50_gap_points": -0.01,
       "same_subset100": {
         "official_torch_mask_AP50": 60.91,
-        "rknn_fp16_mask_AP50": 61.05,
-        "gap_points": 0.14,
+        "rknn_fp16_mask_AP50": 60.8,
+        "gap_points": 0.11,
         "merged230_mask_AP50": 39.63,
         "merged230_mask_AP": 23.52
-      }
+      },
+      "protocol": "COCOeval segm/bbox default maxDets [1,10,100]; predictions conf 0.001, iou 0.7, max_det 300, mask threshold 0 logits"
     },
     "depth_official_nyu_val654": {
       "preprocess": "stretch 768, RGB, Ultralytics DepthMetrics per-image protocol",
@@ -1419,25 +1434,26 @@
       "rknn_fp16": {
         "raw": {
           "d1": 0.5286,
-          "abs_rel": 0.3049,
-          "rmse": 0.804
+          "abs_rel": 0.3048,
+          "rmse": 0.8046
         },
         "median": {
-          "d1": 0.7817,
-          "abs_rel": 0.157,
-          "rmse": 0.5717
+          "d1": 0.7813,
+          "abs_rel": 0.1572,
+          "rmse": 0.5727
         },
         "logls": {
-          "d1": 0.8285,
-          "abs_rel": 0.135,
-          "rmse": 0.5043
+          "d1": 0.8277,
+          "abs_rel": 0.1354,
+          "rmse": 0.5058
         }
       },
       "documented_official_tta": {
         "d1": 0.882,
         "abs_rel": 0.109,
         "rmse": 0.414,
-        "protocol": "multi-scale + hflip TTA + log-least-squares alignment"
+        "protocol": "multi-scale + hflip TTA + log-least-squares alignment",
+        "source": "https://docs.ultralytics.com/tasks/depth"
       },
       "flip_tta_logls_subset150": {
         "d1": 0.8384,
@@ -1453,24 +1469,321 @@
           "d1": 0.6499,
           "abs_rel": 0.2155
         }
-      }
+      },
+      "protocol": "stretch 768 RGB; RKNN output resize bilinear align_corners=True; Ultralytics DepthMetrics per-image protocol (median alignment excludes non-finite predictions)"
     }
   },
   "verdicts": {
-    "seg_mask_mAP50_gap_le_2_points": "PASS (0.05 points on 300-image subset; RKNN 61.05 vs torch 60.91 on 100-image subset)",
-    "depth_absrel_le_10_delta1_ge_0.85": "FAIL for official YOLO26n-depth single-scale (median d1=0.7817, abs_rel=0.1570); documented TTA is d1=0.882, abs_rel=0.109 (d1 pass, abs_rel marginally fail). Decision required: accept official baseline/relax threshold or change model/quantization (YOLO26m-depth TTA 0.921/0.089 but FP16 ~2.8x depth FLOPs, likely >250ms p95).",
+    "seg_mask_mAP50_gap_le_2_points": "PASS (RKNN 57.07 vs torch 57.06 on 300-image subset, gap 0.01 points; 60.80 vs 60.91 on 100-image subset)",
+    "depth_absrel_le_10_delta1_ge_0.85": "FAIL for official YOLO26n-depth single-scale (median d1=0.7813, abs_rel=0.1572); documented TTA is d1=0.882, abs_rel=0.109 (d1 pass, abs_rel marginally fail). Decision required: accept official baseline/relax threshold or change model/quantization (YOLO26m-depth TTA 0.921/0.089 but FP16 ~2.8x depth FLOPs, likely >250ms p95).",
     "latency_p95_le_250ms_10fps": "PASS at 10fps: 2+2 AUTO p95 144.0ms (w4), 2+2 explicit p95 162.3ms (w4); all configs with enough capacity 0 drops",
-    "memory_4ctx_le_256MB": "PASS: 2+2 dup=1 RSS delta 111.6MB (hwm delta 107.5MB); 3+3 RSS delta 175.0MB also under 256MB but not default",
-    "thermal": "No throttling; NPU freq stays 1GHz; temp rises from ~38-40C to max 44-49C during 12-15s runs",
+    "memory_4ctx_le_256MB": "PASS: 2+2 inference peak RSS delta 150.9 MB (init-only 111.6 MB); 1+2 peak 124.9 MB; 3+3 peak 217.1 MB; all <=256 MB",
+    "thermal": "Temperature sampled every 0.5 s during runs: start 38.8-46.2 C (ambient ~33 C), max 49.0 C; devfreq read after run = 1 GHz (no continuous frequency trace recorded)",
     "rga_letterbox_direct_write": "PASS: RGA imfill(0x727272)+improcess writes RKNN input mem fd; border_bad=0, inner NCC 0.9965 (seg letterbox) / 0.9991 (depth stretch); dma-buf source fd path matches virtualaddr path (seg diff 0 bytes, depth 43 bytes)",
     "old_merged_model": "Reverified on runtime 2.3.0: single p50 170.7ms (zero-copy) / 186.1ms (std API); 3-context max 14.78fps (1-context 5.79fps); seg mask AP50 39.63 on 100 COCO subset (official 60.59); depth on custom NYU test 100: median d1 0.6499, abs_rel 0.2155. Does not load on runtime 2.3.2 (rknn_init=-6); not kept as production baseline."
   },
   "backfilled_defaults_for_ticket_19": {
     "model_pair": "YOLO26n-seg 640 FP16 + YOLO26n-depth 768 FP16, RKNN Toolkit2/runtime 2.3.2 (<2.5)",
-    "contexts_workers": "seg x2 + depth x2 = 4 contexts / 4 worker threads, rknn_dup_context (weight sharing); AI process RSS delta ~112MB",
-    "core_allocation": "RKNN_NPU_CORE_AUTO per context (best 10fps p95 144.0ms, max 13.2fps); deterministic fallback seg cores {0,1}, depth cores {2,0} (i%3; p95 162.3ms, max 12.9fps). 3+1 is NOT recommended (p95 193.1ms, max 10.8fps) despite t_seg:t_depth ~2.24:1. 1+2 fallback only for memory pressure (83.4MB, p95 168.8ms, max 13.6fps).",
+    "contexts_workers": "seg x2 + depth x2 = 4 contexts / 4 worker threads, rknn_dup_context (weight sharing); inference peak RSS delta ~151 MB (init-only ~112 MB), within 256 MB",
+    "core_allocation": "RKNN_NPU_CORE_AUTO per context (best 10fps p95 144.0ms, max 13.2fps); deterministic fallback seg cores {0,1}, depth cores {2,0} (i%3; p95 162.3ms, max 12.9fps). 3+1 tested as seg x1 + depth x3 is NOT recommended (p95 193.1ms, max 10.8fps) even though t_seg:t_depth ~ 1:2.24 (t_depth:t_seg ~ 2.24:1). 1+2 fallback only for memory pressure (peak ~125MB, p95 168.8ms, max 13.6fps).",
     "queue_capacity": "AI in-flight window/queue capacity 4 (range 4-8; 4 default), target 10fps (stride 3 at 30fps); drop latest when in-flight >=4 and count; window 8/16 raises 10fps p95 to ~170ms without throughput gain",
     "preprocess": "seg: RGA letterbox (114 gray, imfill 0x727272 + improcess) into RKNN input mem fd; depth: RGA stretch (improcess full frame) into input mem fd; both ~2-2.6ms RGA per frame",
-    "io_memory": "zero-copy input mem UINT8 NHWC pass_through=0; bind outputs once with RKNN_QUERY_NATIVE_NHWC_OUTPUT_ATTR (seg detections native stride has 120x8400 halfs, use first 116 rows; prototypes NHWC [160,160,32]; depth [768,768,1])"
-  }
+    "io_memory": "zero-copy input mem UINT8 NHWC pass_through=0; bind outputs once with RKNN_QUERY_NATIVE_NHWC_OUTPUT_ATTR (compact: seg detections [1,116,8400] 1,948,800 B, prototypes [1,160,160,32] 1,638,400 B, depth [1,768,768,1] 1,179,648 B). Do not confuse with RKNN_QUERY_NATIVE_OUTPUT_ATTR, whose true-native seg detections buffer is padded to 120x8400 FP16 = 2,016,000 B (first 116 rows valid) and prototypes are NC1HWC2 4,915,200 B."
+  },
+  "pool1_seg3": {
+    "0_0_0": {
+      "mode": "pool",
+      "api_version": "2.3.2 (429f97ae6b@2025-04-09T09:09:27)",
+      "drv_version": "0.9.8",
+      "seg_ctx": 3,
+      "depth_ctx": 0,
+      "dup": 1,
+      "seg_cores": [
+        1,
+        1,
+        1
+      ],
+      "depth_cores": [
+        4,
+        1
+      ],
+      "fps_target": 0.0,
+      "seconds": 6.0,
+      "window": 12,
+      "submitted": 148,
+      "completed": 148,
+      "dropped": 0,
+      "fps_actual": 22.948426,
+      "errors": 0,
+      "e2e_ms": {
+        "n": 148,
+        "mean": 506.249,
+        "p50": 517.81,
+        "p95": 566.784,
+        "p99": 603.317,
+        "max": 606.477
+      },
+      "seg_run_ms": {
+        "n": 148,
+        "mean": 130.176,
+        "p50": 130.388,
+        "p95": 154.146,
+        "p99": 164.348,
+        "max": 165.003
+      },
+      "depth_run_ms": {
+        "n": 0,
+        "mean": 0.0,
+        "p50": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 0.0
+      },
+      "temp_npu_start_c": 43.461,
+      "temp_npu_max_c": 44.384,
+      "temp_max_start_c": 44.384,
+      "temp_max_c": 45.307,
+      "temp_npu_end_c": 44.384,
+      "rss_before_kb": 12880,
+      "rss_after_kb": 110248,
+      "hwm_kb": 110248,
+      "npu_freq_hz": "1000000000"
+    },
+    "0_1_2": {
+      "mode": "pool",
+      "api_version": "2.3.2 (429f97ae6b@2025-04-09T09:09:27)",
+      "drv_version": "0.9.8",
+      "seg_ctx": 3,
+      "depth_ctx": 0,
+      "dup": 1,
+      "seg_cores": [
+        1,
+        2,
+        4
+      ],
+      "depth_cores": [
+        4,
+        1
+      ],
+      "fps_target": 0.0,
+      "seconds": 6.0,
+      "window": 12,
+      "submitted": 274,
+      "completed": 274,
+      "dropped": 0,
+      "fps_actual": 43.922953,
+      "errors": 0,
+      "e2e_ms": {
+        "n": 274,
+        "mean": 268.592,
+        "p50": 268.871,
+        "p95": 298.001,
+        "p99": 317.816,
+        "max": 321.21
+      },
+      "seg_run_ms": {
+        "n": 274,
+        "mean": 68.109,
+        "p50": 66.96,
+        "p95": 85.171,
+        "p99": 89.494,
+        "max": 93.761
+      },
+      "depth_run_ms": {
+        "n": 0,
+        "mean": 0.0,
+        "p50": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 0.0
+      },
+      "temp_npu_start_c": 43.461,
+      "temp_npu_max_c": 46.23,
+      "temp_max_start_c": 45.307,
+      "temp_max_c": 46.23,
+      "temp_npu_end_c": 44.384,
+      "rss_before_kb": 12900,
+      "rss_after_kb": 110268,
+      "hwm_kb": 110268,
+      "npu_freq_hz": "1000000000"
+    },
+    "auto_auto_auto": {
+      "mode": "pool",
+      "api_version": "2.3.2 (429f97ae6b@2025-04-09T09:09:27)",
+      "drv_version": "0.9.8",
+      "seg_ctx": 3,
+      "depth_ctx": 0,
+      "dup": 1,
+      "seg_cores": [
+        0,
+        0,
+        0
+      ],
+      "depth_cores": [
+        4,
+        1
+      ],
+      "fps_target": 0.0,
+      "seconds": 6.0,
+      "window": 12,
+      "submitted": 278,
+      "completed": 278,
+      "dropped": 0,
+      "fps_actual": 44.420885,
+      "errors": 0,
+      "e2e_ms": {
+        "n": 278,
+        "mean": 264.622,
+        "p50": 265.138,
+        "p95": 292.109,
+        "p99": 303.463,
+        "max": 314.345
+      },
+      "seg_run_ms": {
+        "n": 278,
+        "mean": 67.068,
+        "p50": 66.114,
+        "p95": 83.485,
+        "p99": 86.914,
+        "max": 87.556
+      },
+      "depth_run_ms": {
+        "n": 0,
+        "mean": 0.0,
+        "p50": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 0.0
+      },
+      "temp_npu_start_c": 44.384,
+      "temp_npu_max_c": 46.23,
+      "temp_max_start_c": 45.307,
+      "temp_max_c": 46.23,
+      "temp_npu_end_c": 45.307,
+      "rss_before_kb": 12896,
+      "rss_after_kb": 110264,
+      "hwm_kb": 110264,
+      "npu_freq_hz": "1000000000"
+    },
+    "dup0_0_0_0": {
+      "mode": "pool",
+      "api_version": "2.3.2 (429f97ae6b@2025-04-09T09:09:27)",
+      "drv_version": "0.9.8",
+      "seg_ctx": 3,
+      "depth_ctx": 0,
+      "dup": 0,
+      "seg_cores": [
+        1,
+        1,
+        1
+      ],
+      "depth_cores": [
+        4,
+        1
+      ],
+      "fps_target": 0.0,
+      "seconds": 6.0,
+      "window": 12,
+      "submitted": 146,
+      "completed": 146,
+      "dropped": 0,
+      "fps_actual": 22.660315,
+      "errors": 0,
+      "e2e_ms": {
+        "n": 146,
+        "mean": 512.263,
+        "p50": 520.91,
+        "p95": 573.076,
+        "p99": 596.909,
+        "max": 600.018
+      },
+      "seg_run_ms": {
+        "n": 146,
+        "mean": 132.138,
+        "p50": 132.324,
+        "p95": 157.518,
+        "p99": 193.369,
+        "max": 196.621
+      },
+      "depth_run_ms": {
+        "n": 0,
+        "mean": 0.0,
+        "p50": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 0.0
+      },
+      "temp_npu_start_c": 44.384,
+      "temp_npu_max_c": 45.307,
+      "temp_max_start_c": 46.23,
+      "temp_max_c": 46.23,
+      "temp_npu_end_c": 44.384,
+      "rss_before_kb": 12900,
+      "rss_after_kb": 122564,
+      "hwm_kb": 122564,
+      "npu_freq_hz": "1000000000"
+    },
+    "dup0_0_1_2": {
+      "mode": "pool",
+      "api_version": "2.3.2 (429f97ae6b@2025-04-09T09:09:27)",
+      "drv_version": "0.9.8",
+      "seg_ctx": 3,
+      "depth_ctx": 0,
+      "dup": 0,
+      "seg_cores": [
+        1,
+        2,
+        4
+      ],
+      "depth_cores": [
+        4,
+        1
+      ],
+      "fps_target": 0.0,
+      "seconds": 6.0,
+      "window": 12,
+      "submitted": 279,
+      "completed": 279,
+      "dropped": 0,
+      "fps_actual": 44.582643,
+      "errors": 0,
+      "e2e_ms": {
+        "n": 279,
+        "mean": 263.785,
+        "p50": 264.008,
+        "p95": 291.592,
+        "p99": 313.504,
+        "max": 316.364
+      },
+      "seg_run_ms": {
+        "n": 279,
+        "mean": 66.804,
+        "p50": 65.624,
+        "p95": 83.352,
+        "p99": 88.489,
+        "max": 90.099
+      },
+      "depth_run_ms": {
+        "n": 0,
+        "mean": 0.0,
+        "p50": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 0.0
+      },
+      "temp_npu_start_c": 44.384,
+      "temp_npu_max_c": 46.23,
+      "temp_max_start_c": 45.307,
+      "temp_max_c": 47.153,
+      "temp_npu_end_c": 45.307,
+      "rss_before_kb": 12900,
+      "rss_after_kb": 122564,
+      "hwm_kb": 122564,
+      "npu_freq_hz": "1000000000"
+    }
+  },
+  "notes": [
+    "RGA vs CPU bilinear resampler differs (inner MAD ~1-2/255, NCC 0.9965-0.9991); depth output MAD 0.066 m (stretch) / 0.16 m (letterbox) on one test frame; accuracy eval used CPU preprocessing matching Ultralytics.",
+    "Seg raw output0 FP16 occasionally has inf/large values on a few anchors (standard API matches zero-copy; postprocess filters non-finite candidates)."
+  ]
 }
