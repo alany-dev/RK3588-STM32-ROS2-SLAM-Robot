@@ -15,9 +15,9 @@ COCO/NYU 精度评测脚本与基准结论。默认参数已回填给票 19（AV
 - 分割精度：COCO val2017 300 图子集 mask mAP50 官方 PyTorch 57.06 vs RKNN FP16 57.07，
   **差距 0.01 个点（≤2，通过）**。
 - 深度精度：官方 NYU Depth V2 Eigen val 654 图，单尺度（部署路径）中位对齐
-  δ1 **0.781**、AbsRel **15.7%**，**未达到票面 AbsRel ≤10%、δ1 ≥0.85**；
-  官方文档的多尺度 + 水平翻转 TTA + log-least-squares 对齐值为 δ1 0.882、AbsRel 10.9%
-  （δ1 达标，AbsRel 仍略高于 10%）。详见“精度评测与判定”。
+  δ1 **0.781**、AbsRel **15.7%**；2026-12-20 决策接受该实时基线，深度验收阈值调整为
+  **δ1 ≥0.78、AbsRel ≤16%**（单尺度中位对齐；原 ≤10%/≥0.85 废止），票 01 关闭。
+  官方文档的多尺度 + 水平翻转 TTA + log-least-squares 对齐值为 δ1 0.882、AbsRel 10.9%。详见“精度评测与判定”。
 - RGA letterbox 直写 RKNN 输入内存 **可用**：`imfill(0x727272)+improcess` 写
   `rknn_tensor_mem.fd`，灰边 114 精确、NCC 0.9965（seg letterbox）/0.9991（depth stretch），
   源 dma-buf fd 与虚拟地址路径结果一致。
@@ -224,16 +224,14 @@ python3 eval_coco.py --gt instances_val2017_subset300.json --pred seg_results.js
 
 - RKNN FP16 与官方 ONNX FP32 的单尺度结果一致（δ1 −0.0015，AbsRel +0.0006，RMSE +0.0013），
   FP16 量化损失可忽略。
-- **判定：未达到票面“深度 AbsRel ≤10%、δ1 ≥0.85”。** 官方 `YOLO26n-depth` 在单尺度部署路径为
-  δ1 0.781、AbsRel 15.7%；即使按官方文档的 TTA 协议，AbsRel 10.9% 仍略高于 10%（δ1 0.882 达标）。
+- **判定（2026-12-20 决策）**：按原票面“深度 AbsRel ≤10%、δ1 ≥0.85”未达到；用户接受
+  `YOLO26n-depth` FP16 单尺度实时基线，将深度验收阈值调整为 **δ1 ≥0.78、AbsRel ≤16%**
+  （单尺度中位对齐），其余验收项（seg mAP50 差距 ≤2 点、seg+depth p95 ≤250 ms、10 fps、内存 ≤256 MB）不变。
   这是模型规模本身的精度上限，不是 RKNN 转换或预处理错误（官方 ONNX 与 RKNN 数值一致；
   单尺度 δ1 0.783 与 Ultralytics 文档给出的单尺度值 0.783 一致）。
-- 决策选项（需用户/后续票确认）：
-  1. 接受官方基线：单尺度 δ1 0.781 / AbsRel 15.7%，或按官方 TTA 口径 δ1 0.882 / AbsRel 10.9%；
-  2. 放宽票面深度阈值到官方单尺度水平；
-  3. 换更大规模：`YOLO26m-depth` 官方 TTA δ1 0.921 / AbsRel 8.9% 可达标，但 depth FLOPs 约
-     2.78×（130.4B vs 46.9B），FP16 板端单模型预计约 350–400 ms，会突破单帧 p95 ≤250 ms；
-     需同时评估 INT8 或降低帧率/分辨率（INT8 深度精度风险官方已警告）。
+- `YOLO26m-depth` 追加评估显示：FP16 单尺度 median δ1 0.839 / AbsRel 12.8% 满足新精度阈值，
+  但单 context p95 392.8 ms、2+2 10 fps 仅 4.99 fps、推理峰值 RSS 366.5 MB；INT8 精度与延迟均不达标。
+  因此实时 10 fps 路径保留 `YOLO26n-depth` FP16，m-depth 仅作非实时高精度候选（见下节）。
 - 备注：旧合并模型在自定义竖版 NYU test 子集 100 张（letterbox 640）上 median 对齐
   δ1 0.6499 / AbsRel 0.2155、raw δ1 0.4566 / AbsRel 0.2599，明显低于官方 n-depth，且与官方
   NYU val 不可直接比较。
@@ -269,10 +267,10 @@ srect=全图, drect=letterbox 内矩形)` → `rknn_run`。
 
 ## YOLO26m-depth 追加评估（FP16 / INT8）
 
-目的：判断 `YOLO26m-depth` 768 FP16/INT8 能否同时满足 **AbsRel ≤10%、δ1 ≥0.85、单帧 p95 ≤250 ms**。
+目的：判断 `YOLO26m-depth` 768 FP16/INT8 能否同时满足当时票面的 **AbsRel ≤10%、δ1 ≥0.85、单帧 p95 ≤250 ms**。
 完整报告见 [results/mdepth_evaluation.md](results/mdepth_evaluation.md)，原始 JSON 见 `results/raw/*mdepth*`。
 
-| 指标 | 阈值 | m-depth FP16 | m-depth INT8 |
+| 指标 | 原阈值 | m-depth FP16 | m-depth INT8 |
 |---|---:|---:|---:|
 | δ1（NYU val 654，median 对齐） | ≥0.85 | 0.8386 | 0.6911 |
 | AbsRel（median 对齐） | ≤10% | 12.81% | 20.93% |
@@ -284,9 +282,11 @@ srect=全图, drect=letterbox 内矩形)` → `rknn_run`。
 - 官方 ONNX FP32 单尺度基线：median δ1 0.8394 / AbsRel 12.79%（RKNN FP16 与之差 <0.1%）。
 - INT8 使用 `auto_hybrid_cos_thresh=0.999` + 32 张 NYU train 校准图；weight 内存 44.07 MB（FP16 44.21 MB），
   几乎未压缩权重，速度无改善且精度明显下降（median δ1 −0.147、AbsRel +8.1 个百分点）。
-- **结论：m-depth FP16/INT8 均不能同时满足三项阈值**；官方 TTA（0.921/8.9%）需多次推理，延迟更不可能
-  满足 p95≤250 ms。实时 10 fps 感知应保留 `YOLO26n-depth` FP16；若必须 AbsRel≤10%/δ1≥0.85，只能将
-  m-depth 放到非实时路径或升级硬件。
+- **结论：按原阈值三项，m-depth FP16/INT8 均不能同时满足。** 2026-12-20 决策将深度验收阈值调整为
+  δ1 ≥0.78 / AbsRel ≤16% 后，FP16 精度达标（0.8386 / 12.81%），但单 context p95 392.8 ms、
+  2+2 10 fps 仅 4.99 fps、推理峰值 RSS 366.5 MB，仍不满足实时延迟/吞吐/内存要求；INT8 精度与延迟均不达标。
+  官方 TTA（0.921/8.9%）需多次推理，延迟更不可能满足 p95≤250 ms。实时 10 fps 感知保留
+  `YOLO26n-depth` FP16；m-depth 仅适合非实时高精度路径或升级硬件后评估。
 
 ## 回填给票 19 的默认值
 

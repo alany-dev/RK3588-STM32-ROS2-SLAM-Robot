@@ -1475,7 +1475,7 @@
   },
   "verdicts": {
     "seg_mask_mAP50_gap_le_2_points": "PASS (RKNN 57.07 vs torch 57.06 on 300-image subset, gap 0.01 points; 60.80 vs 60.91 on 100-image subset)",
-    "depth_absrel_le_10_delta1_ge_0.85": "FAIL for official YOLO26n-depth single-scale (median d1=0.7813, abs_rel=0.1572); documented TTA is d1=0.882, abs_rel=0.109 (d1 pass, abs_rel marginally fail). Decision required: accept official baseline/relax threshold or change model/quantization (YOLO26m-depth TTA 0.921/0.089 but FP16 ~2.8x depth FLOPs, likely >250ms p95).",
+    "depth_absrel_le_16_delta1_ge_0.78": "PASS (2026-12-20 decision): accepted official YOLO26n-depth FP16 single-scale median baseline (d1=0.7813, abs_rel=0.1572); acceptance thresholds revised to d1>=0.78 / abs_rel<=16% (single-scale median alignment); original d1>=0.85 / abs_rel<=10% thresholds retired. YOLO26m-depth FP16 meets revised accuracy (d1=0.8386, abs_rel=12.81%) but fails realtime p95 (392.8ms), 10fps pool (4.99fps) and memory (366.5MB); INT8 fails accuracy and realtime.",
     "latency_p95_le_250ms_10fps": "PASS at 10fps: 2+2 AUTO p95 144.0ms (w4), 2+2 explicit p95 162.3ms (w4); all configs with enough capacity 0 drops",
     "memory_4ctx_le_256MB": "PASS: 2+2 inference peak RSS delta 150.9 MB (init-only 111.6 MB); 1+2 peak 124.9 MB; 3+3 peak 217.1 MB; all <=256 MB",
     "thermal": "Temperature sampled every 0.5 s during runs: start 38.8-46.2 C (ambient ~33 C), max 49.0 C; devfreq read after run = 1 GHz (no continuous frequency trace recorded)",
@@ -2045,10 +2045,11 @@
       }
     },
     "thresholds": {
-      "delta1_min": 0.85,
-      "abs_rel_max": 0.1,
-      "p95_ms_max": 250
+      "delta1_min": 0.78,
+      "abs_rel_max": 0.16,
+      "p95_ms_max": 250,
+      "note": "2026-12-20 revised acceptance thresholds (single-scale median alignment); original thresholds delta1>=0.85 / abs_rel<=0.10 retired"
     },
-    "verdict": "NO: neither m-depth FP16 nor INT8 meets AbsRel<=10% & delta1>=0.85 & p95<=250ms simultaneously. FP16: median d1=0.8386/abs_rel=12.81%, single p95=392.8ms, 10fps pool 4.99fps drop 47/100 e2e p95 773.9ms, inference peak RSS 366.5MB. INT8(auto_hybrid): median d1=0.6911/abs_rel=20.93%, single p95=360.7ms, 10fps pool 5.10fps drop 46/100 e2e p95 766.4ms, init RSS 198.6MB/pool observed 732.3MB; auto_hybrid kept FP16 weights (44.1MB) so little speedup. Official TTA (0.921/8.9%) multiplies latency further."
+    "verdict": "NO for realtime: under revised acceptance thresholds (delta1>=0.78, abs_rel<=16%, p95<=250ms), m-depth FP16 meets accuracy (median d1=0.8386/abs_rel=12.81%) but fails realtime: single p95=392.8ms, 10fps pool 4.99fps drop 47/100 e2e p95 773.9ms, inference peak RSS 366.5MB. INT8(auto_hybrid) fails accuracy (median d1=0.6911/abs_rel=20.93%) and realtime (single p95=360.7ms, 10fps pool 5.10fps drop 46/100 e2e p95 766.4ms, init RSS 198.6MB/pool observed 732.3MB); auto_hybrid kept FP16 weights (44.1MB) so little speedup. Realtime path retains YOLO26n-depth FP16; m-depth is non-realtime only."
   }
 }
