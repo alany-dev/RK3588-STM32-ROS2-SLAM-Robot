@@ -1,9 +1,0 @@
-[INFO] [1797482430.533956141] [camera]: V4L2 DMABUF capture: 1280x720 stride=1280 size=1382400 bufs=4
-[INFO] [1797482430.534189173] [camera]: using default calibration URL
-[INFO] [1797482430.534226505] [camera]: camera calibration URL: file:///home/cat/.ros/camera_info/imx415_cam0.yaml
-[ERROR] [1797482430.534287461] [camera_calibration_parsers]: Unable to open camera calibration file [/home/cat/.ros/camera_info/imx415_cam0.yaml]
-[WARN] [1797482430.534333834] [camera]: Camera calibration file /home/cat/.ros/camera_info/imx415_cam0.yaml not found
-[INFO] [1797482430.534347834] [camera]: camera started: /dev/video11 1280x720 NV12->RGB8 (RGA), max_fps=30, frame_id=mix415_optical_frame, calibrated=false, sync=false
-rga_api version 1.10.1_[9]
-[INFO] [1797482435.535085131] [camera]: capture 297 published 149 (29.8 fps), sync_misses 0, clock_offset 1797472264.853708 s
-[INFO] [1797482440.001615541] [rclcpp]: signal_handler(SIGINT/SIGTERM)

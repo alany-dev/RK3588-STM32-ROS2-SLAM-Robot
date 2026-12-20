@@ -1,7 +1,0 @@
-1797472657.271447 [68]    python3: selected interface "lo" is not multicast-capable: disabling multicast
-ready sim=8.210 odom=(-0.0000,0.0000) yaw=-0.0000 front_range=0.8400127291679382
-initial_state action=None polygon=None
-triggered=True sim=15.888 odom=(0.6056,0.0000) yaw=0.0000 front_range=0.2407635748386383 state_action=1 polygon='StopZone' cmd_out=(0.08,0.0)
-after_hold sim=17.388 odom=(0.6127,0.0000) yaw=0.0000 front_range=0.22728389501571655 cmd_out=(0.0,0.0)
-state_events t=15.888:StopZone:1
-counts state=1 cmd_out=459
