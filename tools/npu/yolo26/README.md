@@ -75,11 +75,13 @@ COCO/NYU 精度评测脚本与基准结论。默认参数已回填给票 19（AV
 | `rga_letterbox_test.cpp` | RGA NV12→RGB888 letterbox（或 `--stretch`）直写 RKNN 输入 mem fd 验证，对比 CPU 双线性参考与 RKNN 输出；支持 dma-buf 源 fd |
 | `rknn_ctypes.py` | 不依赖 lite2 的最小 librknnrt ctypes 封装（UINT8 NHWC 输入、want_float 输出） |
 | `export_yolo26_rknn.py` | 官方 YOLO26n-seg/depth FP16 RKNN 导出 + `export_manifest.json` |
+| `export_mdepth_rknn.py` | YOLO26m-depth FP16（Ultralytics 导出）与 INT8（RKNN-Toolkit2 + 校准集）导出 |
 | `eval_seg_board.py` | 板端 seg 推理 + CPU 后处理（conf 0.001、class-aware NMS IoU 0.7、max_det 300、mask 阈值 0、letterbox 反变换）→ COCO JSON |
 | `eval_depth_board.py` | 板端 depth 推理（stretch 768）+ 逐图 raw/median/logls 指标（Ultralytics DepthMetrics 协议） |
 | `eval_coco.py` | 主机 COCOeval（segm/bbox AP50/AP/AP75） |
 | `results/benchmark_summary.json` | 全部基准数字汇总（含环境、模型、延迟、内存、RGA、精度、判定、回填默认值） |
-| `results/raw/` | 板端原始 JSON 结果（`single_*`、`mem_*`、`pool10_*`、`poolmax_*`、`pool1_seg3_*`、`rga_*`、`depth_eval_*`）及官方/旧模型基线摘要 JSON |
+| `results/raw/` | 板端原始 JSON 结果（`single_*`、`mem_*`、`pool10_*`、`poolmax_*`、`pool1_seg3_*`、`rga_*`、`depth_eval_*`、`*mdepth*`）及官方/旧模型基线摘要 JSON |
+| `results/mdepth_evaluation.md` | YOLO26m-depth FP16/INT8 追加评估报告（精度、延迟、内存、结论） |
 
 ## 构建与运行
 
@@ -264,6 +266,27 @@ srect=全图, drect=letterbox 内矩形)` → `rknn_run`。
 - 精度：COCO 100 图子集 mask AP50 39.63 / AP 23.52（同子集官方 RKNN 60.59 / 39.56）；
   自定义竖版 NYU test 100 图 median 对齐 δ1 0.6499 / AbsRel 0.2155。
 - **结论：不保留为生产基线；升级到 2.3.2 后必须使用官方双模型。**
+
+## YOLO26m-depth 追加评估（FP16 / INT8）
+
+目的：判断 `YOLO26m-depth` 768 FP16/INT8 能否同时满足 **AbsRel ≤10%、δ1 ≥0.85、单帧 p95 ≤250 ms**。
+完整报告见 [results/mdepth_evaluation.md](results/mdepth_evaluation.md)，原始 JSON 见 `results/raw/*mdepth*`。
+
+| 指标 | 阈值 | m-depth FP16 | m-depth INT8 |
+|---|---:|---:|---:|
+| δ1（NYU val 654，median 对齐） | ≥0.85 | 0.8386 | 0.6911 |
+| AbsRel（median 对齐） | ≤10% | 12.81% | 20.93% |
+| δ1 / AbsRel（log-LS 对齐） | — | 0.8669 / 11.96% | 0.8038 / 14.49% |
+| 单 context 零拷贝 p50 / p95 | p95 ≤250 ms | 358.4 / 392.8 ms | 359.7 / 360.7 ms |
+| 2+2 AUTO 10 fps（10 s）：实际 fps / 丢帧 / e2e p95 | 10 fps、p95 ≤250 ms | 4.99 / 47%/773.9 ms | 5.10 / 46%/766.4 ms |
+| 2+2 推理峰值 RSS 增量 | ≤256 MB | 366.5 MB | 732.3 MB（观察值） |
+
+- 官方 ONNX FP32 单尺度基线：median δ1 0.8394 / AbsRel 12.79%（RKNN FP16 与之差 <0.1%）。
+- INT8 使用 `auto_hybrid_cos_thresh=0.999` + 32 张 NYU train 校准图；weight 内存 44.07 MB（FP16 44.21 MB），
+  几乎未压缩权重，速度无改善且精度明显下降（median δ1 −0.147、AbsRel +8.1 个百分点）。
+- **结论：m-depth FP16/INT8 均不能同时满足三项阈值**；官方 TTA（0.921/8.9%）需多次推理，延迟更不可能
+  满足 p95≤250 ms。实时 10 fps 感知应保留 `YOLO26n-depth` FP16；若必须 AbsRel≤10%/δ1≥0.85，只能将
+  m-depth 放到非实时路径或升级硬件。
 
 ## 回填给票 19 的默认值
 

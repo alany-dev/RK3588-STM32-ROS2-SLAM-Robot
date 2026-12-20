@@ -1785,5 +1785,270 @@
   "notes": [
     "RGA vs CPU bilinear resampler differs (inner MAD ~1-2/255, NCC 0.9965-0.9991); depth output MAD 0.066 m (stretch) / 0.16 m (letterbox) on one test frame; accuracy eval used CPU preprocessing matching Ultralytics.",
     "Seg raw output0 FP16 occasionally has inf/large values on a few anchors (standard API matches zero-copy; postprocess filters non-finite candidates)."
-  ]
+  ],
+  "mdepth_evaluation": {
+    "fp16": {
+      "model_bytes": 47898232,
+      "single_zero_copy_ms": {
+        "n": 30,
+        "mean": 364.612,
+        "p50": 358.4,
+        "p95": 392.841,
+        "p99": 414.395,
+        "max": 414.395
+      },
+      "single_std_api_ms": {
+        "n": 30,
+        "mean": 382.583,
+        "p50": 375.594,
+        "p95": 412.275,
+        "p99": 412.62,
+        "max": 412.62
+      },
+      "mem_per_depth_ctx": {
+        "weight": 44207936,
+        "internal": 122683392,
+        "dma_allocated": 170496000
+      },
+      "mem_2p2_init_rss_delta_kb": 236156,
+      "mem_2p2_init_hwm_delta_kb": 217452,
+      "pool_10fps": {
+        "fps_target": 10.0,
+        "seconds": 10.0,
+        "window": 4,
+        "submitted": 53,
+        "completed": 53,
+        "dropped": 47,
+        "fps_actual": 4.99292,
+        "e2e_ms": {
+          "n": 53,
+          "mean": 714.611,
+          "p50": 729.921,
+          "p95": 773.86,
+          "p99": 782.893,
+          "max": 782.893
+        },
+        "seg_run_ms": {
+          "n": 53,
+          "mean": 93.019,
+          "p50": 104.697,
+          "p95": 115.246,
+          "p99": 117.033,
+          "max": 117.033
+        },
+        "depth_run_ms": {
+          "n": 53,
+          "mean": 392.67,
+          "p50": 389.21,
+          "p95": 423.537,
+          "p99": 437.188,
+          "max": 437.188
+        },
+        "rss_before_kb": 59692,
+        "rss_after_kb": 426244,
+        "hwm_kb": 426244,
+        "rss_delta_kb": 366552
+      },
+      "pool_max": {
+        "seconds": 8.0,
+        "window": 16,
+        "submitted": 55,
+        "completed": 55,
+        "dropped": 0,
+        "fps_actual": 4.992634,
+        "e2e_ms": {
+          "n": 55,
+          "mean": 2773.769,
+          "p50": 3132.078,
+          "p95": 3202.994,
+          "p99": 3285.683,
+          "max": 3285.683
+        },
+        "depth_run_ms": {
+          "n": 55,
+          "mean": 394.582,
+          "p50": 391.647,
+          "p95": 440.586,
+          "p99": 466.582,
+          "max": 466.582
+        },
+        "rss_before_kb": 59692,
+        "rss_after_kb": 428584,
+        "hwm_kb": 428584
+      },
+      "accuracy_nyu_val654": {
+        "raw": {
+          "d1": 0.718761124450497,
+          "d2": 0.9323203413688201,
+          "d3": 0.9772956734597986,
+          "abs_rel": 0.1842578138079663,
+          "sq_rel": 0.14812856174097275,
+          "rmse": 0.6385869675803897,
+          "rmse_log": 0.23808263131650534
+        },
+        "median": {
+          "d1": 0.8385993246687053,
+          "d2": 0.9477096224754715,
+          "d3": 0.9776667224133538,
+          "abs_rel": 0.128149491427549,
+          "sq_rel": 0.10118904093431114,
+          "rmse": 0.5337750501392922,
+          "rmse_log": 0.2022946613537056
+        },
+        "logls": {
+          "d1": 0.8668925303421253,
+          "d2": 0.9618918484406854,
+          "d3": 0.983906488914373,
+          "abs_rel": 0.11962567946858015,
+          "sq_rel": 0.08434522197317422,
+          "rmse": 0.4875845840741149,
+          "rmse_log": 0.185140052325913
+        }
+      }
+    },
+    "int8": {
+      "model_bytes": 47704210,
+      "single_zero_copy_ms": {
+        "n": 30,
+        "mean": 358.194,
+        "p50": 359.735,
+        "p95": 360.685,
+        "p99": 361.011,
+        "max": 361.011
+      },
+      "single_std_api_ms": {
+        "n": 30,
+        "mean": 345.22,
+        "p50": 336.435,
+        "p95": 359.639,
+        "p99": 360.64,
+        "max": 360.64
+      },
+      "mem_per_depth_ctx": {
+        "weight": 44069760,
+        "internal": 84934656,
+        "dma_allocated": 132526080
+      },
+      "mem_2p2_init_rss_delta_kb": 198644,
+      "mem_2p2_init_hwm_delta_kb": 179652,
+      "pool_10fps": {
+        "fps_target": 10.0,
+        "seconds": 10.0,
+        "window": 4,
+        "submitted": 54,
+        "completed": 54,
+        "dropped": 46,
+        "fps_actual": 5.102645,
+        "e2e_ms": {
+          "n": 54,
+          "mean": 681.197,
+          "p50": 688.276,
+          "p95": 766.433,
+          "p99": 792.735,
+          "max": 792.735
+        },
+        "seg_run_ms": {
+          "n": 54,
+          "mean": 84.549,
+          "p50": 73.958,
+          "p95": 114.883,
+          "p99": 116.144,
+          "max": 116.144
+        },
+        "depth_run_ms": {
+          "n": 54,
+          "mean": 386.59,
+          "p50": 381.464,
+          "p95": 414.506,
+          "p99": 417.461,
+          "max": 417.461
+        },
+        "rss_before_kb": 59416,
+        "rss_after_kb": 791688,
+        "hwm_kb": 791688,
+        "rss_delta_kb": 732272
+      },
+      "pool_max": {
+        "seconds": 8.0,
+        "window": 16,
+        "submitted": 56,
+        "completed": 56,
+        "dropped": 0,
+        "fps_actual": 5.00102,
+        "e2e_ms": {
+          "n": 56,
+          "mean": 2770.466,
+          "p50": 3115.207,
+          "p95": 3266.922,
+          "p99": 3312.702,
+          "max": 3312.702
+        },
+        "depth_run_ms": {
+          "n": 56,
+          "mean": 393.074,
+          "p50": 392.856,
+          "p95": 438.384,
+          "p99": 462.67,
+          "max": 462.67
+        },
+        "rss_before_kb": 59428,
+        "rss_after_kb": 794044,
+        "hwm_kb": 794044
+      },
+      "accuracy_nyu_val654": {
+        "raw": {
+          "d1": 0.5817026929631753,
+          "d2": 0.855182197096394,
+          "d3": 0.9559134293769112,
+          "abs_rel": 0.23546316998384684,
+          "sq_rel": 0.24225073025611124,
+          "rmse": 0.8261217614688268,
+          "rmse_log": 0.2882523370086406
+        },
+        "median": {
+          "d1": 0.691127033758601,
+          "d2": 0.8875378081995413,
+          "d3": 0.9616158475885576,
+          "abs_rel": 0.20931524252184494,
+          "sq_rel": 0.2082699469747131,
+          "rmse": 0.7064865255801892,
+          "rmse_log": 0.2562933561230455
+        },
+        "logls": {
+          "d1": 0.8037518266994775,
+          "d2": 0.9545184133298292,
+          "d3": 0.9894477344944571,
+          "abs_rel": 0.14493727935478043,
+          "sq_rel": 0.10585401349735163,
+          "rmse": 0.5132488409129685,
+          "rmse_log": 0.18414589772571732
+        }
+      }
+    },
+    "onnx_fp32_baseline": {
+      "model": "official yolo26m-depth.onnx FP32",
+      "images": 654,
+      "raw": {
+        "d1": 0.7160879712586008,
+        "abs_rel": 0.18583654698717453,
+        "rmse": 0.6392661305645954
+      },
+      "median": {
+        "d1": 0.8394265407986111,
+        "abs_rel": 0.1278775274046747,
+        "rmse": 0.5336000614486981
+      },
+      "logls": {
+        "d1": 0.8668212940398828,
+        "abs_rel": 0.11967911214027299,
+        "rmse": 0.48776202384308087
+      }
+    },
+    "thresholds": {
+      "delta1_min": 0.85,
+      "abs_rel_max": 0.1,
+      "p95_ms_max": 250
+    },
+    "verdict": "NO: neither m-depth FP16 nor INT8 meets AbsRel<=10% & delta1>=0.85 & p95<=250ms simultaneously. FP16: median d1=0.8386/abs_rel=12.81%, single p95=392.8ms, 10fps pool 4.99fps drop 47/100 e2e p95 773.9ms, inference peak RSS 366.5MB. INT8(auto_hybrid): median d1=0.6911/abs_rel=20.93%, single p95=360.7ms, 10fps pool 5.10fps drop 46/100 e2e p95 766.4ms, init RSS 198.6MB/pool observed 732.3MB; auto_hybrid kept FP16 weights (44.1MB) so little speedup. Official TTA (0.921/8.9%) multiplies latency further."
+  }
 }
