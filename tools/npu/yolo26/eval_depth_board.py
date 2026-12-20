@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Board-side metric depth evaluation for YOLO26n-depth RKNN (768 stretch).
+
+Preprocessing matches Ultralytics DepthPredictor: scale_fill=True (stretch to 768x768),
+RGB. Metrics follow Ultralytics DepthMetrics per-image protocol (GT in (0.001, 100) m,
+clamp predictions, per-image average) and report raw, median-aligned, and log-least-squares
+aligned results. Optional --flip-tta averages original and horizontal-flip predictions.
+
+Usage on RK3588:
+  python3 eval_depth_board.py --model yolo26n-depth-rk3588.rknn \
+      --images nyu/images/val --depths nyu/depth/val --out depth_eval.json
+"""
+import argparse
+import glob
+import json
+import os
+import sys
+
+import cv2
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from rknn_ctypes import RKNN
+
+
+def infer(rknn, img, imgsz):
+    h, w = img.shape[:2]
+    stretched = cv2.resize(img, (imgsz, imgsz), interpolation=cv2.INTER_LINEAR)
+    rgb = cv2.cvtColor(stretched, cv2.COLOR_BGR2RGB)
+    out = rknn.run(rgb.reshape(1, imgsz, imgsz, 3))[0]
+    pred = out.reshape(imgsz, imgsz)
+    return cv2.resize(pred, (w, h), interpolation=cv2.INTER_LINEAR)
+
+
+def image_metrics(pred, gt, align):
+    mask = (gt > 0.001) & (gt < 100.0)
+    if int(mask.sum()) < 10:
+        return None
+    p = pred[mask].astype(np.float64)
+    g = gt[mask].astype(np.float64)
+    if align == "median":
+        p = p * (np.median(g) / max(np.median(np.clip(p, 0.001, None)), 1e-6))
+    elif align == "logls":
+        lp = np.log(np.clip(p, 0.001, None))
+        lg = np.log(g)
+        a = np.stack([lp, np.ones_like(lp)], axis=1)
+        coef, *_ = np.linalg.lstsq(a, lg, rcond=None)
+        p = np.exp(a @ coef)
+    p = np.clip(np.nan_to_num(p, nan=100.0, posinf=100.0, neginf=0.001), 0.001, 100.0)
+    th = np.maximum(p / g, g / p)
+    return {
+        "d1": float(np.mean(th < 1.25)),
+        "d2": float(np.mean(th < 1.25 ** 2)),
+        "d3": float(np.mean(th < 1.25 ** 3)),
+        "abs_rel": float(np.mean(np.abs(p - g) / g)),
+        "sq_rel": float(np.mean((p - g) ** 2 / g)),
+        "rmse": float(np.sqrt(np.mean((p - g) ** 2))),
+        "rmse_log": float(np.sqrt(np.mean((np.log(p) - np.log(g)) ** 2))),
+        "n": int(p.size),
+    }
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", required=True)
+    ap.add_argument("--images", required=True)
+    ap.add_argument("--depths", required=True)
+    ap.add_argument("--imgsz", type=int, default=768)
+    ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--flip-tta", action="store_true")
+    ap.add_argument("--out", default="")
+    args = ap.parse_args()
+
+    rknn = RKNN(args.model)
+    files = sorted(glob.glob(os.path.join(args.images, "*")))
+    if args.limit:
+        files = files[:args.limit]
+    modes = ["raw", "median", "logls"]
+    rows = {m: [] for m in modes}
+    for i, f in enumerate(files):
+        name = os.path.splitext(os.path.basename(f))[0]
+        img = cv2.imread(f)
+        if img is None:
+            continue
+        gt_path = os.path.join(args.depths, name + ".png")
+        gt_mm = cv2.imread(gt_path, cv2.IMREAD_UNCHANGED)
+        if gt_mm is None:
+            continue
+        gt = gt_mm.astype(np.float32) / 1000.0
+        pred = infer(rknn, img, args.imgsz)
+        if args.flip_tta:
+            pred_flip = infer(rknn, cv2.flip(img, 1), args.imgsz)[:, ::-1]
+            pred = (pred + pred_flip) / 2.0
+        for m in modes:
+            r = image_metrics(pred, gt, m)
+            if r:
+                rows[m].append(r)
+        if (i + 1) % 50 == 0:
+            print(f"  {i + 1}/{len(files)}", flush=True)
+    rknn.close()
+
+    def agg(rs):
+        keys = ["d1", "d2", "d3", "abs_rel", "sq_rel", "rmse", "rmse_log"]
+        return {k: float(np.mean([r[k] for r in rs])) for k in keys}
+
+    res = {
+        "model": args.model,
+        "images": len(rows["raw"]),
+        "flip_tta": bool(args.flip_tta),
+        "raw": agg(rows["raw"]),
+        "median": agg(rows["median"]),
+        "logls": agg(rows["logls"]),
+    }
+    print(json.dumps(res, indent=2))
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as fh:
+            json.dump(res, fh, indent=2)
+
+
+if __name__ == "__main__":
+    main()
