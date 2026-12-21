@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Robot WebRTC 控制台</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">robot_webrtc</p>
+      <h1>控制台地基已就绪</h1>
+      <p class="lede">这个页面由 VPS 信令服务同源提供。完整的配对、视频、音频、遥测与地图控制台将在后续票中接入。</p>
+    </header>
+    <section aria-labelledby="status-title">
+      <h2 id="status-title">服务状态</h2>
+      <dl>
+        <div><dt>静态资源</dt><dd id="web-status">加载中…</dd></div>
+        <div><dt>信令服务</dt><dd id="health-status">检查中…</dd></div>
+        <div><dt>当前页面</dt><dd id="origin-status">—</dd></div>
+      </dl>
+    </section>
+    <section aria-labelledby="next-title">
+      <h2 id="next-title">后续接入</h2>
+      <p>配对与角色、AV/Data 双 PeerConnection、遥测和地图面板会复用本页面的同源 HTTPS 入口。凭据由信令在会话建立后签发，页面不保存任何静态密钥。</p>
+    </section>
+  </main>
+  <script>
+    const webStatus = document.querySelector('#web-status');
+    const healthStatus = document.querySelector('#health-status');
+    const originStatus = document.querySelector('#origin-status');
+    webStatus.textContent = '已由同源加载';
+    originStatus.textContent = window.location.origin;
+    fetch('/healthz')
+      .then((response) => response.ok ? response.json() : Promise.reject(response.status))
+      .then((payload) => {
+        healthStatus.textContent = payload.status === 'ok' ? `正常（robot_id: ${payload.robot_id}）` : '异常';
+      })
+      .catch(() => { healthStatus.textContent = '不可达'; });
+  </script>
+</body>
+</html>

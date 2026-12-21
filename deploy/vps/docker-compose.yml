@@ -1,0 +1,48 @@
+name: robot-webrtc-vps
+
+services:
+  signaling:
+    build:
+      context: ../..
+      dockerfile: deploy/vps/signaling/Dockerfile
+    env_file: .env
+    environment:
+      SIGNALING_WEB_ROOT: /srv/web
+      SIGNALING_ADMIN_PAIRING_CODE_FILE: /var/lib/signaling/admin-pairing-code
+    volumes:
+      - signaling_data:/var/lib/signaling
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2).read()"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  coturn:
+    image: coturn/coturn:4.6.3
+    env_file: .env
+    network_mode: host
+    volumes:
+      - ./coturn/entrypoint.sh:/usr/local/bin/robot-coturn-entrypoint.sh:ro
+      - ./coturn/turnserver.conf.template:/etc/coturn/turnserver.conf.template:ro
+      - coturn_certs:/var/lib/coturn/certs
+    entrypoint: ["/bin/sh", "/usr/local/bin/robot-coturn-entrypoint.sh"]
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.8.4
+    depends_on:
+      signaling:
+        condition: service_healthy
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+volumes:
+  signaling_data:
+  coturn_certs:
+  caddy_data:
+  caddy_config:

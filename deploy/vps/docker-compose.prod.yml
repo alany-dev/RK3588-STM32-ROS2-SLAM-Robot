@@ -1,0 +1,14 @@
+services:
+  coturn:
+    volumes:
+      - ./certs:/etc/coturn/certs:ro
+
+  caddy:
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?SITE_ADDRESS must be set in deploy/vps/.env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./proxy/Caddyfile.prod:/etc/caddy/Caddyfile:ro

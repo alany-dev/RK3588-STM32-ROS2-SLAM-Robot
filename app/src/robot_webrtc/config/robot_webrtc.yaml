@@ -1,0 +1,7 @@
+robot_webrtc_av:
+  ros__parameters:
+    robot_id: "robot"
+
+robot_webrtc_data:
+  ros__parameters:
+    robot_id: "robot"

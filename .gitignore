@@ -61,3 +61,12 @@ targets/rk3588/config.cfg
 # 验收证据日志/二进制（docs/workflow/evidence 下需要随文档入库）
 !docs/workflow/evidence/**/*.log
 !docs/workflow/evidence/**/*.bin
+
+# VPS 部署的本地密钥、证书与运行数据（绝不入库）
+deploy/vps/.env
+deploy/vps/.env.*
+!deploy/vps/.env.example
+deploy/vps/certs/
+deploy/vps/caddy_data/
+deploy/vps/caddy_config/
+.pytest_cache/
