@@ -32,7 +32,7 @@ constexpr int kCh = 2;
 double nowMs() { timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return ts.tv_sec * 1000.0 + ts.tv_nsec / 1e6; }
 double dbRatio(double a, double b) { return 20.0 * std::log10((a + 1e-12) / (b + 1e-12)); }
 
-struct HwCfg { unsigned period = 960, periods = 4; unsigned target_rate = 48000; unsigned out_period = 0, out_buffer = 0; int channels = 2; std::string dev = "hw:0,0"; };
+struct HwCfg { unsigned period = 960, periods = 4; unsigned target_rate = 48000; int channels = 2; std::string dev = "hw:0,0"; };
 int configure(snd_pcm_t* p, const HwCfg& c) {
   snd_pcm_hw_params_t* h; snd_pcm_hw_params_alloca(&h);
   snd_pcm_hw_params_any(p, h);
@@ -72,10 +72,9 @@ struct DuplexResult {
   int final_cap_state = 0, final_play_state = 0;
   std::vector<double> block_ms;
 };
-void recover_stream(snd_pcm_t* pcm, int err, DuplexResult& res, bool is_capture) {
+void recover_stream(snd_pcm_t* pcm, int err, DuplexResult& res) {
   int rc = snd_pcm_recover(pcm, err, 1);
   if (rc == 0) res.recover_ok++; else res.recover_fail++;
-  (void)is_capture;
 }
 // Runs a duplex session on already-open, configured pcm handles. If stall_capture_s
 // or stall_play_s > 0 the loop injects that stall once at block 40 (used by xrun).
@@ -96,13 +95,13 @@ DuplexResult run_duplex(snd_pcm_t* c, snd_pcm_t* p, const HwCfg& cfg, int n_peri
     const short* wsrc = tone ? buf.data() : sil.data();
     int w = snd_pcm_writei(p, wsrc, r.period);
     if (w < 0) {
-      if (w == -EPIPE || w == -ESTRPIPE) { r.write_xruns++; recover_stream(p, w, r, false); prefill(p, r.period, cfg.channels, 4); snd_pcm_start(p); }
+      if (w == -EPIPE || w == -ESTRPIPE) { r.write_xruns++; recover_stream(p, w, r); prefill(p, r.period, cfg.channels, 4); snd_pcm_start(p); }
       else r.write_errors++;
     } else r.blocks_play++;
     int n = 0; while (n < (int)r.period) {
       int got = snd_pcm_readi(c, cbuf.data() + (size_t)n * cfg.channels, r.period - n);
       if (got < 0) {
-        if (got == -EPIPE || got == -ESTRPIPE) { r.read_xruns++; recover_stream(c, got, r, true); snd_pcm_start(c); }
+        if (got == -EPIPE || got == -ESTRPIPE) { r.read_xruns++; recover_stream(c, got, r); snd_pcm_start(c); }
         else r.read_errors++;
         break;
       }
@@ -274,15 +273,25 @@ J cmd_mixer() {
   return o;
 }
 
+OpusEncoder* make_opus_encoder() {
+  int err = 0;
+  OpusEncoder* enc = opus_encoder_create(kRate, 1, OPUS_APPLICATION_VOIP, &err);
+  if (!enc || err != OPUS_OK) return nullptr;
+  opus_encoder_ctl(enc, OPUS_SET_BITRATE(32000));
+  opus_encoder_ctl(enc, OPUS_SET_COMPLEXITY(5));
+  opus_encoder_ctl(enc, OPUS_SET_INBAND_FEC(1));
+  opus_encoder_ctl(enc, OPUS_SET_DTX(0));
+  opus_encoder_ctl(enc, OPUS_SET_SIGNAL(OPUS_SIGNAL_VOICE));
+  opus_encoder_ctl(enc, OPUS_SET_PACKET_LOSS_PERC(10));
+  return enc;
+}
 J cmd_opus() {
   J o = J::obj();
-  int err = 0; OpusEncoder* enc = opus_encoder_create(kRate, 1, OPUS_APPLICATION_VOIP, &err);
-  if (err != OPUS_OK) { o.set("error", J::str("opus_encoder_create failed")); return o; }
-  int bitrate = 32000; opus_encoder_ctl(enc, OPUS_SET_BITRATE(bitrate));
-  opus_encoder_ctl(enc, OPUS_SET_COMPLEXITY(5)); opus_encoder_ctl(enc, OPUS_SET_INBAND_FEC(1));
-  opus_encoder_ctl(enc, OPUS_SET_DTX(0)); opus_encoder_ctl(enc, OPUS_SET_SIGNAL(OPUS_SIGNAL_VOICE));
-  opus_encoder_ctl(enc, OPUS_SET_PACKET_LOSS_PERC(10));
-  OpusDecoder* dec = opus_decoder_create(kRate, 1, &err);
+  OpusEncoder* enc = make_opus_encoder();
+  if (!enc) { o.set("error", J::str("opus_encoder_create failed")); return o; }
+  int bitrate = 32000; (void)bitrate;
+  int dec_err = 0;
+  OpusDecoder* dec = opus_decoder_create(kRate, 1, &dec_err);
   int actual = 0, fec = 0, dtx = 0, comp = 0;
   opus_encoder_ctl(enc, OPUS_GET_BITRATE(&actual)); opus_encoder_ctl(enc, OPUS_GET_INBAND_FEC(&fec));
   opus_encoder_ctl(enc, OPUS_GET_DTX(&dtx)); opus_encoder_ctl(enc, OPUS_GET_COMPLEXITY(&comp));
@@ -382,8 +391,7 @@ J cmd_aec(double seconds, int delay_ms, const std::string& mode) {
   int opus_min = 1 << 30, opus_max = 0; double opus_sum = 0; int opus_n = 0;
   int process_rc_bad = 0, out_nonzero = 0, first_process_rc = 0, first_reverse_rc = 0; double out_energy = 0, in_energy = 0; long out_count = 0;
   double ptt_talk_in = 0, ptt_talk_out = 0; int ptt_talk_n = 0;
-  static OpusEncoder* enc = nullptr;
-  if (!enc) { int e2 = 0; enc = opus_encoder_create(kRate, 1, OPUS_APPLICATION_VOIP, &e2); opus_encoder_ctl(enc, OPUS_SET_BITRATE(32000)); opus_encoder_ctl(enc, OPUS_SET_COMPLEXITY(5)); opus_encoder_ctl(enc, OPUS_SET_INBAND_FEC(1)); opus_encoder_ctl(enc, OPUS_SET_DTX(0)); }
+  OpusEncoder* enc = make_opus_encoder();
   for (int i = 0; i < nper; ++i) {
     const bool speak = i >= speak_start && i < speak_start + speak_len;
     for (unsigned j = 0; j < r.period; ++j) {
@@ -395,10 +403,10 @@ J cmd_aec(double seconds, int delay_ms, const std::string& mode) {
     while (!write_ok) {
       int w = snd_pcm_writei(p, buf.data(), r.period);
       if (w == (int)r.period) write_ok = 1;
-      else if (w == -EPIPE || w == -ESTRPIPE) { recover_stream(p, w, r, false); prefill(p, r.period, 2, 4); snd_pcm_start(p); }
+      else if (w == -EPIPE || w == -ESTRPIPE) { recover_stream(p, w, r); prefill(p, r.period, 2, 4); snd_pcm_start(p); }
       else break;
     }
-    int n = 0; while (n < (int)r.period) { int got = snd_pcm_readi(c, cbuf.data() + (size_t)n * 2, r.period - n); if (got < 0) { recover_stream(c, got, r, true); snd_pcm_start(c); break; } n += got; }
+    int n = 0; while (n < (int)r.period) { int got = snd_pcm_readi(c, cbuf.data() + (size_t)n * 2, r.period - n); if (got < 0) { recover_stream(c, got, r); snd_pcm_start(c); break; } n += got; }
     if (n < (int)r.period) continue;
     if (i == 0) o.set("first_capture_ms", J::num(std::round(nowMs())));
     double seg_in = 0, seg_out = 0; int seg_n = 0;
@@ -458,6 +466,7 @@ J cmd_aec(double seconds, int delay_ms, const std::string& mode) {
   o.set("opus_packet_bytes_min", J::num(opus_n ? opus_min : 0)); o.set("opus_packet_bytes_max", J::num(opus_n ? opus_max : 0));
   o.set("config", cfg_json(cfg, r));
   snd_pcm_drop(p); snd_pcm_drop(c); snd_pcm_close(p); snd_pcm_close(c);
+  if (enc) opus_encoder_destroy(enc);
   delete apm;
   return o;
 }
@@ -485,7 +494,8 @@ J cmd_latency(int period, int blocks) {
       if (noise) { s = s * 1664525u + 1013904223u; double x = ((int)((s >> 8) & 0xffff) - 32768) / 32768.0; v = (short)(x * 0.3 * 32767.0); }
       buf[j * 2] = v; buf[j * 2 + 1] = v; ref.push_back((float)(v / 32768.0));
     }
-    int w = snd_pcm_writei(p, buf.data(), r.period); (void)w;
+    int w = snd_pcm_writei(p, buf.data(), r.period);
+    if (w != (int)r.period) { o.set("write_error", J::str(w < 0 ? snd_strerror(w) : "short write")); break; }
     int n = 0; while (n < (int)r.period) { int got = snd_pcm_readi(c, cbuf.data() + (size_t)n * 2, r.period - n); if (got < 0) break; n += got; }
     for (unsigned j = 0; j < r.period; ++j) cap.push_back((float)(cbuf[j * 2] / 32768.0));
   }

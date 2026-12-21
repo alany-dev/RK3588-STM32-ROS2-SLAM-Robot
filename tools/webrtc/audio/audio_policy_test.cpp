@@ -13,6 +13,7 @@ int main() {
   CHECK(volume_percent_to_raw(10, 0, 192, 0.5) == 152);
   CHECK(volume_percent_to_raw(-5, 0, 192, 0.5) == 0);
   CHECK(volume_percent_to_raw(150, 0, 192, 0.5) == 192);
+  CHECK(volume_percent_to_raw(40, 0, 192, 0.0) == 0);  // invalid step fails safe to mute
   // 'Output 1' 0..33, 1.5 dB/step, +4.5 dB at raw 33.
   CHECK(volume_percent_to_raw(100, 0, 33, 1.5) == 33);
   CHECK(volume_percent_to_raw(40, 0, 33, 1.5) == 28);

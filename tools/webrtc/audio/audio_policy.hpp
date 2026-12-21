@@ -18,7 +18,7 @@ inline int volume_percent_to_raw(int percent, int raw_min, int raw_max,
                                  double db_step) {
   if (percent <= 0) return raw_min;
   if (percent >= 100) return raw_max;
-  if (db_step <= 0.0 || raw_max <= raw_min) return raw_max;
+  if (db_step <= 0.0 || raw_max <= raw_min) return raw_min;
   const double db = 20.0 * std::log10(static_cast<double>(percent) / 100.0);
   double raw = static_cast<double>(raw_max) + db / db_step;
   if (raw < raw_min) raw = raw_min;

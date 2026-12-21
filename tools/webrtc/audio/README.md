@@ -1,6 +1,6 @@
-# 音频基准：ES8388 直接 ALSA 全双工、Opus、AEC 与环回延迟
+# 音频基准：ES8388/ES8323 直接 ALSA 全双工、Opus、AEC 与环回延迟
 
-票 03（ALSA 双向音频与 AEC 基准）的板端基准工具与结论。所有数字来自 LubanCat-5（RK3588，Linux 6.1.172，aarch64，Ubuntu 24.04.5）板载 ES8388 声卡 `rockchipes8388`（`hw:0,0`），原始 JSON 在 `tools/webrtc/results/raw/audio_*.json`。
+票 03（ALSA 双向音频与 AEC 基准）的板端基准工具与结论。所有数字来自 LubanCat-5（RK3588，Linux 6.1.172，aarch64，Ubuntu 24.04.5）板载声卡 card 0 `rockchipes8388`（驱动 `rockchip-es8388`，DAI `dailink-multicodecs ES8323 HiFi-0`，I2C 设备 `es8388`；票面写 ES8323，代码/驱动侧标识为 es8388）的 `hw:0,0`，原始 JSON 在 `tools/webrtc/results/raw/audio_*.json`。
 
 ## 结论速览（回填票 10 / spec）
 
@@ -12,11 +12,11 @@
 | 全双工 | 10 s / 500 periods 0 xrun，最大块耗时 23.3 ms，平均 20.0 ms |
 | 启动序列 | 先向播放流预填充 4 个 period 静音，再 `snd_pcm_start` 采集；不预填充会周期性 playback underrun |
 | xrun 恢复 | 注入 0.6 s 采集/播放停顿 → 各 1 次 xrun，`snd_pcm_recover(err, 1)` 成功 2/2，恢复后 RUNNING |
-| `plughw` 回退 | `plughw:0,0` 接受 mono/stereo 48 kHz S16_LE，period 960 / buffer 3840，2–3 s 全双工 0 xrun |
+| `plughw` 回退 | `plughw:0,0` 接受 mono/stereo 48 kHz S16_LE，period 960 / buffer 3840，2–3 s 全双工 0 xrun；基准工具用独立子命令验证，自动回退（先开 `hw:0,0` 失败再开 `plughw:0,0`）留给票 10 实现 |
 | Opus | 20 ms / 32 kbps / mono / complexity 5 / FEC on / DTX off；包长 48–129 B（平均 81.97 B），算法延迟约 13.1 ms |
 | AEC/NS/AGC | libwebrtc-audio-processing 0.3.1 初始化成功；声学回环 ERLE 43.15 dB（full）、41.0 dB（PTT），off 基线 0 dB |
 | 环回延迟 | 写播放→采到同一样本：20 ms/80 ms 下 81.2 ms（3898 样本）；10 ms/40 ms 下 41.2 ms（1978 样本）；即 4 period 缓冲 + 约 1.2 ms 编解码/声学 |
-| 半双工兜底 | AEC 初始化失败时按 `audio_policy.hpp` 的 `AudioDegradeState` 在播放期间静音麦克风（Capture Mute / Main Mic），恢复播放结束后放开；PTT 独立 |
+| 半双工兜底 | 策略在 `audio_policy.hpp` 的 `AudioDegradeState`：AEC 不可用且播放进行中时静音麦克风，播放结束放开；本票只验证了 `Capture Mute`（26）能静音采集，未实现 AEC 失败自动切换（票 10 接入）；PTT 方向独立 |
 
 ## 目录
 
@@ -100,15 +100,15 @@ LD_LIBRARY_PATH=deps/usr/lib/aarch64-linux-gnu ./audio_bench <command>
 1. **必须在 `Initialize()` 之前 Enable 各模块**。0.3.1 只在初始化时装配已启用的子模块；Initialize 之后再 `Enable(true)`，AEC 实际不生效，输出恒为 0。
 2. **每帧 `ProcessStream()` 之前都要 `set_stream_delay_ms(delay)`**。只在初始化后设一次时，第二帧起 `ProcessStream` 返回 `-11`（BAD_DATA），输出保持 0。
 
-声学回环测量（20 ms 周期，播放 1 kHz + 1.5 kHz 音 120 块 = 2.4 s，采集左声道送 APM，APM 帧 480 样本）：
+声学回环测量（20 ms 周期，播放 1 kHz + 1.5 kHz 音 120 块 = 2.4 s，采集左声道送 APM，APM 帧 480 样本）。`ptt` 模式用非重叠的远端发声窗口和近端 500 Hz 模拟语音窗口来模拟按讲（PTT）时序，没有真实 PTT 状态机：
 
 - `full`：echo in rms 0.00656 → out 4.56e-05，**ERLE 43.15 dB**（逐块 24.3–50.6 dB），`process_rc_bad = 0`。
 - `ptt`：先只放远端正弦（测回声），再只近端说话（0.05 幅度 500 Hz，不重叠）→ ERLE **41.0 dB**；近端语音 0.0354 → 0.0776（AGC 放大，本地语音保留）。
 - `off`：直通，ERLE 0 dB（基线）。
-- 最终测量调用 `set_stream_delay_ms(190)`（保守值，DelayAgnostic 模式对偏移不敏感），而实测写播放→采集环回是 81.2 ms；ERLE 仍达 43 dB。票 10 应从实测的 81 ms 起调，再叠加远参考相对播放时刻的额外缓冲（如浏览器抖动缓冲 60 ms、解码/排队），并依赖 DelayAgnostic 跟踪漂移。APM 自己的 `GetDelayMetrics` 未收敛（-1/-1），`stream_delay_ms` 估计为 -4 ms，不可依赖。
+- 最终测量调用 `set_stream_delay_ms(190)`（保守值，DelayAgnostic 模式对偏移不敏感），而实测写播放→采集环回是 81.2 ms；ERLE 仍达 43 dB。票 10 应从实测的 81 ms 起调，再叠加远参考相对播放时刻的额外缓冲（如浏览器抖动缓冲 60 ms、解码/排队），并依赖 DelayAgnostic 跟踪漂移。APM 自己的 `GetDelayMetrics` 在 full/ptt 给出 median -4 ms / std 0（off 模式未启用 AEC 时为 -1/-1），与实测 81.2 ms 不符，不可依赖。`stream_has_echo` 在录音窗口结束时为 false，因为该帧已无回声，不代表整个会话没有回声。
 - 单帧 CPU 开销未单独测（本票未要求）；AEC 处理 8 s 实时数据未丢帧。
 
-半双工兜底：`audio_policy.hpp` 的 `AudioDegradeState` 在 `aec_available=false` 且 `playback_active=true` 时返回 `mic_muted=true`。实现上播放期间置 `Capture Mute`（26）或在采集端丢弃数据，播放空闲后恢复；PTT 的浏览器→机器人方向独立开关，不受此门控影响。AEC 初始化失败即上报 `degraded`。
+半双工兜底：`audio_policy.hpp` 的 `AudioDegradeState` 在 `aec_available=false` 且 `playback_active=true` 时返回 `mic_muted=true`，有宿主机单测。票 10 实现时在播放期间置 `Capture Mute`（26）或在采集端丢弃数据，播放空闲后恢复；PTT 的浏览器→机器人方向独立开关，不受此门控影响。AEC 初始化失败即上报 `degraded`。本票的 `aec` 子命令只测 APM 行为，未接这个状态机。
 
 ## Opus
 

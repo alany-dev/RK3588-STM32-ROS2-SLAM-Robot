@@ -44,9 +44,9 @@ struct J {
       case BOOL: out += b ? "true" : "false"; break;
       case NUM: {
         char buf[64];
-        if (std::isfinite(n) && n == (double)(long long)n && std::fabs(n) < 1e15)
+        if (!std::isfinite(n)) std::snprintf(buf, sizeof(buf), "null");
+        else if (std::fabs(n) < 1e15 && std::floor(n) == n)
           std::snprintf(buf, sizeof(buf), "%lld", (long long)n);
-        else if (!std::isfinite(n)) std::snprintf(buf, sizeof(buf), "null");
         else std::snprintf(buf, sizeof(buf), "%.6g", n);
         out += buf; break; }
       case STR: out += '"'; out += esc(s); out += '"'; break;
