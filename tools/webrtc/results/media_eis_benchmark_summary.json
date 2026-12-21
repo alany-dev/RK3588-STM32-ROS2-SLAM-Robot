@@ -1,0 +1,301 @@
+{
+  "date": "2026-12-21",
+  "board": {
+    "hostname": "lubancat",
+    "model": "LubanCat-5 (RK3588, aarch64)",
+    "kernel": "6.1.172",
+    "os": "Ubuntu 24.04.5"
+  },
+  "ticket": "02",
+  "tools": [
+    "media_eis_bench.cpp",
+    "imu_bench.cpp"
+  ],
+  "capture": {
+    "device": "/dev/video11",
+    "name": "rkisp_mainpath",
+    "driver": "rkisp_v6",
+    "format": "NV12",
+    "memory": "DMABUF",
+    "dma_heap": "/dev/dma_heap/cma",
+    "width": 1920,
+    "height": 1080,
+    "stride": 1920,
+    "driver_sizeimage": 3110400,
+    "aligned_h": 1088,
+    "buffer_bytes": 3133440,
+    "buffers": 4,
+    "sensor_mode": "1944x1096 (DTB 1080p60)",
+    "timestamp_semantics": "CLOCK_MONOTONIC V4L2 buffer timestamp (SOF/exposure start)",
+    "runs": {
+      "1080p30_bypass": {
+        "device_fps": 59.7687,
+        "delivered_fps": 29.9468,
+        "dropped_paced": 239,
+        "dq_errs": 0,
+        "dt_ms_p50": 33.334,
+        "dt_ms_p95": 33.344,
+        "lat_ms_p50": 16.3714
+      },
+      "1080p30_eis": {
+        "device_fps": 59.7504,
+        "delivered_fps": 29.9376,
+        "dropped_paced": 239,
+        "dq_errs": 0,
+        "dt_ms_p50": 33.334,
+        "dt_ms_p95": 33.376,
+        "gpu_ms_p50": 1.91067,
+        "gpu_ms_p95": 2.32774,
+        "gpu_ms_max": 3.15051,
+        "nonopaque_out_pct": 0
+      },
+      "1080p60_bypass": {
+        "device_fps": 59.6921,
+        "delivered_fps": 59.6921,
+        "dropped_paced": 0,
+        "dq_errs": 0,
+        "dt_ms_p50": 16.667,
+        "dt_ms_p95": 16.71
+      },
+      "1080p60_eis": {
+        "device_fps": 59.6733,
+        "delivered_fps": 59.6733,
+        "dropped_paced": 0,
+        "dq_errs": 0,
+        "dt_ms_p50": 16.667,
+        "dt_ms_p95": 16.709,
+        "gpu_ms_p50": 1.8955,
+        "gpu_ms_p95": 2.04891,
+        "gpu_ms_max": 2.88918,
+        "nonopaque_out_pct": 0
+      }
+    }
+  },
+  "gpu": {
+    "api": "EGL 1.5 via GBM /dev/dri/renderD128 (panthor), GLES 3.1 Mesa 26.2.3 Mali-G610 MC4 (Panfrost)",
+    "dmabuf_import": {
+      "R8": true,
+      "GR88": true,
+      "ABGR8888": true,
+      "NV12_single_plane": false,
+      "RG88": false
+    },
+    "dma_buf_sync_required_for_cpu_readback": true,
+    "sweeps": {
+      "1080p": {
+        "input": "1920x1080 NV12",
+        "output": "1536x864",
+        "frames": 300,
+        "scenarios": {
+          "identity": {
+            "zoom": 1,
+            "roll_rad": 0,
+            "rs_k": 0,
+            "k1": 0,
+            "gpu_ms": {
+              "p50": 0.599653,
+              "p95": 1.92029,
+              "max": 2.28137,
+              "mean": 0.720662
+            },
+            "nonopaque_out_pct": 0
+          },
+          "crop80": {
+            "zoom": 0.8,
+            "roll_rad": 0,
+            "rs_k": 0,
+            "k1": 0,
+            "gpu_ms": {
+              "p50": 0.54978,
+              "p95": 0.573112,
+              "max": 0.645153,
+              "mean": 0.535845
+            },
+            "nonopaque_out_pct": 0
+          },
+          "crop80_3dof": {
+            "zoom": 0.8,
+            "roll_rad": 0.0174533,
+            "rs_k": 0,
+            "k1": 0,
+            "gpu_ms": {
+              "p50": 0.522072,
+              "p95": 0.587696,
+              "max": 0.676069,
+              "mean": 0.53614
+            },
+            "nonopaque_out_pct": 0
+          },
+          "crop80_rs": {
+            "zoom": 0.8,
+            "roll_rad": 0.0174533,
+            "rs_k": 0.01,
+            "k1": 0,
+            "gpu_ms": {
+              "p50": 0.513031,
+              "p95": 0.574863,
+              "max": 0.632028,
+              "mean": 0.531979
+            },
+            "nonopaque_out_pct": 0
+          },
+          "crop80_distort": {
+            "zoom": 0.8,
+            "roll_rad": 0.0174533,
+            "rs_k": 0.01,
+            "k1": -0.1,
+            "gpu_ms": {
+              "p50": 0.503989,
+              "p95": 0.564362,
+              "max": 0.670527,
+              "mean": 0.525252
+            },
+            "nonopaque_out_pct": 0
+          },
+          "crop80_all": {
+            "zoom": 0.8,
+            "roll_rad": 0.0174533,
+            "rs_k": 0.01,
+            "k1": -0.1,
+            "gpu_ms": {
+              "p50": 0.495823,
+              "p95": 0.549196,
+              "max": 0.604903,
+              "mean": 0.500198
+            },
+            "nonopaque_out_pct": 0
+          }
+        }
+      },
+      "720p": {
+        "input": "1280x720 NV12",
+        "output": "1024x576",
+        "frames": 300,
+        "scenarios": {
+          "identity": {
+            "zoom": 1,
+            "roll_rad": 0,
+            "rs_k": 0,
+            "k1": 0,
+            "gpu_ms": {
+              "p50": 0.373616,
+              "p95": 0.988729,
+              "max": 1.15498,
+              "mean": 0.477154
+            },
+            "nonopaque_out_pct": 0
+          },
+          "crop80": {
+            "zoom": 0.8,
+            "roll_rad": 0,
+            "rs_k": 0,
+            "k1": 0,
+            "gpu_ms": {
+              "p50": 0.355534,
+              "p95": 0.42174,
+              "max": 0.490281,
+              "mean": 0.371148
+            },
+            "nonopaque_out_pct": 0
+          },
+          "crop80_3dof": {
+            "zoom": 0.8,
+            "roll_rad": 0.0174533,
+            "rs_k": 0,
+            "k1": 0,
+            "gpu_ms": {
+              "p50": 0.358742,
+              "p95": 0.422616,
+              "max": 0.494655,
+              "mean": 0.375113
+            },
+            "nonopaque_out_pct": 0
+          },
+          "crop80_rs": {
+            "zoom": 0.8,
+            "roll_rad": 0.0174533,
+            "rs_k": 0.01,
+            "k1": 0,
+            "gpu_ms": {
+              "p50": 0.357576,
+              "p95": 0.492906,
+              "max": 0.538988,
+              "mean": 0.378774
+            },
+            "nonopaque_out_pct": 0
+          },
+          "crop80_distort": {
+            "zoom": 0.8,
+            "roll_rad": 0.0174533,
+            "rs_k": 0.01,
+            "k1": -0.1,
+            "gpu_ms": {
+              "p50": 0.363117,
+              "p95": 0.465782,
+              "max": 0.519447,
+              "mean": 0.385401
+            },
+            "nonopaque_out_pct": 0
+          },
+          "crop80_all": {
+            "zoom": 0.8,
+            "roll_rad": 0.0174533,
+            "rs_k": 0.01,
+            "k1": -0.1,
+            "gpu_ms": {
+              "p50": 0.3532,
+              "p95": 0.478323,
+              "max": 0.528197,
+              "mean": 0.370481
+            },
+            "nonopaque_out_pct": 0
+          }
+        }
+      }
+    }
+  },
+  "imu": {
+    "evdev_gyro_hz": 128.577705,
+    "evdev_accel_hz": 128.685576,
+    "samples_5s": 644,
+    "dt_p50_ms": 6.725,
+    "dt_p95_ms": 10.852,
+    "i2c_open_rdwr": false,
+    "i2c_errno": 13,
+    "bound_drivers": {
+      "3-0068": "gyro_mpu6500",
+      "3-0068-1": "gsensor_mpu6500"
+    },
+    "direct_i2c": false,
+    "driver_configured": "PWR_MGMT_1 only (no range/DLPF/ODR exposed via driver)",
+    "uncalibrated_gyro_lsb_mean": {
+      "x": -840.468944,
+      "y": -626.068323,
+      "z": -28.287714
+    },
+    "uncalibrated_accel_lsb_mean": {
+      "x": -15086.901587,
+      "y": 198.985737,
+      "z": 2125.038463
+    },
+    "meets_200hz": false
+  },
+  "calibration": {
+    "record": "tools/webrtc/media/eis_calibration_record.json",
+    "schema_version": "robot-webrtc-eis-calibration-v1",
+    "calibration_version": "2026-12-21-uncalibrated-imx415-mpu6050",
+    "eis_enabled": false,
+    "missing": [
+      "K_stab",
+      "camera intrinsics/distortion",
+      "R_optical_imu",
+      "time_offset_sec",
+      "readout_time_ms",
+      "readout_direction",
+      "exposure_time_path",
+      "IMU zero-bias/range/DLPF",
+      "IMU >=200 Hz"
+    ]
+  },
+  "conclusion": "GPU EIS warp feasible (<=33 ms 1080p30, <=16.7 ms 1080p60); capture stable; EIS must bypass until calibration/timing and >=200 Hz IMU are available."
+}

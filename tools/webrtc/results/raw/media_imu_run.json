@@ -1,0 +1,13 @@
+{
+  "device": "/dev/i2c-3", "gem": "mpu6050@0x68",
+  "i2c_exists": true,
+  "i2c_open_rdwr": false, "i2c_open_errno": 13, "i2c_open_error": "Permission denied",
+  "bound_drivers": {"3-0068": "../../../../../bus/i2c/drivers/gyro_mpu6500", "3-0068-1": "../../../../../bus/i2c/drivers/gsensor_mpu6500"},
+  "direct_i2c": {"ok": false, "error": "open /dev/i2c-3: Permission denied", "who_am_i": null, "pwr_mgmt1": null, "dlpf_config": null, "gyro_config": null, "smplrt_div": null, "rate_hz": 0.000000, "dt_p50_ms": 0.000000, "gx_mean_dps": 0.000000, "gy_mean_dps": 0.000000, "gz_mean_dps": 0.000000, "gx_sd_dps": 0.000000, "gy_sd_dps": 0.000000, "gz_sd_dps": 0.000000},
+  "evdev": {"misc_accel": true, "misc_gyro": true, "accel_event": "/dev/input/event5", "gyro_event": "/dev/input/event6",
+    "gyro_rate_hz": 128.577705, "gyro_samples": 644, "gyro_dt_p50_ms": 6.725000, "gyro_dt_p95_ms": 10.852000, "accel_rate_hz": 128.685576, "accel_samples": 644,
+    "gyro_raw_lsb": {"x_mean": -840.468944, "y_mean": -626.068323, "z_mean": -28.287714, "x_sd": 10.929786, "y_sd": 14.554193, "z_sd": 13.263907, "x_mean_dps_131": -6.415793, "y_mean_dps_131": -4.779148, "z_mean_dps_131": -0.215937, "count": 644, "lsb_per_dps_assumed": 131.0},
+    "accel_raw_lsb": {"x_mean": -15086.901587, "y_mean": 198.985737, "z_mean": 2125.038462, "x_sd": 59.348739, "y_sd": 71.115438, "z_sd": 96.269379, "count": 630, "lsb_per_g_assumed": 16384.0},
+    "ioctl": {"start": 0, "set_enable": 1, "set_delay": 0, "get_data_0x800c4d04_errno": 14}
+  }
+}

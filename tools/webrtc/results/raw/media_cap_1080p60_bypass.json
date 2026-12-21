@@ -1,0 +1,14 @@
+{
+  "label": "cap_1080p60_bypass",
+  "mode": "bypass",
+  "width": 1920, "height": 1080, "out_width": 1536, "out_height": 864,
+  "device": "/dev/video11", "fourcc": "NV12", "memory": "DMABUF", "dma_heap": "cma", "buffers": 4,
+  "stride": 1920, "driver_sizeimage": 3110400, "aligned_h": 1088, "buffer_bytes": 3133440,
+  "duration_s": 6.0142, "device_frames": 359, "delivered_frames": 359, "dropped_paced": 0, "dq_errs": 0, "timeouts": 2,
+  "device_fps": 59.6921, "delivered_fps": 59.6921,
+  "dt_ms": {"p50": 16.667, "p95": 16.71, "max": 16.725},
+  "lat_ms": {"p50": 16.3623, "p95": 16.4138},
+  "scenario": "crop80_3dof", "zoom": 0.8, "roll_rad": 0.0174533, "rs_k": 0, "k1": 0,
+  "gpu_ms": {"p50": 0, "p95": 0, "max": 0, "mean": 0},
+  "nonopaque_out_pct": 0
+}

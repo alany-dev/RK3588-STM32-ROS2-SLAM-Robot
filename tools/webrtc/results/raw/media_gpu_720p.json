@@ -1,0 +1,10 @@
+{
+  "label": "gpu_720p", "width": 1280, "height": 720, "out_width": 1024, "out_height": 576, "frames": 300, "scenarios": {
+    "identity": {"zoom": 1, "roll_rad": 0, "rs_k": 0, "k1": 0, "gpu_ms": {"p50": 0.373616, "p95": 0.988729, "max": 1.15498, "mean": 0.477154}, "nonopaque_out_pct": 0},
+    "crop80": {"zoom": 0.8, "roll_rad": 0, "rs_k": 0, "k1": 0, "gpu_ms": {"p50": 0.355534, "p95": 0.42174, "max": 0.490281, "mean": 0.371148}, "nonopaque_out_pct": 0},
+    "crop80_3dof": {"zoom": 0.8, "roll_rad": 0.0174533, "rs_k": 0, "k1": 0, "gpu_ms": {"p50": 0.358742, "p95": 0.422616, "max": 0.494655, "mean": 0.375113}, "nonopaque_out_pct": 0},
+    "crop80_rs": {"zoom": 0.8, "roll_rad": 0.0174533, "rs_k": 0.01, "k1": 0, "gpu_ms": {"p50": 0.357576, "p95": 0.492906, "max": 0.538988, "mean": 0.378774}, "nonopaque_out_pct": 0},
+    "crop80_distort": {"zoom": 0.8, "roll_rad": 0.0174533, "rs_k": 0.01, "k1": -0.1, "gpu_ms": {"p50": 0.363117, "p95": 0.465782, "max": 0.519447, "mean": 0.385401}, "nonopaque_out_pct": 0},
+    "crop80_all": {"zoom": 0.8, "roll_rad": 0.0174533, "rs_k": 0.01, "k1": -0.1, "gpu_ms": {"p50": 0.3532, "p95": 0.478323, "max": 0.528197, "mean": 0.370481}, "nonopaque_out_pct": 0}
+  }
+}
