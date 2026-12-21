@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>latency probe viewer (ticket 05)</title>
+<style>
+  body { margin: 0; background: #101214; color: #e8eaed; font: 14px/1.5 system-ui, sans-serif; }
+  header { display: flex; gap: 12px; align-items: baseline; padding: 12px 16px; border-bottom: 1px solid #2a2e33; }
+  video { width: 640px; background: #000; }
+  pre { font: 12px/1.5 ui-monospace, monospace; color: #b8bcc2; white-space: pre-wrap; padding: 0 16px; }
+</style>
+</head>
+<body>
+<header><h1>latency probe viewer</h1><span id="state">connecting…</span></header>
+<video id="video" autoplay muted playsinline></video>
+<pre id="stats"></pre>
+<script>
+window.onerror = (msg, src, line, col) => { try { fetch(`http://${location.hostname}:${new URLSearchParams(location.search).get('http_port') || '8091'}/result`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'err_' + (new URLSearchParams(location.search).get('name') || 'viewer'), error: String(msg), src, line, col }) }); } catch (e) {} };
+window.addEventListener('unhandledrejection', (e) => { try { fetch(`http://${location.hostname}:${new URLSearchParams(location.search).get('http_port') || '8091'}/result`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'err_' + (new URLSearchParams(location.search).get('name') || 'viewer'), error: String(e.reason) }) }); } catch (err) {} });
+// Ticket 05 latency validation page. Not the production viewer (ticket 21).
+// Measures capture SOF -> expectedDisplayTime with:
+//   rVFC rtpTimestamp -> frame_time map (robot monotonic us)
+//   ping/pong on av-control -> offset = robot_mono_ms - browser_perf_ms
+//   e2e = expectedDisplayTime + offset - capture_ms
+// Query: ws_port, http_port, name, seconds, auto=1, warmup=5
+const q = new URLSearchParams(location.search);
+const cfg = {
+  wsPort: parseInt(q.get('ws_port') || '8090', 10),
+  httpPort: parseInt(q.get('http_port') || '8091', 10),
+  name: q.get('name') || 'latency_probe',
+  seconds: parseFloat(q.get('seconds') || '40'),
+  auto: q.get('auto') === '1',
+  warmup: parseFloat(q.get('warmup') || '5'),
+};
+const video = document.getElementById('video');
+const stateEl = document.getElementById('state');
+const statsEl = document.getElementById('stats');
+const t0 = performance.now();
+let ws, pc, dc;
+let framesByRtp = new Map();       // rtp32 -> frame_time message
+let pendingRvfcs = [];              // rVFC metadata waiting for frame_time
+let rvfcCount = 0;
+let missingRtp = 0;
+let pingSamples = [];               // {t0, t1, t3, rtt, offset}
+let lastPingSent = 0;
+let offsetMs = 0, uncertaintyMs = 0, minRttMs = 0;
+let e2eSamples = [];                // {ms, capture_us, display_ms, rtp, t_wall_ms}
+let alignSamples = [];              // {align_ms, dp_ms, dvl_ms}
+let perceptionByFrame = new Map();  // frame_id -> {c, d}
+let lastFrameByRtp = new Map();     // rtp -> {c, s, e0, e1}
+let finished = false;
+let frameTimeCount = 0;
+let perceptionCount = 0;
+let firstDisplayAt = null;
+let injChanges = [];               // {t: nowMs, inj} when frame_time switches inject level
+let lastInj = null;
+const settleMs = parseFloat(q.get('settle_ms') || '5000');
+
+function nowMs() { return performance.now() - t0; }
+function setState(s) { stateEl.textContent = s; }
+function log(s) { statsEl.textContent = s + '\n' + statsEl.textContent; }
+
+function connect() {
+  ws = new WebSocket(`ws://${location.hostname}:${cfg.wsPort}`);
+  ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', id: 'latency_' + Math.random().toString(36).slice(2, 8) }));
+  ws.onmessage = (ev) => {
+    let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+    if (m.type === 'hello_ack') { startPeer(); }
+    else if (m.type === 'answer') { pc.setRemoteDescription({ type: 'answer', sdp: m.description }); }
+    else if (m.type === 'candidate') { pc.addIceCandidate({ candidate: m.candidate, sdpMid: m.mid }).catch(() => {}); }
+    else if (m.type === 'error') { log('server error: ' + m.message); }
+  };
+  ws.onclose = () => { if (!finished) setTimeout(connect, 1000); };
+}
+
+async function startPeer() {
+  pc = new RTCPeerConnection({ iceServers: [] });
+  pc.addTransceiver('video', { direction: 'recvonly' });
+  dc = pc.createDataChannel('av-control');
+  dc.onopen = () => { setState('connected'); startPing(); };
+  dc.onmessage = (ev) => {
+    let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+    if (m.type === 'pong') onPong(m);
+    else if (m.type === 'frame_time') {
+      frameTimeCount++;
+      if (m.inj !== lastInj) { lastInj = m.inj; injChanges.push({ t: nowMs(), inj: m.inj }); }
+      framesByRtp.set(m.rtp >>> 0, m); resolvePending();
+    }
+    else if (m.type === 'perception') { perceptionCount++; perceptionByFrame.set(m.f, m); resolvePending(); }
+  };
+  pc.ontrack = (ev) => { video.srcObject = ev.streams[0] || new MediaStream([ev.track]); video.play().catch(() => {}); };
+  pc.onicecandidate = (ev) => {
+    if (ev.candidate && ws.readyState === WebSocket.OPEN)
+      ws.send(JSON.stringify({ type: 'candidate', candidate: ev.candidate.candidate, mid: ev.candidate.sdpMid }));
+  };
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  ws.send(JSON.stringify({ type: 'offer', description: offer.sdp }));
+  startRvfc();
+}
+
+function startRvfc() {
+  if (typeof video.requestVideoFrameCallback !== 'function') {
+    log('requestVideoFrameCallback unavailable');
+    return;
+  }
+  const onFrame = (now, meta) => {
+    if (firstDisplayAt === null) firstDisplayAt = nowMs();
+    rvfcCount++;
+    const rtp = meta.rtpTimestamp;
+    if (rtp === undefined || rtp === null) { missingRtp++; }
+    else {
+      // 90 kHz RTP timestamp (mod 2^32) is the key shared with frame_time.
+      // A wrap needs >13 h at 90 kHz; the 40 s probe never crosses one.
+      const ts32 = rtp >>> 0;
+      const meta2 = { now, meta, ts32 };
+      const ft = framesByRtp.get(ts32);
+      if (ft) onRenderedFrame(meta2, ft); else pendingRvfcs.push(meta2);
+      if (pendingRvfcs.length > 500) pendingRvfcs.shift();
+    }
+    video.requestVideoFrameCallback(onFrame);
+  };
+  video.requestVideoFrameCallback(onFrame);
+}
+
+function resolvePending() {
+  if (!pendingRvfcs.length) return;
+  const keep = [];
+  for (const m of pendingRvfcs) {
+    const ft = framesByRtp.get(m.ts32);
+    if (ft) onRenderedFrame(m, ft); else keep.push(m);
+  }
+  pendingRvfcs = keep;
+}
+
+function onRenderedFrame(m, ft) {
+  const captureMs = ft.c / 1000;
+  if (offsetValid()) {
+    const e2e = m.meta.expectedDisplayTime + offsetMs - captureMs;
+    if (e2e > 0 && e2e < 2000)
+      e2eSamples.push({ ms: e2e, capture_us: ft.c, display_ms: m.meta.expectedDisplayTime,
+                        rtp: m.ts32, f: ft.f, inj: ft.inj, t_wall_ms: nowMs() });
+  }
+  // Delta_align = t_v - t_c: t_v is the capture time of the displayed frame,
+  // t_c is the capture time of the newest perception result available when
+  // that frame is rendered. Negative means the perception frame is newer than
+  // the displayed frame; the overlay must wait for the matching frame
+  // (alignForOverlay clamps it to 0) instead of predicting a future frame.
+  let latest = null;
+  const displayRobotMs = m.meta.expectedDisplayTime + offsetMs;
+  for (const p of perceptionByFrame.values()) {
+    // p.d is robot monotonic ms; compare it against the robot-clock time of
+    // this frame's expected display, not the callback's arrival time.
+    if (p.d / 1000 <= displayRobotMs && (!latest || p.f > latest.f)) latest = p;
+  }
+  if (latest) {
+    const t_c = latest.c / 1000;
+    alignSamples.push({
+      align_ms: captureMs - t_c,
+      dp_ms: latest.d / 1000 - t_c,
+      // Localhost probe: delta_net ~= 0, so this is delta_v_local + delta_net.
+      dvl_ms: displayRobotMs - captureMs,
+    });
+  }
+  lastFrameByRtp.set(m.ts32, ft);
+  if (lastFrameByRtp.size > 256) {
+    const first = lastFrameByRtp.keys().next().value; lastFrameByRtp.delete(first);
+  }
+}
+
+function offsetValid() { return pingSamples.length > 0 && Number.isFinite(offsetMs); }
+
+function startPing() {
+  if (lastPingSent) return;
+  lastPingSent = setInterval(() => {
+    if (!dc || dc.readyState !== 'open') return;
+    dc.send(JSON.stringify({ type: 'ping', t0: performance.now() }));
+  }, 1000);
+}
+
+function onPong(m) {
+  const t3 = performance.now();
+  const t0v = m.t0, t1v = m.t1;
+  const rtt = t3 - t0v;
+  const offset = t1v - (t0v + t3) / 2;
+  pingSamples.push({ t0: t0v, t1: t1v, t3, rtt, offset });
+  if (pingSamples.length > 10) pingSamples.shift();
+  // Ticket 14 filter: rtt <= 1.5 * min_rtt, median offset, uncertainty = min_rtt/2 + spread.
+  let minRtt = Infinity;
+  for (const s of pingSamples) minRtt = Math.min(minRtt, s.rtt);
+  const kept = pingSamples.filter((s) => s.rtt <= 1.5 * minRtt + 1e-9).map((s) => s.offset).sort((a, b) => a - b);
+  if (!kept.length) return;
+  const n = kept.length;
+  offsetMs = n % 2 ? kept[(n - 1) / 2] : (kept[n / 2 - 1] + kept[n / 2]) / 2;
+  const spread = kept[n - 1] - kept[0];
+  minRttMs = minRtt;
+  uncertaintyMs = minRtt / 2 + spread;
+}
+
+function stats(values) {
+  if (!values.length) return { n: 0 };
+  const s = [...values].sort((a, b) => a - b);
+  const q = (p) => s[Math.min(s.length - 1, Math.max(0, Math.ceil(p * s.length) - 1))];
+  return { n: s.length, mean: s.reduce((a, b) => a + b, 0) / s.length, p50: q(0.5), p95: q(0.95), min: s[0], max: s[s.length - 1] };
+}
+
+function groupByInject(samples) {
+  const groups = new Map();
+  for (const s of samples) {
+    if (!groups.has(s.inj)) groups.set(s.inj, []);
+    groups.get(s.inj).push(s.ms);
+  }
+  const out = {};
+  for (const [inj, ms] of [...groups.entries()].sort((a, b) => a[0] - b[0])) out[inj] = stats(ms);
+  return out;
+}
+
+function postResult() {
+  if (finished) return;
+  finished = true;
+  const uptime = nowMs();
+  const startMs = (firstDisplayAt || 0) + cfg.warmup * 1000;
+  // A jitter-buffer flush after a step change can keep showing the old delay
+  // for a few seconds; drop samples inside settleMs of an inject switch.
+  const stable = (s) => {
+    let since = 0;
+    for (const c of injChanges) { if (c.t <= s.t_wall_ms) since = c.t; }
+    return injChanges.length === 0 || s.t_wall_ms - since >= settleMs;
+  };
+  const filtered = e2eSamples.filter((s) => s.t_wall_ms >= startMs && stable(s));
+  const result = {
+    name: cfg.name, schema: 'latency-probe-viewer-v1',
+    rvfcCount, frameTimeCount, perceptionCount, missingRtp,
+    offset_ms: offsetMs, offset_uncertainty_ms: uncertaintyMs, min_rtt_ms: minRttMs,
+    ping_samples: pingSamples,
+    e2e_ms: stats(filtered.map((s) => s.ms)),
+    e2e_all_ms: stats(e2eSamples.map((s) => s.ms)),
+    // Stepped-injection runs: one identical measurement chain per delay level,
+    // so the only thing that changes between groups is the injected delay.
+    e2e_by_inject: groupByInject(filtered),
+    e2e_sample_count: filtered.length,
+    settle_ms: settleMs,
+    inj_changes: injChanges,
+    align_ms: stats(alignSamples.map((s) => s.align_ms)),
+    delta_p_ms: stats(alignSamples.map((s) => s.dp_ms)),
+    delta_v_local_ms: stats(alignSamples.map((s) => s.dvl_ms)),
+    last_frames: filtered.slice(-30),
+    started_at: new Date().toISOString(),
+    duration_ms: uptime,
+  };
+  statsEl.textContent = JSON.stringify({ e2e: result.e2e_ms, offset: result.offset_ms, uncertainty: result.offset_uncertainty_ms, rvfc: rvfcCount, frames: frameTimeCount }, null, 1);
+  fetch(`http://${location.hostname}:${cfg.httpPort}/result`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(result),
+  }).then(() => setState('done')).catch((e) => log('post failed: ' + e));
+}
+
+if (cfg.auto) {
+  setTimeout(() => { if (!finished) postResult(); }, cfg.seconds * 1000);
+}
+connect();
+window.addEventListener('beforeunload', () => { if (cfg.auto && !finished) postResult(); });
+</script>
+</body>
+</html>

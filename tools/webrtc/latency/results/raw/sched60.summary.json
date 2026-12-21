@@ -1,0 +1,80 @@
+{
+  "ai_ms": 160,
+  "capture_to_send_us": {
+    "max": 109118,
+    "mean": 48763.81314957072,
+    "min": 2783,
+    "n": 8852,
+    "p50": 53753,
+    "p95": 105736
+  },
+  "encode_us": {
+    "max": 9686,
+    "mean": 4424.440456033412,
+    "min": 2624,
+    "n": 8859,
+    "p50": 4117,
+    "p95": 6837
+  },
+  "fps": 60,
+  "frames_encoded": 8859,
+  "frames_sent": 8852,
+  "height": 360,
+  "inject_actual_us": {
+    "max": 102578,
+    "mean": 70601.19866714698,
+    "min": 50143,
+    "n": 5552,
+    "p50": 50420,
+    "p95": 100490
+  },
+  "inject_ms": 0,
+  "instrumentation_us": {
+    "max": 2671,
+    "mean": 155.64135283157358,
+    "min": 0,
+    "n": 17711,
+    "p50": 13,
+    "p95": 596
+  },
+  "name": "sched60",
+  "perception_sent": 8848,
+  "schedule": [
+    {
+      "from_ms": 0,
+      "inject_actual_us": null,
+      "inject_ms": 0,
+      "segment": 0
+    },
+    {
+      "from_ms": 55000,
+      "inject_actual_us": {
+        "max": 52531,
+        "mean": 50313.38818181818,
+        "min": 50143,
+        "n": 3300,
+        "p50": 50255,
+        "p95": 50553
+      },
+      "inject_ms": 50,
+      "segment": 1
+    },
+    {
+      "from_ms": 110000,
+      "inject_actual_us": {
+        "max": 102578,
+        "mean": 100330.22824156306,
+        "min": 100136,
+        "n": 2252,
+        "p50": 100258,
+        "p95": 100581
+      },
+      "inject_ms": 100,
+      "segment": 2
+    }
+  ],
+  "schedule_spec": "0:55,50:55,100:200",
+  "schema": "latency-probe-v1",
+  "seconds": 170,
+  "width": 640
+}

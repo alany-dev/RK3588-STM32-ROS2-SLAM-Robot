@@ -1,0 +1,45 @@
+{
+  "ai_ms": 160,
+  "capture_to_send_us": {
+    "max": 114168,
+    "mean": 105597.6267434809,
+    "min": 102994,
+    "n": 3298,
+    "p50": 105443,
+    "p95": 108163
+  },
+  "encode_us": {
+    "max": 14078,
+    "mean": 5141.816722205393,
+    "min": 2930,
+    "n": 3301,
+    "p50": 4915,
+    "p95": 7684
+  },
+  "fps": 30,
+  "frames_encoded": 3301,
+  "frames_sent": 3298,
+  "height": 360,
+  "inject_actual_us": {
+    "max": 102902,
+    "mean": 100453.6600970285,
+    "min": 100044,
+    "n": 3298,
+    "p50": 100360,
+    "p95": 100983
+  },
+  "inject_ms": 100,
+  "instrumentation_us": {
+    "max": 3065,
+    "mean": 271.6428246704046,
+    "min": 0,
+    "n": 6599,
+    "p50": 15,
+    "p95": 908
+  },
+  "name": "inj100b",
+  "perception_sent": 3296,
+  "schema": "latency-probe-v1",
+  "seconds": 110,
+  "width": 640
+}

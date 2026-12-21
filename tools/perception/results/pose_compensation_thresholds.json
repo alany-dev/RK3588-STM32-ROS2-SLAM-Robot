@@ -1,0 +1,295 @@
+{
+ "schema": "perception-threshold-review-v1",
+ "source": ".scratch/robot-webrtc/research/perception-postprocess-compensation.md",
+ "camera": {
+  "f_px": 1200.0,
+  "note": "1200 px on the 1536-wide crop, per the compensation research note"
+ },
+ "pixel_budget_m": {
+  "10": {
+   "2px": 0.016666666666666666,
+   "8px": 0.06666666666666667
+  },
+  "20": {
+   "2px": 0.03333333333333333,
+   "8px": 0.13333333333333333
+  },
+  "40": {
+   "2px": 0.06666666666666667,
+   "8px": 0.26666666666666666
+  }
+ },
+ "cv_residual": {
+  "50": {
+   "sigma_v_0.472_mps": {
+    "residual_m": 0.02389607708390647,
+    "px": {
+     "10": 2.8675292500687766,
+     "20": 1.4337646250343883,
+     "40": 0.7168823125171941
+    }
+   },
+   "sigma_v_p90_2.06_mps": {
+    "residual_m": 0.10306824195648241,
+    "px": {
+     "10": 12.368189034777888,
+     "20": 6.184094517388944,
+     "40": 3.092047258694472
+    }
+   },
+   "ego_only_zero": {
+    "residual_m": 0.0,
+    "note": "exact match frame, delta_align = 0"
+   }
+  },
+  "100": {
+   "sigma_v_0.472_mps": {
+    "residual_m": 0.04952615470637711,
+    "px": {
+     "10": 5.9431385647652535,
+     "20": 2.9715692823826267,
+     "40": 1.4857846411913134
+    }
+   },
+   "sigma_v_p90_2.06_mps": {
+    "residual_m": 0.20654539452623968,
+    "px": {
+     "10": 24.785447343148764,
+     "20": 12.392723671574382,
+     "40": 6.196361835787191
+    }
+   },
+   "ego_only_zero": {
+    "residual_m": 0.0,
+    "note": "exact match frame, delta_align = 0"
+   }
+  },
+  "200": {
+   "sigma_v_0.472_mps": {
+    "residual_m": 0.11185419080213312,
+    "px": {
+     "10": 13.422502896255974,
+     "20": 6.711251448127987,
+     "40": 3.3556257240639935
+    }
+   },
+   "sigma_v_p90_2.06_mps": {
+    "residual_m": 0.4163460099484563,
+    "px": {
+     "10": 49.961521193814754,
+     "20": 24.980760596907377,
+     "40": 12.490380298453688
+    }
+   },
+   "ego_only_zero": {
+    "residual_m": 0.0,
+    "note": "exact match frame, delta_align = 0"
+   }
+  },
+  "300": {
+   "sigma_v_0.472_mps": {
+    "residual_m": 0.19564140666024663,
+    "px": {
+     "10": 23.476968799229596,
+     "20": 11.738484399614798,
+     "40": 5.869242199807399
+    }
+   },
+   "sigma_v_p90_2.06_mps": {
+    "residual_m": 0.632573315908915,
+    "px": {
+     "10": 75.9087979090698,
+     "20": 37.9543989545349,
+     "40": 18.97719947726745
+    }
+   },
+   "ego_only_zero": {
+    "residual_m": 0.0,
+    "note": "exact match frame, delta_align = 0"
+   }
+  },
+  "500": {
+   "sigma_v_0.472_mps": {
+    "residual_m": 0.44308125665615783,
+    "px": {
+     "10": 53.16975079873894,
+     "20": 26.58487539936947,
+     "40": 13.292437699684735
+    }
+   },
+   "sigma_v_p90_2.06_mps": {
+    "residual_m": 1.0961409580888766,
+    "px": {
+     "10": 131.53691497066518,
+     "20": 65.76845748533259,
+     "40": 32.884228742666295
+    }
+   },
+   "ego_only_zero": {
+    "residual_m": 0.0,
+    "note": "exact match frame, delta_align = 0"
+   }
+  },
+  "1000": {
+   "sigma_v_0.472_mps": {
+    "residual_m": 1.572508823504657,
+    "px": {
+     "10": 188.70105882055884,
+     "20": 94.35052941027942,
+     "40": 47.17526470513971
+    }
+   },
+   "sigma_v_p90_2.06_mps": {
+    "residual_m": 2.54825430442097,
+    "px": {
+     "10": 305.79051653051636,
+     "20": 152.89525826525818,
+     "40": 76.44762913262909
+    }
+   },
+   "ego_only_zero": {
+    "residual_m": 0.0,
+    "note": "exact match frame, delta_align = 0"
+   }
+  }
+ },
+ "max_delta_align": {
+  "person": {
+   "speed_mps": 1.5,
+   "max_delta_align_ms_2px": {
+    "10": 11.111111111111112,
+    "20": 22.222222222222225,
+    "40": 44.44444444444445
+   },
+   "max_delta_align_ms_8px": {
+    "10": 44.44444444444445,
+    "20": 88.8888888888889,
+    "40": 177.7777777777778
+   },
+   "max_delta_align_ms_0p2m": {
+    "10": 133.33333333333334,
+    "20": 133.33333333333334,
+    "40": 133.33333333333334
+   }
+  },
+  "cyclist": {
+   "speed_mps": 5.0,
+   "max_delta_align_ms_2px": {
+    "10": 3.3333333333333335,
+    "20": 6.666666666666667,
+    "40": 13.333333333333334
+   },
+   "max_delta_align_ms_8px": {
+    "10": 13.333333333333334,
+    "20": 26.666666666666668,
+    "40": 53.333333333333336
+   },
+   "max_delta_align_ms_0p2m": {
+    "10": 40.0,
+    "20": 40.0,
+    "40": 40.0
+   }
+  },
+  "car_10": {
+   "speed_mps": 10.0,
+   "max_delta_align_ms_2px": {
+    "10": 1.6666666666666667,
+    "20": 3.3333333333333335,
+    "40": 6.666666666666667
+   },
+   "max_delta_align_ms_8px": {
+    "10": 6.666666666666667,
+    "20": 13.333333333333334,
+    "40": 26.666666666666668
+   },
+   "max_delta_align_ms_0p2m": {
+    "10": 20.0,
+    "20": 20.0,
+    "40": 20.0
+   }
+  },
+  "car_20": {
+   "speed_mps": 20.0,
+   "max_delta_align_ms_2px": {
+    "10": 0.8333333333333334,
+    "20": 1.6666666666666667,
+    "40": 3.3333333333333335
+   },
+   "max_delta_align_ms_8px": {
+    "10": 3.3333333333333335,
+    "20": 6.666666666666667,
+    "40": 13.333333333333334
+   },
+   "max_delta_align_ms_0p2m": {
+    "10": 10.0,
+    "20": 10.0,
+    "40": 10.0
+   }
+  }
+ },
+ "raw_frame_periods_ms": {
+  "video_30fps": 33.333333333333336,
+  "perception_10fps": 100.0
+ },
+ "measured_board": {
+  "plane_d0_err_m": 0.0020739243915731675,
+  "plane_d0_err_vs_map_budget": 0.010369621957865838,
+  "plane_inlier_ratio": 0.9859792264816047,
+  "pos_err_z_p50_m": 0.32302405955713454,
+  "pos_err_z_p90_m": 1.141662872869727,
+  "speed_err_p50_mps": 0.04075432102045702,
+  "speed_err_p90_mps": 0.24341000817704855,
+  "speed_err_p90_px_at_10m": 29.20920098124583
+ },
+ "reachability": {
+  "cv_1sigma_px_at_10m_100ms": 5.9431385647652535,
+  "cv_1sigma_px_at_10m_300ms": 23.476968799229596,
+  "note": "2 px is below the CV residual for any moving target at any realistic delta_align; overlay must be frame-matched or predicted."
+ },
+ "decisions": [
+  {
+   "threshold": "2 px overlay budget",
+   "value": 2.0,
+   "verdict": "keep",
+   "reason": "reachable only on the matched capture frame (delta_align=0) or with target prediction; 100 ms of CV prediction at 10 m is 5.9 px (1 sigma), so the 2 px line stays a solid-line/only_on_matched_frame gate, not a prediction budget."
+  },
+  {
+   "threshold": "8 px degrade line",
+   "value": 8.0,
+   "verdict": "keep",
+   "reason": "CV residual at 100-300 ms at 10 m is 5.9-23.5 px (1 sigma, see cv_table); above it the box is drawn dashed with an age label, beyond it is not drawn."
+  },
+  {
+   "threshold": "0.2 m map/structure budget",
+   "value": 0.2,
+   "verdict": "keep",
+   "reason": "plane fit error measured on the board fixture stays 2 orders of magnitude inside this budget; the budget is spent on ego-pose and depth error, not on the plane stage."
+  },
+  {
+   "threshold": "TTL 300 ms",
+   "value": 300.0,
+   "verdict": "keep",
+   "reason": "CV residual at 300 ms is 0.196 m (1 sigma), i.e. 23.5 px at 10 m; the hard TTL bounds the worst case before the prediction stop rule engages."
+  },
+  {
+   "threshold": "speed decay tau 0.5 s",
+   "value": 0.5,
+   "verdict": "keep",
+   "reason": "v_eff = v_last*exp(-age/tau) bounds the extrapolated displacement by v_last*tau, so a stale 20 m/s vehicle can add at most 10 m of prediction at 0.5 s instead of unbounded."
+  },
+  {
+   "threshold": "prediction stop 1.0 s",
+   "value": 1.0,
+   "verdict": "keep",
+   "reason": "beyond 1 s the CV residual exceeds 0.5 m even at 1 sigma, so the target is reported without a predicted position."
+  },
+  {
+   "threshold": "2 px for moving targets under ego-only compensation",
+   "value": null,
+   "verdict": "reject",
+   "reason": "not achievable: a person at 10 m exceeds 2 px after ~11 ms of delta_align; ego-only is only valid for static targets or matched frames."
+  }
+ ],
+ "adjusted_defaults": [],
+ "note": "No default threshold changed. Every number above is either closed-form from the research note (recomputed here) or measured on the board fixture (analysis.json); the fixture is synthetic, so these are consistency checks, not field validation."
+}

@@ -1,0 +1,477 @@
+{
+ "schema": "latency-injection-summary-v1",
+ "board": "LubanCat-5 (RK3588, 8 cores: CPU0-3 A55 @1.8 GHz / CPU4-7 A76 @2.304 GHz, Ubuntu 24.04.5, Chromium 151 headless)",
+ "probe": "latency_probe.cpp (libdatachannel 0.24.1, libx264 6.1.6 from /home/cat/local)",
+ "viewer": "web/viewer.html (requestVideoFrameCallback + av-control ping/pong clock offset)",
+ "method": "Stepped runs switch the send delay inside one process, so all levels share one clock-offset estimate and one frame cadence. The viewer groups e2e by the inj field carried on frame_time and drops samples within settle_ms of a switch, because a jitter-buffer flush can keep the previous delay on screen for a few seconds.",
+ "acceptance_ms": 10,
+ "stepped_runs": [
+  {
+   "name": "sched2",
+   "fps": 30,
+   "schedule_cli": "0:55,50:55,100:200",
+   "settle_ms": 5000,
+   "settled": true,
+   "offset_uncertainty_ms": 0.835,
+   "e2e_samples": 3052,
+   "steps": [
+    {
+     "inject_ms": 0,
+     "n": 615,
+     "mean_e2e_ms": 41.599,
+     "p50_e2e_ms": 41.63,
+     "p95_e2e_ms": 41.863
+    },
+    {
+     "inject_ms": 50,
+     "n": 1499,
+     "mean_e2e_ms": 89.111,
+     "p50_e2e_ms": 90.272,
+     "p95_e2e_ms": 91.007,
+     "delta_vs_0_ms": 47.512,
+     "error_ms": -2.488,
+     "median_error_ms": -1.358
+    },
+    {
+     "inject_ms": 100,
+     "n": 938,
+     "mean_e2e_ms": 138.341,
+     "p50_e2e_ms": 139.04,
+     "p95_e2e_ms": 139.406,
+     "delta_vs_0_ms": 96.742,
+     "error_ms": -3.258,
+     "median_error_ms": -2.59
+    }
+   ],
+   "inject_actual": [
+    {
+     "inject_ms": 50,
+     "p50_us": 50336,
+     "mean_us": 50431.42,
+     "max_us": 52988
+    },
+    {
+     "inject_ms": 100,
+     "p50_us": 100448,
+     "mean_us": 100555.995,
+     "max_us": 103100
+    }
+   ],
+   "encode_p50_us": 4895,
+   "instrumentation_p50_us": 15,
+   "instrumentation_p95_us": 851
+  },
+  {
+   "name": "sched2_rev",
+   "fps": 30,
+   "schedule_cli": "0:45,100:45,50:200",
+   "settle_ms": 5000,
+   "settled": true,
+   "offset_uncertainty_ms": 0.593,
+   "e2e_samples": 3052,
+   "steps": [
+    {
+     "inject_ms": 0,
+     "n": 314,
+     "mean_e2e_ms": 40.464,
+     "p50_e2e_ms": 40.466,
+     "p95_e2e_ms": 40.652
+    },
+    {
+     "inject_ms": 50,
+     "n": 1540,
+     "mean_e2e_ms": 87.875,
+     "p50_e2e_ms": 88.04,
+     "p95_e2e_ms": 88.833,
+     "delta_vs_0_ms": 47.411,
+     "error_ms": -2.589,
+     "median_error_ms": -2.426
+    },
+    {
+     "inject_ms": 100,
+     "n": 1198,
+     "mean_e2e_ms": 138.691,
+     "p50_e2e_ms": 139.544,
+     "p95_e2e_ms": 140.03,
+     "delta_vs_0_ms": 98.228,
+     "error_ms": -1.772,
+     "median_error_ms": -0.922
+    }
+   ],
+   "inject_actual": [
+    {
+     "inject_ms": 100,
+     "p50_us": 100380,
+     "mean_us": 100486.039,
+     "max_us": 103124
+    },
+    {
+     "inject_ms": 50,
+     "p50_us": 50359,
+     "mean_us": 50467.031,
+     "max_us": 67837
+    }
+   ],
+   "encode_p50_us": 4922,
+   "instrumentation_p50_us": 17,
+   "instrumentation_p95_us": 904
+  },
+  {
+   "name": "sched2_60",
+   "fps": 60,
+   "schedule_cli": "0:55,50:55,100:200",
+   "settle_ms": 5000,
+   "settled": true,
+   "offset_uncertainty_ms": 0.523,
+   "e2e_samples": 5655,
+   "steps": [
+    {
+     "inject_ms": 0,
+     "n": 1112,
+     "mean_e2e_ms": 33.1,
+     "p50_e2e_ms": 35.084,
+     "p95_e2e_ms": 35.188
+    },
+    {
+     "inject_ms": 50,
+     "n": 2781,
+     "mean_e2e_ms": 83.949,
+     "p50_e2e_ms": 85.088,
+     "p95_e2e_ms": 85.194,
+     "delta_vs_0_ms": 50.849,
+     "error_ms": 0.849,
+     "median_error_ms": 0.004
+    },
+    {
+     "inject_ms": 100,
+     "n": 1762,
+     "mean_e2e_ms": 133.759,
+     "p50_e2e_ms": 135.123,
+     "p95_e2e_ms": 135.226,
+     "delta_vs_0_ms": 100.659,
+     "error_ms": 0.659,
+     "median_error_ms": 0.039
+    }
+   ],
+   "inject_actual": [
+    {
+     "inject_ms": 50,
+     "p50_us": 50264,
+     "mean_us": 50321.308,
+     "max_us": 52463
+    },
+    {
+     "inject_ms": 100,
+     "p50_us": 100268,
+     "mean_us": 100323.996,
+     "max_us": 102437
+    }
+   ],
+   "encode_p50_us": 4350,
+   "instrumentation_p50_us": 17,
+   "instrumentation_p95_us": 596
+  },
+  {
+   "name": "sched",
+   "fps": 30,
+   "schedule_cli": "0:55,50:55,100:200",
+   "settle_ms": null,
+   "settled": false,
+   "offset_uncertainty_ms": 0.346,
+   "e2e_samples": 3348,
+   "steps": [
+    {
+     "inject_ms": 0,
+     "n": 613,
+     "mean_e2e_ms": 32.556,
+     "p50_e2e_ms": 32.55,
+     "p95_e2e_ms": 32.888
+    },
+    {
+     "inject_ms": 50,
+     "n": 1647,
+     "mean_e2e_ms": 79.645,
+     "p50_e2e_ms": 81.387,
+     "p95_e2e_ms": 82.042,
+     "delta_vs_0_ms": 47.088,
+     "error_ms": -2.912,
+     "median_error_ms": -1.163
+    },
+    {
+     "inject_ms": 100,
+     "n": 1088,
+     "mean_e2e_ms": 127.489,
+     "p50_e2e_ms": 129.85,
+     "p95_e2e_ms": 130.454,
+     "delta_vs_0_ms": 94.932,
+     "error_ms": -5.068,
+     "median_error_ms": -2.7
+    }
+   ],
+   "inject_actual": [
+    {
+     "inject_ms": 50,
+     "p50_us": 50343,
+     "mean_us": 50436.721,
+     "max_us": 52729
+    },
+    {
+     "inject_ms": 100,
+     "p50_us": 100381,
+     "mean_us": 100489.042,
+     "max_us": 102763
+    }
+   ],
+   "encode_p50_us": 4938,
+   "instrumentation_p50_us": 18,
+   "instrumentation_p95_us": 776
+  },
+  {
+   "name": "sched_rev",
+   "fps": 30,
+   "schedule_cli": "0:45,100:45,50:200",
+   "settle_ms": null,
+   "settled": false,
+   "offset_uncertainty_ms": 0.925,
+   "e2e_samples": 3348,
+   "steps": [
+    {
+     "inject_ms": 0,
+     "n": 311,
+     "mean_e2e_ms": 33.135,
+     "p50_e2e_ms": 33.112,
+     "p95_e2e_ms": 33.324
+    },
+    {
+     "inject_ms": 50,
+     "n": 1690,
+     "mean_e2e_ms": 85.187,
+     "p50_e2e_ms": 80.87,
+     "p95_e2e_ms": 131.609,
+     "delta_vs_0_ms": 52.052,
+     "error_ms": 2.052,
+     "median_error_ms": -2.242
+    },
+    {
+     "inject_ms": 100,
+     "n": 1347,
+     "mean_e2e_ms": 130.326,
+     "p50_e2e_ms": 132.162,
+     "p95_e2e_ms": 132.8,
+     "delta_vs_0_ms": 97.191,
+     "error_ms": -2.809,
+     "median_error_ms": -0.95
+    }
+   ],
+   "inject_actual": [
+    {
+     "inject_ms": 100,
+     "p50_us": 100401,
+     "mean_us": 100513.944,
+     "max_us": 102690
+    },
+    {
+     "inject_ms": 50,
+     "p50_us": 50338,
+     "mean_us": 50405.086,
+     "max_us": 66543
+    }
+   ],
+   "encode_p50_us": 5130,
+   "instrumentation_p50_us": 18,
+   "instrumentation_p95_us": 847
+  },
+  {
+   "name": "sched60",
+   "fps": 60,
+   "schedule_cli": "0:55,50:55,100:200",
+   "settle_ms": null,
+   "settled": false,
+   "offset_uncertainty_ms": 0.507,
+   "e2e_samples": 6332,
+   "steps": [
+    {
+     "inject_ms": 0,
+     "n": 1179,
+     "mean_e2e_ms": 29.006,
+     "p50_e2e_ms": 29.005,
+     "p95_e2e_ms": 29.106
+    },
+    {
+     "inject_ms": 50,
+     "n": 3075,
+     "mean_e2e_ms": 86.42,
+     "p50_e2e_ms": 95.586,
+     "p95_e2e_ms": 95.783,
+     "delta_vs_0_ms": 57.414,
+     "error_ms": 7.414,
+     "median_error_ms": 16.58
+    },
+    {
+     "inject_ms": 100,
+     "n": 2078,
+     "mean_e2e_ms": 127.6,
+     "p50_e2e_ms": 129.035,
+     "p95_e2e_ms": 129.134,
+     "delta_vs_0_ms": 98.594,
+     "error_ms": -1.406,
+     "median_error_ms": 0.03
+    }
+   ],
+   "inject_actual": [
+    {
+     "inject_ms": 50,
+     "p50_us": 50255,
+     "mean_us": 50313.388,
+     "max_us": 52531
+    },
+    {
+     "inject_ms": 100,
+     "p50_us": 100258,
+     "mean_us": 100330.228,
+     "max_us": 102578
+    }
+   ],
+   "encode_p50_us": 4117,
+   "instrumentation_p50_us": 13,
+   "instrumentation_p95_us": 596
+  }
+ ],
+ "single_injection_runs": [
+  {
+   "name": "inj0",
+   "fps": 30,
+   "inject_ms": 0,
+   "e2e_mean_ms": 25.483,
+   "e2e_p50_ms": 25.522,
+   "e2e_p95_ms": 25.784,
+   "n": 743,
+   "capture_to_send_p50_us": 5193,
+   "inject_actual_p50_us": null,
+   "offset_uncertainty_ms": 0.539,
+   "align_ms": 166.665,
+   "delta_p_ms": 169.096,
+   "delta_v_local_ms": 25.615
+  },
+  {
+   "name": "inj0b",
+   "fps": 30,
+   "inject_ms": 0,
+   "e2e_mean_ms": 28.654,
+   "e2e_p50_ms": 28.629,
+   "e2e_p95_ms": 29.064,
+   "n": 747,
+   "capture_to_send_p50_us": 5297,
+   "inject_actual_p50_us": null,
+   "offset_uncertainty_ms": 0.432,
+   "align_ms": 166.582,
+   "delta_p_ms": 168.084,
+   "delta_v_local_ms": 28.668
+  },
+  {
+   "name": "inj50",
+   "fps": 30,
+   "inject_ms": 50,
+   "e2e_mean_ms": 86.86,
+   "e2e_p50_ms": 86.83,
+   "e2e_p95_ms": 87.23,
+   "n": 745,
+   "capture_to_send_p50_us": 55220,
+   "inject_actual_p50_us": 50346,
+   "offset_uncertainty_ms": 0.507,
+   "align_ms": 99.998,
+   "delta_p_ms": 169.066,
+   "delta_v_local_ms": 86.867
+  },
+  {
+   "name": "inj50b",
+   "fps": 30,
+   "inject_ms": 50,
+   "e2e_mean_ms": 81.755,
+   "e2e_p50_ms": 81.938,
+   "e2e_p95_ms": 82.253,
+   "n": 745,
+   "capture_to_send_p50_us": 55759,
+   "inject_actual_p50_us": 50266,
+   "offset_uncertainty_ms": 0.423,
+   "align_ms": 99.999,
+   "delta_p_ms": 169.064,
+   "delta_v_local_ms": 81.972
+  },
+  {
+   "name": "inj100",
+   "fps": 30,
+   "inject_ms": 100,
+   "e2e_mean_ms": 136.961,
+   "e2e_p50_ms": 136.948,
+   "e2e_p95_ms": 137.354,
+   "n": 742,
+   "capture_to_send_p50_us": 105076,
+   "inject_actual_p50_us": 100284,
+   "offset_uncertainty_ms": 0.25,
+   "align_ms": 33.334,
+   "delta_p_ms": 169.063,
+   "delta_v_local_ms": 136.965
+  },
+  {
+   "name": "inj100b",
+   "fps": 30,
+   "inject_ms": 100,
+   "e2e_mean_ms": 128.524,
+   "e2e_p50_ms": 127.249,
+   "e2e_p95_ms": 143.486,
+   "n": 743,
+   "capture_to_send_p50_us": 105443,
+   "inject_actual_p50_us": 100360,
+   "offset_uncertainty_ms": 0.67,
+   "align_ms": 66.603,
+   "delta_p_ms": 169.064,
+   "delta_v_local_ms": 127.308
+  },
+  {
+   "name": "fps60_inj0",
+   "fps": 60,
+   "inject_ms": 0,
+   "e2e_mean_ms": 32.793,
+   "e2e_p50_ms": 25.158,
+   "e2e_p95_ms": 41.882,
+   "n": 1406,
+   "capture_to_send_p50_us": 4443,
+   "inject_actual_p50_us": null,
+   "offset_uncertainty_ms": 0.609,
+   "align_ms": 149.989,
+   "delta_p_ms": 169.06,
+   "delta_v_local_ms": 25.133
+  },
+  {
+   "name": "fps60_inj50",
+   "fps": 60,
+   "inject_ms": 50,
+   "e2e_mean_ms": 82.667,
+   "e2e_p50_ms": 74.632,
+   "e2e_p95_ms": 91.259,
+   "n": 1411,
+   "capture_to_send_p50_us": 54759,
+   "inject_actual_p50_us": 50201,
+   "offset_uncertainty_ms": 0.397,
+   "align_ms": 99.993,
+   "delta_p_ms": 169.061,
+   "delta_v_local_ms": 74.595
+  },
+  {
+   "name": "fps60_inj100",
+   "fps": 60,
+   "inject_ms": 100,
+   "e2e_mean_ms": 138.277,
+   "e2e_p50_ms": 138.957,
+   "e2e_p95_ms": 139.054,
+   "n": 1417,
+   "capture_to_send_p50_us": 104416,
+   "inject_actual_p50_us": 100324,
+   "offset_uncertainty_ms": 0.423,
+   "align_ms": 33.336,
+   "delta_p_ms": 169.062,
+   "delta_v_local_ms": 138.952
+  }
+ ]
+}
