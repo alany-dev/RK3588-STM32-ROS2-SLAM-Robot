@@ -1,0 +1,221 @@
+{
+  "closeAt": null,
+  "connected": true,
+  "duration_s": 132.00609999999776,
+  "e2e": null,
+  "errors": [],
+  "events": [
+    {
+      "bitrate_bps": 2000000,
+      "fps": 15,
+      "height": 576,
+      "level": 2,
+      "t": 0.17519999999925495,
+      "type": "quality_state",
+      "width": 1024
+    },
+    {
+      "level": 3,
+      "params": {
+        "bitrate_bps": 1400000,
+        "fps": 11,
+        "height": 512,
+        "width": 896
+      },
+      "t": 1.255800000000745,
+      "type": "quality_level"
+    },
+    {
+      "level": 4,
+      "params": {
+        "bitrate_bps": 1000000,
+        "fps": 10,
+        "height": 432,
+        "width": 768
+      },
+      "t": 6.266699999999255,
+      "type": "quality_level"
+    },
+    {
+      "level": 3,
+      "params": {
+        "bitrate_bps": 1400000,
+        "fps": 11,
+        "height": 512,
+        "width": 896
+      },
+      "t": 35.320099999997765,
+      "type": "quality_level"
+    },
+    {
+      "level": 2,
+      "params": {
+        "bitrate_bps": 2000000,
+        "fps": 15,
+        "height": 576,
+        "width": 1024
+      },
+      "t": 44.33530000000074,
+      "type": "quality_level"
+    },
+    {
+      "level": 1,
+      "params": {
+        "bitrate_bps": 2800000,
+        "fps": 21,
+        "height": 720,
+        "width": 1280
+      },
+      "t": 53.35759999999777,
+      "type": "quality_level"
+    },
+    {
+      "level": 0,
+      "params": {
+        "bitrate_bps": 4000000,
+        "fps": 30,
+        "height": 864,
+        "width": 1536
+      },
+      "t": 62.37139999999851,
+      "type": "quality_level"
+    },
+    {
+      "level": 1,
+      "params": {
+        "bitrate_bps": 2800000,
+        "fps": 21,
+        "height": 720,
+        "width": 1280
+      },
+      "t": 87.41469999999926,
+      "type": "quality_level"
+    },
+    {
+      "level": 2,
+      "params": {
+        "bitrate_bps": 2000000,
+        "fps": 15,
+        "height": 576,
+        "width": 1024
+      },
+      "t": 92.42180000000074,
+      "type": "quality_level"
+    }
+  ],
+  "finishedAt": "2026-12-21T06:10:20.498Z",
+  "firstFrameAt": 0.3075,
+  "framesDecoded": 2234,
+  "framesDropped": 0,
+  "framesReceived": 2235,
+  "height": 576,
+  "iceRestart": {
+    "attempted": false,
+    "error": null,
+    "ok": null,
+    "recovered_ms": null
+  },
+  "id": "c1",
+  "manualConfigSent": false,
+  "mode": "cycle",
+  "name": "c_adaptive_cycle",
+  "packetsLost": 0,
+  "packetsReceived": 40266,
+  "pcState": "connected",
+  "playable": true,
+  "qualityEvents": [
+    {
+      "level": 3,
+      "params": {
+        "bitrate_bps": 1400000,
+        "fps": 11,
+        "height": 512,
+        "width": 896
+      },
+      "t": 1.255800000000745,
+      "type": "quality_level"
+    },
+    {
+      "level": 4,
+      "params": {
+        "bitrate_bps": 1000000,
+        "fps": 10,
+        "height": 432,
+        "width": 768
+      },
+      "t": 6.266699999999255,
+      "type": "quality_level"
+    },
+    {
+      "level": 3,
+      "params": {
+        "bitrate_bps": 1400000,
+        "fps": 11,
+        "height": 512,
+        "width": 896
+      },
+      "t": 35.320099999997765,
+      "type": "quality_level"
+    },
+    {
+      "level": 2,
+      "params": {
+        "bitrate_bps": 2000000,
+        "fps": 15,
+        "height": 576,
+        "width": 1024
+      },
+      "t": 44.33530000000074,
+      "type": "quality_level"
+    },
+    {
+      "level": 1,
+      "params": {
+        "bitrate_bps": 2800000,
+        "fps": 21,
+        "height": 720,
+        "width": 1280
+      },
+      "t": 53.35759999999777,
+      "type": "quality_level"
+    },
+    {
+      "level": 0,
+      "params": {
+        "bitrate_bps": 4000000,
+        "fps": 30,
+        "height": 864,
+        "width": 1536
+      },
+      "t": 62.37139999999851,
+      "type": "quality_level"
+    },
+    {
+      "level": 1,
+      "params": {
+        "bitrate_bps": 2800000,
+        "fps": 21,
+        "height": 720,
+        "width": 1280
+      },
+      "t": 87.41469999999926,
+      "type": "quality_level"
+    },
+    {
+      "level": 2,
+      "params": {
+        "bitrate_bps": 2000000,
+        "fps": 15,
+        "height": 576,
+        "width": 1024
+      },
+      "t": 92.42180000000074,
+      "type": "quality_level"
+    }
+  ],
+  "role": "primary",
+  "startedAt": "2026-12-21T06:08:08.492Z",
+  "videoHeight": 576,
+  "videoWidth": 1024,
+  "width": 1024
+}

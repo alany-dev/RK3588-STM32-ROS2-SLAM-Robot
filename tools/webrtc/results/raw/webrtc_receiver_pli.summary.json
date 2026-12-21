@@ -1,0 +1,66 @@
+{
+  "aus_encoded": 980,
+  "baseline": {
+    "bitrate_bps": 4000000,
+    "fps": 30,
+    "gop": 30,
+    "height": 864,
+    "width": 1536
+  },
+  "bytes_encoded": 17815956,
+  "dropped_puts": 0,
+  "duration_s": 32.759,
+  "encode_latency_us": {
+    "max": 55635.0,
+    "p50": 33404.0,
+    "p95": 33796.0
+  },
+  "encoder": "mpp",
+  "final_params": {
+    "bitrate_bps": 4000000,
+    "fps": 30,
+    "height": 864,
+    "width": 1536
+  },
+  "first_idr_us": 68430,
+  "first_packet_us": 68430,
+  "fps_actual": 29.915443084343234,
+  "frames_encoded": 980,
+  "ice_restart_attempts": [],
+  "idr": {
+    "on_gop": 32,
+    "on_new_viewer": 1,
+    "on_reconfig": 0,
+    "requests": 34
+  },
+  "kbps_actual": 4350.793613968681,
+  "key_aus": 35,
+  "pli_received": 1,
+  "results": [],
+  "send_queue": {
+    "avg_bytes": 0,
+    "max_bytes": 0,
+    "samples": 446
+  },
+  "viewers": [
+    {
+      "bytes_sent": 8215988,
+      "dropped_frames": 0,
+      "first_au_after_track_ms": 70,
+      "first_au_key": true,
+      "frames_sent": 446,
+      "id": "r1",
+      "idr_after_pli_ms": 82,
+      "join_to_first_au_ms": 187,
+      "keyframes_sent": 17,
+      "last_report": null,
+      "max_buffered": 0,
+      "pli_count": 1,
+      "reconnects": 0,
+      "remove_reason": "ws_closed",
+      "removed_ms": 29867365,
+      "reports_received": 0,
+      "role": "primary"
+    }
+  ]
+}

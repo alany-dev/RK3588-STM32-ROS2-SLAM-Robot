@@ -1,0 +1,21 @@
+{
+  "encoder": "libx264",
+  "preset": "veryfast",
+  "threads": 0,
+  "width": 768,
+  "height": 432,
+  "fps_target": 15,
+  "bitrate_target_bps": 2000000,
+  "gop": 15,
+  "seconds": 19.948,
+  "frames_in": 300,
+  "packets": 300,
+  "key_packets": 20,
+  "bytes": 5011449,
+  "fps_actual": 15.0391,
+  "kbps_actual": 2009.8,
+  "startup_to_first_packet_us": 35555,
+  "encode_latency_us": {"p50": 12365, "p95": 16048, "max": 17711},
+  "cpu_seconds": 9.16806,
+  "cpu_percent": 45.9597
+}

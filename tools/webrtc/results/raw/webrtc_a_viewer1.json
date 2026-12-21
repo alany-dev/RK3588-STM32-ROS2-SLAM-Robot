@@ -1,0 +1,57 @@
+{
+  "closeAt": null,
+  "connected": true,
+  "duration_s": 110.00710000000149,
+  "e2e": {
+    "decode": 6.3,
+    "fps": 29,
+    "framesDecoded": 3268,
+    "framesDropped": 0,
+    "jitterBuffer": 12.5,
+    "packetLoss": 0,
+    "reportCount": 109,
+    "rtt": 0,
+    "timestamp": "2026-12-21T06:06:07.441Z",
+    "totalPlayback": 18.7,
+    "type": "e2e_report",
+    "videoBuffer": 0
+  },
+  "errors": [],
+  "events": [
+    {
+      "bitrate_bps": 4000000,
+      "fps": 30,
+      "height": 864,
+      "level": 0,
+      "t": 0.12590000000223517,
+      "type": "quality_state",
+      "width": 1536
+    }
+  ],
+  "finishedAt": "2026-12-21T06:06:08.322Z",
+  "firstFrameAt": 0.2065,
+  "framesDecoded": 3295,
+  "framesDropped": 0,
+  "framesReceived": 3296,
+  "height": 864,
+  "iceRestart": {
+    "attempted": false,
+    "error": null,
+    "ok": null,
+    "recovered_ms": null
+  },
+  "id": "a1",
+  "manualConfigSent": false,
+  "mode": "real",
+  "name": "a_viewer1",
+  "packetsLost": 0,
+  "packetsReceived": 57986,
+  "pcState": "connected",
+  "playable": true,
+  "qualityEvents": [],
+  "role": "primary",
+  "startedAt": "2026-12-21T06:04:18.315Z",
+  "videoHeight": 864,
+  "videoWidth": 1536,
+  "width": 1536
+}

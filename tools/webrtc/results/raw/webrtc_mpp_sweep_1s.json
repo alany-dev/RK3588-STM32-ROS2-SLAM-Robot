@@ -1,0 +1,23 @@
+{
+  "encoder": "rockchip_mpp",
+  "width": 768,
+  "height": 432,
+  "fps_target": 10,
+  "bitrate_target_bps": 1000000,
+  "gop": 10,
+  "low_delay_split": true,
+  "seconds": 10.2218,
+  "frames_in": 174,
+  "access_units": 174,
+  "idr_access_units": 10,
+  "packets": 508,
+  "bytes": 3105371,
+  "fps_actual": 17.0225,
+  "kbps_actual": 2430.4,
+  "encode_latency_us": {"p50": 23076, "p95": 50455, "max": 55808},
+  "first_packet_us": 20528,
+  "first_idr_us": 20528,
+  "dropped_puts": 0,
+  "phases": [{"width": 1536, "height": 864, "fps_target": 30, "bitrate_target_bps": 4000000, "fps_actual": 28.8638, "kbps_actual": 4376.62, "frames_in": 60, "aus": 60, "idr": 2, "lat_p50_us": 15052, "lat_p95_us": 15787, "reconfig_to_idr_us": 20528}, {"width": 1280, "height": 720, "fps_target": 21, "bitrate_target_bps": 2800000, "fps_actual": 20.3622, "kbps_actual": 3030.39, "frames_in": 42, "aus": 42, "idr": 2, "lat_p50_us": 23065, "lat_p95_us": 23553, "reconfig_to_idr_us": 46092}, {"width": 1024, "height": 576, "fps_target": 15, "bitrate_target_bps": 2000000, "fps_actual": 14.69, "kbps_actual": 2061.79, "frames_in": 30, "aus": 30, "idr": 2, "lat_p50_us": 33290, "lat_p95_us": 33630, "reconfig_to_idr_us": 48075}, {"width": 896, "height": 512, "fps_target": 11, "bitrate_target_bps": 1400000, "fps_actual": 10.9039, "kbps_actual": 1518.74, "frames_in": 22, "aus": 22, "idr": 2, "lat_p50_us": 45531, "lat_p95_us": 45804, "reconfig_to_idr_us": 57191}, {"width": 768, "height": 432, "fps_target": 10, "bitrate_target_bps": 1000000, "fps_actual": 9.96061, "kbps_actual": 1105.46, "frames_in": 20, "aus": 20, "idr": 2, "lat_p50_us": 50448, "lat_p95_us": 54563, "reconfig_to_idr_us": 58923}],
+  "nal_type_histogram": {"1": 346, "5": 670, "6": 40, "7": 20, "8": 20}
+}

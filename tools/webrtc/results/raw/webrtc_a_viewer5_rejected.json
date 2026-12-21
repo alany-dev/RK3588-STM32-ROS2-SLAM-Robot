@@ -1,0 +1,32 @@
+{
+  "closeAt": null,
+  "connected": false,
+  "duration_s": 0.07110000000149011,
+  "e2e": null,
+  "errors": [],
+  "events": [],
+  "finishedAt": "2026-12-21T06:04:20.225Z",
+  "framesDecoded": 0,
+  "framesDropped": 0,
+  "framesReceived": 0,
+  "height": 0,
+  "iceRestart": {
+    "attempted": false,
+    "error": null,
+    "ok": null,
+    "recovered_ms": null
+  },
+  "id": "a5",
+  "manualConfigSent": false,
+  "mode": "real",
+  "name": "a_viewer5_rejected",
+  "packetsLost": 0,
+  "packetsReceived": 0,
+  "playable": false,
+  "qualityEvents": [],
+  "rejectReason": "busy",
+  "rejected": true,
+  "role": "secondary",
+  "startedAt": "2026-12-21T06:04:20.154Z",
+  "width": 0
+}

@@ -1,0 +1,23 @@
+{
+  "encoder": "rockchip_mpp",
+  "width": 1536,
+  "height": 864,
+  "fps_target": 30,
+  "bitrate_target_bps": 4000000,
+  "gop": 30,
+  "low_delay_split": true,
+  "seconds": 5.07854,
+  "frames_in": 150,
+  "access_units": 150,
+  "idr_access_units": 5,
+  "packets": 434,
+  "bytes": 2679726,
+  "fps_actual": 29.5361,
+  "kbps_actual": 4221.26,
+  "encode_latency_us": {"p50": 15119, "p95": 15409, "max": 25148},
+  "first_packet_us": 20214,
+  "first_idr_us": 20214,
+  "dropped_puts": 0,
+  "phases": [{"width": 1536, "height": 864, "fps_target": 30, "bitrate_target_bps": 4000000, "fps_actual": 30.1622, "kbps_actual": 4310.74, "frames_in": 150, "aus": 150, "idr": 5, "lat_p50_us": 15119, "lat_p95_us": 15409, "reconfig_to_idr_us": -1}],
+  "nal_type_histogram": {"1": 308, "5": 560, "6": 20, "7": 10, "8": 10}
+}

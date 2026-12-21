@@ -1,0 +1,424 @@
+{
+  "aus_encoded": 2766,
+  "baseline": {
+    "bitrate_bps": 4000000,
+    "fps": 30,
+    "gop": 30,
+    "height": 864,
+    "width": 1536
+  },
+  "bytes_encoded": 48707482,
+  "dropped_puts": 0,
+  "duration_s": 163.062,
+  "encode_latency_us": {
+    "max": 132961.0,
+    "p50": 66697.0,
+    "p95": 100071.0
+  },
+  "encoder": "mpp",
+  "final_params": {
+    "bitrate_bps": 2000000,
+    "fps": 15,
+    "height": 576,
+    "width": 1024
+  },
+  "first_idr_us": 67714,
+  "first_packet_us": 67714,
+  "fps_actual": 16.962873017625196,
+  "frames_encoded": 2766,
+  "ice_restart_attempts": [],
+  "idr": {
+    "on_gop": 163,
+    "on_new_viewer": 1,
+    "on_reconfig": 10,
+    "requests": 174
+  },
+  "kbps_actual": 2389.6423200991035,
+  "key_aus": 175,
+  "pli_received": 0,
+  "quality_events": [
+    {
+      "bad_percent": 0,
+      "bitrate_bps": 2800000,
+      "fps": 21,
+      "from": 0,
+      "height": 720,
+      "kind": "bad_window",
+      "samples": 0,
+      "to": 1,
+      "ts_ms": 29228301,
+      "width": 1280
+    },
+    {
+      "bad_percent": 0,
+      "bitrate_bps": 2000000,
+      "fps": 15,
+      "from": 1,
+      "height": 576,
+      "kind": "bad_window",
+      "samples": 0,
+      "to": 2,
+      "ts_ms": 29233308,
+      "width": 1024
+    },
+    {
+      "bad_percent": 100,
+      "bitrate_bps": 1400000,
+      "fps": 11,
+      "from": 2,
+      "height": 512,
+      "kind": "bad_window",
+      "samples": 2,
+      "to": 3,
+      "ts_ms": 29254334,
+      "width": 896
+    },
+    {
+      "bad_percent": 100,
+      "bitrate_bps": 1000000,
+      "fps": 10,
+      "from": 3,
+      "height": 432,
+      "kind": "bad_window",
+      "samples": 1,
+      "to": 4,
+      "ts_ms": 29259345,
+      "width": 768
+    },
+    {
+      "bad_percent": 0,
+      "bitrate_bps": 1400000,
+      "fps": 11,
+      "from": 4,
+      "height": 512,
+      "kind": "level",
+      "samples": 2,
+      "to": 3,
+      "ts_ms": 29288398,
+      "width": 896
+    },
+    {
+      "bad_percent": 0,
+      "bitrate_bps": 2000000,
+      "fps": 15,
+      "from": 3,
+      "height": 576,
+      "kind": "level",
+      "samples": 2,
+      "to": 2,
+      "ts_ms": 29297413,
+      "width": 1024
+    },
+    {
+      "bad_percent": 0,
+      "bitrate_bps": 2800000,
+      "fps": 21,
+      "from": 2,
+      "height": 720,
+      "kind": "level",
+      "samples": 2,
+      "to": 1,
+      "ts_ms": 29306435,
+      "width": 1280
+    },
+    {
+      "bad_percent": 0,
+      "bitrate_bps": 4000000,
+      "fps": 30,
+      "from": 1,
+      "height": 864,
+      "kind": "level",
+      "samples": 2,
+      "to": 0,
+      "ts_ms": 29315449,
+      "width": 1536
+    },
+    {
+      "bad_percent": 0,
+      "bitrate_bps": 2800000,
+      "fps": 21,
+      "from": 0,
+      "height": 720,
+      "kind": "bad_window",
+      "samples": 0,
+      "to": 1,
+      "ts_ms": 29340492,
+      "width": 1280
+    },
+    {
+      "bad_percent": 0,
+      "bitrate_bps": 2000000,
+      "fps": 15,
+      "from": 1,
+      "height": 576,
+      "kind": "bad_window",
+      "samples": 0,
+      "to": 2,
+      "ts_ms": 29345500,
+      "width": 1024
+    }
+  ],
+  "quality_level": 2,
+  "results": [
+    {
+      "closeAt": null,
+      "connected": true,
+      "duration_s": 132.00609999999776,
+      "e2e": null,
+      "errors": [],
+      "events": [
+        {
+          "bitrate_bps": 2000000,
+          "fps": 15,
+          "height": 576,
+          "level": 2,
+          "t": 0.17519999999925495,
+          "type": "quality_state",
+          "width": 1024
+        },
+        {
+          "level": 3,
+          "params": {
+            "bitrate_bps": 1400000,
+            "fps": 11,
+            "height": 512,
+            "width": 896
+          },
+          "t": 1.255800000000745,
+          "type": "quality_level"
+        },
+        {
+          "level": 4,
+          "params": {
+            "bitrate_bps": 1000000,
+            "fps": 10,
+            "height": 432,
+            "width": 768
+          },
+          "t": 6.266699999999255,
+          "type": "quality_level"
+        },
+        {
+          "level": 3,
+          "params": {
+            "bitrate_bps": 1400000,
+            "fps": 11,
+            "height": 512,
+            "width": 896
+          },
+          "t": 35.320099999997765,
+          "type": "quality_level"
+        },
+        {
+          "level": 2,
+          "params": {
+            "bitrate_bps": 2000000,
+            "fps": 15,
+            "height": 576,
+            "width": 1024
+          },
+          "t": 44.33530000000074,
+          "type": "quality_level"
+        },
+        {
+          "level": 1,
+          "params": {
+            "bitrate_bps": 2800000,
+            "fps": 21,
+            "height": 720,
+            "width": 1280
+          },
+          "t": 53.35759999999777,
+          "type": "quality_level"
+        },
+        {
+          "level": 0,
+          "params": {
+            "bitrate_bps": 4000000,
+            "fps": 30,
+            "height": 864,
+            "width": 1536
+          },
+          "t": 62.37139999999851,
+          "type": "quality_level"
+        },
+        {
+          "level": 1,
+          "params": {
+            "bitrate_bps": 2800000,
+            "fps": 21,
+            "height": 720,
+            "width": 1280
+          },
+          "t": 87.41469999999926,
+          "type": "quality_level"
+        },
+        {
+          "level": 2,
+          "params": {
+            "bitrate_bps": 2000000,
+            "fps": 15,
+            "height": 576,
+            "width": 1024
+          },
+          "t": 92.42180000000074,
+          "type": "quality_level"
+        }
+      ],
+      "finishedAt": "2026-12-21T06:10:20.498Z",
+      "firstFrameAt": 0.3075,
+      "framesDecoded": 2234,
+      "framesDropped": 0,
+      "framesReceived": 2235,
+      "height": 576,
+      "iceRestart": {
+        "attempted": false,
+        "error": null,
+        "ok": null,
+        "recovered_ms": null
+      },
+      "id": "c1",
+      "manualConfigSent": false,
+      "mode": "cycle",
+      "name": "c_adaptive_cycle",
+      "packetsLost": 0,
+      "packetsReceived": 40266,
+      "pcState": "connected",
+      "playable": true,
+      "qualityEvents": [
+        {
+          "level": 3,
+          "params": {
+            "bitrate_bps": 1400000,
+            "fps": 11,
+            "height": 512,
+            "width": 896
+          },
+          "t": 1.255800000000745,
+          "type": "quality_level"
+        },
+        {
+          "level": 4,
+          "params": {
+            "bitrate_bps": 1000000,
+            "fps": 10,
+            "height": 432,
+            "width": 768
+          },
+          "t": 6.266699999999255,
+          "type": "quality_level"
+        },
+        {
+          "level": 3,
+          "params": {
+            "bitrate_bps": 1400000,
+            "fps": 11,
+            "height": 512,
+            "width": 896
+          },
+          "t": 35.320099999997765,
+          "type": "quality_level"
+        },
+        {
+          "level": 2,
+          "params": {
+            "bitrate_bps": 2000000,
+            "fps": 15,
+            "height": 576,
+            "width": 1024
+          },
+          "t": 44.33530000000074,
+          "type": "quality_level"
+        },
+        {
+          "level": 1,
+          "params": {
+            "bitrate_bps": 2800000,
+            "fps": 21,
+            "height": 720,
+            "width": 1280
+          },
+          "t": 53.35759999999777,
+          "type": "quality_level"
+        },
+        {
+          "level": 0,
+          "params": {
+            "bitrate_bps": 4000000,
+            "fps": 30,
+            "height": 864,
+            "width": 1536
+          },
+          "t": 62.37139999999851,
+          "type": "quality_level"
+        },
+        {
+          "level": 1,
+          "params": {
+            "bitrate_bps": 2800000,
+            "fps": 21,
+            "height": 720,
+            "width": 1280
+          },
+          "t": 87.41469999999926,
+          "type": "quality_level"
+        },
+        {
+          "level": 2,
+          "params": {
+            "bitrate_bps": 2000000,
+            "fps": 15,
+            "height": 576,
+            "width": 1024
+          },
+          "t": 92.42180000000074,
+          "type": "quality_level"
+        }
+      ],
+      "role": "primary",
+      "startedAt": "2026-12-21T06:08:08.492Z",
+      "videoHeight": 576,
+      "videoWidth": 1024,
+      "width": 1024
+    }
+  ],
+  "send_queue": {
+    "avg_bytes": 0,
+    "max_bytes": 0,
+    "samples": 2239
+  },
+  "viewers": [
+    {
+      "bytes_sent": 38729508,
+      "dropped_frames": 0,
+      "first_au_after_track_ms": 93,
+      "first_au_key": true,
+      "frames_sent": 2239,
+      "id": "c1",
+      "idr_after_pli_ms": -1,
+      "join_to_first_au_ms": 256,
+      "keyframes_sent": 141,
+      "last_report": {
+        "decode": 5,
+        "fps": 30,
+        "framesDecoded": 2400,
+        "framesDropped": 150,
+        "jitterBuffer": 10,
+        "packetLoss": 0,
+        "reportCount": 80,
+        "rtt": 30,
+        "timestamp": "2026-12-21T06:09:27.669Z",
+        "totalPlayback": 35,
+        "type": "e2e_report",
+        "videoBuffer": 20
+      },
+      "max_buffered": 0,
+      "pli_count": 0,
+      "reconnects": 0,
+      "remove_reason": "ws_closed",
+      "removed_ms": 29385383,
+      "reports_received": 80,
+      "role": "primary"
+    }
+  ]
+}

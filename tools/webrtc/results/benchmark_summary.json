@@ -1,0 +1,535 @@
+{
+  "ticket": "04",
+  "title": "MPP/软件编码与 WebRTC 基准",
+  "board": {
+    "host": "lubancat",
+    "soc": "RK3588",
+    "kernel": "6.1.172",
+    "arch": "aarch64",
+    "cpus": "8 (CPU0-3 A55 @1.8 GHz, CPU4-7 A76 @2.304 GHz)",
+    "libdatachannel": "0.24.1 (/home/cat/local)",
+    "mpp": "Rockchip MPP (vendored aarch64 build, /usr/lib/librockchip_mpp.so)",
+    "ffmpeg": "6.1.6 with libx264 at /home/cat/local (system /usr/bin/ffmpeg has no libx264)",
+    "browser": "Chromium 151.0.7922.169 headless, H.264 decode enabled (Edge not measured on the board)",
+    "os": "Ubuntu 24.04.5"
+  },
+  "encoder_defaults": {
+    "mpp": {
+      "codec": "h264",
+      "profile": "constrained_baseline (profile 66, constraint_set (1<<16)|3)",
+      "level": 40,
+      "b_frames": false,
+      "width": 1536,
+      "height": 864,
+      "fps": 30,
+      "bitrate_bps": 4000000,
+      "rate_control": "CBR (bps_min 15/16, bps_max 17/16)",
+      "gop_frames": 30,
+      "gop_info": "1 s IDR, EACH_IDR header mode (SPS/PPS per IDR), low_delay=1, max_reenc_times=0, drop disabled",
+      "stream_format": "Annex-B",
+      "low_delay_split": "MPP_ENC_SPLIT_BY_BYTE, arg 8192, MPP_ENC_SPLIT_OUT_LOWDELAY",
+      "cabac": false,
+      "transform8x8": false,
+      "sps_example_hex": "000000016742c0288d8d5030036908000003000800000301e478402150",
+      "ffprobe": "profile=Constrained Baseline, level=40, has_b_frames=0",
+      "note": "async IO input timeout non-block; input frame only deinited on final packet via mpp_meta_get_frame(KEY_INPUT_FRAME)"
+    },
+    "x264_fallback": {
+      "avcodec": "libx264 via FFmpeg 6.1.6 libavcodec API",
+      "preset": "veryfast",
+      "tune": "zerolatency",
+      "x264_params": "repeat-headers=1:annexb=1:scenecut=0",
+      "profile": "baseline via private option -> Constrained Baseline, level 31",
+      "profiles": [
+        {
+          "width": 640,
+          "height": 360,
+          "fps": 20,
+          "bitrate_bps": 1500000,
+          "gop": 20,
+          "affinity": "CPU0-3 (A55)"
+        },
+        {
+          "width": 768,
+          "height": 432,
+          "fps": 15,
+          "bitrate_bps": 2000000,
+          "gop": 15,
+          "affinity": "CPU0-3 (A55)"
+        }
+      ],
+      "b_frames": false
+    }
+  },
+  "quality_ladder": {
+    "levels": [
+      {
+        "level": 0,
+        "width": 1536,
+        "height": 864,
+        "fps": 30,
+        "bitrate_bps": 4000000
+      },
+      {
+        "level": 1,
+        "width": 1280,
+        "height": 720,
+        "fps": 21,
+        "bitrate_bps": 2800000
+      },
+      {
+        "level": 2,
+        "width": 1024,
+        "height": 576,
+        "fps": 15,
+        "bitrate_bps": 2000000
+      },
+      {
+        "level": 3,
+        "width": 896,
+        "height": 512,
+        "fps": 11,
+        "bitrate_bps": 1400000
+      },
+      {
+        "level": 4,
+        "width": 768,
+        "height": 432,
+        "fps": 10,
+        "bitrate_bps": 1000000
+      }
+    ],
+    "algorithm": {
+      "window_s": 2,
+      "bad_sample_percent": 30,
+      "recover_good_windows": 3,
+      "recover_cooldown_s": 5,
+      "no_feedback_s": 7,
+      "no_feedback_cap_level": 2,
+      "manual_config_resets_to_level": 0,
+      "report_dedupe": "reportCount",
+      "bad_conditions": "fps < 70% of current target, dropped delta >= 2, loss >= 2%, rtt >= 300 ms, jitter/buffer >= 150/200 ms",
+      "deterministic_tests": "9 groups pass on VM (quality_ladder_test.cpp)"
+    }
+  },
+  "webrtc": {
+    "library": "libdatachannel 0.24.1",
+    "video_codec": "H.264 constrained baseline, packetization-mode=1, profile-level-id=42e01f, PT 108 negotiated from browser offer",
+    "max_viewers": 4,
+    "fifth_viewer": "rejected before PeerConnection creation with hello_ack {type:'hello_ack', accepted:false, reason:'busy', max_viewers:4}",
+    "idr_triggers": [
+      "new viewer",
+      "RTCP PLI/FIR",
+      "gop boundary",
+      "quality reconfigure",
+      "send-queue non-key drop (code path, not observed in benchmarks)"
+    ],
+    "rtp_timestamp": "derived from capture SOF monotonic clock * 90 kHz",
+    "rtcp": "RtcpSrReporter ~1 s, RtcpNackResponder (512 packet cache), PliHandler -> requestIdr",
+    "send_queue": "Track::bufferedAmount() sampled per sent AU; frames dropped if > max_queue_bytes (non-key only) and need_idr_ is set to request an IDR after a drop; key frames always queued",
+    "av_control_datachannel": "reliable ordered DataChannel; e2e_report fields: packetLoss, rtt, jitterBuffer, videoBuffer, totalPlayback, fps, framesDecoded, framesDropped, reportCount, timestamp",
+    "adaptive_driver": "primary operator viewer (role=primary) only; secondary viewers do not drive encoder",
+    "ice_restart": {
+      "supported": false,
+      "library_reason": "libjuice agent.c: 'ICE restart is not supported' (juice_set_remote_description with iceUfrag)",
+      "observed_error": "Invalid ICE settings from remote SDP",
+      "verified": true,
+      "fallback": "full PeerConnection rebuild in same authorized session + IDR, recovered in ~1201 ms"
+    }
+  },
+  "results": {
+    "scenario_a_four_viewers": {
+      "file": "raw/webrtc_a_mpp_4viewers.summary.json",
+      "duration_s": 142.3,
+      "frames_encoded": 4264,
+      "key_aus": 148,
+      "fps_actual": 29.98,
+      "kbps_actual": 4141.7,
+      "first_packet_us": 68243,
+      "first_idr_us": 68243,
+      "encode_latency_us": {
+        "p50": 33417,
+        "p95": 44794,
+        "max": 73973
+      },
+      "idr": {
+        "on_gop": 142,
+        "on_new_viewer": 5,
+        "on_reconfig": 0,
+        "requests": 147
+      },
+      "pli_received": 0,
+      "send_queue": {
+        "samples": 11410,
+        "avg_bytes": 0,
+        "max_bytes": 0
+      },
+      "dropped_puts": 0,
+      "viewers": [
+        {
+          "id": "a1",
+          "role": "primary",
+          "playable": true,
+          "decoded": 3295,
+          "width": 1536,
+          "height": 864,
+          "first_frame_at_s": 0.2065,
+          "packets_lost": 0,
+          "join_to_first_au_ms": 158
+        },
+        {
+          "id": "a2",
+          "role": "secondary",
+          "playable": true,
+          "decoded": 3294,
+          "width": 1536,
+          "height": 864,
+          "first_frame_at_s": 0.2496,
+          "packets_lost": 0,
+          "join_to_first_au_ms": 176
+        },
+        {
+          "id": "a3",
+          "role": "secondary",
+          "playable": true,
+          "decoded": 3293,
+          "width": 1536,
+          "height": 864,
+          "first_frame_at_s": 0.3064,
+          "packets_lost": 0,
+          "join_to_first_au_ms": 236
+        },
+        {
+          "id": "a4",
+          "role": "secondary",
+          "playable": true,
+          "decoded": 893,
+          "width": 1536,
+          "height": 864,
+          "first_frame_at_s": 0.2675,
+          "packets_lost": 0,
+          "closed_at_s": 30,
+          "join_to_first_au_ms": 206
+        },
+        {
+          "id": "a5",
+          "role": "secondary",
+          "rejected": true,
+          "reject_reason": "busy",
+          "playable": false,
+          "decoded": 0
+        },
+        {
+          "id": "a6",
+          "role": "secondary",
+          "playable": true,
+          "decoded": 594,
+          "width": 1536,
+          "height": 864,
+          "first_frame_at_s": 0.3024,
+          "packets_lost": 0,
+          "join_to_first_au_ms": 197
+        }
+      ],
+      "status_after_a4_close": [
+        "a1",
+        "a2",
+        "a3"
+      ],
+      "conclusion": "4 concurrent viewers playback 1536x864@30; 5th rejected busy via hello_ack accepted:false; PLI from browser not available (no JS API), verified via webrtc_receiver instead; a4 disconnect did not stop encoder; a6 new viewer received IDR first AU; no leaks/abort on shutdown."
+    },
+    "scenario_b_ice_restart": {
+      "file": "raw/webrtc_b_ice_restart.json",
+      "playable": true,
+      "frames_decoded": 719,
+      "width": 1536,
+      "height": 864,
+      "first_frame_at_s": 0.3017,
+      "ice_restart": {
+        "attempted": true,
+        "ok": false,
+        "error": "Invalid ICE settings from remote SDP",
+        "recovered_ms": 1201
+      },
+      "publisher_idr_on_new_viewer": 2,
+      "conclusion": "ICE restart on an existing PC is rejected by libdatachannel 0.24.1/libjuice; full PC rebuild recovers video in ~1.2 s."
+    },
+    "scenario_c_adaptive_cycle": {
+      "file": "raw/webrtc_c_adaptive_cycle.json",
+      "duration_s": 163.1,
+      "frames_encoded": 2766,
+      "key_aus": 175,
+      "fps_actual": 16.96,
+      "kbps_actual": 2389.6,
+      "encode_latency_us": {
+        "p50": 66697,
+        "p95": 100071,
+        "max": 132961
+      },
+      "idr": {
+        "on_gop": 163,
+        "on_new_viewer": 1,
+        "on_reconfig": 10,
+        "requests": 174
+      },
+      "final_level": 2,
+      "final_params": {
+        "width": 1024,
+        "height": 576,
+        "fps": 15,
+        "bitrate_bps": 2000000
+      },
+      "quality_events": [
+        {
+          "kind": "bad_window",
+          "from": 0,
+          "to": 1,
+          "samples": 0,
+          "bad_percent": 0
+        },
+        {
+          "kind": "bad_window",
+          "from": 1,
+          "to": 2,
+          "samples": 0,
+          "bad_percent": 0
+        },
+        {
+          "kind": "bad_window",
+          "from": 2,
+          "to": 3,
+          "samples": 2,
+          "bad_percent": 100
+        },
+        {
+          "kind": "bad_window",
+          "from": 3,
+          "to": 4,
+          "samples": 1,
+          "bad_percent": 100
+        },
+        {
+          "kind": "level",
+          "from": 4,
+          "to": 3,
+          "samples": 2,
+          "bad_percent": 0
+        },
+        {
+          "kind": "level",
+          "from": 3,
+          "to": 2,
+          "samples": 2,
+          "bad_percent": 0
+        },
+        {
+          "kind": "level",
+          "from": 2,
+          "to": 1,
+          "samples": 2,
+          "bad_percent": 0
+        },
+        {
+          "kind": "level",
+          "from": 1,
+          "to": 0,
+          "samples": 2,
+          "bad_percent": 0
+        },
+        {
+          "kind": "bad_window",
+          "from": 0,
+          "to": 1,
+          "samples": 0,
+          "bad_percent": 0
+        },
+        {
+          "kind": "bad_window",
+          "from": 1,
+          "to": 2,
+          "samples": 0,
+          "bad_percent": 0
+        }
+      ],
+      "viewer": {
+        "playable": true,
+        "decoded": 2234,
+        "width": 1024,
+        "height": 576,
+        "first_frame_at_s": 0.3075
+      },
+      "conclusion": "No feedback at startup (two zero-sample bad_window events) drops L0->L1->L2 in the first ~7 s; synthetic bad e2e reports then drive L2->L3->L4; good phase recovers L4->L3->L2->L1->L0 in 3 good windows; no-feedback >7 s climbs L0->L1->L2 and caps at L2; manual reset to L0 covered by deterministic tests."
+    },
+    "scenario_d_x264_fallback": {
+      "file": "raw/webrtc_d_x264.summary.json",
+      "encoder": "x264",
+      "duration_s": 71.1,
+      "frames_encoded": 1421,
+      "key_aus": 73,
+      "fps_actual": 19.98,
+      "kbps_actual": 1504.7,
+      "first_packet_us": 14787,
+      "first_idr_us": 14787,
+      "encode_latency_us": {
+        "p50": 4338,
+        "p95": 5363,
+        "max": 10121
+      },
+      "cpu_ticks": {
+        "start": 51,
+        "end": 1959,
+        "clk_tck": 100,
+        "window_s": 40,
+        "cpu_percent": 47.7
+      },
+      "viewer": {
+        "playable": true,
+        "decoded": 798,
+        "width": 640,
+        "height": 360,
+        "first_frame_at_s": 0.1433,
+        "errors": []
+      },
+      "conclusion": "libx264 constrained baseline 640x360@20 1.5 Mbps publishes and plays; first frame 14.8 ms publisher-side / 143 ms viewer; CPU ~47.7% of one core (~11.9% of the 4 A55 cores) from /proc/<pid>/stat ticks over a 40 s window."
+    },
+    "receiver_pli": {
+      "file": "raw/webrtc_receiver_pli.summary.json",
+      "pli_sent": 1,
+      "pli_received_by_publisher": 1,
+      "idr_after_pli_ms": 82,
+      "receiver_last_pli_to_idr_ms": 90,
+      "first_au_key": true,
+      "frames": 446,
+      "idrs": 17
+    },
+    "mpp_benchmarks": {
+      "sweep_2s": {
+        "file": "raw/webrtc_mpp_sweep_2s.json",
+        "phases": [
+          {
+            "level": 0,
+            "width": 1536,
+            "height": 864,
+            "fps_target": 30,
+            "fps_actual": 27.8,
+            "kbps_actual": 4468.17,
+            "lat_p50_us": 15075,
+            "reconfig_to_idr_us": null
+          },
+          {
+            "level": 1,
+            "width": 1280,
+            "height": 720,
+            "fps_target": 21,
+            "fps_actual": 19.76,
+            "kbps_actual": 3146.28,
+            "lat_p50_us": 23067,
+            "reconfig_to_idr_us": 48807
+          },
+          {
+            "level": 2,
+            "width": 1024,
+            "height": 576,
+            "fps_target": 15,
+            "fps_actual": 14.39,
+            "kbps_actual": 2054.09,
+            "lat_p50_us": 33286,
+            "reconfig_to_idr_us": 49548
+          },
+          {
+            "level": 3,
+            "width": 896,
+            "height": 512,
+            "fps_target": 11,
+            "fps_actual": 10.81,
+            "kbps_actual": 1620.03,
+            "lat_p50_us": 45534,
+            "reconfig_to_idr_us": 58361
+          },
+          {
+            "level": 4,
+            "width": 768,
+            "height": 432,
+            "fps_target": 10,
+            "fps_actual": 9.92,
+            "kbps_actual": 1187.78,
+            "lat_p50_us": 50465,
+            "reconfig_to_idr_us": 59775
+          }
+        ]
+      },
+      "leakcheck": {
+        "file": "raw/webrtc_mpp_leakcheck.json",
+        "frames": 150,
+        "aus": 150,
+        "idrs": 5,
+        "packets": 434,
+        "fps_actual": 29.54,
+        "kbps_actual": 4221.26,
+        "first_packet_us": 20214,
+        "encode_latency_us": {
+          "p50": 15119,
+          "p95": 15409,
+          "max": 25148
+        },
+        "dropped_puts": 0,
+        "nal_type_histogram": {
+          "1": 308,
+          "5": 560,
+          "6": 20,
+          "7": 10,
+          "8": 10
+        }
+      },
+      "sweep_1s": {
+        "file": "raw/webrtc_mpp_sweep_1s.json",
+        "note": "1 s/phase short sweep; fps 28.86/20.36/14.69/10.90/9.96, kbps 4376.62/3030.39/2061.79/1518.74/1105.46; reconfig_to_idr_us 20528/46092/48075/57191/58923"
+      }
+    },
+    "x264_benchmarks": {
+      "640x360": {
+        "file": "raw/webrtc_x264_640.json",
+        "frames": 400,
+        "fps_actual": 20.04,
+        "kbps_actual": 1507.49,
+        "first_packet_us": 35818,
+        "encode_latency_us": {
+          "p50": 8708,
+          "p95": 11052,
+          "max": 15045
+        },
+        "cpu_percent": 41.3
+      },
+      "768x432": {
+        "file": "raw/webrtc_x264_768.json",
+        "frames": 300,
+        "fps_actual": 15.04,
+        "kbps_actual": 2009.8,
+        "first_packet_us": 35555,
+        "encode_latency_us": {
+          "p50": 12365,
+          "p95": 16048,
+          "max": 17711
+        },
+        "cpu_percent": 45.96
+      },
+      "cpu_note": "cpu_percent in raw JSON is single-core: cpu_seconds / elapsed_seconds * 100 (41.3% ~= 10.3% of 4 A55 cores)"
+    }
+  },
+  "decisions": {
+    "ticket_09": "Use MPP H.264 constrained baseline level 40, 1536x864@30 4 Mbps CBR, GOP 1 s (30 frames), low-delay split BY_BYTE 8192, EACH_IDR headers, Annex-B; capture SOF-derived RTP ts; bounded per-viewer queue with non-key drop and keyframe request.",
+    "ticket_11": "libdatachannel 0.24.1, H.264 PT 108 profile-level-id=42e01f packetization-mode=1 from browser offer, max 4 viewers (5th busy), IDR on new viewer/PLI, PLI/NACK/SR chain, separate send queue per viewer; ICE restart unsupported -> full PeerConnection rebuild + IDR.",
+    "ticket_12": "Driving e2e reports from primary operator only; five-level ladder as above; 2 s window, 30% bad, 3 good windows + 5 s cooldown, 7 s no-feedback cap L2, manual reset L0; e2e report fields as listed. Scenario C starts with two zero-sample no-feedback windows (L0->L2) before synthetic bad reports drive L2->L4; full L0->L4 covered by deterministic tests.",
+    "ticket_22": "Software fallback libx264 640x360@20 1.5 Mbps and 768x432@15 2 Mbps on A55; constrained baseline level 31; first frame ~15 ms publisher / ~0.15 s browser; single-core CPU ~41-46% (~10-12% of 4 A55 cores)."
+  },
+  "limitations": [
+    "libdatachannel 0.24.1/libjuice does not support RFC ICE restart; error observed: Invalid ICE settings from remote SDP.",
+    "Edge was not tested on the board (board has Chromium 151 only; Edge amd64 package transfer failed); interoperability with Edge is expected from the shared Chromium H.264/WebRTC stack, not measured.",
+    "Weak-network scenario C is driven by synthetic e2e report injection (viewer inject=cycle), not by netem on a real WAN link.",
+    "The send-queue overflow path (drop non-key frames, set need_idr_) was never triggered in the benchmarks (send_queue avg/max 0 bytes everywhere).",
+    "Chromium page start on the board is ~26 s; benchmark scripts wait on /status and result files instead of fixed sleeps.",
+    "Browser has no JS API to send PLI (requestKeyFrame unavailable); PLI->IDR verified with webrtc_receiver C++ client (82 ms publisher-side, 90 ms receiver-side).",
+    "system /usr/bin/ffmpeg lacks libx264; fallback uses FFmpeg 6.1.6 under /home/cat/local.",
+    "MPP encode latency p50 grows with lower fps targets because the async input queue holds one in-flight frame; values are end-to-end encode+packetize latency budgets in encoded AU."
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "bytes": 8215988,
+  "connected": true,
+  "duration_s": 15.02,
+  "first_frame_ms": 198,
+  "fps_actual": 29.693741677762983,
+  "frames": 446,
+  "id": "r1",
+  "idrs": 17,
+  "last_pli_to_idr_ms": 90,
+  "plis_sent": 1
+}

@@ -1,0 +1,153 @@
+{
+  "aus_encoded": 1827,
+  "baseline": {
+    "bitrate_bps": 4000000,
+    "fps": 30,
+    "gop": 30,
+    "height": 864,
+    "width": 1536
+  },
+  "bytes_encoded": 32382139,
+  "dropped_puts": 0,
+  "duration_s": 61.0,
+  "encode_latency_us": {
+    "max": 67875.0,
+    "p50": 33416.0,
+    "p95": 34139.0
+  },
+  "encoder": "mpp",
+  "final_params": {
+    "bitrate_bps": 4000000,
+    "fps": 30,
+    "height": 864,
+    "width": 1536
+  },
+  "first_idr_us": 68317,
+  "first_packet_us": 68317,
+  "fps_actual": 29.950819672131146,
+  "frames_encoded": 1827,
+  "ice_restart_attempts": [
+    {
+      "error": "Invalid ICE settings from remote SDP",
+      "ok": false,
+      "ts_ms": 28817673,
+      "viewer": "b1"
+    }
+  ],
+  "idr": {
+    "on_gop": 60,
+    "on_new_viewer": 2,
+    "on_reconfig": 0,
+    "requests": 62
+  },
+  "kbps_actual": 4246.837901639344,
+  "key_aus": 63,
+  "pli_received": 0,
+  "results": [
+    {
+      "closeAt": null,
+      "connected": true,
+      "duration_s": 30.010199999999255,
+      "e2e": {
+        "decode": 3.4,
+        "fps": 28,
+        "framesDecoded": 692,
+        "framesDropped": 0,
+        "jitterBuffer": 13.5,
+        "packetLoss": 0,
+        "reportCount": 29,
+        "rtt": 1,
+        "timestamp": "2026-12-21T06:01:17.219Z",
+        "totalPlayback": 16.9,
+        "type": "e2e_report",
+        "videoBuffer": 0
+      },
+      "errors": [],
+      "events": [
+        {
+          "bitrate_bps": 4000000,
+          "fps": 30,
+          "height": 864,
+          "level": 0,
+          "t": 0.15530000000074506,
+          "type": "quality_state",
+          "width": 1536
+        },
+        {
+          "bitrate_bps": 4000000,
+          "fps": 30,
+          "height": 864,
+          "level": 0,
+          "t": 5.095699999999255,
+          "type": "quality_state",
+          "width": 1536
+        }
+      ],
+      "finishedAt": "2026-12-21T06:01:18.073Z",
+      "firstFrameAt": 0.30169999999925495,
+      "framesDecoded": 719,
+      "framesDropped": 0,
+      "framesReceived": 720,
+      "height": 864,
+      "iceRestart": {
+        "attempted": true,
+        "error": "Invalid ICE settings from remote SDP",
+        "ok": false,
+        "recovered_ms": 1201
+      },
+      "id": "b1",
+      "manualConfigSent": false,
+      "mode": "real",
+      "name": "b_ice_restart",
+      "packetsLost": 0,
+      "packetsReceived": 13655,
+      "pcState": "connected",
+      "playable": true,
+      "qualityEvents": [],
+      "role": "primary",
+      "startedAt": "2026-12-21T06:00:48.063Z",
+      "videoHeight": 864,
+      "videoWidth": 1536,
+      "width": 1536
+    }
+  ],
+  "send_queue": {
+    "avg_bytes": 0,
+    "max_bytes": 0,
+    "samples": 902
+  },
+  "viewers": [
+    {
+      "bytes_sent": 15942263,
+      "dropped_frames": 0,
+      "first_au_after_track_ms": 14,
+      "first_au_key": true,
+      "frames_sent": 902,
+      "id": "b1",
+      "idr_after_pli_ms": -1,
+      "join_to_first_au_ms": 5059,
+      "keyframes_sent": 32,
+      "last_report": {
+        "decode": 3.8,
+        "fps": 30,
+        "framesDecoded": 722,
+        "framesDropped": 0,
+        "jitterBuffer": 15.4,
+        "packetLoss": 0,
+        "reportCount": 30,
+        "rtt": 1,
+        "timestamp": "2026-12-21T06:01:18.219Z",
+        "totalPlayback": 19.2,
+        "type": "e2e_report",
+        "videoBuffer": 0
+      },
+      "max_buffered": 0,
+      "pli_count": 0,
+      "reconnects": 1,
+      "remove_reason": "ws_closed",
+      "removed_ms": 28842954,
+      "reports_received": 30,
+      "role": "primary"
+    }
+  ]
+}

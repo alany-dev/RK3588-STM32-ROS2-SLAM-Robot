@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RK3588 WebRTC 观众</title>
+<style>
+  body { margin: 0; background: #101214; color: #e8eaed; font: 14px/1.5 system-ui, sans-serif; }
+  header { display: flex; gap: 12px; align-items: baseline; padding: 12px 16px; border-bottom: 1px solid #2a2e33; }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  #badge { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: #2a2e33; }
+  #badge.ok { background: #1e4620; color: #a5d6a7; }
+  #badge.bad { background: #4a1c1c; color: #ef9a9a; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; padding: 16px; }
+  video { width: 100%; background: #000; aspect-ratio: 16 / 9; border-radius: 4px; }
+  #stats { font: 12px/1.6 ui-monospace, monospace; color: #b8bcc2; white-space: pre-wrap; }
+  #log { font: 11px/1.5 ui-monospace, monospace; color: #8a8f96; white-space: pre-wrap; max-height: 260px; overflow: auto; }
+  button { background: #2a2e33; color: #e8eaed; border: 1px solid #3c4147; border-radius: 4px; padding: 6px 10px; cursor: pointer; }
+  button:hover { background: #343a40; }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>RK3588 WebRTC 观众</h1>
+  <span id="badge">连接中…</span>
+  <span id="who"></span>
+</header>
+<main>
+  <section>
+    <video id="video" autoplay muted playsinline></video>
+    <div id="stats"></div>
+  </section>
+  <aside>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      <button id="keyframe">请求关键帧 (PLI)</button>
+      <button id="rebuild">重建连接</button>
+      <button id="restart">尝试 ICE restart</button>
+    </div>
+    <div id="log"></div>
+  </aside>
+</main>
+<script>
+// Viewer for the ticket-04 publisher benchmark. Plain ES module-free script:
+// no build step, no external dependencies. Query parameters:
+//   id=name            viewer id (default random)
+//   role=primary       drives the weak-network controller (default secondary)
+//   auto=1             run the automated benchmark and POST the result
+//   seconds=N          run duration before POST (default 0 = stay open)
+//   name=...           result name for POST /result
+//   inject=bad|good|stale   send synthetic e2e reports (live controller test)
+//   close_at=N         close the connection at N seconds (disconnect test)
+//   ice_restart=1      attempt RFC ICE restart at 5 s, then full rebuild
+//   manual=1           send a manual media config at 3 s
+const q = new URLSearchParams(location.search);
+const cfg = {
+  id: q.get('id') || 'v' + Math.random().toString(36).slice(2, 8),
+  role: q.get('role') || 'secondary',
+  auto: q.get('auto') === '1',
+  seconds: parseFloat(q.get('seconds') || '0'),
+  name: q.get('name') || '',
+  inject: q.get('inject') || '',
+  injectSwitchAt: parseFloat(q.get('inject_switch_at') || '0'),
+  injectStopAt: parseFloat(q.get('inject_stop_at') || '0'),
+  manualAt: parseFloat(q.get('manual_at') || '0'),
+  closeAt: parseFloat(q.get('close_at') || '0'),
+  iceRestart: q.get('ice_restart') === '1',
+  manual: q.get('manual') === '1',
+  pliAt: parseFloat(q.get('pli_at') || '0'),
+  wsPort: parseInt(q.get('ws_port') || '8080', 10),
+  httpPort: parseInt(q.get('http_port') || '8081', 10),
+};
+const $ = (id) => document.getElementById(id);
+const video = $('video');
+const logEl = $('log');
+const badge = $('badge');
+const whoEl = $('who');
+const t0 = performance.now();
+let ws = null, pc = null, dc = null;
+let accepted = false;
+let result = {
+  name: cfg.name || cfg.id,
+  id: cfg.id,
+  role: cfg.role,
+  mode: cfg.inject || 'real',
+  connected: false,
+  playable: false,
+  framesDecoded: 0,
+  framesDropped: 0,
+  framesReceived: 0,
+  width: 0,
+  height: 0,
+  packetsReceived: 0,
+  packetsLost: 0,
+  e2e: null,
+  errors: [],
+  events: [],
+  iceRestart: { attempted: false, ok: null, error: null, recovered_ms: null },
+  manualConfigSent: false,
+  closeAt: cfg.closeAt || null,
+  startedAt: new Date().toISOString(),
+};
+let reportCount = 0;
+let lastSample = null;
+let reportTimer = null;
+let synthDropped = 0;
+let synthReportCount = 0;
+let firstFrameAt = null;
+let finished = false;
+
+function now() { return (performance.now() - t0) / 1000; }
+function log(msg) {
+  const line = `[${now().toFixed(2)}s] ${msg}`;
+  logEl.textContent += line + '\n';
+  console.log(line);
+}
+function setBadge(text, cls) { badge.textContent = text; badge.className = cls || ''; }
+
+function baseWsUrl() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  return `${proto}://${location.hostname}:${cfg.wsPort}`;
+}
+
+function connect() {
+  ws = new WebSocket(baseWsUrl());
+  ws.onopen = () => {
+    log('ws open, hello');
+    ws.send(JSON.stringify({ type: 'hello', id: cfg.id, role: cfg.role }));
+  };
+  ws.onmessage = (ev) => {
+    let msg;
+    try { msg = JSON.parse(ev.data); } catch (e) { return; }
+    if (msg.type === 'hello_ack') {
+      if (!msg.accepted) {
+        result.rejected = true;
+        result.rejectReason = msg.reason || 'busy';
+        setBadge(msg.reason === 'busy' ? '观众已满 (busy)' : '被拒绝', 'bad');
+        log('rejected: ' + msg.reason);
+        result.finishedAt = new Date().toISOString();
+        postResult();
+        try { ws.close(); } catch (e) {}
+        return;
+      }
+      accepted = true;
+      result.role = msg.role || cfg.role;
+      whoEl.textContent = `id=${msg.id} role=${result.role} max=${msg.max_viewers}`;
+      log(`accepted as ${msg.id} (${result.role})`);
+      startPeer().catch((e) => { result.errors.push(String(e)); log('startPeer: ' + e); });
+    } else if (msg.type === 'answer') {
+      pc && pc.setRemoteDescription({ type: 'answer', sdp: msg.description })
+        .then(() => log('remote answer set'))
+        .catch((e) => { result.errors.push('answer: ' + e); log('answer: ' + e); });
+    } else if (msg.type === 'candidate') {
+      if (pc && msg.candidate) {
+        pc.addIceCandidate({ candidate: msg.candidate, sdpMid: msg.mid }).catch(() => {});
+      }
+    } else if (msg.type === 'ice_restart_result') {
+      result.iceRestart.ok = msg.ok;
+      result.iceRestart.error = msg.error || null;
+      log(`ice restart result ok=${msg.ok} error=${msg.error}`);
+      if (!msg.ok) fallbackRebuild();
+    } else if (msg.type === 'error') {
+      result.errors.push(msg.message);
+      log('server error: ' + msg.message);
+    }
+  };
+  ws.onclose = () => {
+    log('ws closed');
+    if (!finished && accepted) {
+      // Full rebuild on unexpected signaling loss (not during close_at).
+      if (!cfg.closeAt || now() < cfg.closeAt) setTimeout(connect, 1000);
+    }
+  };
+  ws.onerror = (e) => { result.errors.push('ws error'); log('ws error'); };
+}
+
+async function startPeer() {
+  if (pc) { try { pc.close(); } catch (e) {} }
+  pc = new RTCPeerConnection({ iceServers: [] });
+  pc.addTransceiver('video', { direction: 'recvonly' });
+  dc = pc.createDataChannel('av-control');
+  dc.onopen = () => {
+    result.connected = true;
+    setBadge('已连接', 'ok');
+    log('data channel open');
+    startReports();
+    if (cfg.manual) setTimeout(sendManualConfig, 3000);
+  };
+  dc.onmessage = (ev) => {
+    try {
+      const m = JSON.parse(ev.data);
+      if (m.type === 'quality_level' || m.type === 'quality_state') {
+        result.events.push({ t: now(), ...m });
+        log(`quality ${m.type}: level=${m.level}`);
+      }
+    } catch (e) {}
+  };
+  pc.ontrack = (ev) => {
+    log('ontrack ' + ev.track.kind);
+    video.srcObject = ev.streams[0] || new MediaStream([ev.track]);
+    video.play().catch(() => {});
+  };
+  pc.onicecandidate = (ev) => {
+    if (ev.candidate && ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({
+        type: 'candidate',
+        candidate: ev.candidate.candidate,
+        mid: ev.candidate.sdpMid || ev.candidate.sdpMLineIndex + '',
+      }));
+    }
+  };
+  pc.onconnectionstatechange = () => {
+    log('pc state: ' + pc.connectionState);
+    result.pcState = pc.connectionState;
+    if (pc.connectionState === 'connected') {
+      result.connected = true;
+      setBadge('已连接', 'ok');
+    }
+  };
+  pc.oniceconnectionstatechange = () => {
+    log('ice state: ' + pc.iceConnectionState);
+  };
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  log('offer created');
+  ws.send(JSON.stringify({ type: 'offer', description: offer.sdp }));
+  if (!firstFrameAt) {
+    video.addEventListener('loadeddata', () => {
+      if (!firstFrameAt) {
+        firstFrameAt = now();
+        result.firstFrameAt = firstFrameAt;
+        log('first video frame at ' + firstFrameAt.toFixed(2) + 's');
+      }
+    });
+  }
+}
+
+function startReports() {
+  if (reportTimer) return;
+  reportTimer = setInterval(sendReport, 1000);
+  sendReport();
+}
+
+async function collectStats() {
+  if (!pc) return null;
+  const stats = await pc.getStats();
+  let inbound = null;
+  for (const [, r] of stats) {
+    if (r.type === 'inbound-rtp' && r.kind === 'video') inbound = r;
+  }
+  if (!inbound) return null;
+  return {
+    jitterBufferDelay: inbound.jitterBufferDelay || 0,
+    jitterBufferEmittedCount: inbound.jitterBufferEmittedCount || 0,
+    totalDecodeTime: inbound.totalDecodeTime || 0,
+    framesDecoded: inbound.framesDecoded || 0,
+    framesDropped: inbound.framesDropped || 0,
+    framesReceived: inbound.framesReceived || 0,
+    packetsLost: inbound.packetsLost || 0,
+    packetsReceived: inbound.packetsReceived || 0,
+    framesPerSecond: inbound.framesPerSecond || 0,
+    frameWidth: inbound.frameWidth || 0,
+    frameHeight: inbound.frameHeight || 0,
+    jitter: inbound.jitter || 0,
+  };
+}
+
+function windowRate(cur, prev, field, countField) {
+  if (!prev) return null;
+  const c = cur[countField] - prev[countField];
+  if (c <= 0) return null;
+  return Math.max(0, (cur[field] - prev[field]) / c * 1000);
+}
+
+async function sendReport() {
+  if (!dc || dc.readyState !== 'open') return;
+  const cur = await collectStats();
+  let msg;
+  if (cfg.inject === 'cycle') {
+    // Live weak-network scenario: bad 0-30s, good 30-80s, stale after 80s.
+    const t = now();
+    if (t > cfg.injectStopAt && cfg.injectStopAt > 0) return;
+    synthReportCount++;
+    if (t < 30) {      synthDropped += 5;
+      msg = {
+        type: 'e2e_report', timestamp: new Date().toISOString(),
+        jitterBuffer: 220, decode: 40, videoBuffer: 320, totalPlayback: 580,
+        rtt: 620, packetLoss: 0.08, fps: 8,
+        framesDecoded: synthReportCount * 8, framesDropped: synthDropped,
+      };
+    } else if (t < 80) {
+      msg = {
+        type: 'e2e_report', timestamp: new Date().toISOString(),
+        jitterBuffer: 10, decode: 5, videoBuffer: 20, totalPlayback: 35,
+        rtt: 30, packetLoss: 0, fps: 30,
+        framesDecoded: synthReportCount * 30, framesDropped: synthDropped,
+      };
+    } else {
+      return;
+    }
+  } else if (cfg.inject === 'bad' || cfg.inject === 'good' || cfg.inject === 'stale') {
+    synthReportCount++;
+    if (cfg.inject === 'stale' && synthReportCount > 2) return;
+    if (cfg.inject === 'bad') {
+      synthDropped += 5;
+      msg = {
+        type: 'e2e_report', timestamp: new Date().toISOString(),
+        jitterBuffer: 220, decode: 40, videoBuffer: 320, totalPlayback: 580,
+        rtt: 620, packetLoss: 0.08, fps: 8,
+        framesDecoded: synthReportCount * 8, framesDropped: synthDropped,
+      };
+    } else {
+      msg = {
+        type: 'e2e_report', timestamp: new Date().toISOString(),
+        jitterBuffer: 10, decode: 5, videoBuffer: 20, totalPlayback: 35,
+        rtt: 30, packetLoss: 0, fps: 30,
+        framesDecoded: synthReportCount * 30, framesDropped: synthDropped,
+      };
+    }
+  } else {
+    if (!cur) return;
+    const jitter = windowRate(cur, lastSample, 'jitterBufferDelay', 'jitterBufferEmittedCount') || 0;
+    const decode = windowRate(cur, lastSample, 'totalDecodeTime', 'framesDecoded') || 0;
+    const lostDelta = lastSample ? Math.max(0, cur.packetsLost - lastSample.packetsLost) : 0;
+    const recvDelta = lastSample ? Math.max(0, cur.packetsReceived - lastSample.packetsReceived) : 0;
+    const loss = lostDelta + recvDelta > 0 ? lostDelta / (lostDelta + recvDelta) : 0;
+    let videoBuffer = 0;
+    if (video.readyState >= 2 && video.buffered && video.buffered.length > 0) {
+      videoBuffer = Math.max(0, (video.buffered.end(video.buffered.length - 1) - video.currentTime) * 1000);
+    }
+    lastSample = cur;
+    result.framesDecoded = cur.framesDecoded;
+    result.framesDropped = cur.framesDropped;
+    result.framesReceived = cur.framesReceived;
+    result.width = cur.frameWidth;
+    result.height = cur.frameHeight;
+    result.packetsReceived = cur.packetsReceived;
+    result.packetsLost = cur.packetsLost;
+    result.playable = cur.framesDecoded > 0 && video.videoWidth > 0;
+    msg = {
+      type: 'e2e_report', timestamp: new Date().toISOString(),
+      jitterBuffer: Math.round(jitter * 10) / 10,
+      decode: Math.round(decode * 10) / 10,
+      videoBuffer: Math.round(videoBuffer * 10) / 10,
+      totalPlayback: Math.round((jitter + decode + videoBuffer) * 10) / 10,
+      rtt: 0,  // filled from candidate-pair below if available
+      packetLoss: Math.round(loss * 10000) / 10000,
+      fps: cur.framesPerSecond,
+      framesDecoded: cur.framesDecoded,
+      framesDropped: cur.framesDropped,
+    };
+    const stats = await pc.getStats();
+    for (const [, r] of stats) {
+      if (r.type === 'candidate-pair' && r.nominated && r.currentRoundTripTime !== undefined) {
+        msg.rtt = Math.round(r.currentRoundTripTime * 1000);
+        break;
+      }
+    }
+    result.e2e = msg;
+    $('stats').textContent =
+      `解码 ${cur.framesDecoded} 帧 ${cur.frameWidth}x${cur.frameHeight} ${cur.framesPerSecond.toFixed(1)}fps\n` +
+      `丢包 ${(loss * 100).toFixed(2)}%  JB ${jitter.toFixed(0)}ms 解码 ${decode.toFixed(1)}ms 缓冲 ${videoBuffer.toFixed(0)}ms`;
+  }
+  msg.reportCount = ++reportCount;
+  try { dc.send(JSON.stringify(msg)); } catch (e) {}
+  // Deadline check on the 1 Hz tick: headless Chromium can delay a lone
+  // long setTimeout past the point where the harness kills the page.
+  if (cfg.auto && cfg.seconds > 0 && now() >= cfg.seconds && !finished) {
+    postResult();
+    setTimeout(() => { try { ws && ws.close(); } catch (e) {} }, 300);
+  }
+}
+
+function sendManualConfig() {
+  if (!dc || dc.readyState !== 'open') return;
+  dc.send(JSON.stringify({ type: 'media_config', width: 1280, height: 720, fps: 24, bitrate: 2500000 }));
+  result.manualConfigSent = true;
+  log('sent manual media_config 1280x720@24 2.5Mbps');
+}
+
+function requestKeyframe() {
+  if (!pc) return;
+  let done = false;
+  for (const r of pc.getReceivers()) {
+    if (r.track && r.track.kind === 'video' && typeof r.requestKeyFrame === 'function') {
+      try { r.requestKeyFrame(); done = true; } catch (e) {}
+    }
+  }
+  if (!done) {
+    for (const r of pc.getReceivers()) {
+      if (r.track && r.track.kind === 'video' && r.track.requestKeyFrame) {
+        try { r.track.requestKeyFrame(); done = true; } catch (e) {}
+      }
+    }
+  }
+  log('requested keyframe: ' + (done ? 'ok' : 'unsupported'));
+  return done;
+}
+
+$('keyframe').onclick = () => requestKeyframe();
+
+$('rebuild').onclick = () => rebuild();
+
+$('restart').onclick = () => attemptIceRestart();
+
+async function attemptIceRestart() {
+  if (!pc || !ws) return;
+  result.iceRestart.attempted = true;
+  log('attempting ICE restart on existing PeerConnection');
+  try {
+    const offer = await pc.createOffer({ iceRestart: true });
+    await pc.setLocalDescription(offer);
+    ws.send(JSON.stringify({ type: 'ice_restart', description: offer.sdp }));
+  } catch (e) {
+    result.iceRestart.error = String(e);
+    log('ice restart local error: ' + e);
+  }
+}
+
+function fallbackRebuild() {
+  log('falling back to full PeerConnection rebuild');
+  rebuild(true);
+}
+
+async function rebuild(afterIceFailure) {
+  if (pc) { try { pc.close(); } catch (e) {} pc = null; }
+  dc = null;
+  lastSample = null;
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    connect();
+    return;
+  }
+  try {
+    await startPeer();
+    if (afterIceFailure) {
+      const start = now();
+      const check = setInterval(() => {
+        if (result.framesDecoded > 0 && now() - start > 1) {
+          clearInterval(check);
+          result.iceRestart.recovered_ms = Math.round((now() - start) * 1000);
+          log('recovered after rebuild in ' + result.iceRestart.recovered_ms + 'ms');
+        }
+      }, 200);
+      setTimeout(() => clearInterval(check), 15000);
+    }
+  } catch (e) {
+    result.errors.push('rebuild: ' + e);
+    log('rebuild: ' + e);
+  }
+}
+
+async function postResult() {
+  if (finished) return;
+  finished = true;
+  log('postResult start');
+  const cur = await collectStats().catch((e) => { log('collectStats failed: ' + e); return null; });
+  if (cur) {
+    result.framesDecoded = cur.framesDecoded;
+    result.framesDropped = cur.framesDropped;
+    result.framesReceived = cur.framesReceived;
+    result.width = cur.frameWidth;
+    result.height = cur.frameHeight;
+    result.packetsReceived = cur.packetsReceived;
+    result.packetsLost = cur.packetsLost;
+    result.playable = cur.framesDecoded > 0 && video.videoWidth > 0;
+    result.videoWidth = video.videoWidth;
+    result.videoHeight = video.videoHeight;
+  }
+  result.finishedAt = new Date().toISOString();
+  result.duration_s = now();
+  result.qualityEvents = result.events.filter((e) => e.type === 'quality_level');
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 4000);
+    const resp = await fetch(`http://${location.hostname}:${cfg.httpPort}/result`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(result),
+      signal: ctl.signal,
+    });
+    clearTimeout(timer);
+    log('result posted ' + resp.status);
+  } catch (e) {
+    log('post result failed: ' + e);
+  }
+  setBadge(result.playable ? '已播放' : '未收到画面', result.playable ? 'ok' : 'bad');
+}
+
+if (cfg.auto) {
+  if (cfg.seconds > 0) setTimeout(() => { if (!finished) { postResult(); setTimeout(() => { try { ws && ws.close(); } catch (e) {} }, 300); } }, cfg.seconds * 1000);
+  if (cfg.closeAt > 0) setTimeout(() => { if (!finished) postResult(); try { ws && ws.close(); } catch (e) {} setTimeout(() => window.close(), 500); }, cfg.closeAt * 1000);
+  if (cfg.iceRestart) setTimeout(() => { attemptIceRestart(); }, 5000);
+  if (cfg.pliAt > 0) setTimeout(() => requestKeyframe(), cfg.pliAt * 1000);
+  if (cfg.manualAt > 0) setTimeout(() => sendManualConfig(), cfg.manualAt * 1000);
+}
+
+connect();
+window.addEventListener('beforeunload', () => { if (cfg.auto && !finished) postResult(); });
+</script>
+</body>
+</html>
