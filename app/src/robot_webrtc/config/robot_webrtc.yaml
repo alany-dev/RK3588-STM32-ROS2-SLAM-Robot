@@ -1,6 +1,26 @@
 robot_webrtc_av:
   ros__parameters:
     robot_id: "robot"
+    capture_enabled: true
+    video_device: "/dev/video11"
+    dma_heap: "/dev/dma_heap/cma"
+    width: 1920
+    height: 1080
+    max_fps: 30
+    num_buffers: 4
+    watchdog_timeout_ms: 500
+    frame_id: "mix415_optical_frame"
+    camera_name: "imx415_cam0"
+    camera_model: "imx415_cam0"
+    camera_info_url: ""
+    calibration_version: "uncalibrated"
+    fx: 0.0
+    fy: 0.0
+    cx: 0.0
+    cy: 0.0
+    image_publish_fps: 5.0
+    image_topic: "/robot_webrtc/av/image_raw"
+    camera_info_topic: "/robot_webrtc/av/camera_info"
 
 robot_webrtc_data:
   ros__parameters:

@@ -10,6 +10,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
+find_package(sensor_msgs REQUIRED)
+find_package(diagnostic_msgs REQUIRED)
+find_package(camera_info_manager REQUIRED)
 find_package(PkgConfig QUIET)
 
 # Optional media/acceleration dependencies.  The package must build on x86 dev
@@ -91,8 +94,25 @@ target_include_directories(robot_webrtc_capabilities PUBLIC
   $<INSTALL_INTERFACE:include>
 )
 
+add_library(robot_webrtc_core STATIC
+  src/frame_meta.cpp
+  src/frame_pool.cpp
+  src/capture_pipeline.cpp
+  src/image_convert.cpp
+  src/debug_tap.cpp
+  src/clock_offset.cpp
+  src/dma_buffer.cpp
+  src/v4l2_capture.cpp
+)
+target_include_directories(robot_webrtc_core PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include>
+)
+
 add_executable(robot_webrtc_av src/robot_webrtc_av.cpp)
-target_link_libraries(robot_webrtc_av robot_webrtc_capabilities rclcpp::rclcpp)
+target_link_libraries(robot_webrtc_av robot_webrtc_capabilities robot_webrtc_core)
+ament_target_dependencies(robot_webrtc_av rclcpp sensor_msgs diagnostic_msgs)
+target_link_libraries(robot_webrtc_av camera_info_manager::camera_info_manager)
 
 add_executable(robot_webrtc_data src/robot_webrtc_data.cpp)
 target_link_libraries(robot_webrtc_data robot_webrtc_capabilities rclcpp::rclcpp)
@@ -115,6 +135,14 @@ if(BUILD_TESTING)
   if(ament_cmake_gtest_FOUND)
     ament_add_gtest(test_capabilities test/test_capabilities.cpp)
     target_link_libraries(test_capabilities robot_webrtc_capabilities)
+    ament_add_gtest(test_frame_meta test/test_frame_meta.cpp)
+    target_link_libraries(test_frame_meta robot_webrtc_core)
+    ament_add_gtest(test_frame_pool test/test_frame_pool.cpp)
+    target_link_libraries(test_frame_pool robot_webrtc_core)
+    ament_add_gtest(test_capture_pipeline test/test_capture_pipeline.cpp)
+    target_link_libraries(test_capture_pipeline robot_webrtc_core)
+    ament_add_gtest(test_debug_tap test/test_debug_tap.cpp)
+    target_link_libraries(test_debug_tap robot_webrtc_core)
   endif()
   find_package(ament_lint_auto QUIET)
   if(ament_lint_auto_FOUND)

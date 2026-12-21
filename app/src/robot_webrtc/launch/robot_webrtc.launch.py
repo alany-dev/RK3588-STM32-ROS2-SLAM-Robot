@@ -26,31 +26,31 @@ from launch_ros.substitutions import FindPackageShare
 
 
 def generate_launch_description():
-    use_av = LaunchConfiguration("use_av")
-    use_data = LaunchConfiguration("use_data")
-    robot_id = LaunchConfiguration("robot_id")
+    use_av = LaunchConfiguration('use_av')
+    use_data = LaunchConfiguration('use_data')
+    robot_id = LaunchConfiguration('robot_id')
     config_file = PathJoinSubstitution(
-        [FindPackageShare("robot_webrtc"), "config", "robot_webrtc.yaml"]
+        [FindPackageShare('robot_webrtc'), 'config', 'robot_webrtc.yaml']
     )
 
     return LaunchDescription([
-        DeclareLaunchArgument("use_av", default_value="true"),
-        DeclareLaunchArgument("use_data", default_value="true"),
-        DeclareLaunchArgument("robot_id", default_value="robot"),
+        DeclareLaunchArgument('use_av', default_value='true'),
+        DeclareLaunchArgument('use_data', default_value='true'),
+        DeclareLaunchArgument('robot_id', default_value='robot'),
         Node(
-            package="robot_webrtc",
-            executable="robot_webrtc_av",
-            name="robot_webrtc_av",
+            package='robot_webrtc',
+            executable='robot_webrtc_av',
+            name='robot_webrtc_av',
             condition=IfCondition(use_av),
-            output="screen",
-            parameters=[config_file, {"robot_id": robot_id}],
+            output='screen',
+            parameters=[config_file, {'robot_id': robot_id}],
         ),
         Node(
-            package="robot_webrtc",
-            executable="robot_webrtc_data",
-            name="robot_webrtc_data",
+            package='robot_webrtc',
+            executable='robot_webrtc_data',
+            name='robot_webrtc_data',
             condition=IfCondition(use_data),
-            output="screen",
-            parameters=[config_file, {"robot_id": robot_id}],
+            output='screen',
+            parameters=[config_file, {'robot_id': robot_id}],
         ),
     ])
