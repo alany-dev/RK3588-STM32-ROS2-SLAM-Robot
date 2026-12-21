@@ -1,0 +1,391 @@
+{
+  "simple_controls": [
+    {
+      "name": "Headphone",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": true,
+      "switch_current": false
+    },
+    {
+      "name": "Speaker",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": true,
+      "switch_current": true
+    },
+    {
+      "name": "PCM",
+      "index": 0,
+      "has_volume": true,
+      "raw_min": 0,
+      "raw_max": 192,
+      "raw_current_left": 192,
+      "has_switch": false
+    },
+    {
+      "name": "I2STDM Digital Loopback Mode",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": false
+    },
+    {
+      "name": "Mono Mux",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": false
+    },
+    {
+      "name": "Playback De-emphasis",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": false
+    },
+    {
+      "name": "Capture Digital",
+      "index": 0,
+      "has_volume": true,
+      "raw_min": 0,
+      "raw_max": 192,
+      "raw_current_left": 192,
+      "has_switch": false
+    },
+    {
+      "name": "Capture Mute",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": true,
+      "switch_current": false
+    },
+    {
+      "name": "Capture Polarity",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": false
+    },
+    {
+      "name": "3D Mode",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": false
+    },
+    {
+      "name": "ADC Data Select",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": false
+    },
+    {
+      "name": "ALC Capture Attack Time",
+      "index": 0,
+      "has_volume": true,
+      "raw_min": 0,
+      "raw_max": 15,
+      "raw_current_left": 5,
+      "has_switch": false
+    },
+    {
+      "name": "ALC Capture Decay Time",
+      "index": 0,
+      "has_volume": true,
+      "raw_min": 0,
+      "raw_max": 15,
+      "raw_current_left": 0,
+      "has_switch": false
+    },
+    {
+      "name": "ALC Capture Function",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": false
+    },
+    {
+      "name": "ALC Capture Hold Time",
+      "index": 0,
+      "has_volume": true,
+      "raw_min": 0,
+      "raw_max": 15,
+      "raw_current_left": 0,
+      "has_switch": false
+    },
+    {
+      "name": "ALC Capture Max PGA",
+      "index": 0,
+      "has_volume": true,
+      "raw_min": 0,
+      "raw_max": 7,
+      "raw_current_left": 0,
+      "has_switch": false
+    },
+    {
+      "name": "ALC Capture Min PGA",
+      "index": 0,
+      "has_volume": true,
+      "raw_min": 0,
+      "raw_max": 7,
+      "raw_current_left": 0,
+      "has_switch": false
+    },
+    {
+      "name": "ALC Capture NG",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": true,
+      "switch_current": false
+    },
+    {
+      "name": "ALC Capture NG Threshold",
+      "index": 0,
+      "has_volume": true,
+      "raw_min": 0,
+      "raw_max": 31,
+      "raw_current_left": 10,
+      "has_switch": false
+    },
+    {
+      "name": "ALC Capture NG Type",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": false
+    },
+    {
+      "name": "ALC Capture Target",
+      "index": 0,
+      "has_volume": true,
+      "raw_min": 0,
+      "raw_max": 15,
+      "raw_current_left": 12,
+      "has_switch": false
+    },
+    {
+      "name": "ALC Capture ZC",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": true,
+      "switch_current": false
+    },
+    {
+      "name": "Differential Mux",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": false
+    },
+    {
+      "name": "Headset Mic",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": true,
+      "switch_current": false
+    },
+    {
+      "name": "Left Channel",
+      "index": 0,
+      "has_volume": true,
+      "raw_min": 0,
+      "raw_max": 8,
+      "raw_current_left": 3,
+      "has_switch": false
+    },
+    {
+      "name": "Left Line Mux",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": false
+    },
+    {
+      "name": "Left Mixer Left",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": true,
+      "switch_current": true
+    },
+    {
+      "name": "Left Mixer Left Bypass",
+      "index": 0,
+      "has_volume": true,
+      "raw_min": 0,
+      "raw_max": 7,
+      "raw_current_left": 0,
+      "has_switch": true,
+      "switch_current": false
+    },
+    {
+      "name": "Left PGA Mux",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": false
+    },
+    {
+      "name": "Main Mic",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": true,
+      "switch_current": true
+    },
+    {
+      "name": "OUT1",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": true,
+      "switch_current": true
+    },
+    {
+      "name": "OUT2",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": true,
+      "switch_current": true
+    },
+    {
+      "name": "Output 1",
+      "index": 0,
+      "has_volume": true,
+      "raw_min": 0,
+      "raw_max": 33,
+      "raw_current_left": 27,
+      "has_switch": false
+    },
+    {
+      "name": "Output 2",
+      "index": 0,
+      "has_volume": true,
+      "raw_min": 0,
+      "raw_max": 33,
+      "raw_current_left": 27,
+      "has_switch": false
+    },
+    {
+      "name": "Receive PATH0 Source Select",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": false
+    },
+    {
+      "name": "Receive PATH1 Source Select",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": false
+    },
+    {
+      "name": "Receive PATH2 Source Select",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": false
+    },
+    {
+      "name": "Receive PATH3 Source Select",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": false
+    },
+    {
+      "name": "Right Channel",
+      "index": 0,
+      "has_volume": true,
+      "raw_min": 0,
+      "raw_max": 8,
+      "raw_current_left": 3,
+      "has_switch": false
+    },
+    {
+      "name": "Right Line Mux",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": false
+    },
+    {
+      "name": "Right Mixer Right",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": true,
+      "switch_current": true
+    },
+    {
+      "name": "Right Mixer Right Bypass",
+      "index": 0,
+      "has_volume": true,
+      "raw_min": 0,
+      "raw_max": 7,
+      "raw_current_left": 0,
+      "has_switch": true,
+      "switch_current": false
+    },
+    {
+      "name": "Right PGA Mux",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": false
+    },
+    {
+      "name": "Transmit SDO0 Source Select",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": false
+    },
+    {
+      "name": "Transmit SDO1 Source Select",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": false
+    },
+    {
+      "name": "Transmit SDO2 Source Select",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": false
+    },
+    {
+      "name": "Transmit SDO3 Source Select",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": false
+    },
+    {
+      "name": "ZC Timeout",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": true,
+      "switch_current": false
+    },
+    {
+      "name": "hp switch",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": true,
+      "switch_current": false
+    },
+    {
+      "name": "spk switch",
+      "index": 0,
+      "has_volume": false,
+      "has_switch": true,
+      "switch_current": false
+    }
+  ],
+  "device_nodes": [
+    {
+      "node": "/dev/snd/controlC0",
+      "mode": "0660",
+      "uid": 0,
+      "gid": 29
+    },
+    {
+      "node": "/dev/snd/pcmC0D0c",
+      "mode": "0660",
+      "uid": 0,
+      "gid": 29
+    },
+    {
+      "node": "/dev/snd/pcmC0D0p",
+      "mode": "0660",
+      "uid": 0,
+      "gid": 29
+    },
+    {
+      "node": "/dev/snd/timer",
+      "mode": "0660",
+      "uid": 0,
+      "gid": 29
+    }
+  ]
+}

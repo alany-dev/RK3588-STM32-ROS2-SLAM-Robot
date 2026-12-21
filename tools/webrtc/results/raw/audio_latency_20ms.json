@@ -1,0 +1,17 @@
+{
+  "config": {
+    "device": "hw:0,0",
+    "channels": 2,
+    "period_frames": 960,
+    "buffer_frames": 3840,
+    "periods": 4,
+    "period_ms": 20,
+    "buffer_ms": 80
+  },
+  "lag_samples": 3898,
+  "lag_ms": 81.2083,
+  "correlation": 0.380852,
+  "burst_block": 40,
+  "burst_len_blocks": 40,
+  "note": "PRN burst written to playback after 4-period silence prefill; lag from written sample to captured sample on left channel"
+}

@@ -1,0 +1,32 @@
+{
+  "requested_channels": 1,
+  "config": {
+    "device": "plughw:0,0",
+    "channels": 1,
+    "period_frames": 960,
+    "buffer_frames": 3840,
+    "periods": 4,
+    "period_ms": 20,
+    "buffer_ms": 80
+  },
+  "result": {
+    "periods_run": 100,
+    "blocks_capture": 100,
+    "blocks_played": 100,
+    "write_xruns": 0,
+    "read_xruns": 0,
+    "recover_ok": 0,
+    "recover_fail": 0,
+    "read_errors": 0,
+    "write_errors": 0,
+    "elapsed_ms": 2000.16,
+    "max_block_ms": 20.2645,
+    "avg_block_ms": 20.0016,
+    "capture_rms_left": 0.000350636,
+    "capture_rms_right": 0,
+    "capture_peak": 110,
+    "final_capture_state": 3,
+    "final_play_state": 3,
+    "block_ms_trace": []
+  }
+}

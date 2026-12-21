@@ -1,0 +1,49 @@
+{
+  "devices": [
+    {
+      "device": "hw:0,0",
+      "channels_min": 2,
+      "channels_max": 2,
+      "rate_min": 8000,
+      "rate_max": 96000,
+      "config_48k_s16le": [
+        {
+          "channels": 1,
+          "ok": false,
+          "error": "Invalid argument"
+        },
+        {
+          "channels": 2,
+          "ok": true,
+          "period_frames": 960,
+          "buffer_frames": 3840
+        }
+      ],
+      "default_period_frames": 960,
+      "default_buffer_frames": 3840
+    },
+    {
+      "device": "plughw:0,0",
+      "channels_min": 1,
+      "channels_max": 10000,
+      "rate_min": 4000,
+      "rate_max": 4294967295,
+      "config_48k_s16le": [
+        {
+          "channels": 1,
+          "ok": true,
+          "period_frames": 960,
+          "buffer_frames": 3840
+        },
+        {
+          "channels": 2,
+          "ok": true,
+          "period_frames": 960,
+          "buffer_frames": 3840
+        }
+      ],
+      "default_period_frames": 960,
+      "default_buffer_frames": 3840
+    }
+  ]
+}

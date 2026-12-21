@@ -1,0 +1,79 @@
+START 2026年 12月 21日 星期一 11:26:22 CST
+== default
+L=88.2 R=4.1
+== capture_mute on (26)
+L=0.8 R=0.8
+== main_mic off (43)
+L=88.0 R=0.6
+== speaker_off (42)
+L=87.4 R=4.7
+== headphone_on (41)
+L=87.9 R=3.8
+== headset_mic_on (44?)
+L=87.8 R=4.0
+== adc_left_left (36=1)
+L=87.9 R=87.9
+== alc_stereo (16=3)
+L=41.4 R=1.9
+== pcm_77 (31)
+L=3.9 R=3.5
+== pcm_0 (31)
+L=3.9 R=3.8
+== out_vol_0 (34,35)
+L=3.5 R=4.0
+== capture_gain_8 (27,28)
+L=512.4 R=16.8
+== capture_digital_0 (25)
+L=0.8 R=0.8
+== mixer_selem list
+Simple mixer control 'Headphone',0
+Simple mixer control 'Speaker',0
+Simple mixer control 'PCM',0
+Simple mixer control 'I2STDM Digital Loopback Mode',0
+Simple mixer control 'Mono Mux',0
+Simple mixer control 'Playback De-emphasis',0
+Simple mixer control 'Capture Digital',0
+Simple mixer control 'Capture Mute',0
+Simple mixer control 'Capture Polarity',0
+Simple mixer control '3D Mode',0
+Simple mixer control 'ADC Data Select',0
+Simple mixer control 'ALC Capture Attack Time',0
+Simple mixer control 'ALC Capture Decay Time',0
+Simple mixer control 'ALC Capture Function',0
+Simple mixer control 'ALC Capture Hold Time',0
+Simple mixer control 'ALC Capture Max PGA',0
+Simple mixer control 'ALC Capture Min PGA',0
+Simple mixer control 'ALC Capture NG',0
+Simple mixer control 'ALC Capture NG Threshold',0
+Simple mixer control 'ALC Capture NG Type',0
+Simple mixer control 'ALC Capture Target',0
+Simple mixer control 'ALC Capture ZC',0
+Simple mixer control 'Differential Mux',0
+Simple mixer control 'Headset Mic',0
+Simple mixer control 'Left Channel',0
+Simple mixer control 'Left Line Mux',0
+Simple mixer control 'Left Mixer Left',0
+Simple mixer control 'Left Mixer Left Bypass',0
+Simple mixer control 'Left PGA Mux',0
+Simple mixer control 'Main Mic',0
+Simple mixer control 'OUT1',0
+Simple mixer control 'OUT2',0
+Simple mixer control 'Output 1',0
+Simple mixer control 'Output 2',0
+Simple mixer control 'Receive PATH0 Source Select',0
+Simple mixer control 'Receive PATH1 Source Select',0
+Simple mixer control 'Receive PATH2 Source Select',0
+Simple mixer control 'Receive PATH3 Source Select',0
+Simple mixer control 'Right Channel',0
+Simple mixer control 'Right Line Mux',0
+Simple mixer control 'Right Mixer Right',0
+Simple mixer control 'Right Mixer Right Bypass',0
+Simple mixer control 'Right PGA Mux',0
+Simple mixer control 'Transmit SDO0 Source Select',0
+Simple mixer control 'Transmit SDO1 Source Select',0
+Simple mixer control 'Transmit SDO2 Source Select',0
+Simple mixer control 'Transmit SDO3 Source Select',0
+Simple mixer control 'ZC Timeout',0
+Simple mixer control 'hp switch',0
+Simple mixer control 'spk switch',0
+END 2026年 12月 21日 星期一 11:26:40 CST

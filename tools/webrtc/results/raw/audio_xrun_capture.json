@@ -1,0 +1,33 @@
+{
+  "injected": "capture stall",
+  "stall_s": 0.6,
+  "config": {
+    "device": "hw:0,0",
+    "channels": 2,
+    "period_frames": 960,
+    "buffer_frames": 3840,
+    "periods": 4,
+    "period_ms": 20,
+    "buffer_ms": 80
+  },
+  "result": {
+    "periods_run": 250,
+    "blocks_capture": 249,
+    "blocks_played": 249,
+    "write_xruns": 1,
+    "read_xruns": 1,
+    "recover_ok": 2,
+    "recover_fail": 0,
+    "read_errors": 0,
+    "write_errors": 0,
+    "elapsed_ms": 5583.62,
+    "max_block_ms": 603.218,
+    "avg_block_ms": 22.3345,
+    "capture_rms_left": 0.00473933,
+    "capture_rms_right": 0.00341208,
+    "capture_peak": 3320,
+    "final_capture_state": 3,
+    "final_play_state": 3,
+    "block_ms_trace": []
+  }
+}

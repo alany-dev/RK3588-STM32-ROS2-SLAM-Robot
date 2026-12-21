@@ -1,0 +1,39 @@
+{
+  "apm_init": 0,
+  "aec_enable_rc": 0,
+  "stream_delay_ms": 190,
+  "mode": "off",
+  "ptt_mode": false,
+  "first_capture_ms": 22086722,
+  "erle_db": 0,
+  "erle_segment_db_minmax": [
+    0,
+    0
+  ],
+  "erle_segment_count": 121,
+  "echo_in_rms": 0.00607608,
+  "echo_out_rms": 0.00607608,
+  "silence_in_rms": 0.000366466,
+  "silence_out_rms": 0.000366466,
+  "delay_median_ms": -1,
+  "delay_std_ms": -1,
+  "stream_has_echo": false,
+  "process_rc_bad": 0,
+  "out_nonzero_samples": 360345,
+  "first_process_rc": 0,
+  "first_reverse_rc": 0,
+  "all_in_rms": 0.0034151,
+  "all_out_rms": 0.0034151,
+  "opus_packet_bytes_avg": 60.185,
+  "opus_packet_bytes_min": 34,
+  "opus_packet_bytes_max": 124,
+  "config": {
+    "device": "hw:0,0",
+    "channels": 2,
+    "period_frames": 960,
+    "buffer_frames": 3840,
+    "periods": 4,
+    "period_ms": 20,
+    "buffer_ms": 80
+  }
+}
