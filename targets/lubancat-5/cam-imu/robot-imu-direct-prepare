@@ -1,0 +1,16 @@
+#!/bin/sh
+# Prepare camera-back MPU6050 direct I2C access on LubanCat-5.
+# Unbinds the Rockchip sensor-framework clients on I2C3 0x68 (3-0068 gyro,
+# 3-0068-1 accel) so userspace can own the MPU6050. Drivers stay loaded;
+# /etc/modprobe.d/robot-camera-imu-direct.conf keeps them from auto-binding.
+# Installed with /etc/udev/rules.d/98-robot-imu-i2c.rules and the oneshot
+# robot-imu-direct-prepare.service; safe to run repeatedly.
+set -e
+for d in 3-0068 3-0068-1; do
+  drv="/sys/bus/i2c/devices/$d/driver"
+  if [ -e "$drv" ]; then
+    echo "$d" > "$drv/unbind" || true
+  fi
+done
+udevadm control --reload-rules || true
+udevadm trigger --subsystem-match=i2c-dev --action=change || true

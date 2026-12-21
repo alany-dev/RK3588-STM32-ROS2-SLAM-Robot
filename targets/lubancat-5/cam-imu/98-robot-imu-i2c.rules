@@ -1,0 +1,4 @@
+# LubanCat-5 camera-back MPU6050 direct I2C access (ticket 02).
+# Install as /etc/udev/rules.d/98-robot-imu-i2c.rules; the cat user (or the
+# robot service user) must be in the owning group, 0660.
+SUBSYSTEM=="i2c-dev", KERNEL=="i2c-3", MODE="0660", GROUP="cat"

@@ -1,17 +1,17 @@
 {
   "schema_version": "robot-webrtc-eis-calibration-v1",
-  "calibration_version": "2026-12-21-uncalibrated-imx415-mpu6050",
+  "calibration_version": "2026-12-21-imu-direct-imx415-uncalibrated",
   "board": {
     "hostname": "lubancat",
     "model": "LubanCat-5 (RK3588, aarch64)",
     "kernel": "6.1.172",
     "os": "Ubuntu 24.04.5",
     "camera": "IMX415 cam0 (/dev/video11 rkisp_mainpath, 1944x1096 sensor mode, 1080p60 sensor mode)",
-    "imu": "MPU6050 on I2C3 0x68 (kernel drivers gyro_mpu6500/gsensor_mpu6500; evdev /dev/input/event5 gsensor, /dev/input/event6 gyro; misc /dev/mma8452_daemon + /dev/gyrosensor)"
+    "imu": "MPU6050 on I2C3 0x68, direct userspace I2C via /dev/i2c-3 (kernel mpu6500_gyro/mpu6500_acc drivers unbound and blacklisted; /dev/gyrosensor, /dev/mma8452_daemon, evdev gyro/gsensor no longer present)"
   },
   "status": "incomplete",
   "eis_enabled": false,
-  "eis_bypass_reason": "camera intrinsics/distortion, IMX415 readout time/direction, exposure time path, and camera-IMU extrinsics/time_offset are not calibrated on hardware; readout/exposure path is unavailable to the unprivileged AV user and requires board bring-up",
+  "eis_bypass_reason": "camera intrinsics/distortion, K_stab, camera-IMU extrinsics/time_offset, IMX415 readout time/direction, and exposure time path are still not calibrated/available; IMU direct I2C >=200 Hz and zero-bias are now measured",
   "measured": {
     "camera_capture": {
       "resolution": "1920x1080",
@@ -27,12 +27,28 @@
       "timestamp_semantics": "CLOCK_MONOTONIC V4L2 buffer timestamp (SOF/exposure start); DQ latency p50 ~16.4 ms",
       "readout_direction": null,
       "readout_time_ms": null,
-      "exposure_time_path": "not exposed through /dev/video11 controls; rkaiq_3A_server (root) owns the UAPI context; /dev/v4l-subdev2 exposes only V4L2_CID_EXPOSURE rows (current 1350, range 4..2242) but S_CTRL does not change the live 3A value",
+      "exposure_time_path": "not exposed through /dev/video11 controls; rkaiq_3A_server (root) owns the UAPI context. /dev/v4l-subdev2 exposes V4L2_CID_EXPOSURE (0x00980911, exposure length in lines, range 4..2242, AE current ~1350, SHR0=VTS-value). Idle writes stick (S_CTRL 500/2200 readback matches); while streaming S_CTRL returns 0 but G_CTRL after 80 ms is 1350 again (rkaiq AE overwrites). So there is no per-frame exposure time available to EIS today.",
       "exposure_rows_range": [
         4,
         2242
       ],
-      "exposure_rows_current": 1350
+      "exposure_rows_current": 1350,
+      "exposure_write_idle": "S_CTRL(500)->G 500, S_CTRL(2200)->2200, S_CTRL(1350)->1350 (not streaming)",
+      "exposure_write_streaming": "S_CTRL(800)->0 but G after 80 ms 1350; S_CTRL(2000)->0 but G after 80 ms 1350",
+      "vblank_write_streaming": "S_CTRL(VBLANK=3154) accepted, no frames for 2 s, ISP stream timeout; restored 1154",
+      "sensor_timing": {
+        "active_sensor_format": "1944x1096",
+        "vts_lines": 2250,
+        "vblank_lines": 1154,
+        "frame_rate_hz_measured": 60.023,
+        "frame_period_ms": 16.664,
+        "line_time_us_derived": 7.4068,
+        "readout_1080_rows_ms_derived": 7.9993,
+        "readout_1096_rows_ms_derived": 8.1179,
+        "readout_direction": "unknown (assumed top-to-bottom, not strobe/LED measured)",
+        "confidence": "derived from VTS and measured fps, assumes constant line rate; not directly measured",
+        "source": "tools/webrtc/results/raw/media_sensor_timing_probe.json"
+      }
     },
     "gpu_eis": {
       "api": "EGL 1.5 via GBM on /dev/dri/renderD128 (panthor), GLES 3.1 (Mesa 26.2.3, Mali-G610 MC4 Panfrost)",
@@ -62,45 +78,79 @@
         "max": 2.88918,
         "source": "cap_1080p60_eis.json"
       },
-      "crop80_border_nonopaque_pct": 0
+      "crop80_border_nonopaque_pct": 0,
+      "devfreq_observed": {
+        "governor": "simple_ondemand",
+        "idle_hz": 200000000,
+        "during_600_frame_sweep_samples": {
+          "200000000": 42,
+          "1000000000": 18
+        },
+        "thermal_zone_after_sweep_c": {
+          "soc-thermal": 32.384,
+          "gpu-thermal": 33.307
+        }
+      }
     },
     "imu": {
-      "evdev": "kernel sensor framework (mpu6500_gyro/gsensor_mpu6500) exposes EV_REL code 3,4,5 on /dev/input/event6 (gyro) and EV_ABS code 0,1,2 on /dev/input/event5 (accel)",
-      "gyro_rate_hz": 128.58,
-      "accel_rate_hz": 128.69,
-      "samples_per_5s": 644,
-      "driver_poll_delay_ms_dt": 10,
-      "evdev_effective_dt_ms": {
-        "p50": 6.725,
-        "p95": 10.852
+      "access_path": "direct I2C /dev/i2c-3 (root:cat 0660, udev 98-robot-imu-i2c.rules); Rockchip sensor-framework drivers unbound via robot-imu-direct-prepare.service and blacklisted in /etc/modprobe.d/robot-camera-imu-direct.conf",
+      "evdev_legacy": "kernel sensor framework (mpu6500_gyro/gsensor_mpu6500) exposed EV_REL code 3,4,5 on /dev/input/event6 and EV_ABS 0,1,2 on /dev/input/event5 at ~128.6 Hz before unbinding; now absent by design",
+      "who_am_i": "0x68",
+      "pwr_mgmt1": "0x01",
+      "dlpf_config": "0x03",
+      "dlpf_hz": 42,
+      "dlpf_accel_hz": 44,
+      "dlpf_delay_ms": 4.9,
+      "gyro_config": "0x08",
+      "gyro_range_dps": 500,
+      "gyro_fsr_sel": 1,
+      "gyro_sensitivity_lsb_per_dps": 65.5,
+      "accel_config": "0x00",
+      "accel_range_g": 2,
+      "accel_sensitivity_lsb_per_g": 16384,
+      "sample_rate_div": 0,
+      "configured_odr_hz": 1000,
+      "rate_hz_measured": 588.30466,
+      "meets_200hz": true,
+      "dt_ms": {
+        "p50": 1.685777,
+        "p95": 1.743525,
+        "max": 3.574548
       },
-      "direct_i2c": "blocked: /dev/i2c-3 is root:i2c 0660 and cat is not in i2c group (EACCES); both I2C clients bound to kernel drivers gyro_mpu6500/gsensor_mpu6500",
-      "who_am_i": null,
-      "gyro_range_cfg": null,
-      "dlpf_cfg": null,
-      "dlpf_hz": null,
-      "sample_rate_div": null,
-      "uncalibrated_static_gyro_lsb": {
-        "x_mean": -840.468944,
-        "y_mean": -626.068323,
-        "z_mean": -28.287714,
-        "x_sd": 10.929786,
-        "y_sd": 14.554193,
-        "z_sd": 13.263907,
-        "lsb_per_dps_assumed": 131,
-        "note": "mean includes static bias; do not use for EIS until zero-bias calibration"
+      "duration_s": 30,
+      "samples": 17650,
+      "errors": 0,
+      "static_gyro_dps": {
+        "x": -6.425387,
+        "y": -4.712782,
+        "z": -0.239766
       },
-      "uncalibrated_static_accel_lsb": {
-        "x_mean": -15086.901587,
-        "y_mean": 198.985737,
-        "z_mean": 2125.038462,
-        "x_sd": 59.348739,
-        "y_sd": 71.115438,
-        "z_sd": 96.269379,
-        "lsb_per_g_assumed": 16384
+      "static_gyro_sd_dps": {
+        "x": 0.040204,
+        "y": 0.051815,
+        "z": 0.050586
       },
-      "i2c_contention": "no other process holds /dev/i2c-3; kernel drivers own 0x68. Direct i2c read requires unbinding drivers and group/sticky perms; evdev path avoids i2c contention but is driver-limited to ~128 Hz",
-      "kernel_driver_notes": "mpu6500_gyro driver only programs PWR_MGMT_1 (0x6B), polling rate comes from sensor_dev poll_delay_ms (DT 10 ms per client); sensor_reset_rate sets delay-4; misc GET_DATA ioctl 0x800C4D04 returns ENOTTY (errno 25 -> observed errno 14 in probe because ioctl returned EFAULT? check)"
+      "static_gyro_bias_lsb": {
+        "x": -420.862833,
+        "y": -308.687195,
+        "z": -15.704703
+      },
+      "static_accel_g": {
+        "x": -0.921644,
+        "y": 0.011809,
+        "z": 0.129772
+      },
+      "static_accel_sd_g": {
+        "x": 0.001546,
+        "y": 0.001572,
+        "z": 0.002114
+      },
+      "accel_norm_g": 0.93081,
+      "temperature_c": 16.208801,
+      "gyro_bias_calibrated": true,
+      "gyro_bias_note": "static zero-bias (mean over 30 s at rest, ~17,650 samples, DLPF 42 Hz, FSR +-500 dps); apply as subtraction, valid while the board is stationary at install time. Re-measure if the sensor is reflowed/moved or temperature changes significantly.",
+      "i2c_contention": "none: kernel sensor-framework clients unbound and blocked from re-binding; no other process opens /dev/i2c-3 during the benchmark",
+      "source": "tools/webrtc/results/raw/media_imu_direct_30s.json"
     },
     "calibration": {
       "K_stab": null,
@@ -121,22 +171,58 @@
       "readout_time_ms": null,
       "readout_direction": null,
       "exposure_time_path": "unavailable to unprivileged AV user; requires rkaiq 3A integration",
-      "imu_bias": null
+      "imu_bias": {
+        "gyro_dps": {
+          "x": -6.425387,
+          "y": -4.712782,
+          "z": -0.239766
+        },
+        "gyro_lsb": {
+          "x": -420.862833,
+          "y": -308.687195,
+          "z": -15.704703
+        },
+        "measured_at": "2026-12-21",
+        "temperature_c": 16.208801,
+        "sample_rate_hz": 588.30466,
+        "fsr_dps": 500,
+        "dlpf_hz": 42
+      },
+      "imu_sampling": {
+        "path": "/dev/i2c-3 direct",
+        "rate_hz": 588.30466,
+        "meets_200hz": true,
+        "odr_div": 0,
+        "configured_odr_hz": 1000,
+        "fsr_dps": 500,
+        "dlpf_hz": 42,
+        "accel_range_g": 2
+      }
     }
   },
   "enable_conditions": [
     "camera_intrinsics (fx, fy, cx, cy, distortion) calibrated and versioned",
     "K_stab calibrated for stabilized 1536x864 output (80% crop + virtual rotation) and versioned",
     "camera-IMU R_optical_imu + time_offset_sec calibrated and versioned",
-    "IMU zero-bias/range and sample rate >=200 Hz verified with no I2C contention",
+    "IMU zero-bias/range and sample rate >=200 Hz verified with no I2C contention (direct I2C path, measured ~588 Hz)",
     "readout_time_ms + readout_direction + exposure_time path available",
     "GPU/EGL dmabuf import path available (verified on board)"
   ],
   "bypass_conditions": [
     "any calibration field missing or calibration_version mismatch",
-    "direct IMU sampling unavailable or IMU rate <200 Hz (evdev kernel path is ~128 Hz; direct i2c blocked by permissions/drivers)",
+    "direct IMU sampling unavailable or IMU rate <200 Hz (direct I2C path measured ~588 Hz; legacy evdev path ~128 Hz is bypassed)",
     "readout_time/readout direction/exposure timing unavailable (current status)",
     "GPU/EGL initialization or dmabuf import failure"
   ],
-  "notes": "Recorded 2026-12-21 on lubancat. Fill calibration fields with calibrated YAML from docs/hardware/CAMERA-IMU-CALIBRATION.md and the robot_calibration package; keep calibration_version bound to the artifact hash/version. Current conclusion: GPU EIS is feasible (<=33 ms and <=16.7 ms), but EIS must be bypassed until calibration + timing prerequisites exist and direct IMU >=200 Hz is available."
+  "notes": "Recorded 2026-12-21 on lubancat. IMU direct I2C is now measured (~588 Hz, zero-bias/range/DLPF recorded); camera intrinsics, K_stab, R_optical_imu, time_offset, readout time/direction and exposure-time path remain uncalibrated. Fill calibration fields with calibrated YAML from docs/hardware/CAMERA-IMU-CALIBRATION.md and the robot_calibration package; keep calibration_version bound to the artifact hash/version. Current conclusion: GPU EIS is feasible (<=33 ms and <=16.7 ms) and IMU sampling is satisfied, but EIS must be bypassed until calibration + timing prerequisites exist. Sensor exposure/readout probe (media_sensor_timing_probe.json): readout ~8.0 ms for 1080 rows is derived from VTS/fps, direction still unknown; exposure control writes only stick while not streaming and are overwritten by rkaiq AE during capture. GPU devfreq observed scaling 200 MHz idle to 1 GHz under 600-frame sweep load (18/60 samples), gpu-thermal 33.3 C.",
+  "backfill": {
+    "camera_intrinsics": "calibrate_camera.py -> ~/robot-calibration/camera_info.yaml (K 3x3, D, width=1920, height=1080). Record K, D, RMS reprojection error and the YAML's calibration version/hash.",
+    "K_stab": "From the calibrated K: for the 80% center crop 1920x1080 -> 1536x864 at 1:1 output pixels, K_stab = [[fx, 0, cx - (1920-1536)/2], [0, fy, cy - (1080-864)/2], [0,0,1]] = [[fx,0,cx-192],[0,fy,cy-108],[0,0,1]] (fx/fy unchanged). If the crop is ever rescaled to the output size, multiply K_stab by the scale 1536/(0.8*1920) on the first two rows; currently the scale is 1.0. Record K_stab together with its calibration_version; keep null until calibrated.",
+    "R_optical_imu": "calibrate_camera_imu.py -> camera_imu.yaml axis_rotation (row-major, camera_imu_link) plus URDF mix415_optical_joint rpy (-pi/2, 0, -pi/2); record R_optical_imu, residual_rms_rad_s and pairs. Keep null until calibrated.",
+    "time_offset_sec": "calibrate_camera_imu.py -> time_offset_sec: gyro(t_cam + offset) aligns with camera frame timestamp t_cam (V4L2 SOF / exposure start). Record per sensor mode; keep null until calibrated.",
+    "readout_time_ms": "Derived for the current 1944x1096@60 sensor mode: line time 16.664 ms / 2250 VTS = 7.41 us; 1080 rows = 8.0 ms, 1096 rows = 8.12 ms. Final value must be measured with a strobe/LED and separately for the 30 fps sensor mode (none configured here; current 30 fps is consumer pacing of the 60 fps mode). Keep null in the versioned calibration until measured.",
+    "readout_direction": "Unknown; assumed top-to-bottom (row 0 read first). Measure with strobe/LED or a moving edge. Keep null until measured.",
+    "exposure_time_path": "V4L2_CID_EXPOSURE on /dev/v4l-subdev2 exposes the 3A AE exposure length in rows (range 4..2242, current ~1350; driver writes SHR0=VTS-value). Writes stick only while not streaming; rkaiq_3A_server owns the live AE and overwrites them. No per-frame exposure metadata reaches an unprivileged AV process yet; integrating rkaiq/ISP 3A (or a manual-exposure mode) is required before EIS can use exposure time. Currently this is an explicit EIS bypass condition."
+  },
+  "backfill_note": "These are the definitions and sources for filling the versioned calibration record; none of the camera/IMU geometric or timing values have been physically calibrated on this board yet. Actual calibration is owned by tickets 23 (robot_calibration package / AV calibration mode) and 08 (EIS/IMU runtime); EIS stays bypassed until required fields are filled and their calibration_version matches."
 }

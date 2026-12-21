@@ -69,7 +69,28 @@
         "gpu_ms_max": 2.88918,
         "nonopaque_out_pct": 0
       }
-    }
+    },
+    "sensor_timing": {
+      "active_sensor_format": "1944x1096",
+      "vts_lines": 2250,
+      "vblank_lines": 1154,
+      "frame_rate_hz_measured": 60.023,
+      "frame_period_ms": 16.664,
+      "line_time_us_derived": 7.4068,
+      "readout_1080_rows_ms_derived": 7.9993,
+      "readout_1096_rows_ms_derived": 8.1179,
+      "readout_direction": "unknown (assumed top-to-bottom, not strobe/LED measured)",
+      "confidence": "derived from VTS and measured fps, assumes constant line rate; not directly measured",
+      "source": "tools/webrtc/results/raw/media_sensor_timing_probe.json"
+    },
+    "exposure": {
+      "control": "V4L2_CID_EXPOSURE on /dev/v4l-subdev2, range [4,2242], current AE 1350 lines, semantics exposure rows, SHR0=VTS-value",
+      "idle_write": "S_CTRL sticks while not streaming",
+      "streaming_write": "S_CTRL returns 0 but G_CTRL after 80 ms is 1350 (rkaiq AE overrides)",
+      "vblank_change": "accepted, capture stops / ISP timeout; restored",
+      "conclusion": "no per-frame exposure time available to EIS while rkaiq 3A owns the sensor"
+    },
+    "probe_source": "tools/webrtc/results/raw/media_sensor_timing_probe.json"
   },
   "gpu": {
     "api": "EGL 1.5 via GBM /dev/dri/renderD128 (panthor), GLES 3.1 Mesa 26.2.3 Mali-G610 MC4 (Panfrost)",
@@ -252,38 +273,93 @@
           }
         }
       }
+    },
+    "devfreq_observed": {
+      "governor": "simple_ondemand",
+      "idle_hz": 200000000,
+      "during_600_frame_sweep_samples": {
+        "200000000": 42,
+        "1000000000": 18
+      },
+      "thermal_zone_after_sweep_c": {
+        "soc-thermal": 32.384,
+        "gpu-thermal": 33.307
+      }
     }
   },
   "imu": {
-    "evdev_gyro_hz": 128.577705,
-    "evdev_accel_hz": 128.685576,
-    "samples_5s": 644,
-    "dt_p50_ms": 6.725,
-    "dt_p95_ms": 10.852,
-    "i2c_open_rdwr": false,
-    "i2c_errno": 13,
+    "access_path": "direct I2C /dev/i2c-3 (udev root:cat 0660; kernel mpu6500_* drivers unbound and blacklisted)",
+    "direct_i2c": {
+      "ok": true,
+      "device": "/dev/i2c-3",
+      "address": "0x68",
+      "who_am_i": "0x68",
+      "pwr_mgmt1": "0x01",
+      "dlpf_config": "0x03",
+      "dlpf_gyro_hz": 42,
+      "dlpf_accel_hz": 44,
+      "dlpf_delay_ms": 4.9,
+      "gyro_config": "0x08",
+      "gyro_range_dps": 500,
+      "gyro_sensitivity_lsb_per_dps": 65.5,
+      "accel_config": "0x00",
+      "accel_range_g": 2,
+      "accel_sensitivity_lsb_per_g": 16384,
+      "sample_rate_div": 0,
+      "configured_sample_rate_hz": 1000,
+      "duration_s": 30,
+      "polls": 17650,
+      "samples": 17650,
+      "errors": 0,
+      "rate_hz": 588.30466,
+      "meets_200hz": true,
+      "dt_p50_ms": 1.685777,
+      "dt_p95_ms": 1.743525,
+      "dt_max_ms": 3.574548,
+      "gyro_mean_dps": {
+        "x": -6.425387,
+        "y": -4.712782,
+        "z": -0.239766
+      },
+      "gyro_sd_dps": {
+        "x": 0.040204,
+        "y": 0.051815,
+        "z": 0.050586
+      },
+      "gyro_bias_lsb": {
+        "x": -420.862833,
+        "y": -308.687195,
+        "z": -15.704703
+      },
+      "accel_mean_g": {
+        "x": -0.921644,
+        "y": 0.011809,
+        "z": 0.129772
+      },
+      "accel_sd_g": {
+        "x": 0.001546,
+        "y": 0.001572,
+        "z": 0.002114
+      },
+      "accel_norm_g": 0.93081,
+      "temperature_c_mean": 16.208801
+    },
+    "legacy_evdev_hz": {
+      "gyro": 128.577705,
+      "accel": 128.685576
+    },
+    "i2c_open_rdwr": true,
     "bound_drivers": {
-      "3-0068": "gyro_mpu6500",
-      "3-0068-1": "gsensor_mpu6500"
+      "3-0068": "",
+      "3-0068-1": ""
     },
-    "direct_i2c": false,
-    "driver_configured": "PWR_MGMT_1 only (no range/DLPF/ODR exposed via driver)",
-    "uncalibrated_gyro_lsb_mean": {
-      "x": -840.468944,
-      "y": -626.068323,
-      "z": -28.287714
-    },
-    "uncalibrated_accel_lsb_mean": {
-      "x": -15086.901587,
-      "y": 198.985737,
-      "z": 2125.038463
-    },
-    "meets_200hz": false
+    "direct_i2c_available": true,
+    "meets_200hz": true
   },
   "calibration": {
     "record": "tools/webrtc/media/eis_calibration_record.json",
     "schema_version": "robot-webrtc-eis-calibration-v1",
-    "calibration_version": "2026-12-21-uncalibrated-imx415-mpu6050",
+    "calibration_version": "2026-12-21-imu-direct-imx415-uncalibrated",
     "eis_enabled": false,
     "missing": [
       "K_stab",
@@ -292,10 +368,17 @@
       "time_offset_sec",
       "readout_time_ms",
       "readout_direction",
-      "exposure_time_path",
-      "IMU zero-bias/range/DLPF",
-      "IMU >=200 Hz"
-    ]
+      "exposure_time_path"
+    ],
+    "imu_bias": {
+      "gyro_dps": {
+        "x": -6.425387,
+        "y": -4.712782,
+        "z": -0.239766
+      },
+      "temperature_c": 16.208801,
+      "sample_rate_hz": 588.30466
+    }
   },
-  "conclusion": "GPU EIS warp feasible (<=33 ms 1080p30, <=16.7 ms 1080p60); capture stable; EIS must bypass until calibration/timing and >=200 Hz IMU are available."
+  "conclusion": "GPU EIS warp feasible (<=33 ms 1080p30, <=16.7 ms 1080p60); capture stable; IMU direct I2C measured ~588 Hz with zero-bias/range/DLPF recorded; EIS must still bypass until camera/IMU geometric timing calibration and readout/exposure path are available."
 }

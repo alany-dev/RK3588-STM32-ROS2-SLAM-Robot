@@ -1,0 +1,14 @@
+{
+  "device": "/dev/i2c-3", "address": "0x68",
+  "i2c_exists": true,
+  "i2c_open_rdwr": true, "i2c_open_errno": 0, "i2c_open_error": "",
+  "bound_drivers": {"3-0068": "", "3-0068-1": ""},
+  "direct_i2c": {
+    "ok": true, "error": "",
+    "who_am_i": "0x68", "pwr_mgmt1": "0x01", "dlpf_config": "0x03", "dlpf_cfg": 3, "dlpf_gyro_hz": 42, "dlpf_accel_hz": 44, "dlpf_delay_ms": 4.900000,
+    "gyro_config": "0x08", "gyro_fsr_sel": 1, "gyro_range_dps": 500, "gyro_sensitivity_lsb_per_dps": 65.500000, "accel_config": "0x00", "accel_range_g": 2, "accel_sensitivity_lsb_per_g": 16384.000000,
+    "sample_rate_div": 0, "configured_sample_rate_hz": 1000, "duration_s": 30, "polls": 17650, "samples": 17650, "errors": 0,
+    "rate_hz": 588.304660, "meets_200hz": true, "dt_p50_ms": 1.685777, "dt_p95_ms": 1.743525, "dt_max_ms": 3.574548,
+    "gyro_mean_dps": {"x": -6.425387, "y": -4.712782, "z": -0.239766}, "gyro_sd_dps": {"x": 0.040204, "y": 0.051815, "z": 0.050586}, "gyro_bias_lsb": {"x": -420.862833, "y": -308.687195, "z": -15.704703},
+    "accel_mean_g": {"x": -0.921644, "y": 0.011809, "z": 0.129772}, "accel_sd_g": {"x": 0.001546, "y": 0.001572, "z": 0.002114}, "accel_norm_g": 0.930810, "temperature_c_mean": 16.208801
+  }}

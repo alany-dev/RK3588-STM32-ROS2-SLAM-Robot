@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-21",
+  "board": {
+    "hostname": "lubancat",
+    "model": "LubanCat-5 (RK3588, aarch64)",
+    "kernel": "6.1.172"
+  },
+  "sensor": {
+    "device": "/dev/v4l-subdev2",
+    "name": "m00_b_imx415 1-001a",
+    "active_format": "1944x1096",
+    "vts_lines": 2250,
+    "vblank_lines": 1154,
+    "frame_rate_hz_measured": 60.023,
+    "frame_period_ms": 16.664,
+    "line_time_us_derived": 7.4068,
+    "line_time_formula": "frame_period / vts = 16.664 ms / 2250 lines (assumes constant line rate)",
+    "readout_1080_rows_ms_derived": 7.9993,
+    "readout_1096_rows_ms_derived": 8.1179,
+    "readout_direction": "unknown (not strobe/LED measured; assumed top-to-bottom)",
+    "readout_derivation_confidence": "derived, not directly measured"
+  },
+  "exposure": {
+    "control": "V4L2_CID_EXPOSURE (0x00980911)",
+    "device": "/dev/v4l-subdev2",
+    "range_lines": [
+      4,
+      2242
+    ],
+    "current_lines_ae": 1350,
+    "dmesg_evidence": "imx415 1-001a: set exposure(shr0) 900 = cur_vts(2250) - val(1350)",
+    "semantics": "control value is exposure length in lines; driver sets SHR0 = VTS - value",
+    "owner": "rkaiq_3A_server (root, rkaiq_3A.service active); AE keeps current value ~1350 lines",
+    "write_test_idle": "S_CTRL(500) -> G_CTRL 500; S_CTRL(2200) -> 2200; S_CTRL(1350) -> 1350 (sticks while not streaming)",
+    "write_test_streaming": "S_CTRL(800) r=0 -> G after 80 ms 1350; S_CTRL(2000) r=0 -> G after 80 ms 1350 (3A overwrites / ignores)",
+    "vblank_write_streaming": "S_CTRL(VBLANK=3154) accepted but capture produced no frames for 2 s (ISP stream timeout); restored to 1154",
+    "conclusion": "exposure can be read via subdev G_CTRL (AE current), but manual write is not effective while rkaiq 3A owns the sensor; exposure-time path for EIS must go through rkaiq/ISP AE integration"
+  },
+  "raw_command_log": "probe binaries /tmp/media_bench/{exposure_probe,exp_try,exposure_stream,vblank_test,subdev_ctrls}.cpp (board only)"
+}

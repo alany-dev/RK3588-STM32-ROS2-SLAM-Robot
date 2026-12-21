@@ -13,22 +13,24 @@
   - 80% 裁剪 + 上述 3-DOF/RS/畸变 warp 的输出全不透明像素占比 0.0%（无黑边；`glReadPixels` 检查）。
   - 注意：dma-buf 作为 GL 渲染目标后，CPU/mmap 读回必须做 `DMA_BUF_IOCTL_SYNC`（仅 `glFinish` 会得到不完整 tile；已写入基准源码）。
   - `EGL_EXT_image_dma_buf_import` 可用；NV12 单平面 fourcc 与 RG88 被拒绝（`EGL_BAD_MATCH`），必须拆成 R8 + GR88 两个 EGLImage。
-- **IMU 当前只能走内核 evdev 路径，约 128 Hz，未达 ≥200 Hz**：`mpu6500_gyro` + `gsensor_mpu6500` 绑定在 I2C3 0x68/0x68-1；`/dev/input/event6`（gyro）与 `/dev/input/event5`（accel）可用（`video` 组），实测 gyro 128.58 Hz、accel 128.69 Hz（5 s 644 样本；dt p50 6.725 ms / p95 10.852 ms）。
-  - 直读 `/dev/i2c-3` 失败：`root:i2c 0660`，`cat` 不在 `i2c` 组，且两路 I2C client 已被内核驱动占用；需 udev/组权限并解除驱动绑定才能直接访问，且当前无 sudo。
-  - 驱动资源：DT `poll_delay_ms=10`（evdev 实测约 128 Hz，非严格 10 ms）；寄存器配置（量程、DLPF、SMPLRT_DIV）未能通过内核驱动读出，`gyro_mpu6500` 驱动只配置 `PWR_MGMT_1 (0x6B)`，不设置量程/DLPF；misc `GET_DATA (0x800C4D04)` 不可用（errno）。因此陀螺量程/DLPF 没有板端可回填的实测值，需在权限/驱动方案落地后补齐。
-  - 未校准静态读数（仅作服务可用性探针，不可用于 EIS）：gyro raw mean x=-840.47 / y=-626.07 / z=-28.29 LSB（131 LSB/dps 约 -6.42/-4.78/-0.22 dps，含静态零偏），采集期间 accel 同速率。
-- **EIS 标定与启用条件**：`K_stab`、相机内参/畸变、`R_optical_imu`、`time_offset`、IMX415 读出时间/方向、曝光时间路径均尚未在板端实机标定/打通（`/home/cat/robot-calibration` 为空；rkaiq 3A 由 root 服务独占，非特权进程不能取得 AE 上下文；`/dev/v4l-subdev2` 的 `V4L2_CID_EXPOSURE` 显示行数范围但受 3A 自动增益控制，且无“读出时间”暴露）。
-  - **当前 EIS 必须旁路**：按票 06 的启用条件，缺任一标定/时序项即旁路并上报 degraded，输出未变形采集帧。运行时 EIS GPU 路径可行（本票实测），但标定/时序/IMU ≥200 Hz 是本票未满足的前置缺口。
+- **IMU 直读 I2C 达到 ≥200 Hz**：解除内核 `mpu6500_gyro` / `gsensor_mpu6500` 绑定并黑名单后，`/dev/i2c-3` 0x68 直读 14 字节 burst，1 kHz 配置（SMPLRT_DIV=0）下实测 **588.3 Hz**（30 s，17,650 样本，errors 0，dt p50 1.686 ms / p95 1.744 ms）。
+  - 寄存器回读确认：WHO_AM_I=0x68，PWR_MGMT_1=0x01，DLPF_CFG=3（gyro 42 Hz / accel 44 Hz，4.9 ms），GYRO_CONFIG=0x08（±500 dps，65.5 LSB/dps），ACCEL_CONFIG=0x00（±2 g，16384 LSB/g），SMPLRT_DIV=0。
+  - 静态 30 s 实测（DLPF 42 Hz，±500 dps）：gyro 均值 (-6.4254, -4.7128, -0.2398) dps（零偏，LSB 均值 -420.86, -308.69, -15.70），噪声 sd (0.0402, 0.0518, 0.0506) dps；accel 均值 (-0.9216, 0.0118, 0.1298) g，norm 0.9308 g；温度 16.21 °C。
+  - 旧内核 evdev 路径实测仅 128.58 Hz（gyro）/ 128.69 Hz（accel），已作为历史对照保留；当前该路径及 `/dev/gyrosensor`、`/dev/mma8452_daemon`、`/dev/input/event5/6` 已由系统准备脚本解除并禁用。**依赖旧 misc/evdev 设备的 `app/src/robot_camera` 节点在改造前不能在这块板上启动。**
+- **EIS 标定与启用条件**：`K_stab`、相机内参/畸变、`R_optical_imu`、`time_offset` 尚未在板端实机标定（`/home/cat/robot-calibration` 为空，缺棋盘格实拍标定）；IMX415 读出时间/方向与曝光时间路径已探测但未打通（见下节）。
+  - **当前 EIS 必须旁路**：按票 06 的启用条件，缺任一标定/时序项即旁路并上报 degraded，输出未变形采集帧。运行时 EIS GPU 路径与 IMU ≥200 Hz 已实测可行，标定/时序/曝光仍是未满足的前置缺口。
   - 版本化记录见 `tools/webrtc/media/eis_calibration_record.json`（schema_version `robot-webrtc-eis-calibration-v1`），明确缺失字段与旁路条件；补齐标定后用 `calibration_version` 更新绑定。
+- **传感器读出/曝光探测（2026-12-21）**：IMX415 当前模式 1944x1096、VTS 2250 行（vblank 1154）、像素率 356.8 MHz、实测 60.023 fps（帧周期 16.664 ms）。按帧周期/VTS 推算行时间约 **7.41 µs**、1080 行读出约 **8.0 ms**（未用频闪/LED 直测，方向按自上而下假设，属推导值，置信度标注在 `media_sensor_timing_probe.json`）。`/dev/v4l-subdev2` 暴露 `V4L2_CID_EXPOSURE`（0x00980911，范围 4..2242，当前 AE 约 1350 行，语义为曝光行数，驱动写 `SHR0=VTS-value`）与 VBlank（1154..31671）、HBlank（6856）、Analogue Gain、Link Frequency、Pixel Rate 等控制；**不在推流时**写曝光生效（500/2200 均可回读），**推流期间** `S_CTRL` 返回 0 但 80 ms 后 `G_CTRL` 仍为 1350（被 rkaiq 3A 的 AE 覆盖）；推流中改 VBlank 会被接受但采集停帧、ISP 报 stream timeout（已恢复 1154）。因此逐帧曝光时间目前不向 EIS 暴露，手动曝光需走 rkaiq/ISP 3A 集成，不能靠 subdev 控制硬改。
 
 ## 文件
 
 | 文件 | 说明 |
 |---|---|
 | `media_eis_bench.cpp` | 板端 C++ 基准：`capture`（V4L2 `/dev/video11` NV12 DMABUF 采集 + GLES EIS warp，支持 `--bypass`、`--scenario`、1080p30/60）、`gpu`（无相机的场景 sweep）、`probe`（设备/权限/驱动探测） |
-| `imu_bench.cpp` | 板端 IMU 探针：evdev 采样率与静态均值（gyro EV_REL 3/4/5、accel EV_ABS 0/1/2）、misc ioctl、/dev/i2c-3 权限与驱动占用、可选直读 I2C |
+| `imu_bench.cpp` | 板端 IMU 基准：优先直接 I2C（配置 MPU6050 并读 0x3B 14 字节 burst，统计速率/零偏/静态噪声），兼容旧 evdev 路径；参数 `--seconds --delay-ms --fsr --dlpf --rate-div --i2c-dev --direct-only` |
 | `eis_calibration_record.json` | 标定与实测版本化记录（schema v1）：已测采集/GPU/IMU 数据、缺失的 K_stab/外参/时间偏移/读出/曝光字段、EIS 启用/旁路条件 |
-| `../results/raw/media_*.json` | 原始 JSON：1080p30/60 旁路与 EIS、GPU 1080p/720p 场景 sweep、IMU 运行结果 |
+| `../results/raw/media_*.json` | 原始 JSON：1080p30/60 旁路与 EIS、GPU 1080p/720p 场景 sweep、IMU 旧 evdev（`media_imu_run.json`）与直读 30 s（`media_imu_direct_30s.json`）、IMX415 读出/曝光探测（`media_sensor_timing_probe.json`） |
+| `../../../targets/lubancat-5/cam-imu/` | 板端部署资产：`98-robot-imu-i2c.rules`、`robot-camera-imu-direct.conf`、`robot-imu-direct-prepare`（+ `.service`）、幂等安装脚本 `install_imu_direct.sh` |
 
 ## 复现
 
@@ -54,10 +56,11 @@ g++ -O2 -std=c++17 -o /tmp/imu_bench imu_bench.cpp -lm
 /tmp/media_eis_bench --mode gpu --width 1280 --height 720 --frames 300 --json gpu_720p.json
 ```
 
-IMU 探针（输出 JSON 到 stdout）：
+IMU 直读 I2C（需先安装 `targets/lubancat-5/cam-imu/install_imu_direct.sh`，脚本会安装 udev 规则、解除/黑名单旧驱动并启用准备服务）：
 
 ```bash
-/tmp/imu_bench --seconds 5 > imu_run.json
+sudo targets/lubancat-5/cam-imu/install_imu_direct.sh
+/tmp/imu_bench --seconds 30 --direct-only > media_imu_direct_30s.json
 ```
 
 ## 实测数据摘要
@@ -66,7 +69,7 @@ IMU 探针（输出 JSON 到 stdout）：
 
 | 配置 | 设备 fps | 交付 fps | 限速丢弃 | dq_errs | dt p50/p95 ms | DQ-ts p50 ms | GPU p50/p95 ms |
 |---|---|---|---|---|---|---|---|
-| 1080p30 旁路 | 59.77 | 29.95 | 239 | 0 | 33.334 / 33.344 | 16.37 | - |
+| 1080p30 旁路 | 59.77 | 29.95 | 239 | 0 | 33.334 / 33.376 | 16.40 | - |
 | 1080p30 EIS | 59.75 | 29.94 | 239 | 0 | 33.334 / 33.376 | 16.40 | 1.911 / 2.328 (max 3.15) |
 | 1080p60 旁路 | 59.69 | 59.69 | 0 | 0 | 16.667 / 16.710 | 16.36 | - |
 | 1080p60 EIS | 59.67 | 59.67 | 0 | 0 | 16.667 / 16.709 | 16.39 | 1.896 / 2.049 (max 2.89) |
@@ -84,28 +87,30 @@ IMU 探针（输出 JSON 到 stdout）：
 | crop80_distort (+ k1 -0.1) | 0.504 / 0.564 / 0.671 | 0.363 / 0.466 / 0.519 |
 | crop80_all | 0.496 / 0.549 / 0.605 | 0.353 / 0.478 / 0.528 |
 
-GPU 频率实测空闲 200 MHz / 负载后 1 GHz；温度在 sweep/capture 期间 30–34 °C（gpu-thermal 约 33.3 °C，soc-thermal 约 34.2 °C）。
+GPU devfreq 为 `simple_ondemand`：空闲 200 MHz，600 帧 sweep 期间 60 次采样中 18 次升到 1 GHz（其余 200 MHz）；sweep 后 gpu-thermal 33.3 °C、soc-thermal 32.4 °C（采样于 `media_gpu_*.json` 之外的补充探测，仍在 30–34 °C 范围）。
 
-### IMU
+### IMU（直读 I2C，30 s，静止）
 
-- evdev：gyro `/dev/input/event6` 128.58 Hz，accel `/dev/input/event5` 128.69 Hz；dt p50 6.725 ms / p95 10.852 ms（5 s，644 样本）。未达 ≥200 Hz。
-- 直接 I2C：`open(/dev/i2c-3, O_RDWR)` 失败 `EACCES`（errno 13）；`/sys/bus/i2c/devices/3-0068/driver` 为 `gyro_mpu6500`，`3-0068-1` 为 `gsensor_mpu6500`。
-- 内核驱动：`mpu6500_gyro` 仅写 `PWR_MGMT_1`；未设置 `GYRO_CONFIG`/`CONFIG`/`SMPLRT_DIV`，无法从用户态回读量程/DLPF/ODR。`sensor_dev` 的 `gyro_dev_ioctl` 支持 ENABLE (0x40044D02)、SET_DELAY (0x40044D00)、GET_DATA (0x800C4D04，实测不可用)；`gsensor` 的 `SET_RATE (0x40026110)` 设置的是加速度计侧且实测不改变 gyro 输出率（测试 10–100 ms 均约 164 Hz）；`SET_DELAY(0)` 与 `SET_DELAY(500)` 未使 gyro 超过约 130–165 Hz。**≥200 Hz 需直接 I2C/驱动改造或 udev+解除内核驱动占用。**
-- 未校准零偏/静态读数（131 LSB/dps、16384 LSB/g 假设）：gyro mean (-840.47, -626.07, -28.29) LSB ≈ (-6.42, -4.78, -0.22) dps，含零偏，不能直接用于 EIS；accel mean (-15086.9, 198.99, 2125.04) LSB。
+- 设备/驱动：I2C3 `0x68`（MPU6050 兼容），内核绑定 `gyro_mpu6500` / `gsensor_mpu6500` 已通过准备服务解除并黑名单；`/dev/i2c-3` 权限 `root:cat 0660`（`98-robot-imu-i2c.rules`）。
+- 配置：SMPLRT_DIV=0（1 kHz ODR），DLPF_CFG=3（gyro 42 Hz / accel 44 Hz，4.9 ms），GYRO_CONFIG=0x08（±500 dps，65.5 LSB/dps），ACCEL_CONFIG=0x00（±2 g，16384 LSB/g），PWR_MGMT_1=0x01（PLL X 陀螺为时钟）。
+- 实测：588.30 Hz（17,650 samples / 30 s，errors 0，meets_200hz=true），dt p50 1.6858 ms / p95 1.7435 ms / max 3.5745 ms，全量 1 ms 轮询无重复样本丢失。
+- 静态读数：gyro 均值 (-6.4254, -4.7128, -0.2398) dps，sd (0.0402, 0.0518, 0.0506) dps；accel 均值 (-0.9216, 0.0118, 0.1298) g，sd (0.00155, 0.00157, 0.00211) g；温度 16.21 °C。
+- 陀螺零偏作为“安装时静止 30 s 均值”记录在 `eis_calibration_record.json`；温度/重装后需重测。量程、DLPF、ODR、零偏均由寄存器回读/实测确认，不再使用假设值。
 
 ## EIS 启用/旁路条件与后续缺口
 
 - 硬件/GPU 路径：**可行**（Mali-G610 Panfrost + Mesa GLES 3.1，R8/GR88/ABGR8888 dma-buf 导入与 FBO 渲染可用；1080p30/60 单帧 GPU 远低于 33 ms/16.7 ms）。
+- IMU 采样：**已满足**（直读 I2C 588 Hz > 200 Hz；零偏、量程 ±500 dps、DLPF 42 Hz、1 kHz ODR 已记录；无 I2C 争用）。
 - 标定前置（当前全部缺失，EIS 旁路）：
   - 相机内参/畸变与 `K_stab`（80% 裁剪 1536x864 + 虚拟旋转），需棋盘格实拍标定并带版本号；
   - `R_optical_imu`、`time_offset_sec`（`calibrate_camera_imu.py`，现有工具但未实机跑）；
   - IMX415 读出时间/方向（按 1080p30/60 模式分别标定）、曝光时间获取路径（rkaiq/ISP 3A；非特权进程当前不可用）；
-  - IMU 量程/DLPF 配置与陀螺零偏标定；
-  - IMU ≥200 Hz 稳定采样（当前内核 evdev 约 128 Hz；直读 I2C 被权限与驱动占用阻塞）。
 - 版本化记录：`eis_calibration_record.json`（缺失字段为 null，`eis_enabled=false`），补齐后更新 `calibration_version` 与字段并回填票 08。
 
 ## 注意与限制
 
-- 本票未修改设备树、服务、内核驱动或系统 sudoers；`/dev/i2c-3` 权限与 IMU 驱动占用需在部署/后续票（权限 udev、驱动适配）中处理。
+- 本次直读 I2C 方案已修改板端系统状态：安装 udev 规则、黑名单并卸载 `mpu6500_gyro`/`mpu6500_acc`/`sensor_dev`、启用 `robot-imu-direct-prepare.service`。部署文件与幂等脚本在 `targets/lubancat-5/cam-imu/`；回滚需删除这些文件、恢复被改名的 `robot-camera-imu.conf` 后重启。
+- 旧 `app/src/robot_camera` 节点依赖 `/dev/gyrosensor`、`/dev/mma8452_daemon` 与 evdev，当前板上这些设备已不存在；需改用直读 I2C 或另行提供兼容层。
 - GPU 输出 dma-buf 供 MPP/CPU 使用前必须做 DMA-BUF sync（源码已调用）；仅 `glFinish` 会有部分 tile 未写回。
 - 1080p60 当前由传感器模式决定；本票测得的 GPU 时间支持 60 fps，但标定/时序缺失时仍保持 EIS 旁路。
+- 传感器读出/曝光探测的探针源码在板端 `/tmp/media_bench/`（`subdev_ctrls.cpp`、`exposure_probe.cpp`、`exp_try.cpp`、`exposure_stream.cpp`、`vblank_test.cpp`），未入库；结果已固化在 `tools/webrtc/results/raw/media_sensor_timing_probe.json`。
