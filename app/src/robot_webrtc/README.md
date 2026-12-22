@@ -40,7 +40,7 @@ controller_server --/cmd_vel_nav-->┐
 ```
 
 - 输入：Nav2 的 `/cmd_vel_nav`；浏览器侧 control 通道上的可靠 JSON 事件（`auth` / `takeover` / `release` / `recover` / `estop` / `rearm` / `force_release` / `status`）与 motion 通道上 36 字节小端 motion 帧；`/odom`；`/diagnostics` 里 can_gateway 上报的 `Emergency Stop`。
-- 输出：`/cmd_vel_selected`（50 Hz 发布，含零速度）、`/emergency_stop`、`/gimbal_cmd`、`/steer_cmd`，以及遥测 `/robot_webrtc/control_state`（`std_msgs/String`，JSON，transient_local，后加入的订阅者立刻拿到当前状态）。
+- 输出：`/cmd_vel_selected`（50 Hz 发布，含零速度）、`/emergency_stop`、`/gimbal_cmd`、`/steer_cmd`，以及遥测 `/robot_webrtc/control_state`（`std_msgs/String`，JSON，transient_local，后加入的订阅者立刻拿到当前状态）。遥测里的 `control_latency_ms_p95` 是 motion 帧在 DataChannel 回调打点（到达）到 `/cmd_vel_selected` 发布的 p95，`arbiter_latency_ms_p95` 是同一批帧从 tick 交给仲裁器到发布的 p95；两个窗口都只由被接受的浏览器 motion 帧喂样，Nav2 命令不计入。
 - 单一写者：`/cmd_vel` 只由 collision_monitor 写，`/cmd_vel_selected` 只由本节点写。上游 `nav2_bringup` 把 controller_server 的输出和 velocity_smoother 的输入 remap 成同一个名字 `cmd_vel_nav`，父 launch 没有缝隙插进仲裁器；`robot_bringup/launch/nav2_navigation_launch.py` 是随仓库维护的 nav2 `navigation_launch.py` 副本，只把 smoother 的输入改指 `/cmd_vel_selected`，其余 remap 与上游一致。`robot_bringup/launch/navigation.launch.py` 不再 include `nav2_bringup/bringup_launch.py`（它会拉回上游那份 navigation launch），而是照它的顺序自己启动 `nav2_container`、localization 与这份 navigation，并去掉 docking_server（它绕开仲裁器直接写 smoother 输入，本机也没有对接坞站）。两个端点名可用参数 `nav_command_topic` / `selected_command_topic` 覆盖。
 
 ### 状态与安全

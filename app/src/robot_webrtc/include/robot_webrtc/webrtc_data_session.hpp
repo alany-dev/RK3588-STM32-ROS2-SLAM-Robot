@@ -64,6 +64,9 @@ public:
     // "control" (JSON text) or "motion" (fixed binary frame).
     std::string channel;
     std::vector<uint8_t> data;
+    // Steady-clock nanoseconds taken in the DataChannel callback, so the node
+    // can time how long the frame waited in the queue for its next tick.
+    int64_t received_ns = 0;
   };
 
   struct RelayMessage

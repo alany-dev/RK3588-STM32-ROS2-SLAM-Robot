@@ -105,6 +105,8 @@ TEST(DataNodeTopics, PublishesTheControlContractAndGatesOnEstop)
 
   ASSERT_TRUE(wait_for([&states]() {return !states.empty();}));
   EXPECT_NE(states.front().find("\"authority_mode\":\"AUTO\""), std::string::npos);
+  EXPECT_NE(states.front().find("\"control_latency_ms_p95\""), std::string::npos);
+  EXPECT_NE(states.front().find("\"arbiter_latency_ms_p95\""), std::string::npos);
 
   // Nav2's command is the selection while the arbiter holds AUTO authority.
   geometry_msgs::msg::Twist command;

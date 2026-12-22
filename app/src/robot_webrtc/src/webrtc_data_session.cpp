@@ -20,6 +20,7 @@
 
 #include "robot_webrtc/webrtc_data_session.hpp"
 
+#include <chrono>
 #include <utility>
 
 namespace robot_webrtc
@@ -29,6 +30,12 @@ namespace
 const char * kControlLabel = "control";
 const char * kMotionLabel = "motion";
 constexpr size_t kMaxQueuedMessages = 2048;
+
+int64_t steady_now_ns()
+{
+  return std::chrono::duration_cast<std::chrono::nanoseconds>(
+    std::chrono::steady_clock::now().time_since_epoch()).count();
+}
 }  // namespace
 
 WebRtcDataSession::WebRtcDataSession(WebRtcConfig config)
@@ -141,6 +148,7 @@ void WebRtcDataSession::attach_channel(
   channel->onMessage(
     [this, session_id, label](rtc::message_variant data) {
       Message message;
+      message.received_ns = steady_now_ns();
       message.session_id = session_id;
       message.channel = label;
       if (label == kControlLabel) {

@@ -561,15 +561,27 @@ void CommandArbiterNode::on_tick()
     }
     if (message.channel == "control") {
       const std::string payload(message.data.begin(), message.data.end());
-      control_action_.store(true, std::memory_order_relaxed);
       sessions_->handle_control_message(message.session_id, payload);
       continue;
     }
     // Motion frames are timed on arrival: the lease must not be refreshed by
-    // a frame that sat in the queue.
-    control_action_.store(true, std::memory_order_relaxed);
-    sessions_->handle_motion_frame(
-      message.session_id, message.data.data(), message.data.size(), now_ns);
+    // a frame that sat in the queue.  The accepted frame is also the start of
+    // both latency windows (criterion ⑤), measured down to the selected twist
+    // this tick publishes: DataChannel arrival → publish, and arbiter handoff
+    // → publish.  A batch drained in one tick is timed from its first frame,
+    // which is the worst case the operator sees.
+    if (sessions_->handle_motion_frame(
+        message.session_id, message.data.data(), message.data.size(), now_ns))
+    {
+      if (message.received_ns != 0 &&
+        (pending_ctrl_arrival_ns_ == 0 || message.received_ns < pending_ctrl_arrival_ns_))
+      {
+        pending_ctrl_arrival_ns_ = message.received_ns;
+      }
+      if (pending_ctrl_handoff_ns_ == 0) {
+        pending_ctrl_handoff_ns_ = now_ns;
+      }
+    }
   }
 
   // 2. Apply the E-stop sources that arrive outside the control plane.
@@ -610,14 +622,16 @@ void CommandArbiterNode::publish_selected(int64_t now_ns)
   selected_pub_->publish(message);
   last_selected_publish_ns_ = now_ns;
 
-  // ⑤: the arbiter's own share of the control path, from a motion frame (or a
-  // remote intent) arriving to the selected twist being published.  Nav2
-  // commands never set this flag, so the number stays about the browser path.
-  if (control_action_.exchange(false, std::memory_order_relaxed)) {
-    const int64_t last = control_action_ns_.exchange(now_ns, std::memory_order_relaxed);
-    if (last != 0) {
-      latency_.add(static_cast<double>(now_ns - last) / 1e6);
+  // ⑤: both windows close at the publish above, for a motion frame the arbiter
+  // accepted this tick.  Nav2 commands never open them, so the sample stays
+  // about the browser path.
+  if (pending_ctrl_arrival_ns_ != 0) {
+    control_latency_.add(static_cast<double>(now_ns - pending_ctrl_arrival_ns_) / 1e6);
+    if (pending_ctrl_handoff_ns_ != 0 && pending_ctrl_handoff_ns_ <= now_ns) {
+      arbiter_latency_.add(static_cast<double>(now_ns - pending_ctrl_handoff_ns_) / 1e6);
     }
+    pending_ctrl_arrival_ns_ = 0;
+    pending_ctrl_handoff_ns_ = 0;
   }
 }
 
@@ -761,8 +775,8 @@ void CommandArbiterNode::publish_telemetry(int64_t now_ns)
   snapshot.last_command_age_ms = state.remote_frame_seen ?
     (now_ns - state.remote_last_frame_ns) / 1'000'000 : 0;
   snapshot.local_override_active = false;
-  snapshot.control_latency_ms_p95 = latency_.percentile(0.95);
-  snapshot.arbiter_latency_ms_p95 = latency_.percentile(0.95);
+  snapshot.control_latency_ms_p95 = control_latency_.percentile(0.95);
+  snapshot.arbiter_latency_ms_p95 = arbiter_latency_.percentile(0.95);
   snapshot.signaling_state = signaling_ ? signaling_->state() : "disabled";
   snapshot.data_sessions = static_cast<int>(rtc_->open_sessions());
   snapshot.control_sessions_verified = !jwt_secret_.empty();

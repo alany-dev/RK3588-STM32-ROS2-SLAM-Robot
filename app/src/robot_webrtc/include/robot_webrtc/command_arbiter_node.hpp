@@ -20,7 +20,6 @@
 
 #pragma once
 
-#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -162,11 +161,14 @@ private:
   // turns "never answered" into the timeout SAFE_STOP.
   bool nav_cancel_in_flight_ = false;
 
-  LatencyStats latency_;
-  // Set by a motion frame, consumed by the next publish: the arbiter's own
-  // latency is the gap between the two (criterion ⑤, arbiter p95 <= 20 ms).
-  std::atomic<bool> control_action_{false};
-  std::atomic<int64_t> control_action_ns_{0};
+  // Criterion ⑤, two windows both ending at the /cmd_vel_selected publish:
+  // control_latency_ starts when the DataChannel callback stamped the frame,
+  // arbiter_latency_ when this node's tick handed it to the arbiter.
+  LatencyStats control_latency_;
+  LatencyStats arbiter_latency_;
+  // Earliest unmeasured frame since the last publish; 0 means none.
+  int64_t pending_ctrl_arrival_ns_ = 0;
+  int64_t pending_ctrl_handoff_ns_ = 0;
 
   int64_t last_chassis_publish_ns_ = 0;
   int64_t last_selected_publish_ns_ = 0;
