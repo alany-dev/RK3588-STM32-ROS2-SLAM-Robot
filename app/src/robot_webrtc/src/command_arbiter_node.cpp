@@ -569,7 +569,10 @@ void CommandArbiterNode::on_tick()
     // both latency windows (criterion ⑤), measured down to the selected twist
     // this tick publishes: DataChannel arrival → publish, and arbiter handoff
     // → publish.  A batch drained in one tick is timed from its first frame,
-    // which is the worst case the operator sees.
+    // which is the worst case the operator sees.  The handoff is stamped with
+    // its own clock read: the tick's `now_ns` was taken before the queue was
+    // drained, so reusing it would report the queue wait instead of the work.
+    const int64_t handoff_ns = monotonic_ns();
     if (sessions_->handle_motion_frame(
         message.session_id, message.data.data(), message.data.size(), now_ns))
     {
@@ -579,7 +582,7 @@ void CommandArbiterNode::on_tick()
         pending_ctrl_arrival_ns_ = message.received_ns;
       }
       if (pending_ctrl_handoff_ns_ == 0) {
-        pending_ctrl_handoff_ns_ = now_ns;
+        pending_ctrl_handoff_ns_ = handoff_ns;
       }
     }
   }
@@ -623,12 +626,16 @@ void CommandArbiterNode::publish_selected(int64_t now_ns)
   last_selected_publish_ns_ = now_ns;
 
   // ⑤: both windows close at the publish above, for a motion frame the arbiter
-  // accepted this tick.  Nav2 commands never open them, so the sample stays
-  // about the browser path.
+  // accepted this tick.  The closing read is taken here rather than reusing
+  // `now_ns`: only then does the arbiter window measure the handoff → publish
+  // work instead of the zero microseconds between two uses of one timestamp.
+  // Nav2 commands never open either window, so the sample stays about the
+  // browser path.
   if (pending_ctrl_arrival_ns_ != 0) {
-    control_latency_.add(static_cast<double>(now_ns - pending_ctrl_arrival_ns_) / 1e6);
-    if (pending_ctrl_handoff_ns_ != 0 && pending_ctrl_handoff_ns_ <= now_ns) {
-      arbiter_latency_.add(static_cast<double>(now_ns - pending_ctrl_handoff_ns_) / 1e6);
+    const int64_t published_ns = monotonic_ns();
+    control_latency_.add(static_cast<double>(published_ns - pending_ctrl_arrival_ns_) / 1e6);
+    if (pending_ctrl_handoff_ns_ != 0 && pending_ctrl_handoff_ns_ <= published_ns) {
+      arbiter_latency_.add(static_cast<double>(published_ns - pending_ctrl_handoff_ns_) / 1e6);
     }
     pending_ctrl_arrival_ns_ = 0;
     pending_ctrl_handoff_ns_ = 0;
