@@ -142,7 +142,13 @@ public:
     const std::string & controller_id, uint32_t token, uint32_t seq, const RemoteIntent & intent,
     int64_t arrival_ns);
   void nav_goals(std::vector<std::string> goal_ids);
-  void nav_cancel_progress(bool server_available, NavCancelResult result);
+  // The cancel gate: `kConfirmed` means both Nav2 action servers answered and
+  // every goal they listed is terminal; `kFailed` means a server refused.
+  // `complete_takeover` refuses to hand over until the gate reports success, so
+  // a robot that happened to be standing still cannot skip the cancellation and
+  // resume the old goal after a release.  A robot without Nav2 reports success
+  // from the node, which is why the arbiter itself has no default here.
+  void nav_cancel_progress(NavCancelResult result);
 
   // --- E-stop -----------------------------------------------------------
   void request_estop(int64_t now_ns, const std::string & reason);
@@ -201,6 +207,6 @@ private:
   OdomState odom_;
   Twist2d nav_twist_;
   std::vector<std::string> pending_nav_goals_;
-  bool nav_server_available_ = true;
+  bool nav_cancel_confirmed_ = false;
 };
 }  // namespace robot_webrtc

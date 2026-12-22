@@ -77,13 +77,23 @@ void ControlArbiter::odom(const OdomState & odom, int64_t now_ns)
 void ControlArbiter::nav_goals(std::vector<std::string> goal_ids)
 {
   pending_nav_goals_ = std::move(goal_ids);
+  // During the cancel gate the state is the gate's, not the goal list's: a
+  // goal that Nav2 has not retired yet is exactly what we are waiting for.
+  if (state_.mode != AuthorityMode::kWaitingForNav2Cancel) {
+    state_.nav_goal_state = pending_nav_goals_.empty() ? "idle" : "active";
+  }
 }
 
-void ControlArbiter::nav_cancel_progress(bool server_available, NavCancelResult result)
+void ControlArbiter::nav_cancel_progress(NavCancelResult result)
 {
-  nav_server_available_ = server_available;
   if (result == NavCancelResult::kFailed) {
     enter_safe_stop("nav2_cancel_failed");
+    return;
+  }
+  if (result == NavCancelResult::kConfirmed &&
+    state_.mode == AuthorityMode::kWaitingForNav2Cancel)
+  {
+    nav_cancel_confirmed_ = true;
   }
 }
 
@@ -243,6 +253,9 @@ void ControlArbiter::enter_remote(
   state_.remote_frame_seen = false;
   state_.remote_last_frame_ns = now_ns;
   state_.last_transition_reason = reason;
+  // The gate stayed shut through the wait, so the old goal list is spent: it is
+  // only re-armed by Nav2 publishing a new goal.
+  state_.nav_goal_state = "idle";
 }
 
 void ControlArbiter::enter_waiting(int64_t now_ns, const std::string & reason)
@@ -251,6 +264,10 @@ void ControlArbiter::enter_waiting(int64_t now_ns, const std::string & reason)
   state_.mode = AuthorityMode::kWaitingForNav2Cancel;
   state_.nav_cancel_deadline_ns = now_ns + params_.nav_cancel_timeout_ns;
   state_.last_transition_reason = reason;
+  // Every attempt re-arms the gate: a stale confirmation from an earlier
+  // takeover must never let a new one through.
+  nav_cancel_confirmed_ = false;
+  state_.nav_goal_state = pending_nav_goals_.empty() ? "idle" : "canceling";
 }
 
 bool ControlArbiter::begin_takeover(
@@ -305,9 +322,10 @@ bool ControlArbiter::complete_takeover(int64_t now_ns, std::string & reason)
     reason = "timeout";
     return false;
   }
-  if (!nav_server_available_) {
-    enter_safe_stop("nav2_unavailable");
-    reason = "timeout";
+  // Nav2 has to say the old goal is gone before the browser may drive: a
+  // standing robot is not proof that nobody will resume the goal later.
+  if (!nav_cancel_confirmed_) {
+    reason = "waiting_nav2_cancel";
     return false;
   }
   if (!odom_.valid || now_ns - odom_.stamp_ns > params_.odom_timeout_ns) {

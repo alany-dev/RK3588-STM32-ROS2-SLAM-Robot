@@ -41,6 +41,11 @@ struct ControllerSessionConfig
   // warning and telemetry reports it; production deployments set the secret.
   bool allow_unverified_sessions = false;
   int64_t takeover_grace_ns = 3'000'000'000;
+  // Cancels the active Nav2 goal.  The manager calls it exactly when it enters
+  // the WAITING_FOR_NAV2_CANCEL gate; an empty hook means "there is no Nav2
+  // here", and the gate is released immediately so a bench takeover still
+  // works.  The node supplies the real one.
+  std::function<void(int64_t)> start_nav_cancel;
 };
 
 using WallClockFn = std::function<int64_t()>;
@@ -115,6 +120,8 @@ private:
   void handle_force_release(const Session & session, const ControlEvent & event, int64_t now_ns);
   void handle_status(const Session & session, const ControlEvent & event, int64_t now_ns);
   bool session_owns_authority(const Session & session) const;
+  // Runs the Nav2 cancel for a takeover that just entered the gate.
+  void request_nav_cancel(int64_t now_ns);
 
   ControlArbiter & arbiter_;
   ControllerSessionConfig config_;

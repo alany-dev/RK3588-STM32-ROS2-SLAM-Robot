@@ -27,6 +27,9 @@
 #include <utility>
 #include <vector>
 
+#include <action_msgs/msg/goal_status.hpp>
+#include <action_msgs/srv/cancel_goal.hpp>
+
 #include "robot_webrtc/json_object.hpp"
 #include "robot_webrtc/motion_frame.hpp"
 
@@ -87,6 +90,8 @@ CommandArbiterNode::CommandArbiterNode(const rclcpp::NodeOptions & options)
   session_config.jwt_secret = jwt_secret_;
   session_config.robot_id = robot_id_;
   session_config.allow_unverified_sessions = allow_unverified_sessions_;
+  // The takeover gate owns the cancel handshake; the manager only starts it.
+  session_config.start_nav_cancel = [this](int64_t now_ns) {begin_nav_cancel(now_ns);};
   sessions_ = std::make_unique<ControlSessionManager>(
     arbiter_, session_config, [this]() {return wall_ns();});
 
@@ -133,6 +138,8 @@ CommandArbiterNode::CommandArbiterNode(const rclcpp::NodeOptions & options)
         "jwt_secret is not configured: every control session will be rejected");
     }
   }
+  create_nav_cancel_clients();
+
   // The robot boots armed for autonomy: Nav2 and the browser both have to work
   // on an unattended robot.  Arming never survives safety events: an E-stop
   // latches and disarms, and the operator must release the latch and re-arm
@@ -189,6 +196,11 @@ void CommandArbiterNode::declare_parameters()
     params_.nav_cancel_timeout_ns / 1'000'000'000.0);
   declare_parameter<double>("stop_linear_mps", params_.stop_linear_mps);
   declare_parameter<double>("stop_angular_rps", params_.stop_angular_rps);
+  // Nav2 is reached through its action servers; a bench image without Nav2
+  // turns the gate off instead of failing every takeover.
+  declare_parameter<bool>("nav2_actions_enabled", nav2_actions_enabled_);
+  declare_parameter<std::string>("nav_to_pose_action", nav_to_pose_action_);
+  declare_parameter<std::string>("nav_through_poses_action", nav_through_poses_action_);
 }
 
 void CommandArbiterNode::load_parameters()
@@ -222,6 +234,9 @@ void CommandArbiterNode::load_parameters()
   get_parameter("nav_cancel_timeout_s", cancel_s);
   get_parameter("stop_linear_mps", params_.stop_linear_mps);
   get_parameter("stop_angular_rps", params_.stop_angular_rps);
+  get_parameter("nav2_actions_enabled", nav2_actions_enabled_);
+  get_parameter("nav_to_pose_action", nav_to_pose_action_);
+  get_parameter("nav_through_poses_action", nav_through_poses_action_);
   params_.lease_ns = static_cast<int64_t>(lease_ms * 1e6);
   params_.nav_command_timeout_ns = static_cast<int64_t>(nav_ms * 1e6);
   params_.nav_cancel_timeout_ns = static_cast<int64_t>(cancel_s * 1e9);
@@ -377,6 +392,142 @@ void CommandArbiterNode::drop_data_session(const std::string & session_id, int64
 {
   sessions_->on_connection_closed(session_id, now_ns);
   rtc_->close_session(session_id);
+}
+
+void CommandArbiterNode::create_nav_cancel_clients()
+{
+  if (!nav2_actions_enabled_) {
+    RCLCPP_INFO(
+      get_logger(),
+      "nav2_actions_enabled is false: every takeover skips the Nav2 cancel gate");
+    return;
+  }
+  // The status streams are latched: a goal that went terminal before this
+  // subscription existed still has to be seen, and a stale EXECUTING entry
+  // would block the gate forever.
+  const auto status_qos = rclcpp::QoS(rclcpp::KeepLast(1)).reliable().transient_local();
+  navigate_client_ = rclcpp_action::create_client<Navigate>(this, nav_to_pose_action_);
+  navigate_through_client_ =
+    rclcpp_action::create_client<NavigateThrough>(this, nav_through_poses_action_);
+  navigate_status_sub_ = create_subscription<action_msgs::msg::GoalStatusArray>(
+    nav_to_pose_action_ + "/_action/status", status_qos,
+    [this](action_msgs::msg::GoalStatusArray::ConstSharedPtr message) {
+      observe_nav_status(NavCancelTracker::Action::kNavigateToPose, *message);
+    });
+  navigate_through_status_sub_ = create_subscription<action_msgs::msg::GoalStatusArray>(
+    nav_through_poses_action_ + "/_action/status", status_qos,
+    [this](action_msgs::msg::GoalStatusArray::ConstSharedPtr message) {
+      observe_nav_status(NavCancelTracker::Action::kNavigateThroughPoses, *message);
+    });
+}
+
+void CommandArbiterNode::begin_nav_cancel(int64_t now_ns)
+{
+  (void)now_ns;
+  nav_cancel_generation_ += 1;
+  nav_cancel_tracker_.begin();
+  // The arbiter only opens the gate once both answers are in and every goal
+  // they listed has gone terminal; until then the takeover waits.
+  nav_cancel_in_flight_ = true;
+  if (!navigate_client_ || !navigate_through_client_) {
+    // Nav2 is not on this robot: there is no goal to cancel, so the gate
+    // passes immediately instead of timing out on a server that never was.
+    nav_cancel_in_flight_ = false;
+    nav_cancel_tracker_.record_response(NavCancelTracker::Action::kNavigateToPose, true, {});
+    nav_cancel_tracker_.record_response(
+      NavCancelTracker::Action::kNavigateThroughPoses, true, {});
+    sessions_->arbiter().nav_cancel_progress(NavCancelResult::kConfirmed);
+    return;
+  }
+  // Both actions answer with the same CancelGoal service, so one decoder serves
+  // both; the action tag says which status stream the answer belongs to.
+  const uint64_t generation = nav_cancel_generation_;
+  const auto on_response =
+    [this, generation](
+    NavCancelTracker::Action action,
+    action_msgs::srv::CancelGoal::Response::SharedPtr response) {
+      const bool acknowledged = response != nullptr &&
+        response->return_code == action_msgs::srv::CancelGoal::Response::ERROR_NONE;
+      std::vector<std::string> goal_ids;
+      if (acknowledged) {
+        for (const auto & goal : response->goals_canceling) {
+          goal_ids.emplace_back(goal.goal_id.uuid.begin(), goal.goal_id.uuid.end());
+        }
+      }
+      record_cancel_response(generation, action, acknowledged, goal_ids);
+    };
+  try {
+    navigate_client_->async_cancel_all_goals(
+      [on_response](action_msgs::srv::CancelGoal::Response::SharedPtr response) {
+        on_response(NavCancelTracker::Action::kNavigateToPose, response);
+      });
+    navigate_through_client_->async_cancel_all_goals(
+      [on_response](action_msgs::srv::CancelGoal::Response::SharedPtr response) {
+        on_response(NavCancelTracker::Action::kNavigateThroughPoses, response);
+      });
+  } catch (const std::exception & error) {
+    RCLCPP_ERROR(get_logger(), "Nav2 goal cancellation request failed: %s", error.what());
+    fail_nav_cancel("nav2_cancel_failed");
+  }
+}
+
+void CommandArbiterNode::record_cancel_response(
+  uint64_t generation, NavCancelTracker::Action action, bool accepted,
+  const std::vector<std::string> & goal_ids)
+{
+  if (generation != nav_cancel_generation_) {
+    // A response from a takeover that has already been abandoned.
+    return;
+  }
+  nav_cancel_tracker_.record_response(action, accepted, goal_ids);
+  run_nav_cancel(monotonic_ns());
+}
+
+void CommandArbiterNode::observe_nav_status(
+  NavCancelTracker::Action action, const action_msgs::msg::GoalStatusArray & message)
+{
+  if (!nav_cancel_tracker_.active()) {
+    return;
+  }
+  for (const auto & status : message.status_list) {
+    const bool terminal = status.status == action_msgs::msg::GoalStatus::STATUS_SUCCEEDED ||
+      status.status == action_msgs::msg::GoalStatus::STATUS_CANCELED ||
+      status.status == action_msgs::msg::GoalStatus::STATUS_ABORTED;
+    nav_cancel_tracker_.observe_status(
+      action,
+      std::string(status.goal_info.goal_id.uuid.begin(), status.goal_info.goal_id.uuid.end()),
+      terminal);
+  }
+  run_nav_cancel(monotonic_ns());
+}
+
+void CommandArbiterNode::run_nav_cancel(int64_t now_ns)
+{
+  if (!nav_cancel_in_flight_) {
+    return;
+  }
+  if (nav_cancel_tracker_.refused()) {
+    nav_cancel_in_flight_ = false;
+    fail_nav_cancel("nav2_cancel_failed");
+    return;
+  }
+  if (nav_cancel_tracker_.ready()) {
+    nav_cancel_in_flight_ = false;
+    sessions_->arbiter().nav_cancel_progress(NavCancelResult::kConfirmed);
+    return;
+  }
+  // The arbiter owns the deadline: this only reports that the servers have not
+  // answered yet, and the arbiter turns that into SAFE_STOP when it expires.
+  (void)now_ns;
+}
+
+void CommandArbiterNode::fail_nav_cancel(const char * reason)
+{
+  nav_cancel_in_flight_ = false;
+  RCLCPP_ERROR(
+    get_logger(), "Nav2 goal cancellation failed (%s): entering SAFE_STOP",
+    reason == nullptr ? "unknown" : reason);
+  sessions_->arbiter().nav_cancel_progress(NavCancelResult::kFailed);
 }
 
 void CommandArbiterNode::on_tick()

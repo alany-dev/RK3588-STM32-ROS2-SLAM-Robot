@@ -48,11 +48,11 @@ controller_server --/cmd_vel_nav-->┐
 - 开机即 armed（`motion_armed=true`）：只有安全事件会把它关掉，arming 不会跨事件自动恢复。E-stop 锁定后必须 `rearm` 才能再次驱动。
 - `SAFE_STOP` 是唯一允许输出的零速度状态：导航超时（`nav_command_timeout_ms`）、租约过期（`lease_ms`）、deadman 松开、连接断开、`force_release` 都落到这里。
 - E-stop 独立于仲裁状态：浏览器 `estop` 事件、物理按钮（can_gateway 的 `Emergency Stop` 诊断）任一命中即锁定，`/cmd_vel_selected` 立刻为零，`/emergency_stop` 置 true；解除锁定只清锁，不自动 rearm。E-stop 期间云台与转向仍可动。
-- 接管：`takeover` → `WAITING_FOR_NAV2_CANCEL`（发 Nav2 cancel，等速度与角速度低于 `stop_linear_mps` / `stop_angular_rps`）→ `REMOTE`（签发 `control_token`，此后 motion 帧必须带对 token、seq 单调、deadman 有效）。超过 `nav_cancel_timeout_s` 仍未停稳则转 `SAFE_STOP`。
+- 接管：`takeover` → `WAITING_FOR_NAV2_CANCEL` → `REMOTE`（签发 `control_token`，此后 motion 帧必须带对 token、seq 单调、deadman 有效）。等待阶段对本机 Nav2 两个 action server（`navigate_to_pose`、`navigate_through_poses`）各发一次 `cancel_all_goals`：两个服务都答复且它们列出的每个 goal 都进入终态（`NavCancelTracker`）后闸门才开，同时要求速度与角速度低于 `stop_linear_mps` / `stop_angular_rps`。任一服务拒绝、请求失败，或超过 `nav_cancel_timeout_s` 仍未确认，都转 `SAFE_STOP`。没有 Nav2 的部署用 `nav2_actions_enabled:=false` 跳过这一步（两个端点名可用 `nav_to_pose_action` / `nav_through_poses_action` 覆盖）。
 
 ### 参数
 
-`config/robot_webrtc.yaml` 的 `robot_webrtc_data` 段：`robot_id`、`streaming`（只有与信令 hub 配对的端点才打开 data 连接）、`signaling_url` / `signaling_device_id` / `signaling_secret`、`jwt_secret`、`allow_unverified_sessions`、`ice_servers`、`tick_period_s`、`telemetry_period_s`、`chassis_publish_period_s`，速度与限位（`max_linear_mps`、`max_angular_rps`、`max_steer_rad`、`wheelbase_m`、`gimbal_*_limit_deg`），以及仲裁时限（`lease_ms`、`nav_command_timeout_ms`、`nav_cancel_timeout_s`、`stop_linear_mps`、`stop_angular_rps`）。`jwt_secret` 为空时每个控制会话都被拒绝。
+`config/robot_webrtc.yaml` 的 `robot_webrtc_data` 段：`robot_id`、`streaming`（只有与信令 hub 配对的端点才打开 data 连接）、`signaling_url` / `signaling_device_id` / `signaling_secret`、`jwt_secret`、`allow_unverified_sessions`、`ice_servers`、`tick_period_s`、`telemetry_period_s`、`chassis_publish_period_s`，速度与限位（`max_linear_mps`、`max_angular_rps`、`max_steer_rad`、`wheelbase_m`、`gimbal_*_limit_deg`），以及仲裁时限（`lease_ms`、`nav_command_timeout_ms`、`nav_cancel_timeout_s`、`stop_linear_mps`、`stop_angular_rps`）和接管时的 Nav2 取消（`nav2_actions_enabled`、`nav_to_pose_action`、`nav_through_poses_action`）。`jwt_secret` 为空时每个控制会话都被拒绝。
 
 ## 构建与测试
 
@@ -67,7 +67,7 @@ colcon test --base-paths app/src --packages-select robot_webrtc
 
 单元测试覆盖 `FrameMeta`、`FramePool`（引用计数、watchdog、隔离、优先级与 18,000 帧无泄漏）、`CapturePipeline`（节拍、慢消费者不阻塞、池耗尽）、`DebugTap` 与 NV12→RGB8 转换；板端验证记录见票 07。
 
-控制面由 `test_control_arbiter`（状态机、接管超时、租约与 deadman）、`test_control_protocol`（事件解析与答复编码）、`test_control_session`（鉴权、角色、吊销）、`test_motion_frame`、`test_session_token`、`test_signaling_client`、`test_webrtc_data_session` 覆盖；`test_data_channel_loopback` 用真实 libdatachannel 在回环上跑通通道与 token 握手；`test_data_node_topics` 起真实节点验证 `/cmd_vel_selected`、`/robot_webrtc/control_state` 的命名、E-stop 闸门与遥测的 transient_local 送达。
+控制面由 `test_control_arbiter`（状态机、接管超时、租约与 deadman）、`test_nav_cancel_tracker`（双 action 取消闸门：拒绝/终态/超时）、`test_control_protocol`（事件解析与答复编码）、`test_control_session`（鉴权、角色、吊销）、`test_motion_frame`、`test_session_token`、`test_signaling_client`、`test_webrtc_data_session` 覆盖；`test_data_channel_loopback` 用真实 libdatachannel 在回环上跑通通道与 token 握手；`test_data_node_topics` 起真实节点验证 `/cmd_vel_selected`、`/robot_webrtc/control_state` 的命名、E-stop 闸门与遥测的 transient_local 送达。
 
 ## VPS 信令与 Web 开发栈
 

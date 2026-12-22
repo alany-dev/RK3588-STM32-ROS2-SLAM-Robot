@@ -27,10 +27,14 @@
 #include <vector>
 
 #include <rclcpp/rclcpp.hpp>
+#include <rclcpp_action/rclcpp_action.hpp>
 
+#include <action_msgs/msg/goal_status_array.hpp>
 #include <diagnostic_msgs/msg/diagnostic_array.hpp>
 #include <geometry_msgs/msg/twist.hpp>
 #include <geometry_msgs/msg/vector3.hpp>
+#include <nav2_msgs/action/navigate_through_poses.hpp>
+#include <nav2_msgs/action/navigate_to_pose.hpp>
 #include <nav_msgs/msg/odometry.hpp>
 #include <std_msgs/msg/bool.hpp>
 #include <std_msgs/msg/float32.hpp>
@@ -39,6 +43,7 @@
 #include "robot_webrtc/control_arbiter.hpp"
 #include "robot_webrtc/control_protocol.hpp"
 #include "robot_webrtc/control_session.hpp"
+#include "robot_webrtc/nav_cancel_tracker.hpp"
 #include "robot_webrtc/signaling_client.hpp"
 #include "robot_webrtc/webrtc_data_session.hpp"
 
@@ -86,6 +91,21 @@ private:
   void request_estop(const std::string & reason, int64_t now_ns);
   void publish_estop_state(bool engaged);
 
+  // --- Nav2 cancellation gate (criterion ②) ----------------------------
+  // Both action servers are cancelled and both status streams are watched, so
+  // a goal that Nav2 has not finished retiring blocks the takeover.
+  void create_nav_cancel_clients();
+  void begin_nav_cancel(int64_t now_ns);
+  void run_nav_cancel(int64_t now_ns);
+  void record_cancel_response(
+    uint64_t generation, NavCancelTracker::Action action, bool accepted,
+    const std::vector<std::string> & goal_ids);
+  void observe_nav_status(
+    NavCancelTracker::Action action, const action_msgs::msg::GoalStatusArray & message);
+  // Unconditional stop with no JS round trip: a dead Nav2 server is a safety
+  // event, and the arbiter records the reason for telemetry.
+  void fail_nav_cancel(const char * reason);
+
   std::string robot_id_ = "robot";
   std::string signaling_url_;
   std::string signaling_device_id_;
@@ -119,6 +139,28 @@ private:
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr telemetry_pub_;
   rclcpp::TimerBase::SharedPtr tick_timer_;
   rclcpp::TimerBase::SharedPtr telemetry_timer_;
+
+  // Nav2 action clients.  They are created only when the parameters do not
+  // disable them, so a deployment without Nav2 (a bench) still starts.
+  using Navigate = nav2_msgs::action::NavigateToPose;
+  using NavigateThrough = nav2_msgs::action::NavigateThroughPoses;
+  using NavigateGoalHandle = rclcpp_action::ClientGoalHandle<Navigate>;
+  using NavigateThroughGoalHandle = rclcpp_action::ClientGoalHandle<NavigateThrough>;
+  bool nav2_actions_enabled_ = true;
+  std::string nav_to_pose_action_ = "navigate_to_pose";
+  std::string nav_through_poses_action_ = "navigate_through_poses";
+  rclcpp_action::Client<Navigate>::SharedPtr navigate_client_;
+  rclcpp_action::Client<NavigateThrough>::SharedPtr navigate_through_client_;
+  rclcpp::Subscription<action_msgs::msg::GoalStatusArray>::SharedPtr navigate_status_sub_;
+  rclcpp::Subscription<action_msgs::msg::GoalStatusArray>::SharedPtr
+    navigate_through_status_sub_;
+  NavCancelTracker nav_cancel_tracker_;
+  // Monotonic attempt counter: a response that arrives after the next takeover
+  // began belongs to the previous attempt and is dropped.
+  uint64_t nav_cancel_generation_ = 0;
+  // Set while a cancel request is in flight; `run_nav_cancel` polls it and
+  // turns "never answered" into the timeout SAFE_STOP.
+  bool nav_cancel_in_flight_ = false;
 
   LatencyStats latency_;
   // Set by a motion frame, consumed by the next publish: the arbiter's own

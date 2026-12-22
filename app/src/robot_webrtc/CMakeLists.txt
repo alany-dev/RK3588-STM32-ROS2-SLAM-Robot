@@ -14,6 +14,9 @@ find_package(sensor_msgs REQUIRED)
 find_package(diagnostic_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
+find_package(nav2_msgs REQUIRED)
+find_package(action_msgs REQUIRED)
+find_package(rclcpp_action REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(camera_info_manager REQUIRED)
 find_package(PkgConfig QUIET)
@@ -124,6 +127,7 @@ add_library(robot_webrtc_control STATIC
   src/control_arbiter.cpp
   src/control_protocol.cpp
   src/control_session.cpp
+  src/nav_cancel_tracker.cpp
   src/session_token.cpp
   src/signaling_client.cpp
   src/webrtc_data_session.cpp
@@ -153,7 +157,7 @@ add_executable(robot_webrtc_data
 )
 target_link_libraries(robot_webrtc_data robot_webrtc_capabilities robot_webrtc_control)
 ament_target_dependencies(robot_webrtc_data
-  rclcpp geometry_msgs nav_msgs std_msgs diagnostic_msgs)
+  rclcpp rclcpp_action action_msgs nav2_msgs geometry_msgs nav_msgs std_msgs diagnostic_msgs)
 
 install(TARGETS robot_webrtc_av robot_webrtc_data
   DESTINATION lib/${PROJECT_NAME}
@@ -193,6 +197,8 @@ if(BUILD_TESTING)
     target_link_libraries(test_signaling_client robot_webrtc_control)
     ament_add_gtest(test_session_token test/test_session_token.cpp)
     target_link_libraries(test_session_token robot_webrtc_control)
+    ament_add_gtest(test_nav_cancel_tracker test/test_nav_cancel_tracker.cpp)
+    target_link_libraries(test_nav_cancel_tracker robot_webrtc_control)
     ament_add_gtest(test_webrtc_data_session test/test_webrtc_data_session.cpp)
     target_link_libraries(test_webrtc_data_session robot_webrtc_control)
     # The node contract: topic names, the E-stop gate and latched telemetry.
@@ -201,7 +207,8 @@ if(BUILD_TESTING)
       src/command_arbiter_node.cpp)
     target_link_libraries(test_data_node_topics robot_webrtc_control)
     ament_target_dependencies(test_data_node_topics
-      rclcpp diagnostic_msgs geometry_msgs nav_msgs std_msgs)
+      rclcpp rclcpp_action action_msgs nav2_msgs diagnostic_msgs geometry_msgs nav_msgs
+      std_msgs)
     set_tests_properties(test_data_node_topics PROPERTIES TIMEOUT 60)
     if(ROBOT_WEBRTC_HAVE_LIBDATACHANNEL)
       # A real libdatachannel pair over loopback: the wire format and the

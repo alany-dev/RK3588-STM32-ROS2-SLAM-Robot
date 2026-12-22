@@ -61,11 +61,16 @@ protected:
     arbiter_->odom(odom, now_);
   }
 
+  // Nav2 confirming that the old goal is gone: the takeover gate cannot open
+  // without it, exactly as on the robot.
+  void cancel_nav_goals() {arbiter_->nav_cancel_progress(NavCancelResult::kConfirmed);}
+
   // Drives a ready arbiter into REMOTE and returns the issued token.
   uint32_t take_control(const std::string & controller = "browser-1")
   {
     std::string reason;
     EXPECT_TRUE(arbiter_->begin_takeover(controller, false, now_, reason)) << reason;
+    cancel_nav_goals();
     settle();
     EXPECT_TRUE(arbiter_->complete_takeover(now_, reason)) << reason;
     EXPECT_EQ(arbiter_->state().mode, AuthorityMode::kRemote);
@@ -110,6 +115,14 @@ TEST_F(ArbiterTest, TakeoverCancelsNavThenWaitsForStandstill)
   EXPECT_FALSE(arbiter_->nav_command(nav, now_));
   EXPECT_DOUBLE_EQ(arbiter_->selected_twist(now_).linear, 0.0);
 
+  // A standing robot is not proof that Nav2 let go: until it answers, the
+  // takeover stays pending even though nobody is moving.
+  settle();
+  EXPECT_FALSE(arbiter_->complete_takeover(now_, reason));
+  EXPECT_EQ(reason, "waiting_nav2_cancel");
+  EXPECT_EQ(arbiter_->state().mode, AuthorityMode::kWaitingForNav2Cancel);
+
+  cancel_nav_goals();
   OdomState moving;
   moving.linear = 0.05;
   arbiter_->odom(moving, now_);
@@ -127,6 +140,7 @@ TEST_F(ArbiterTest, TakeoverTimeoutFallsBackToSafeStop)
 {
   std::string reason;
   ASSERT_TRUE(arbiter_->begin_takeover("browser-1", false, now_, reason));
+  // No cancel answer ever arrives: the deadline is what ends the wait.
   OdomState moving;
   moving.linear = 0.15;
   arbiter_->odom(moving, now_);
@@ -140,6 +154,7 @@ TEST_F(ArbiterTest, MissingOdomNeverCompletesTakeover)
 {
   std::string reason;
   ASSERT_TRUE(arbiter_->begin_takeover("browser-1", false, now_, reason));
+  cancel_nav_goals();
   EXPECT_FALSE(arbiter_->complete_takeover(now_, reason));
   EXPECT_EQ(reason, "waiting_odom");
 }

@@ -49,6 +49,11 @@ robot_webrtc_data:
     gimbal_tilt_limit_deg: 60.0
     lease_ms: 250.0
     nav_command_timeout_ms: 250.0
+    # A takeover cancels the running Nav2 goal and waits for the robot to stand
+    # still; past this deadline it drops into SAFE_STOP instead of handing over.
     nav_cancel_timeout_s: 3.0
+    nav2_actions_enabled: true
+    nav_to_pose_action: "navigate_to_pose"
+    nav_through_poses_action: "navigate_through_poses"
     stop_linear_mps: 0.03
     stop_angular_rps: 0.03

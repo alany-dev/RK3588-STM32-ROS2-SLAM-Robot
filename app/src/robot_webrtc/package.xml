@@ -14,6 +14,9 @@
   <depend>diagnostic_msgs</depend>
   <depend>geometry_msgs</depend>
   <depend>nav_msgs</depend>
+  <depend>nav2_msgs</depend>
+  <depend>action_msgs</depend>
+  <depend>rclcpp_action</depend>
   <depend>std_msgs</depend>
   <depend>camera_info_manager</depend>
 

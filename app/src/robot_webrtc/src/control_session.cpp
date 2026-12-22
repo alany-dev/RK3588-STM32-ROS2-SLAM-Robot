@@ -302,9 +302,23 @@ void ControlSessionManager::handle_takeover(
   pending_.request_id = event.request_id;
   pending_.controller_id = session.controller_id;
   pending_.deadline_ns = now_ns + config_.takeover_grace_ns;
+  // Start the Nav2 cancellation before the first pump: the gate only opens on
+  // an answer, and a robot with no Nav2 answers immediately.
+  request_nav_cancel(now_ns);
   // The result is deferred until Nav2 confirms the cancel and the robot has
   // settled; `pump_takeover` matches it back by request_id.
   pump_takeover(now_ns);
+}
+
+void ControlSessionManager::request_nav_cancel(int64_t now_ns)
+{
+  if (config_.start_nav_cancel) {
+    config_.start_nav_cancel(now_ns);
+    return;
+  }
+  // No Nav2 in this deployment: nothing to cancel, so the gate is already
+  // satisfied and only the standstill check remains.
+  arbiter_.nav_cancel_progress(NavCancelResult::kConfirmed);
 }
 
 void ControlSessionManager::pump_takeover(int64_t now_ns)
@@ -409,6 +423,7 @@ void ControlSessionManager::handle_recover(
     pending_.request_id = event.request_id;
     pending_.controller_id = session.controller_id;
     pending_.deadline_ns = now_ns + config_.takeover_grace_ns;
+    request_nav_cancel(now_ns);
     pump_takeover(now_ns);
     send_state(session, "state");
     return;
