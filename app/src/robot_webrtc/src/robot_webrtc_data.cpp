@@ -17,30 +17,30 @@
 // LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 // THE SOFTWARE.
+
 #include <memory>
-#include <string>
 
 #include <rclcpp/rclcpp.hpp>
 
 #include "robot_webrtc/capabilities.hpp"
+#include "robot_webrtc/command_arbiter_node.hpp"
 
 int main(int argc, char ** argv)
 {
   rclcpp::init(argc, argv);
-  auto node = std::make_shared<rclcpp::Node>("robot_webrtc_data");
-  node->declare_parameter<std::string>("robot_id", "robot");
-  const auto robot_id = node->get_parameter("robot_id").as_string();
-
+  rclcpp::NodeOptions options;
+  if (!robot_webrtc::feature_available("libdatachannel")) {
+    RCLCPP_ERROR(
+      rclcpp::get_logger("robot_webrtc_data"),
+      "libdatachannel was not found at build time: the robot cannot accept a "
+      "browser DataChannel, so no control path exists");
+  }
   RCLCPP_INFO(
-    node->get_logger(), "robot_webrtc_data skeleton ready: robot_id=%s", robot_id.c_str());
-  RCLCPP_INFO(
-    node->get_logger(), "optional dependencies: %s",
+    rclcpp::get_logger("robot_webrtc_data"), "optional dependencies: %s",
     robot_webrtc::capability_summary().c_str());
-  RCLCPP_INFO(
-    node->get_logger(),
-    "control/telemetry WebRTC ingress is implemented by the follow-up Data tickets");
-
+  auto node = std::make_shared<robot_webrtc::CommandArbiterNode>(options);
   rclcpp::spin(node);
+  node.reset();
   rclcpp::shutdown();
   return 0;
 }
