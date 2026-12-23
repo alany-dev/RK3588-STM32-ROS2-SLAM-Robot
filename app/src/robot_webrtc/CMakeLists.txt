@@ -70,8 +70,7 @@ if(LIBDATACHANNEL_INCLUDE_DIR AND LIBDATACHANNEL_LIBRARY)
 else()
   set(ROBOT_WEBRTC_HAVE_LIBDATACHANNEL 0)
 endif()
-# The control plane needs the WebRTC stack: libdatachannel for the DataChannels
-# and a TLS stack for the session JWT signature.
+# Session JWTs use OpenSSL HMAC regardless of the WebRTC stack.
 find_package(OpenSSL REQUIRED)
 
 find_package(OpenCV QUIET)
@@ -96,68 +95,106 @@ configure_file(
   @ONLY
 )
 
-add_library(robot_webrtc_capabilities STATIC src/capabilities.cpp)
-target_include_directories(robot_webrtc_capabilities PUBLIC
+# ---------------------------------------------------------------------------
+# Layer libraries.  common, av_core and control_core are ROS-free; ROS types
+# live only in the node targets and executables.
+# ---------------------------------------------------------------------------
+add_library(robot_webrtc_common STATIC
+  src/common/capabilities/capabilities.cpp
+  src/common/auth/session_token.cpp
+  src/common/json/json_object.cpp
+  src/common/metrics/latency_stats.cpp
+  src/common/time/clock.cpp
+  src/common/time/frame_pacer.cpp
+)
+target_include_directories(robot_webrtc_common PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>
   $<INSTALL_INTERFACE:include>
 )
+target_link_libraries(robot_webrtc_common PUBLIC OpenSSL::Crypto)
 
-add_library(robot_webrtc_core STATIC
-  src/frame_meta.cpp
-  src/frame_pool.cpp
-  src/capture_pipeline.cpp
-  src/image_convert.cpp
-  src/debug_tap.cpp
-  src/clock_offset.cpp
-  src/dma_buffer.cpp
-  src/v4l2_capture.cpp
+add_library(robot_webrtc_transport STATIC
+  src/common/transport/signaling_client.cpp
 )
-target_include_directories(robot_webrtc_core PUBLIC
+target_include_directories(robot_webrtc_transport PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>
   $<INSTALL_INTERFACE:include>
 )
-
-# Motion authority, control protocol and the browser transport.  These sources
-# are ROS-free where they can be (the arbiter, the protocol, the session logic)
-# so the safety rules are unit tested without a simulator.
-add_library(robot_webrtc_control STATIC
-  src/json_object.cpp
-  src/motion_frame.cpp
-  src/control_arbiter.cpp
-  src/control_protocol.cpp
-  src/control_session.cpp
-  src/nav_cancel_tracker.cpp
-  src/session_token.cpp
-  src/signaling_client.cpp
-  src/webrtc_data_session.cpp
-)
-target_include_directories(robot_webrtc_control PUBLIC
-  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-  $<INSTALL_INTERFACE:include>
-)
-target_link_libraries(robot_webrtc_control PUBLIC OpenSSL::Crypto)
-# The include/ and library paths are PUBLIC and on the interface of the static
-# library: libdatachannel.hpp is part of the public headers, and consumers of a
-# static archive must see the library on their own link line, which plain
-# PRIVATE target_link_libraries does not guarantee in every CMake version.
+target_link_libraries(robot_webrtc_transport PUBLIC robot_webrtc_common)
 if(ROBOT_WEBRTC_HAVE_LIBDATACHANNEL)
-  target_include_directories(robot_webrtc_control PUBLIC ${LIBDATACHANNEL_INCLUDE_DIR})
-  target_link_libraries(robot_webrtc_control PUBLIC ${LIBDATACHANNEL_LIBRARY})
+  target_include_directories(robot_webrtc_transport PUBLIC ${LIBDATACHANNEL_INCLUDE_DIR})
+  target_link_libraries(robot_webrtc_transport PUBLIC ${LIBDATACHANNEL_LIBRARY})
 endif()
 
-add_executable(robot_webrtc_av src/robot_webrtc_av.cpp)
-target_link_libraries(robot_webrtc_av robot_webrtc_capabilities robot_webrtc_core)
+add_library(robot_webrtc_av_core STATIC
+  src/av/capture/capture_pipeline.cpp
+  src/av/capture/v4l2_capture.cpp
+  src/av/frame/dma_buffer.cpp
+  src/av/frame/frame_meta.cpp
+  src/av/frame/frame_pool.cpp
+  src/av/image/debug_tap.cpp
+  src/av/image/image_convert.cpp
+)
+target_include_directories(robot_webrtc_av_core PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include>
+)
+target_link_libraries(robot_webrtc_av_core PUBLIC robot_webrtc_common)
+
+# Motion authority, control protocol and the browser transport.  These sources
+# are ROS-free so the safety rules are unit tested without a simulator.
+add_library(robot_webrtc_control_core STATIC
+  src/control/arbiter/control_arbiter.cpp
+  src/control/nav2/nav_cancel_tracker.cpp
+  src/control/protocol/control_protocol.cpp
+  src/control/protocol/motion_frame.cpp
+  src/control/session/control_session.cpp
+  src/control/telemetry/telemetry.cpp
+  src/control/transport/webrtc_data_session.cpp
+)
+target_include_directories(robot_webrtc_control_core PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include>
+)
+target_link_libraries(robot_webrtc_control_core PUBLIC
+  robot_webrtc_common
+  robot_webrtc_transport
+  OpenSSL::Crypto
+)
+if(ROBOT_WEBRTC_HAVE_LIBDATACHANNEL)
+  target_include_directories(robot_webrtc_control_core PUBLIC ${LIBDATACHANNEL_INCLUDE_DIR})
+  target_link_libraries(robot_webrtc_control_core PUBLIC ${LIBDATACHANNEL_LIBRARY})
+endif()
+
+add_library(robot_webrtc_control_node STATIC
+  src/control/node/control_node.cpp
+)
+target_link_libraries(robot_webrtc_control_node
+  robot_webrtc_control_core
+  robot_webrtc_common
+  robot_webrtc_transport
+)
+ament_target_dependencies(robot_webrtc_control_node
+  rclcpp rclcpp_action action_msgs nav2_msgs geometry_msgs nav_msgs std_msgs
+  diagnostic_msgs)
+
+# AV node keeps its node class in the executable translation unit for now;
+# splitting it into av_node + main is the next migration step in the manual.
+add_executable(robot_webrtc_av src/av/node/av_node.cpp)
+target_link_libraries(robot_webrtc_av robot_webrtc_av_core robot_webrtc_common)
 ament_target_dependencies(robot_webrtc_av rclcpp sensor_msgs diagnostic_msgs)
 target_link_libraries(robot_webrtc_av camera_info_manager::camera_info_manager)
 
-add_executable(robot_webrtc_data
-  src/robot_webrtc_data.cpp
-  src/command_arbiter_node.cpp
+add_executable(robot_webrtc_data src/main/robot_webrtc_data_main.cpp)
+target_link_libraries(robot_webrtc_data
+  robot_webrtc_control_node
+  robot_webrtc_control_core
+  robot_webrtc_common
+  robot_webrtc_transport
 )
-target_link_libraries(robot_webrtc_data robot_webrtc_capabilities robot_webrtc_control)
-ament_target_dependencies(robot_webrtc_data
-  rclcpp rclcpp_action action_msgs nav2_msgs geometry_msgs nav_msgs std_msgs diagnostic_msgs)
+ament_target_dependencies(robot_webrtc_data rclcpp)
 
 install(TARGETS robot_webrtc_av robot_webrtc_data
   DESTINATION lib/${PROJECT_NAME}
@@ -175,46 +212,64 @@ install(DIRECTORY launch config
 if(BUILD_TESTING)
   find_package(ament_cmake_gtest QUIET)
   if(ament_cmake_gtest_FOUND)
-    ament_add_gtest(test_capabilities test/test_capabilities.cpp)
-    target_link_libraries(test_capabilities robot_webrtc_capabilities)
-    ament_add_gtest(test_frame_meta test/test_frame_meta.cpp)
-    target_link_libraries(test_frame_meta robot_webrtc_core)
-    ament_add_gtest(test_frame_pool test/test_frame_pool.cpp)
-    target_link_libraries(test_frame_pool robot_webrtc_core)
-    ament_add_gtest(test_capture_pipeline test/test_capture_pipeline.cpp)
-    target_link_libraries(test_capture_pipeline robot_webrtc_core)
-    ament_add_gtest(test_debug_tap test/test_debug_tap.cpp)
-    target_link_libraries(test_debug_tap robot_webrtc_core)
-    ament_add_gtest(test_control_arbiter test/test_control_arbiter.cpp)
-    target_link_libraries(test_control_arbiter robot_webrtc_control)
-    ament_add_gtest(test_control_protocol test/test_control_protocol.cpp)
-    target_link_libraries(test_control_protocol robot_webrtc_control)
-    ament_add_gtest(test_control_session test/test_control_session.cpp)
-    target_link_libraries(test_control_session robot_webrtc_control)
-    ament_add_gtest(test_motion_frame test/test_motion_frame.cpp)
-    target_link_libraries(test_motion_frame robot_webrtc_control)
-    ament_add_gtest(test_signaling_client test/test_signaling_client.cpp)
-    target_link_libraries(test_signaling_client robot_webrtc_control)
-    ament_add_gtest(test_session_token test/test_session_token.cpp)
-    target_link_libraries(test_session_token robot_webrtc_control)
-    ament_add_gtest(test_nav_cancel_tracker test/test_nav_cancel_tracker.cpp)
-    target_link_libraries(test_nav_cancel_tracker robot_webrtc_control)
-    ament_add_gtest(test_webrtc_data_session test/test_webrtc_data_session.cpp)
-    target_link_libraries(test_webrtc_data_session robot_webrtc_control)
+    ament_add_gtest(test_capabilities test/unit/common/test_capabilities.cpp)
+    target_link_libraries(test_capabilities robot_webrtc_common)
+
+    ament_add_gtest(test_session_token test/unit/common/test_session_token.cpp)
+    target_link_libraries(test_session_token robot_webrtc_common)
+
+    ament_add_gtest(test_signaling_client test/unit/common/test_signaling_client.cpp)
+    target_link_libraries(test_signaling_client robot_webrtc_transport)
+
+    ament_add_gtest(test_frame_meta test/unit/av/test_frame_meta.cpp)
+    target_link_libraries(test_frame_meta robot_webrtc_av_core)
+
+    ament_add_gtest(test_frame_pool test/unit/av/test_frame_pool.cpp)
+    target_link_libraries(test_frame_pool robot_webrtc_av_core)
+
+    ament_add_gtest(test_capture_pipeline test/unit/av/test_capture_pipeline.cpp)
+    target_link_libraries(test_capture_pipeline robot_webrtc_av_core)
+
+    ament_add_gtest(test_debug_tap test/unit/av/test_debug_tap.cpp)
+    target_link_libraries(test_debug_tap robot_webrtc_av_core)
+
+    ament_add_gtest(test_control_arbiter test/unit/control/test_control_arbiter.cpp)
+    target_link_libraries(test_control_arbiter robot_webrtc_control_core)
+
+    ament_add_gtest(test_control_protocol test/unit/control/test_control_protocol.cpp)
+    target_link_libraries(test_control_protocol robot_webrtc_control_core)
+
+    ament_add_gtest(test_control_session test/unit/control/test_control_session.cpp)
+    target_link_libraries(test_control_session robot_webrtc_control_core)
+
+    ament_add_gtest(test_motion_frame test/unit/control/test_motion_frame.cpp)
+    target_link_libraries(test_motion_frame robot_webrtc_control_core)
+
+    ament_add_gtest(test_nav_cancel_tracker test/unit/control/test_nav_cancel_tracker.cpp)
+    target_link_libraries(test_nav_cancel_tracker robot_webrtc_control_core)
+
+    ament_add_gtest(test_webrtc_data_session test/unit/control/test_webrtc_data_session.cpp)
+    target_link_libraries(test_webrtc_data_session robot_webrtc_control_core)
+
     # The node contract: topic names, the E-stop gate and latched telemetry.
     ament_add_gtest(test_data_node_topics
-      test/test_data_node_topics.cpp
-      src/command_arbiter_node.cpp)
-    target_link_libraries(test_data_node_topics robot_webrtc_control)
+      test/integration/data_node/test_data_node_topics.cpp)
+    target_link_libraries(test_data_node_topics
+      robot_webrtc_control_node
+      robot_webrtc_control_core
+      robot_webrtc_common
+      robot_webrtc_transport)
     ament_target_dependencies(test_data_node_topics
       rclcpp rclcpp_action action_msgs nav2_msgs diagnostic_msgs geometry_msgs nav_msgs
       std_msgs)
     set_tests_properties(test_data_node_topics PROPERTIES TIMEOUT 60)
+
     if(ROBOT_WEBRTC_HAVE_LIBDATACHANNEL)
       # A real libdatachannel pair over loopback: the wire format and the
       # control-token handshake are only proven end to end here.
-      ament_add_gtest(test_data_channel_loopback test/test_data_channel_loopback.cpp)
-      target_link_libraries(test_data_channel_loopback robot_webrtc_control)
+      ament_add_gtest(test_data_channel_loopback
+        test/integration/data_node/test_data_channel_loopback.cpp)
+      target_link_libraries(test_data_channel_loopback robot_webrtc_control_core)
       set_tests_properties(test_data_channel_loopback PROPERTIES TIMEOUT 60)
     endif()
   endif()

@@ -1,6 +1,10 @@
 # robot_webrtc
 
-`robot_webrtc` 是 WebRTC AV/Data 两个 ROS 2 可执行文件的单包。票 07 实现了 AV 采集、帧租约与按需调试输出：
+`robot_webrtc` 是 WebRTC AV/Data 两个 ROS 2 可执行文件的单包。**代码分层、目录归属、节点壳边界、构建/测试约束见 [robot_webrtc 开发手册](../../../docs/development/robot_webrtc-development-manual.md)**。
+
+2026-12-23 已完成基础分层迁移：头文件和源文件按 `common/`、`av/`、`control/` 子目录组织，命名空间对应 `robot_webrtc::common`、`::av`、`::control`，测试按 `unit/common|av|control` 与 `integration/data_node` 归位；AV/Data 节点壳拆分、按节点拆配置和 launch 子文件按手册后续阶段继续。
+
+票 07 实现了 AV 采集、帧租约与按需调试输出：
 
 - `robot_webrtc_av`：V4L2/ISP NV12 DMA-BUF 采集（`V4L2CaptureDevice` + `CapturePipeline`），有界 `FramePool` 与 `FrameLease` 引用计数，500 ms 租约 watchdog，按需限速的 `image_raw` / `camera_info` 调试输出与 1 Hz `/diagnostics`；
 - `robot_webrtc_data`：Data 节点，承载控制面（WebRTC control/motion DataChannel、信号连接、控制仲裁与 E-stop 安全链），详见下文「控制面与仲裁（票 13）」；
