@@ -46,7 +46,7 @@ else()
   set(ROBOT_WEBRTC_HAVE_MPP 0)
 endif()
 
-find_path(RGA_INCLUDE_DIR im2d.h)
+find_path(RGA_INCLUDE_DIR im2d.h HINTS /usr/include/rga)
 find_library(RGA_LIBRARY rga)
 if(RGA_INCLUDE_DIR AND RGA_LIBRARY)
   set(ROBOT_WEBRTC_HAVE_RGA 1)
@@ -190,6 +190,13 @@ add_library(robot_webrtc_av_core STATIC
   src/av/encode/mpp_video_encoder.cpp
   src/av/eis/imu.cpp
   src/av/eis/imu_reader.cpp
+  src/av/perception/model_output.cpp
+  src/av/perception/model_executor.cpp
+  src/av/perception/frame_ring.cpp
+  src/av/perception/degradation_ladder.cpp
+  src/av/perception/perception_stage.cpp
+  src/av/perception/perception_diagnostics.cpp
+  src/av/perception/rknn_model.cpp
 )
 target_include_directories(robot_webrtc_av_core PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -205,6 +212,14 @@ endif()
 if(ROBOT_WEBRTC_HAVE_MPP)
   target_include_directories(robot_webrtc_av_core PRIVATE ${MPP_INCLUDE_DIR})
   target_link_libraries(robot_webrtc_av_core PRIVATE ${MPP_LIBRARY})
+endif()
+if(ROBOT_WEBRTC_HAVE_RKNN)
+  target_include_directories(robot_webrtc_av_core PRIVATE ${RKNN_API_INCLUDE_DIR})
+  target_link_libraries(robot_webrtc_av_core PRIVATE ${RKNN_LIBRARY})
+endif()
+if(ROBOT_WEBRTC_HAVE_RGA)
+  target_include_directories(robot_webrtc_av_core PRIVATE ${RGA_INCLUDE_DIR})
+  target_link_libraries(robot_webrtc_av_core PRIVATE ${RGA_LIBRARY})
 endif()
 
 # Motion authority, control protocol and the browser transport.  These sources
@@ -362,6 +377,15 @@ if(BUILD_TESTING)
     robot_webrtc_add_gtest(
       test_av_webrtc_runtime test/unit/av/test_av_webrtc_runtime.cpp
       robot_webrtc_av_webrtc)
+    robot_webrtc_add_gtest(
+      test_frame_ring test/unit/av/test_frame_ring.cpp robot_webrtc_av_core)
+    robot_webrtc_add_gtest(
+      test_degradation_ladder test/unit/av/test_degradation_ladder.cpp
+      robot_webrtc_av_core)
+    robot_webrtc_add_gtest(
+      test_perception_stage test/unit/av/test_perception_stage.cpp
+      robot_webrtc_av_core)
+    set_tests_properties(test_perception_stage PROPERTIES TIMEOUT 120)
 
     ament_add_gtest(test_control_arbiter test/unit/control/test_control_arbiter.cpp)
     target_link_libraries(test_control_arbiter robot_webrtc_control_core)

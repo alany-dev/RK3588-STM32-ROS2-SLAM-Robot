@@ -108,6 +108,38 @@ Data 节点在同一个 Data PeerConnection 上向已认证会话推送两条遥
 - 参数默认值唯一定义在 `TelemetryPublisherConfig`（`telemetry_state_period_s=0.1`、`telemetry_health_period_s=1.0`、`telemetry_max_bytes=16384`、`telemetry_map_chunk_bytes=32768`、`telemetry_local_map_max_hz=4.0`、`telemetry_board_health_enabled=true`、`telemetry_wheel_track_width_m=0.195` 及上述 topic 名），兼容聚合 YAML 不重复默认值，可用 `--ros-args -p <name>:=<value>` 覆盖；周期非正、字节上下界越界、局部图频率越界或轮距非法时都会告警并回退默认值。
 - 验证：主机（VM，ROS 2 Humble）`colcon build --base-paths app/src --packages-select robot_webrtc --cmake-args -DBUILD_TESTING=ON` 通过；`colcon test --packages-select robot_webrtc` 736 项 0 errors / 0 failures（128 项按环境跳过，含 cppcheck）。新增 `test_telemetry_state`（契约字段/无 AV 字段、seq 单调、health 1 Hz、超限截断、非有限数归零）、`test_map_snapshot`（PNG 灰度映射、32 KB 分块乱序重组、版本/旧包丢弃、重复/冲突/畸形帧、局部 map_to_odom、缓存替换与清理）、`test_board_health`（/proc、/sys 解析与差值采样）、`test_telemetry_publisher`（ROS 输入→状态、地图节流、票 15 hooks）、`test_data_node_topics`（遥测参数默认值、输入 topic 订阅存在、无 AV 感知/媒体订阅）；`test_data_channel_loopback` 用真实 libdatachannel 验证 `telemetry-state`/`telemetry-map` 两条通道。板端实际运行与真实浏览器渲染验收留待票 16/17 的端到端场景。
 
+## 感知调度与双模型 RKNN（票 19）
+
+`av/perception/` 实现 ROS-free 的 `PerceptionStage`：EIS 稳定帧消费者 `offer()` 非阻塞保留一个最新帧到 inbox；
+dispatcher 按 `frame_id` + 自适应 stride（默认 30 fps 输入、10 fps 目标 → stride=3）选中候选帧，把 NV12 像素复制到 AI 自己拥有的
+有界共享帧环（默认 4 槽），再同时投给 seg/depth 两个独立 WorkerPool；每个模型 worker 独占一个 RKNN context（`dup_context` 共享权重、
+各有独立 IO mem），`prepareInput()` 做 RGA letterbox（seg 640，灰边 114）或 stretch（depth 768）直写 RKNN 输入 mem，
+`run()` 阻塞推理并把 `RKNN_QUERY_NATIVE_NHWC_OUTPUT_ATTR` 紧凑输出（FP16/INT8）复制为 `RawTensor`；join 线程按 `frame_id` 顺序等
+同帧两模型完成（超时/单模型失败也可发布 partial），超过 TTL 的结果丢弃计数，通过 `set_result_sink` 交给票 20 的后处理与
+`av-perception` 发布。降级梯级为 10 Hz → 5 Hz → 关深度 → 停 AI（持续压力窗口 + 稳定恢复窗口的迟滞），RGA 并发有界（默认 2）。
+
+- **帧环拷贝而不是长期持有 EIS/capture 的 FrameLease**：AI 背压/慢推理不会耗尽采集或 EIS 输出池；inbox 只保留 1 个 lease。
+  为此 AV 节点默认采集 `num_buffers` 4→8、EIS `output_buffers` 3→6（给 encode + EIS dispatch + 感知 inbox 留余量，EIS 池上限 16）。
+- **核心文件**：`include/robot_webrtc/av/perception/{perception_stage,model_executor,model_output,frame_ring,degradation_ladder,perception_diagnostics}.hpp`
+  与 `src/av/perception/*`；`rknn_model.cpp` 仅在 `ROBOT_WEBRTC_HAVE_RKNN && ROBOT_WEBRTC_HAVE_RGA` 时编译真实后端，主机返回明确的
+  unavailable 错误。RGA 头只出现在 `rknn_model.cpp`，公共头不暴露 RKNN/RGA 类型。
+- **AV 节点参数**（默认值全部来自 `PerceptionStageConfig`）：`perception_enabled`（默认 true）、`perception_seg_model`、
+  `perception_depth_model`、`perception_seg_input_{width,height,mode}`、`perception_depth_input_{width,height,mode}`、`perception_seg_cores`、
+  `perception_depth_cores`、`perception_seg_workers`、`perception_depth_workers`、`perception_depth_enabled`、`perception_dup_context`、
+  `perception_ring_capacity`、`perception_in_flight_window`、`perception_join_timeout_ms`、`perception_result_ttl_ms`、
+  `perception_input_fps`、`perception_target_fps`、`perception_min_fps`、`perception_max_fps`、`perception_adaptive`、
+  `perception_max_rga_concurrency`、`perception_worker_cpus`、`perception_control_cpus`。核心掩码写法：`auto,auto`、`0,1`、`7,7`、`0+1,2`。
+  输入尺寸必须为 32 的倍数；非法配置记录告警并关闭感知，不阻塞媒体。
+- **诊断**：`perception.*` 键（`perception_diagnostics_fields`）包含队列/环水位、drop/TTL/超时/迟到/单模型失败计数、
+  `perception.model_max_ms_{p50,p95,p99,max}`、`perception.join_ms_*`、`perception.system_ms_*`（采集 SOF→join 完成）、
+  seg/depth 的 RGA prepare 与 run 分位、stride/fps 与 `perception.degrade.*`。
+- **测试**：`test_frame_ring`（拷贝/满丢最新/不持有池 lease）、`test_degradation_ladder`（10→5→关深度→停 AI 与恢复迟滞）、
+  `test_perception_stage`（同帧 strided join、window 满丢最新、depth 失败 seg-only、seg 失败仍 join、join 超时+迟到丢弃、TTL、
+  RGA 并发上限、降级梯级完整路径、stop/restart、诊断字段、核心掩码/letterbox 变换）。
+- **板端真实冒烟**（`tools/npu/yolo26/perception_board_smoke.cpp`，结果 `tools/npu/yolo26/results/ablation/perception_stage_smoke.md`）：
+  RK3588 上 n-seg+n-depth FP16 2+2 AUTO 50/50 帧完成、契约正确；`model_max` p95 ≈169–173 ms、depth 单帧 p50 ≈138 ms，
+  说明当前 FP16 组合不满足 SOF→发布 p95 ≤100 ms，需 INT8/rect/nearest/剪枝蒸馏候选。
+
 ## 构建与测试
 
 x86 开发环境使用的 `libdatachannel 0.24.1` 放在项目本地 `deps/libdatachannel/<arch>/`（当前主机为 `x86_64`），由 `tools/deps/install_libdatachannel.sh` 构建/安装，`robot_webrtc` 的 CMake 会自动查找；板端已有 `/home/cat/local` 安装可直接复用。详见 `deps/README.md`。

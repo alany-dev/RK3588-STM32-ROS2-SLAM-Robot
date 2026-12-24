@@ -53,7 +53,7 @@ EisStage::EisStage(EisStageConfig config, common::NowFn now_fn)
   if (!now_fn_) {
     now_fn_ = common::monotonic_now_ns;
   }
-  config_.output_buffers = std::clamp<size_t>(config_.output_buffers, 1, 8);
+  config_.output_buffers = std::clamp<size_t>(config_.output_buffers, 1, 16);
   config_.warp_rows = std::clamp<uint32_t>(config_.warp_rows, 1, kMaxEisWarpRows);
   config_.lookahead_frames = 0;
   config_.recovery_stable_ns = std::max<int64_t>(0, config_.recovery_stable_ns);
