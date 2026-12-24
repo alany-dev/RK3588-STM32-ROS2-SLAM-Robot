@@ -368,9 +368,11 @@ public:
       "perception_max_rga_concurrency",
       static_cast<int>(perception_defaults.max_rga_concurrency));
     const std::string perception_worker_cpus = declare_parameter<std::string>(
-      "perception_worker_cpus", "");
+      "perception_worker_cpus",
+      format_cpu_list(perception_defaults.worker_cpus));
     const std::string perception_control_cpus = declare_parameter<std::string>(
-      "perception_control_cpus", "");
+      "perception_control_cpus",
+      format_cpu_list(perception_defaults.control_cpus));
     int safe_encode_width = encode_width;
     int safe_encode_height = encode_height;
     if ((safe_encode_width == 0) != (safe_encode_height == 0) ||
@@ -392,38 +394,22 @@ public:
         "eis_lookahead_frames=%d is not supported (default 0); forcing 0",
         eis_lookahead_frames);
     }
-    auto parse_input_mode = [](const std::string & text, InputMode fallback) {
+    auto parse_input_mode = [this](
+      const std::string & text, const char * name, InputMode fallback) {
         if (text == "letterbox") {
           return InputMode::kLetterbox;
         }
         if (text == "stretch") {
           return InputMode::kStretch;
         }
+        RCLCPP_WARN(
+          get_logger(), "%s=%s unknown; using %s", name, text.c_str(),
+          input_mode_name(fallback));
         return fallback;
       };
-    auto parse_cpu_list = [](const std::string & text, std::vector<uint32_t> & out) {
-        out.clear();
-        if (text.empty()) {
-          return true;
-        }
-        std::stringstream stream(text);
-        std::string token;
-        while (std::getline(stream, token, ',')) {
-          if (token.empty()) {
-            continue;
-          }
-          try {
-            const int64_t value = static_cast<int64_t>(std::stoll(token));
-            if (value < 0 || value > 1023) {
-              return false;
-            }
-            out.push_back(static_cast<uint32_t>(value));
-          } catch (const std::exception &) {
-            return false;
-          }
-        }
-        return true;
-      };
+    const int safe_letterbox_value = validated_int(
+      "perception_letterbox_value", perception_letterbox_value, 0, 255,
+      static_cast<int>(perception_defaults.letterbox_value));
     PerceptionStageConfig perception_config;
     perception_config.enabled = perception_enabled;
     perception_config.seg_model_path = perception_seg_model;
@@ -433,15 +419,17 @@ public:
     perception_config.seg_input_height = static_cast<uint32_t>(
       std::max(0, perception_seg_input_height));
     perception_config.seg_input_mode = parse_input_mode(
-      perception_seg_input_mode, perception_defaults.seg_input_mode);
+      perception_seg_input_mode, "perception_seg_input_mode",
+      perception_defaults.seg_input_mode);
     perception_config.depth_input_width = static_cast<uint32_t>(
       std::max(0, perception_depth_input_width));
     perception_config.depth_input_height = static_cast<uint32_t>(
       std::max(0, perception_depth_input_height));
     perception_config.depth_input_mode = parse_input_mode(
-      perception_depth_input_mode, perception_defaults.depth_input_mode);
-    perception_config.letterbox_value = static_cast<uint8_t>(
-      std::clamp(perception_letterbox_value, 0, 255));
+      perception_depth_input_mode, "perception_depth_input_mode",
+      perception_defaults.depth_input_mode);
+    perception_config.letterbox_value =
+      static_cast<uint8_t>(safe_letterbox_value);
     perception_config.seg_cores = perception_seg_cores;
     perception_config.depth_cores = perception_depth_cores;
     perception_config.seg_workers = static_cast<size_t>(
@@ -469,11 +457,15 @@ public:
     perception_config.adaptive_enabled = perception_adaptive;
     perception_config.max_rga_concurrency = static_cast<size_t>(
       std::max(0, perception_max_rga_concurrency));
-    if (!parse_cpu_list(perception_worker_cpus, perception_config.worker_cpus) ||
-      !parse_cpu_list(perception_control_cpus, perception_config.control_cpus))
+    std::string cpu_error;
+    if (!parse_cpu_list(
+        perception_worker_cpus, perception_config.worker_cpus, cpu_error) ||
+      !parse_cpu_list(
+        perception_control_cpus, perception_config.control_cpus, cpu_error))
     {
       RCLCPP_WARN(
-        get_logger(), "invalid perception CPU affinity list; ignoring affinity");
+        get_logger(), "invalid perception CPU affinity list (%s); ignoring affinity",
+        cpu_error.c_str());
       perception_config.worker_cpus.clear();
       perception_config.control_cpus.clear();
     }
@@ -656,6 +648,11 @@ public:
 
     if (perception_enabled_) {
       perception_stage_ = std::make_unique<PerceptionStage>(perception_config);
+      perception_stage_->set_result_sink(
+        [](PerceptionFrameResult &&, int64_t) {
+          // Ticket 20 attaches post-processing and the av-perception publisher
+          // to this sink; the inference/join statistics are recorded here.
+        });
       std::string perception_start_error;
       if (perception_stage_->start(perception_start_error)) {
         perception_ok_ = perception_stage_->running();
@@ -681,11 +678,6 @@ public:
           get_logger(), "perception start failed: %s",
           perception_start_error.c_str());
       }
-      perception_stage_->set_result_sink(
-        [](PerceptionFrameResult &&, int64_t) {
-          // Ticket 20 attaches post-processing and the av-perception publisher
-          // to this sink; the inference/join statistics are recorded here.
-        });
     }
     eis_stage_->add_consumer(
       [this](const FrameLease & lease, int64_t now_ns) {

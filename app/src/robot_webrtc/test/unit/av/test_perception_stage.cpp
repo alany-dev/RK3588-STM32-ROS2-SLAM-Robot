@@ -537,11 +537,11 @@ TEST(PerceptionStage, JoinTimeoutPublishesPartialAndDropsLateResult)
 TEST(PerceptionStage, StaleResultIsDroppedByTtl)
 {
   StageFixture fixture;
-  fixture.config.result_ttl_ns = 5 * kMs;
-  fixture.depth->run_delay_ns = 30 * kMs;
+  fixture.config.result_ttl_ns = 50 * kMs;
   std::string error;
   ASSERT_TRUE(fixture.start(error)) << error;
-  offer_one(fixture);
+  // This frame is already older than its TTL when it reaches the dispatcher.
+  offer_one(fixture, 100 * kMs);
   ASSERT_TRUE(
     waitUntil(
       [&]() {
@@ -551,7 +551,35 @@ TEST(PerceptionStage, StaleResultIsDroppedByTtl)
   EXPECT_EQ(stats.frames_joined, 1u);
   EXPECT_EQ(stats.frames_published, 0u);
   EXPECT_EQ(fixture.result_count(), 0u);
-  EXPECT_GE(stats.system_ms_p50, 25.0);
+}
+
+TEST(PerceptionStage, JoinTimeoutIsCappedByTtlSoSegOnlyStillPublishes)
+{
+  StageFixture fixture;
+  // Default join_timeout (1 s) is longer than the TTL: the partial result must
+  // still be published before the TTL expires instead of arriving stale.
+  fixture.config.result_ttl_ns = 120 * kMs;
+  fixture.depth->block_run = true;
+  std::string error;
+  ASSERT_TRUE(fixture.start(error)) << error;
+  offer_one(fixture);
+  ASSERT_TRUE(waitUntil([&]() {return fixture.result_count() == 1u;}, 4000));
+  const PerceptionFrameResult result = fixture.result(0);
+  EXPECT_TRUE(result.seg_ok);
+  EXPECT_FALSE(result.depth_ok);
+  EXPECT_FALSE(result.depth_valid);
+  EXPECT_TRUE(result.depth_requested);
+  EXPECT_EQ(result.depth_error, "join timeout");
+  const PerceptionStageStats stats = fixture.stage->stats();
+  EXPECT_EQ(stats.frames_published, 1u);
+  EXPECT_EQ(stats.stale_results, 0u);
+  EXPECT_EQ(stats.join_timeouts, 1u);
+  fixture.depth->unblock();
+  ASSERT_TRUE(
+    waitUntil(
+      [&]() {
+        return fixture.stage->stats().late_results >= 1u;
+      }, 4000));
 }
 
 TEST(PerceptionStage, RgaConcurrencyIsBounded)

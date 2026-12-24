@@ -255,6 +255,9 @@ public:
       tensor.bytes.assign(begin, begin + bytes);
       tensor.scale = attr.scale;
       tensor.zero_point = attr.zp;
+      tensor.w_stride = attr.w_stride;
+      tensor.h_stride = attr.h_stride;
+      tensor.size_with_stride = attr.size_with_stride;
       result.tensors.push_back(std::move(tensor));
     }
     out = std::move(result);

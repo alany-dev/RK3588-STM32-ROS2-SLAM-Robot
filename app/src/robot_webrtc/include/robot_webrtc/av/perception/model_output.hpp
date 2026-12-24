@@ -56,6 +56,13 @@ struct RawTensor
   std::string name;
   std::vector<int32_t> dims;
   TensorDtype dtype = TensorDtype::kFloat16;
+  // Native output geometry reported by RKNN.  `bytes` is the compact
+  // size_with_stride buffer; when w_stride exceeds the logical width (or
+  // h_stride the logical height), post-processing must step by these strides
+  // instead of assuming a packed tensor.
+  uint32_t w_stride = 0;
+  uint32_t h_stride = 0;
+  uint32_t size_with_stride = 0;
   std::vector<uint8_t> bytes;
   // Per-tensor affine dequantization parameters reported by RKNN for INT8
   // outputs; unused for FP16/FP32.

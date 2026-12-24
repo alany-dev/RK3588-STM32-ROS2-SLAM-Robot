@@ -141,3 +141,18 @@
 - 工具/脚本：`tools/npu/yolo26/{bench_rknn.cpp,seg_decode.*,seg_decode_test.cpp,seg_decode_check.py,depth_matrix_*.py,depth_matrix_rss.cpp,seg_matrix_*.py,seg_matrix_*.sh,perception_board_smoke.cpp,perception_board_*.sh}`；训练轨 `tools/npu/yolo26/train/`。
 - 结果：`tools/npu/yolo26/results/ablation_report.md`（本文件）、`results/ablation/{wp0_bench,seg_matrix,depth_matrix,wp5_gpu_readiness,perception_stage_smoke}.md`、`results/raw/ablation/{wp0,seg_matrix,depth_matrix,wp5_gpu_readiness,perception_smoke}/`；模型 SHA 见各子报告与 `manifests/`。
 - 板端模型不入库：`/home/cat/work/npu-bench/{models,t19-seg/models,t19-depth/models}`；x86 转换目录 `/home/yang/rknn232/t19-*`；GPU 服务器 `/hd_2t/lj/t19`。
+
+## 10. 代码评审后续（2026-12-24）
+
+已修：
+- **join 超时与 TTL 冲突**：`join_deadline = min(submit + join_timeout, capture + result_ttl − min(20 ms, ttl/5))`，深度停顿时会在 TTL 前以 seg-only 发布并在之后丢弃迟到结果；`test_perception_stage` 新增 `JoinTimeoutIsCappedByTtlSoSegOnlyStillPublishes` 并替换了旧 TTL 用例。
+- **RawTensor 输出 stride**：增加 `w_stride/h_stride/size_with_stride`（由 `rknn_model.cpp` 从 native attr 填充），票 20 解码可按实际 layout/stride 处理。
+- **参数校验/默认值**：`perception_*_input_mode` 非法值告警回退；`perception_letterbox_value` 走范围校验；CPU 列表解析移入 `parse_cpu_list/format_cpu_list` 并严格校验整串；`perception_worker_cpus/control_cpus` 默认值由 `PerceptionStageConfig` 格式化而来；`set_result_sink` 在 `start()` 前调用；删除 `ModelSpec::model_name` 未使用字段。
+- 清理过时的候选/debug 脚本（保留 `perception_board_smoke.cpp` 与 `perception_board_candidates.sh`）。
+
+仍未解决/需要后续票处理（评审确认）：
+- **生产路径契约/正确性门未闭合**：精度矩阵用 cv2 预处理 + 标准 API/zero-copy 参考输出；生产是 RGA NV12→RGB888 + zero-copy native（`rknn_model.cpp`）。板端冒烟只验证形状/契约计数，未做 RGA/native 与 ONNX/cv2 参考的数值对比，也未验证 RGA 预处理与评测预处理一致 → 需要在真实/模拟 NV12 帧上补一次生产路径精度复核（含 stride/layout 解码）。
+- **业务范围边界**：ByteTrack、2D/3D 融合、位姿补偿、`av-perception` 发布留给票 20；AV 节点当前 sink 为空（推理结果只做统计、未发布），`system_ms` 只到 join，真实 system p95 未测。
+- **矩阵缺口**：seg 512/480 FP16 基线、one2one INT8、L2 生产 decode/L3 可行性、CPU 后处理因子（最大类优先/scratch/多线程/A55&A76/tail ONNX）、finalist 500/1000 COCO、真实机器人 16:9 帧（当前只有 NYU 裁剪拉伸模拟）、s-depth FP16 rect。
+- **系统验证缺口**：Roofline/预算图尚未按 finalist（n-seg FP16 + n-depth INT8 640×480）重新生成；AI 线程默认未绑 A55（可用 `perception_worker_cpus/control_cpus` 设置）；`depth_valid` 目前只表示推理成功（值域/无效深度判断在票 20 后处理）；sink 在 joiner 线程同步执行（票 20 后处理需保持快速或移到独立 worker）；采集/EIS 池默认增大缺视频回归证据。
+- **测试**：生产感知测试仍用真实单调时钟 + sleep/waitUntil，未注入确定性时钟；缺少 AV 节点参数/launch 级集成测试（28 个新参数）。

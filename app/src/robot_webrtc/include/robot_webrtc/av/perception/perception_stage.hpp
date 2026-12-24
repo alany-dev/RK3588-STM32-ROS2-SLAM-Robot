@@ -193,6 +193,13 @@ struct PerceptionStageStatus
 bool validate_perception_stage_config(
   PerceptionStageConfig & config, std::string & error);
 
+// CPU affinity list helper: comma-separated CPU ids (0..1023).  parse_cpu_list
+// rejects trailing garbage and out-of-range ids; the AV node feeds
+// format_cpu_list(config default) into declare_parameter so defaults stay in
+// PerceptionStageConfig.
+std::string format_cpu_list(const std::vector<uint32_t> & cpus);
+bool parse_cpu_list(const std::string & text, std::vector<uint32_t> & out, std::string & error);
+
 // ROS-free AV perception stage (ticket 19): bounded inbox -> stride
 // dispatcher -> AI-owned shared frame ring -> independent seg/depth worker
 // pools (one RKNN context per worker) -> same-frame join -> result sink.

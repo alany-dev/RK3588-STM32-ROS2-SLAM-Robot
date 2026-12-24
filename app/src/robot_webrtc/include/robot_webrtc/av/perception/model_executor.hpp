@@ -53,7 +53,6 @@ struct ModelSpec
 {
   ModelKind kind = ModelKind::kSeg;
   std::string model_path;
-  std::string model_name;
   uint32_t input_width = 640;
   uint32_t input_height = 640;
   InputMode input_mode = InputMode::kLetterbox;

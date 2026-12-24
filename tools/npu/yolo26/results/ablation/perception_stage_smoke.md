@@ -21,7 +21,7 @@ g++ -O2 -std=c++17 -Iinclude -Igen -I/home/cat/.local/include -I/usr/include/rga
   src/common/metrics/latency_stats.cpp src/common/time/clock.cpp \
   -L/home/cat/.local/lib -Wl,-rpath,/home/cat/.local/lib -lrknnrt -lrga -lpthread \
   -o perception_board_smoke
-# 6 s 运行示例（其余见 tools/npu/yolo26/perception_board_final2.sh）
+# 6 s 运行示例（其余见 tools/npu/yolo26/perception_board_candidates.sh）
 ./perception_board_smoke --seconds 6 --adaptive 0 --seg-model $SEG \
   --depth-model $DEP640 --depth-input 640x480 --seg-workers 2 --depth-workers 2 \
   --seg-cores auto,auto --depth-cores auto,auto --json out/f2_sfp16_640x480int8_2p2.json

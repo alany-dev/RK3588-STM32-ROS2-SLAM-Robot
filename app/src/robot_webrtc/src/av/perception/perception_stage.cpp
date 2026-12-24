@@ -309,6 +309,55 @@ bool validate_perception_stage_config(
   return true;
 }
 
+std::string format_cpu_list(const std::vector<uint32_t> & cpus)
+{
+  std::string text;
+  for (size_t i = 0; i < cpus.size(); ++i) {
+    if (i > 0) {
+      text += ",";
+    }
+    text += std::to_string(cpus[i]);
+  }
+  return text;
+}
+
+bool parse_cpu_list(
+  const std::string & text, std::vector<uint32_t> & out, std::string & error)
+{
+  out.clear();
+  if (text.empty()) {
+    return true;
+  }
+  size_t pos = 0;
+  while (pos <= text.size()) {
+    const size_t comma = text.find(',', pos);
+    const std::string raw = text.substr(
+      pos, comma == std::string::npos ? std::string::npos : comma - pos);
+    const size_t begin = raw.find_first_not_of(" \t");
+    if (begin != std::string::npos) {
+      const size_t end = raw.find_last_not_of(" \t");
+      const std::string token = raw.substr(begin, end - begin + 1);
+      try {
+        size_t consumed = 0;
+        const int64_t value = std::stoll(token, &consumed);
+        if (consumed != token.size() || value < 0 || value > 1023) {
+          error = "invalid cpu id '" + token + "'";
+          return false;
+        }
+        out.push_back(static_cast<uint32_t>(value));
+      } catch (...) {
+        error = "invalid cpu id '" + token + "'";
+        return false;
+      }
+    }
+    if (comma == std::string::npos) {
+      break;
+    }
+    pos = comma + 1;
+  }
+  return true;
+}
+
 struct PerceptionStage::Impl
 {
   struct InboxFrame
@@ -409,7 +458,6 @@ ModelSpec PerceptionStage::Impl::seg_spec(size_t worker) const
   ModelSpec spec;
   spec.kind = ModelKind::kSeg;
   spec.model_path = config.seg_model_path;
-  spec.model_name = "seg-" + std::to_string(worker);
   spec.input_width = config.seg_input_width;
   spec.input_height = config.seg_input_height;
   spec.input_mode = config.seg_input_mode;
@@ -425,7 +473,6 @@ ModelSpec PerceptionStage::Impl::depth_spec(size_t worker) const
   ModelSpec spec;
   spec.kind = ModelKind::kDepth;
   spec.model_path = config.depth_model_path;
-  spec.model_name = "depth-" + std::to_string(worker);
   spec.input_width = config.depth_input_width;
   spec.input_height = config.depth_input_height;
   spec.input_mode = config.depth_input_mode;
@@ -786,7 +833,18 @@ void PerceptionStage::Impl::process_candidate(InboxFrame & frame, int64_t now_ns
   pending_frame->meta = meta;
   pending_frame->sample = sample;
   pending_frame->submit_ts_mono_ns = now_ns;
-  pending_frame->join_deadline_ns = now_ns + config.join_timeout_ns;
+  // A missing model must not keep the frame past its result TTL: otherwise a
+  // stalled depth model would block the head of the join queue until the
+  // long join timeout and every later frame would expire as stale instead of
+  // publishing seg-only.  Cap the join deadline by the TTL budget.
+  const int64_t origin_ns = meta.capture_ts_mono_ns > 0 ?
+    meta.capture_ts_mono_ns : now_ns;
+  const int64_t ttl_margin_ns =
+    std::min<int64_t>(20'000'000LL, config.result_ttl_ns / 5);
+  const int64_t ttl_deadline_ns =
+    origin_ns + config.result_ttl_ns - ttl_margin_ns;
+  pending_frame->join_deadline_ns = std::min(
+    now_ns + config.join_timeout_ns, ttl_deadline_ns);
   pending_frame->need_depth = level < PerceptionDegradeLevel::kDepthOff &&
     config.depth_enabled && depth_group.workers > 0;
   pending_frame->depth_done = !pending_frame->need_depth;
