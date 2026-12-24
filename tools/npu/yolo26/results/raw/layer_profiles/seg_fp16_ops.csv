@@ -1,0 +1,17 @@
+OpType,CallNumber,CPUTime_us,GPUTime_us,NPUTime_us,TotalTime_us,TimeRatio_pct
+ConvExSwish,99,0,0,32971,32971,52.54
+InputOperator,1,10809,0,0,10809,17.23
+Concat,24,0,0,4520,4520,7.2
+OutputOperator,2,3327,0,0,3327,5.3
+exSDPAttention,2,0,0,2210,2210,3.52
+Add,20,0,0,1907,1907,3.04
+Reshape,15,0,0,1737,1737,2.77
+Conv,14,0,0,1311,1311,2.09
+Split,12,0,0,1156,1156,1.84
+ConvTranspose,1,0,0,936,936,1.49
+Resize,4,0,0,669,669,1.07
+Sigmoid,1,0,0,396,396,0.63
+ConvAdd,4,0,0,281,281,0.45
+Mul,2,0,0,210,210,0.33
+Sub,2,0,0,173,173,0.28
+MaxPool,3,0,0,137,137,0.22

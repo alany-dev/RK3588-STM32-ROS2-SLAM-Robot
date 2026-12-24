@@ -1,0 +1,4904 @@
+{
+ "cfg": "/tmp/rknn-quant/cfg/step1_base.quantization.cfg",
+ "n_tensors": 278,
+ "total_macs": 66773090304,
+ "stage_macs": {
+  "3": 5435817984,
+  "5": 5435817984,
+  "23": 22425108480,
+  "1": 2717908992,
+  "16": 4982833152,
+  "2": 4076863488,
+  "4": 4076863488,
+  "7": 1358954496,
+  "17": 1358954496,
+  "20": 1358954496,
+  "13": 3774873600,
+  "6": 3170893824,
+  "19": 3472883712,
+  "9": 377487360,
+  "22": 1133789184,
+  "0": 254803968,
+  "8": 792723456,
+  "10": 567558144,
+  "11": 0,
+  "12": 0,
+  "14": 0,
+  "15": 0,
+  "18": 0,
+  "21": 0
+ },
+ "rows": [
+  {
+   "tensor": "/model.3/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 5435817984,
+   "shape": [
+    1,
+    256,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 4718592,
+   "stage": 3,
+   "producer": {
+    "i": 28,
+    "op": "exSwish",
+    "name": "/model.3/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.5/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 5435817984,
+   "shape": [
+    1,
+    512,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 5,
+   "producer": {
+    "i": 53,
+    "op": "exSwish",
+    "name": "/model.5/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.23/refine.0/refine.0.0/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 5435817984,
+   "shape": [
+    1,
+    256,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 4718592,
+   "stage": 23,
+   "producer": {
+    "i": 249,
+    "op": "exSwish",
+    "name": "/model.23/refine.0/refine.0.0/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.23/refine.0/refine.0.1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 5435817984,
+   "shape": [
+    1,
+    256,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 4718592,
+   "stage": 23,
+   "producer": {
+    "i": 251,
+    "op": "exSwish",
+    "name": "/model.23/refine.0/refine.0.1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 2717908992,
+   "shape": [
+    1,
+    128,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 9437184,
+   "stage": 1,
+   "producer": {
+    "i": 3,
+    "op": "exSwish",
+    "name": "/model.1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.23/head/head.0/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 2717908992,
+   "shape": [
+    1,
+    128,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 23,
+   "producer": {
+    "i": 253,
+    "op": "exSwish",
+    "name": "/model.23/head/head.0/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.23/head/head.2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 2717908992,
+   "shape": [
+    1,
+    64,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 4718592,
+   "stage": 23,
+   "producer": {
+    "i": 256,
+    "op": "exSwish",
+    "name": "/model.23/head/head.2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.16/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 2415919104,
+   "shape": [
+    1,
+    256,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 4718592,
+   "stage": 16,
+   "producer": {
+    "i": 158,
+    "op": "exSwish",
+    "name": "/model.16/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.23/head/head.1/ConvTranspose_output_0",
+   "op": "ConvTranspose",
+   "macs": 2415919104,
+   "shape": [
+    1,
+    128,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 9437184,
+   "stage": 23,
+   "producer": {
+    "i": 255,
+    "op": "Conv",
+    "name": "/model.23/head/head.2/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.2/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 1811939328,
+   "shape": [
+    1,
+    256,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 18874368,
+   "stage": 2,
+   "producer": {
+    "i": 26,
+    "op": "exSwish",
+    "name": "/model.2/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.4/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 1811939328,
+   "shape": [
+    1,
+    512,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 9437184,
+   "stage": 4,
+   "producer": {
+    "i": 51,
+    "op": "exSwish",
+    "name": "/model.4/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.7/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 1358954496,
+   "shape": [
+    1,
+    512,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 7,
+   "producer": {
+    "i": 78,
+    "op": "exSwish",
+    "name": "/model.7/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.17/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 1358954496,
+   "shape": [
+    1,
+    256,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 17,
+   "producer": {
+    "i": 181,
+    "op": "exSwish",
+    "name": "/model.17/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.20/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 1358954496,
+   "shape": [
+    1,
+    512,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 20,
+   "producer": {
+    "i": 207,
+    "op": "exSwish",
+    "name": "/model.20/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.23/refine.1/refine.1.0/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 1358954496,
+   "shape": [
+    1,
+    256,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 23,
+   "producer": {
+    "i": 241,
+    "op": "exSwish",
+    "name": "/model.23/refine.1/refine.1.0/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.23/refine.1/refine.1.1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 1358954496,
+   "shape": [
+    1,
+    256,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 23,
+   "producer": {
+    "i": 243,
+    "op": "exSwish",
+    "name": "/model.23/refine.1/refine.1.1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.13/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 1207959552,
+   "shape": [
+    1,
+    512,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 13,
+   "producer": {
+    "i": 133,
+    "op": "exSwish",
+    "name": "/model.13/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.6/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 905969664,
+   "shape": [
+    1,
+    512,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 6,
+   "producer": {
+    "i": 76,
+    "op": "exSwish",
+    "name": "/model.6/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.13/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 905969664,
+   "shape": [
+    1,
+    512,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 13,
+   "producer": {
+    "i": 154,
+    "op": "exSwish",
+    "name": "/model.13/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.16/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 905969664,
+   "shape": [
+    1,
+    256,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 4718592,
+   "stage": 16,
+   "producer": {
+    "i": 179,
+    "op": "exSwish",
+    "name": "/model.16/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.19/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 905969664,
+   "shape": [
+    1,
+    512,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 19,
+   "producer": {
+    "i": 184,
+    "op": "exSwish",
+    "name": "/model.19/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.19/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 905969664,
+   "shape": [
+    1,
+    512,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 19,
+   "producer": {
+    "i": 205,
+    "op": "exSwish",
+    "name": "/model.19/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.2/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 603979776,
+   "shape": [
+    1,
+    128,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 9437184,
+   "stage": 2,
+   "producer": {
+    "i": 5,
+    "op": "exSwish",
+    "name": "/model.2/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.4/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 603979776,
+   "shape": [
+    1,
+    256,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 4718592,
+   "stage": 4,
+   "producer": {
+    "i": 30,
+    "op": "exSwish",
+    "name": "/model.4/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.6/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 603979776,
+   "shape": [
+    1,
+    512,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 6,
+   "producer": {
+    "i": 55,
+    "op": "exSwish",
+    "name": "/model.6/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.23/proj.0/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 603979776,
+   "shape": [
+    1,
+    256,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 4718592,
+   "stage": 23,
+   "producer": {
+    "i": 246,
+    "op": "exSwish",
+    "name": "/model.23/proj.0/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.2/m.0/m/m.0/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 339738624,
+   "shape": [
+    1,
+    32,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 2,
+   "producer": {
+    "i": 10,
+    "op": "exSwish",
+    "name": "/model.2/m.0/m/m.0/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.2/m.0/m/m.0/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 339738624,
+   "shape": [
+    1,
+    32,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 2,
+   "producer": {
+    "i": 12,
+    "op": "exSwish",
+    "name": "/model.2/m.0/m/m.0/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.2/m.0/m/m.1/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 339738624,
+   "shape": [
+    1,
+    32,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 2,
+   "producer": {
+    "i": 15,
+    "op": "exSwish",
+    "name": "/model.2/m.0/m/m.1/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.2/m.0/m/m.1/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 339738624,
+   "shape": [
+    1,
+    32,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 2,
+   "producer": {
+    "i": 17,
+    "op": "exSwish",
+    "name": "/model.2/m.0/m/m.1/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.4/m.0/m/m.0/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 339738624,
+   "shape": [
+    1,
+    64,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 4,
+   "producer": {
+    "i": 35,
+    "op": "exSwish",
+    "name": "/model.4/m.0/m/m.0/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.4/m.0/m/m.0/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 339738624,
+   "shape": [
+    1,
+    64,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 4,
+   "producer": {
+    "i": 37,
+    "op": "exSwish",
+    "name": "/model.4/m.0/m/m.0/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.4/m.0/m/m.1/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 339738624,
+   "shape": [
+    1,
+    64,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 4,
+   "producer": {
+    "i": 40,
+    "op": "exSwish",
+    "name": "/model.4/m.0/m/m.1/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.4/m.0/m/m.1/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 339738624,
+   "shape": [
+    1,
+    64,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 4,
+   "producer": {
+    "i": 42,
+    "op": "exSwish",
+    "name": "/model.4/m.0/m/m.1/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.6/m.0/m/m.0/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 339738624,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 6,
+   "producer": {
+    "i": 60,
+    "op": "exSwish",
+    "name": "/model.6/m.0/m/m.0/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.6/m.0/m/m.0/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 339738624,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 6,
+   "producer": {
+    "i": 62,
+    "op": "exSwish",
+    "name": "/model.6/m.0/m/m.0/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.6/m.0/m/m.1/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 339738624,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 6,
+   "producer": {
+    "i": 65,
+    "op": "exSwish",
+    "name": "/model.6/m.0/m/m.1/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.6/m.0/m/m.1/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 339738624,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 6,
+   "producer": {
+    "i": 67,
+    "op": "exSwish",
+    "name": "/model.6/m.0/m/m.1/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.13/m.0/m/m.0/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 339738624,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 13,
+   "producer": {
+    "i": 138,
+    "op": "exSwish",
+    "name": "/model.13/m.0/m/m.0/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.13/m.0/m/m.0/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 339738624,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 13,
+   "producer": {
+    "i": 140,
+    "op": "exSwish",
+    "name": "/model.13/m.0/m/m.0/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.13/m.0/m/m.1/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 339738624,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 13,
+   "producer": {
+    "i": 143,
+    "op": "exSwish",
+    "name": "/model.13/m.0/m/m.1/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.13/m.0/m/m.1/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 339738624,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 13,
+   "producer": {
+    "i": 145,
+    "op": "exSwish",
+    "name": "/model.13/m.0/m/m.1/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.16/m.0/m/m.0/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 339738624,
+   "shape": [
+    1,
+    64,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 16,
+   "producer": {
+    "i": 163,
+    "op": "exSwish",
+    "name": "/model.16/m.0/m/m.0/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.16/m.0/m/m.0/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 339738624,
+   "shape": [
+    1,
+    64,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 16,
+   "producer": {
+    "i": 165,
+    "op": "exSwish",
+    "name": "/model.16/m.0/m/m.0/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.16/m.0/m/m.1/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 339738624,
+   "shape": [
+    1,
+    64,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 16,
+   "producer": {
+    "i": 168,
+    "op": "exSwish",
+    "name": "/model.16/m.0/m/m.1/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.16/m.0/m/m.1/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 339738624,
+   "shape": [
+    1,
+    64,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 16,
+   "producer": {
+    "i": 170,
+    "op": "exSwish",
+    "name": "/model.16/m.0/m/m.1/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.19/m.0/m/m.0/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 339738624,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 19,
+   "producer": {
+    "i": 189,
+    "op": "exSwish",
+    "name": "/model.19/m.0/m/m.0/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.19/m.0/m/m.0/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 339738624,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 19,
+   "producer": {
+    "i": 191,
+    "op": "exSwish",
+    "name": "/model.19/m.0/m/m.0/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.19/m.0/m/m.1/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 339738624,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 19,
+   "producer": {
+    "i": 194,
+    "op": "exSwish",
+    "name": "/model.19/m.0/m/m.1/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.19/m.0/m/m.1/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 339738624,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 19,
+   "producer": {
+    "i": 196,
+    "op": "exSwish",
+    "name": "/model.19/m.0/m/m.1/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.9/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 301989888,
+   "shape": [
+    1,
+    512,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 9,
+   "producer": {
+    "i": 108,
+    "op": "exSwish",
+    "name": "/model.9/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.22/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 301989888,
+   "shape": [
+    1,
+    512,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 22,
+   "producer": {
+    "i": 210,
+    "op": "exSwish",
+    "name": "/model.22/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.23/proj.1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 301989888,
+   "shape": [
+    1,
+    256,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 23,
+   "producer": {
+    "i": 238,
+    "op": "exSwish",
+    "name": "/model.23/proj.1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.0/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 254803968,
+   "shape": [
+    1,
+    64,
+    384,
+    384
+   ],
+   "act_bytes_fp16": 18874368,
+   "stage": 0,
+   "producer": {
+    "i": 1,
+    "op": "exSwish",
+    "name": "/model.0/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.8/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 226492416,
+   "shape": [
+    1,
+    512,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 8,
+   "producer": {
+    "i": 101,
+    "op": "exSwish",
+    "name": "/model.8/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.22/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 226492416,
+   "shape": [
+    1,
+    512,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 22,
+   "producer": {
+    "i": 233,
+    "op": "exSwish",
+    "name": "/model.22/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.22/m.0/m.0.0/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 169869312,
+   "shape": [
+    1,
+    128,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 147456,
+   "stage": 22,
+   "producer": {
+    "i": 213,
+    "op": "exSwish",
+    "name": "/model.22/m.0/m.0.0/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.22/m.0/m.0.0/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 169869312,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 22,
+   "producer": {
+    "i": 215,
+    "op": "exSwish",
+    "name": "/model.22/m.0/m.0.0/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.2/m.0/cv3/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 150994944,
+   "shape": [
+    1,
+    64,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 4718592,
+   "stage": 2,
+   "producer": {
+    "i": 23,
+    "op": "exSwish",
+    "name": "/model.2/m.0/cv3/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.4/m.0/cv3/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 150994944,
+   "shape": [
+    1,
+    128,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 4,
+   "producer": {
+    "i": 48,
+    "op": "exSwish",
+    "name": "/model.4/m.0/cv3/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.6/m.0/cv3/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 150994944,
+   "shape": [
+    1,
+    256,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 6,
+   "producer": {
+    "i": 73,
+    "op": "exSwish",
+    "name": "/model.6/m.0/cv3/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.8/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 150994944,
+   "shape": [
+    1,
+    512,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 8,
+   "producer": {
+    "i": 80,
+    "op": "exSwish",
+    "name": "/model.8/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.10/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 150994944,
+   "shape": [
+    1,
+    512,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 10,
+   "producer": {
+    "i": 111,
+    "op": "exSwish",
+    "name": "/model.10/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.10/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 150994944,
+   "shape": [
+    1,
+    512,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 10,
+   "producer": {
+    "i": 129,
+    "op": "exSwish",
+    "name": "/model.10/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.13/m.0/cv3/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 150994944,
+   "shape": [
+    1,
+    256,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 13,
+   "producer": {
+    "i": 151,
+    "op": "exSwish",
+    "name": "/model.13/m.0/cv3/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.16/m.0/cv3/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 150994944,
+   "shape": [
+    1,
+    128,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 16,
+   "producer": {
+    "i": 176,
+    "op": "exSwish",
+    "name": "/model.16/m.0/cv3/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.19/m.0/cv3/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 150994944,
+   "shape": [
+    1,
+    256,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 19,
+   "producer": {
+    "i": 202,
+    "op": "exSwish",
+    "name": "/model.19/m.0/cv3/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.8/m.0/m/m.0/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 84934656,
+   "shape": [
+    1,
+    128,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 147456,
+   "stage": 8,
+   "producer": {
+    "i": 85,
+    "op": "exSwish",
+    "name": "/model.8/m.0/m/m.0/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.8/m.0/m/m.0/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 84934656,
+   "shape": [
+    1,
+    128,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 147456,
+   "stage": 8,
+   "producer": {
+    "i": 87,
+    "op": "exSwish",
+    "name": "/model.8/m.0/m/m.0/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.8/m.0/m/m.1/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 84934656,
+   "shape": [
+    1,
+    128,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 147456,
+   "stage": 8,
+   "producer": {
+    "i": 90,
+    "op": "exSwish",
+    "name": "/model.8/m.0/m/m.1/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.8/m.0/m/m.1/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 84934656,
+   "shape": [
+    1,
+    128,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 147456,
+   "stage": 8,
+   "producer": {
+    "i": 92,
+    "op": "exSwish",
+    "name": "/model.8/m.0/m/m.1/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.2/m.0/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 75497472,
+   "shape": [
+    1,
+    32,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 2,
+   "producer": {
+    "i": 8,
+    "op": "exSwish",
+    "name": "/model.2/m.0/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.2/m.0/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 75497472,
+   "shape": [
+    1,
+    32,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 2,
+   "producer": {
+    "i": 20,
+    "op": "exSwish",
+    "name": "/model.2/m.0/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.4/m.0/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 75497472,
+   "shape": [
+    1,
+    64,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 4,
+   "producer": {
+    "i": 33,
+    "op": "exSwish",
+    "name": "/model.4/m.0/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.4/m.0/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 75497472,
+   "shape": [
+    1,
+    64,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 4,
+   "producer": {
+    "i": 45,
+    "op": "exSwish",
+    "name": "/model.4/m.0/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.6/m.0/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 75497472,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 6,
+   "producer": {
+    "i": 58,
+    "op": "exSwish",
+    "name": "/model.6/m.0/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.6/m.0/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 75497472,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 6,
+   "producer": {
+    "i": 70,
+    "op": "exSwish",
+    "name": "/model.6/m.0/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.9/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 75497472,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 9,
+   "producer": {
+    "i": 103,
+    "op": "MaxPool",
+    "name": "/model.9/m/MaxPool"
+   }
+  },
+  {
+   "tensor": "/model.10/m/m.0/attn/qkv/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 75497472,
+   "shape": [
+    1,
+    512,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 10,
+   "producer": {
+    "i": 114,
+    "op": "Reshape",
+    "name": "/model.10/m/m.0/attn/Reshape"
+   }
+  },
+  {
+   "tensor": "/model.10/m/m.0/ffn/ffn.0/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 75497472,
+   "shape": [
+    1,
+    512,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 10,
+   "producer": {
+    "i": 124,
+    "op": "exSwish",
+    "name": "/model.10/m/m.0/ffn/ffn.0/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.10/m/m.0/ffn/ffn.1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 75497472,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 10,
+   "producer": {
+    "i": 126,
+    "op": "Add",
+    "name": "/model.10/m/m.0/Add_1"
+   }
+  },
+  {
+   "tensor": "/model.13/m.0/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 75497472,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 13,
+   "producer": {
+    "i": 136,
+    "op": "exSwish",
+    "name": "/model.13/m.0/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.13/m.0/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 75497472,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 13,
+   "producer": {
+    "i": 148,
+    "op": "exSwish",
+    "name": "/model.13/m.0/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.16/m.0/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 75497472,
+   "shape": [
+    1,
+    64,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 16,
+   "producer": {
+    "i": 161,
+    "op": "exSwish",
+    "name": "/model.16/m.0/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.16/m.0/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 75497472,
+   "shape": [
+    1,
+    64,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 16,
+   "producer": {
+    "i": 173,
+    "op": "exSwish",
+    "name": "/model.16/m.0/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.19/m.0/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 75497472,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 19,
+   "producer": {
+    "i": 187,
+    "op": "exSwish",
+    "name": "/model.19/m.0/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.19/m.0/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 75497472,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 19,
+   "producer": {
+    "i": 199,
+    "op": "exSwish",
+    "name": "/model.19/m.0/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.22/m.0/m.0.1/attn/qkv/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 75497472,
+   "shape": [
+    1,
+    512,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 22,
+   "producer": {
+    "i": 218,
+    "op": "Reshape",
+    "name": "/model.22/m.0/m.0.1/attn/Reshape"
+   }
+  },
+  {
+   "tensor": "/model.22/m.0/m.0.1/ffn/ffn.0/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 75497472,
+   "shape": [
+    1,
+    512,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 22,
+   "producer": {
+    "i": 228,
+    "op": "exSwish",
+    "name": "/model.22/m.0/m.0.1/ffn/ffn.0/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.22/m.0/m.0.1/ffn/ffn.1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 75497472,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 22,
+   "producer": {
+    "i": 230,
+    "op": "Add",
+    "name": "/model.22/m.0/m.0.1/Add_1"
+   }
+  },
+  {
+   "tensor": "/model.23/proj.2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 75497472,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 23,
+   "producer": {
+    "i": 235,
+    "op": "exSwish",
+    "name": "/model.23/proj.2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.8/m.0/cv3/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 37748736,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 8,
+   "producer": {
+    "i": 98,
+    "op": "exSwish",
+    "name": "/model.8/m.0/cv3/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.10/m/m.0/attn/proj/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 37748736,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 10,
+   "producer": {
+    "i": 122,
+    "op": "Add",
+    "name": "/model.10/m/m.0/Add"
+   }
+  },
+  {
+   "tensor": "/model.22/m.0/m.0.1/attn/proj/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 37748736,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 22,
+   "producer": {
+    "i": 226,
+    "op": "Add",
+    "name": "/model.22/m.0/m.0.1/Add"
+   }
+  },
+  {
+   "tensor": "/model.8/m.0/cv1/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 18874368,
+   "shape": [
+    1,
+    128,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 147456,
+   "stage": 8,
+   "producer": {
+    "i": 83,
+    "op": "exSwish",
+    "name": "/model.8/m.0/cv1/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.8/m.0/cv2/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 18874368,
+   "shape": [
+    1,
+    128,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 147456,
+   "stage": 8,
+   "producer": {
+    "i": 95,
+    "op": "exSwish",
+    "name": "/model.8/m.0/cv2/act/Sigmoid_2swish"
+   }
+  },
+  {
+   "tensor": "/model.23/head/head.3/Conv_output_0",
+   "op": "Conv",
+   "macs": 2359296,
+   "shape": [
+    1,
+    1,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 73728,
+   "stage": 23,
+   "producer": {
+    "i": 258,
+    "op": "Clip",
+    "name": "/model.23/Clip"
+   }
+  },
+  {
+   "tensor": "/model.10/m/m.0/attn/pe/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 1327104,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 10,
+   "producer": {
+    "i": 120,
+    "op": "Add",
+    "name": "/model.10/m/m.0/attn/Add"
+   }
+  },
+  {
+   "tensor": "/model.22/m.0/m.0.1/attn/pe/conv/Conv_output_0",
+   "op": "Conv",
+   "macs": 1327104,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 22,
+   "producer": {
+    "i": 224,
+    "op": "Add",
+    "name": "/model.22/m.0/m.0.1/attn/Add"
+   }
+  },
+  {
+   "tensor": "/model.0/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    64,
+    384,
+    384
+   ],
+   "act_bytes_fp16": 18874368,
+   "stage": 0,
+   "producer": {
+    "i": 2,
+    "op": "Conv",
+    "name": "/model.1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 9437184,
+   "stage": 1,
+   "producer": {
+    "i": 4,
+    "op": "Conv",
+    "name": "/model.2/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.2/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 9437184,
+   "stage": 2,
+   "producer": {
+    "i": 6,
+    "op": "Split",
+    "name": "/model.2/Split"
+   }
+  },
+  {
+   "tensor": "/model.2/Split_output_0",
+   "op": "Split",
+   "macs": 0,
+   "shape": [
+    1,
+    64,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 4718592,
+   "stage": 2,
+   "producer": null
+  },
+  {
+   "tensor": "/model.2/Split_output_1",
+   "op": null,
+   "macs": 0,
+   "shape": null,
+   "act_bytes_fp16": 2,
+   "stage": 2,
+   "producer": {
+    "i": 7,
+    "op": "Conv",
+    "name": "/model.2/m.0/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.2/m.0/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    32,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 2,
+   "producer": {
+    "i": 9,
+    "op": "Conv",
+    "name": "/model.2/m.0/m/m.0/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.2/m.0/m/m.0/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    32,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 2,
+   "producer": {
+    "i": 11,
+    "op": "Conv",
+    "name": "/model.2/m.0/m/m.0/cv2/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.2/m.0/m/m.0/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    32,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 2,
+   "producer": {
+    "i": 13,
+    "op": "Add",
+    "name": "/model.2/m.0/m/m.0/Add"
+   }
+  },
+  {
+   "tensor": "/model.2/m.0/m/m.0/Add_output_0",
+   "op": "Add",
+   "macs": 0,
+   "shape": [
+    1,
+    32,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 2,
+   "producer": {
+    "i": 14,
+    "op": "Conv",
+    "name": "/model.2/m.0/m/m.1/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.2/m.0/m/m.1/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    32,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 2,
+   "producer": {
+    "i": 16,
+    "op": "Conv",
+    "name": "/model.2/m.0/m/m.1/cv2/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.2/m.0/m/m.1/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    32,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 2,
+   "producer": {
+    "i": 18,
+    "op": "Add",
+    "name": "/model.2/m.0/m/m.1/Add"
+   }
+  },
+  {
+   "tensor": "/model.2/m.0/m/m.1/Add_output_0",
+   "op": "Add",
+   "macs": 0,
+   "shape": [
+    1,
+    32,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 2,
+   "producer": {
+    "i": 21,
+    "op": "Concat",
+    "name": "/model.2/m.0/Concat"
+   }
+  },
+  {
+   "tensor": "/model.2/m.0/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    32,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 2,
+   "producer": {
+    "i": 21,
+    "op": "Concat",
+    "name": "/model.2/m.0/Concat"
+   }
+  },
+  {
+   "tensor": "/model.2/m.0/Concat_output_0",
+   "op": "Concat",
+   "macs": 0,
+   "shape": [
+    1,
+    64,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 4718592,
+   "stage": 2,
+   "producer": {
+    "i": 22,
+    "op": "Conv",
+    "name": "/model.2/m.0/cv3/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.2/m.0/cv3/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    64,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 4718592,
+   "stage": 2,
+   "producer": {
+    "i": 24,
+    "op": "Concat",
+    "name": "/model.2/Concat"
+   }
+  },
+  {
+   "tensor": "/model.2/Concat_output_0",
+   "op": "Concat",
+   "macs": 0,
+   "shape": [
+    1,
+    192,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 14155776,
+   "stage": 2,
+   "producer": {
+    "i": 25,
+    "op": "Conv",
+    "name": "/model.2/cv2/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.2/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 18874368,
+   "stage": 2,
+   "producer": {
+    "i": 27,
+    "op": "Conv",
+    "name": "/model.3/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.3/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 4718592,
+   "stage": 3,
+   "producer": {
+    "i": 29,
+    "op": "Conv",
+    "name": "/model.4/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.4/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 4718592,
+   "stage": 4,
+   "producer": {
+    "i": 31,
+    "op": "Split",
+    "name": "/model.4/Split"
+   }
+  },
+  {
+   "tensor": "/model.4/Split_output_0",
+   "op": "Split",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 4,
+   "producer": null
+  },
+  {
+   "tensor": "/model.4/Split_output_1",
+   "op": null,
+   "macs": 0,
+   "shape": null,
+   "act_bytes_fp16": 2,
+   "stage": 4,
+   "producer": {
+    "i": 32,
+    "op": "Conv",
+    "name": "/model.4/m.0/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.4/m.0/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    64,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 4,
+   "producer": {
+    "i": 34,
+    "op": "Conv",
+    "name": "/model.4/m.0/m/m.0/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.4/m.0/m/m.0/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    64,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 4,
+   "producer": {
+    "i": 36,
+    "op": "Conv",
+    "name": "/model.4/m.0/m/m.0/cv2/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.4/m.0/m/m.0/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    64,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 4,
+   "producer": {
+    "i": 38,
+    "op": "Add",
+    "name": "/model.4/m.0/m/m.0/Add"
+   }
+  },
+  {
+   "tensor": "/model.4/m.0/m/m.0/Add_output_0",
+   "op": "Add",
+   "macs": 0,
+   "shape": [
+    1,
+    64,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 4,
+   "producer": {
+    "i": 39,
+    "op": "Conv",
+    "name": "/model.4/m.0/m/m.1/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.4/m.0/m/m.1/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    64,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 4,
+   "producer": {
+    "i": 41,
+    "op": "Conv",
+    "name": "/model.4/m.0/m/m.1/cv2/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.4/m.0/m/m.1/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    64,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 4,
+   "producer": {
+    "i": 43,
+    "op": "Add",
+    "name": "/model.4/m.0/m/m.1/Add"
+   }
+  },
+  {
+   "tensor": "/model.4/m.0/m/m.1/Add_output_0",
+   "op": "Add",
+   "macs": 0,
+   "shape": [
+    1,
+    64,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 4,
+   "producer": {
+    "i": 46,
+    "op": "Concat",
+    "name": "/model.4/m.0/Concat"
+   }
+  },
+  {
+   "tensor": "/model.4/m.0/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    64,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 4,
+   "producer": {
+    "i": 46,
+    "op": "Concat",
+    "name": "/model.4/m.0/Concat"
+   }
+  },
+  {
+   "tensor": "/model.4/m.0/Concat_output_0",
+   "op": "Concat",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 4,
+   "producer": {
+    "i": 47,
+    "op": "Conv",
+    "name": "/model.4/m.0/cv3/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.4/m.0/cv3/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 4,
+   "producer": {
+    "i": 49,
+    "op": "Concat",
+    "name": "/model.4/Concat"
+   }
+  },
+  {
+   "tensor": "/model.4/Concat_output_0",
+   "op": "Concat",
+   "macs": 0,
+   "shape": [
+    1,
+    384,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 7077888,
+   "stage": 4,
+   "producer": {
+    "i": 50,
+    "op": "Conv",
+    "name": "/model.4/cv2/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.4/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    512,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 9437184,
+   "stage": 4,
+   "producer": {
+    "i": 52,
+    "op": "Conv",
+    "name": "/model.5/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.5/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    512,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 5,
+   "producer": {
+    "i": 54,
+    "op": "Conv",
+    "name": "/model.6/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.6/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    512,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 6,
+   "producer": {
+    "i": 56,
+    "op": "Split",
+    "name": "/model.6/Split"
+   }
+  },
+  {
+   "tensor": "/model.6/Split_output_0",
+   "op": "Split",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 6,
+   "producer": null
+  },
+  {
+   "tensor": "/model.6/Split_output_1",
+   "op": null,
+   "macs": 0,
+   "shape": null,
+   "act_bytes_fp16": 2,
+   "stage": 6,
+   "producer": {
+    "i": 57,
+    "op": "Conv",
+    "name": "/model.6/m.0/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.6/m.0/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 6,
+   "producer": {
+    "i": 59,
+    "op": "Conv",
+    "name": "/model.6/m.0/m/m.0/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.6/m.0/m/m.0/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 6,
+   "producer": {
+    "i": 61,
+    "op": "Conv",
+    "name": "/model.6/m.0/m/m.0/cv2/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.6/m.0/m/m.0/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 6,
+   "producer": {
+    "i": 63,
+    "op": "Add",
+    "name": "/model.6/m.0/m/m.0/Add"
+   }
+  },
+  {
+   "tensor": "/model.6/m.0/m/m.0/Add_output_0",
+   "op": "Add",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 6,
+   "producer": {
+    "i": 64,
+    "op": "Conv",
+    "name": "/model.6/m.0/m/m.1/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.6/m.0/m/m.1/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 6,
+   "producer": {
+    "i": 66,
+    "op": "Conv",
+    "name": "/model.6/m.0/m/m.1/cv2/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.6/m.0/m/m.1/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 6,
+   "producer": {
+    "i": 68,
+    "op": "Add",
+    "name": "/model.6/m.0/m/m.1/Add"
+   }
+  },
+  {
+   "tensor": "/model.6/m.0/m/m.1/Add_output_0",
+   "op": "Add",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 6,
+   "producer": {
+    "i": 71,
+    "op": "Concat",
+    "name": "/model.6/m.0/Concat"
+   }
+  },
+  {
+   "tensor": "/model.6/m.0/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 6,
+   "producer": {
+    "i": 71,
+    "op": "Concat",
+    "name": "/model.6/m.0/Concat"
+   }
+  },
+  {
+   "tensor": "/model.6/m.0/Concat_output_0",
+   "op": "Concat",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 6,
+   "producer": {
+    "i": 72,
+    "op": "Conv",
+    "name": "/model.6/m.0/cv3/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.6/m.0/cv3/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 6,
+   "producer": {
+    "i": 74,
+    "op": "Concat",
+    "name": "/model.6/Concat"
+   }
+  },
+  {
+   "tensor": "/model.6/Concat_output_0",
+   "op": "Concat",
+   "macs": 0,
+   "shape": [
+    1,
+    768,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 3538944,
+   "stage": 6,
+   "producer": {
+    "i": 75,
+    "op": "Conv",
+    "name": "/model.6/cv2/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.6/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    512,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 6,
+   "producer": {
+    "i": 77,
+    "op": "Conv",
+    "name": "/model.7/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.7/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    512,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 7,
+   "producer": {
+    "i": 79,
+    "op": "Conv",
+    "name": "/model.8/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.8/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    512,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 8,
+   "producer": {
+    "i": 81,
+    "op": "Split",
+    "name": "/model.8/Split"
+   }
+  },
+  {
+   "tensor": "/model.8/Split_output_0",
+   "op": "Split",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 8,
+   "producer": null
+  },
+  {
+   "tensor": "/model.8/Split_output_1",
+   "op": null,
+   "macs": 0,
+   "shape": null,
+   "act_bytes_fp16": 2,
+   "stage": 8,
+   "producer": {
+    "i": 82,
+    "op": "Conv",
+    "name": "/model.8/m.0/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.8/m.0/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 147456,
+   "stage": 8,
+   "producer": {
+    "i": 84,
+    "op": "Conv",
+    "name": "/model.8/m.0/m/m.0/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.8/m.0/m/m.0/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 147456,
+   "stage": 8,
+   "producer": {
+    "i": 86,
+    "op": "Conv",
+    "name": "/model.8/m.0/m/m.0/cv2/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.8/m.0/m/m.0/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 147456,
+   "stage": 8,
+   "producer": {
+    "i": 88,
+    "op": "Add",
+    "name": "/model.8/m.0/m/m.0/Add"
+   }
+  },
+  {
+   "tensor": "/model.8/m.0/m/m.0/Add_output_0",
+   "op": "Add",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 147456,
+   "stage": 8,
+   "producer": {
+    "i": 89,
+    "op": "Conv",
+    "name": "/model.8/m.0/m/m.1/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.8/m.0/m/m.1/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 147456,
+   "stage": 8,
+   "producer": {
+    "i": 91,
+    "op": "Conv",
+    "name": "/model.8/m.0/m/m.1/cv2/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.8/m.0/m/m.1/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 147456,
+   "stage": 8,
+   "producer": {
+    "i": 93,
+    "op": "Add",
+    "name": "/model.8/m.0/m/m.1/Add"
+   }
+  },
+  {
+   "tensor": "/model.8/m.0/m/m.1/Add_output_0",
+   "op": "Add",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 147456,
+   "stage": 8,
+   "producer": {
+    "i": 96,
+    "op": "Concat",
+    "name": "/model.8/m.0/Concat"
+   }
+  },
+  {
+   "tensor": "/model.8/m.0/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 147456,
+   "stage": 8,
+   "producer": {
+    "i": 96,
+    "op": "Concat",
+    "name": "/model.8/m.0/Concat"
+   }
+  },
+  {
+   "tensor": "/model.8/m.0/Concat_output_0",
+   "op": "Concat",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 8,
+   "producer": {
+    "i": 97,
+    "op": "Conv",
+    "name": "/model.8/m.0/cv3/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.8/m.0/cv3/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 8,
+   "producer": {
+    "i": 99,
+    "op": "Concat",
+    "name": "/model.8/Concat"
+   }
+  },
+  {
+   "tensor": "/model.8/Concat_output_0",
+   "op": "Concat",
+   "macs": 0,
+   "shape": [
+    1,
+    768,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 884736,
+   "stage": 8,
+   "producer": {
+    "i": 100,
+    "op": "Conv",
+    "name": "/model.8/cv2/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.8/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    512,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 8,
+   "producer": {
+    "i": 102,
+    "op": "Conv",
+    "name": "/model.9/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.9/m/MaxPool_output_0",
+   "op": "MaxPool",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 9,
+   "producer": {
+    "i": 104,
+    "op": "MaxPool",
+    "name": "/model.9/m_1/MaxPool"
+   }
+  },
+  {
+   "tensor": "/model.9/m_1/MaxPool_output_0",
+   "op": "MaxPool",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 9,
+   "producer": {
+    "i": 105,
+    "op": "MaxPool",
+    "name": "/model.9/m_2/MaxPool"
+   }
+  },
+  {
+   "tensor": "/model.9/m_2/MaxPool_output_0",
+   "op": "MaxPool",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 9,
+   "producer": {
+    "i": 106,
+    "op": "Concat",
+    "name": "/model.9/Concat"
+   }
+  },
+  {
+   "tensor": "/model.9/Concat_output_0",
+   "op": "Concat",
+   "macs": 0,
+   "shape": [
+    1,
+    1024,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 9,
+   "producer": {
+    "i": 107,
+    "op": "Conv",
+    "name": "/model.9/cv2/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.9/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    512,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 9,
+   "producer": {
+    "i": 109,
+    "op": "Add",
+    "name": "/model.9/Add"
+   }
+  },
+  {
+   "tensor": "/model.9/Add_output_0",
+   "op": "Add",
+   "macs": 0,
+   "shape": [
+    1,
+    512,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 9,
+   "producer": {
+    "i": 110,
+    "op": "Conv",
+    "name": "/model.10/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.10/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    512,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 10,
+   "producer": {
+    "i": 112,
+    "op": "Split",
+    "name": "/model.10/Split"
+   }
+  },
+  {
+   "tensor": "/model.10/Split_output_0",
+   "op": "Split",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 10,
+   "producer": {
+    "i": 127,
+    "op": "Concat",
+    "name": "/model.10/Concat"
+   }
+  },
+  {
+   "tensor": "/model.10/Split_output_1",
+   "op": null,
+   "macs": 0,
+   "shape": null,
+   "act_bytes_fp16": 2,
+   "stage": 10,
+   "producer": {
+    "i": 113,
+    "op": "Conv",
+    "name": "/model.10/m/m.0/attn/qkv/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.10/m/m.0/attn/Reshape_output_0",
+   "op": "Reshape",
+   "macs": 0,
+   "shape": [
+    4,
+    128,
+    1,
+    576
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 10,
+   "producer": {
+    "i": 115,
+    "op": "Split",
+    "name": "/model.10/m/m.0/attn/Split"
+   }
+  },
+  {
+   "tensor": "/model.10/m/m.0/attn/Split_output_0",
+   "op": "Split",
+   "macs": 0,
+   "shape": [
+    4,
+    32,
+    1,
+    576
+   ],
+   "act_bytes_fp16": 147456,
+   "stage": 10,
+   "producer": {
+    "i": 118,
+    "op": "exSDPAttention",
+    "name": "/model.10/m/m.0/attn/MatMul_1#1_2sdpa"
+   }
+  },
+  {
+   "tensor": "/model.10/m/m.0/attn/Split_output_1",
+   "op": null,
+   "macs": 0,
+   "shape": null,
+   "act_bytes_fp16": 2,
+   "stage": 10,
+   "producer": {
+    "i": 118,
+    "op": "exSDPAttention",
+    "name": "/model.10/m/m.0/attn/MatMul_1#1_2sdpa"
+   }
+  },
+  {
+   "tensor": "/model.10/m/m.0/attn/Split_output_2_tp",
+   "op": null,
+   "macs": 0,
+   "shape": null,
+   "act_bytes_fp16": 2,
+   "stage": 10,
+   "producer": {
+    "i": 116,
+    "op": "Reshape",
+    "name": "/model.10/m/m.0/attn/Reshape_2"
+   }
+  },
+  {
+   "tensor": "/model.10/m/m.0/attn/Reshape_2_output_0",
+   "op": "Reshape",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 10,
+   "producer": {
+    "i": 117,
+    "op": "Conv",
+    "name": "/model.10/m/m.0/attn/pe/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.10/m/m.0/attn/MatMul_1_output_0_mm",
+   "op": "exSDPAttention",
+   "macs": 0,
+   "shape": [
+    4,
+    64,
+    1,
+    576
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 10,
+   "producer": {
+    "i": 119,
+    "op": "Reshape",
+    "name": "/model.10/m/m.0/attn/Reshape_1"
+   }
+  },
+  {
+   "tensor": "/model.10/m/m.0/attn/MatMul_1#1_2sdpa_q_matmul",
+   "op": null,
+   "macs": 0,
+   "shape": null,
+   "act_bytes_fp16": 2,
+   "stage": 10,
+   "producer": null
+  },
+  {
+   "tensor": "/model.10/m/m.0/attn/MatMul_1#1_2sdpa_q_softmax",
+   "op": null,
+   "macs": 0,
+   "shape": null,
+   "act_bytes_fp16": 2,
+   "stage": 10,
+   "producer": null
+  },
+  {
+   "tensor": "/model.10/m/m.0/attn/Reshape_1_output_0",
+   "op": "Reshape",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 10,
+   "producer": {
+    "i": 120,
+    "op": "Add",
+    "name": "/model.10/m/m.0/attn/Add"
+   }
+  },
+  {
+   "tensor": "/model.10/m/m.0/attn/Add_output_0",
+   "op": "Add",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 10,
+   "producer": {
+    "i": 121,
+    "op": "Conv",
+    "name": "/model.10/m/m.0/attn/proj/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.10/m/m.0/Add_output_0",
+   "op": "Add",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 10,
+   "producer": {
+    "i": 123,
+    "op": "Conv",
+    "name": "/model.10/m/m.0/ffn/ffn.0/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.10/m/m.0/ffn/ffn.0/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    512,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 10,
+   "producer": {
+    "i": 125,
+    "op": "Conv",
+    "name": "/model.10/m/m.0/ffn/ffn.1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.10/m/m.0/Add_1_output_0",
+   "op": "Add",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 10,
+   "producer": {
+    "i": 127,
+    "op": "Concat",
+    "name": "/model.10/Concat"
+   }
+  },
+  {
+   "tensor": "/model.10/Concat_output_0",
+   "op": "Concat",
+   "macs": 0,
+   "shape": [
+    1,
+    512,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 10,
+   "producer": {
+    "i": 128,
+    "op": "Conv",
+    "name": "/model.10/cv2/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.10/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    512,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 10,
+   "producer": {
+    "i": 130,
+    "op": "Resize",
+    "name": "/model.11/Resize"
+   }
+  },
+  {
+   "tensor": "/model.11/Resize_output_0",
+   "op": "Resize",
+   "macs": 0,
+   "shape": [
+    1,
+    512,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 11,
+   "producer": {
+    "i": 131,
+    "op": "Concat",
+    "name": "/model.12/Concat"
+   }
+  },
+  {
+   "tensor": "/model.12/Concat_output_0",
+   "op": "Concat",
+   "macs": 0,
+   "shape": [
+    1,
+    1024,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 4718592,
+   "stage": 12,
+   "producer": {
+    "i": 132,
+    "op": "Conv",
+    "name": "/model.13/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.13/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    512,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 13,
+   "producer": {
+    "i": 134,
+    "op": "Split",
+    "name": "/model.13/Split"
+   }
+  },
+  {
+   "tensor": "/model.13/Split_output_0",
+   "op": "Split",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 13,
+   "producer": null
+  },
+  {
+   "tensor": "/model.13/Split_output_1",
+   "op": null,
+   "macs": 0,
+   "shape": null,
+   "act_bytes_fp16": 2,
+   "stage": 13,
+   "producer": {
+    "i": 135,
+    "op": "Conv",
+    "name": "/model.13/m.0/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.13/m.0/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 13,
+   "producer": {
+    "i": 137,
+    "op": "Conv",
+    "name": "/model.13/m.0/m/m.0/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.13/m.0/m/m.0/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 13,
+   "producer": {
+    "i": 139,
+    "op": "Conv",
+    "name": "/model.13/m.0/m/m.0/cv2/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.13/m.0/m/m.0/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 13,
+   "producer": {
+    "i": 141,
+    "op": "Add",
+    "name": "/model.13/m.0/m/m.0/Add"
+   }
+  },
+  {
+   "tensor": "/model.13/m.0/m/m.0/Add_output_0",
+   "op": "Add",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 13,
+   "producer": {
+    "i": 142,
+    "op": "Conv",
+    "name": "/model.13/m.0/m/m.1/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.13/m.0/m/m.1/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 13,
+   "producer": {
+    "i": 144,
+    "op": "Conv",
+    "name": "/model.13/m.0/m/m.1/cv2/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.13/m.0/m/m.1/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 13,
+   "producer": {
+    "i": 146,
+    "op": "Add",
+    "name": "/model.13/m.0/m/m.1/Add"
+   }
+  },
+  {
+   "tensor": "/model.13/m.0/m/m.1/Add_output_0",
+   "op": "Add",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 13,
+   "producer": {
+    "i": 149,
+    "op": "Concat",
+    "name": "/model.13/m.0/Concat"
+   }
+  },
+  {
+   "tensor": "/model.13/m.0/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 13,
+   "producer": {
+    "i": 149,
+    "op": "Concat",
+    "name": "/model.13/m.0/Concat"
+   }
+  },
+  {
+   "tensor": "/model.13/m.0/Concat_output_0",
+   "op": "Concat",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 13,
+   "producer": {
+    "i": 150,
+    "op": "Conv",
+    "name": "/model.13/m.0/cv3/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.13/m.0/cv3/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 13,
+   "producer": {
+    "i": 152,
+    "op": "Concat",
+    "name": "/model.13/Concat"
+   }
+  },
+  {
+   "tensor": "/model.13/Concat_output_0",
+   "op": "Concat",
+   "macs": 0,
+   "shape": [
+    1,
+    768,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 3538944,
+   "stage": 13,
+   "producer": {
+    "i": 153,
+    "op": "Conv",
+    "name": "/model.13/cv2/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.13/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    512,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 13,
+   "producer": {
+    "i": 155,
+    "op": "Resize",
+    "name": "/model.14/Resize"
+   }
+  },
+  {
+   "tensor": "/model.14/Resize_output_0",
+   "op": "Resize",
+   "macs": 0,
+   "shape": [
+    1,
+    512,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 9437184,
+   "stage": 14,
+   "producer": {
+    "i": 156,
+    "op": "Concat",
+    "name": "/model.15/Concat"
+   }
+  },
+  {
+   "tensor": "/model.15/Concat_output_0",
+   "op": "Concat",
+   "macs": 0,
+   "shape": [
+    1,
+    1024,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 18874368,
+   "stage": 15,
+   "producer": {
+    "i": 157,
+    "op": "Conv",
+    "name": "/model.16/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.16/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 4718592,
+   "stage": 16,
+   "producer": {
+    "i": 159,
+    "op": "Split",
+    "name": "/model.16/Split"
+   }
+  },
+  {
+   "tensor": "/model.16/Split_output_0",
+   "op": "Split",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 16,
+   "producer": null
+  },
+  {
+   "tensor": "/model.16/Split_output_1",
+   "op": null,
+   "macs": 0,
+   "shape": null,
+   "act_bytes_fp16": 2,
+   "stage": 16,
+   "producer": {
+    "i": 160,
+    "op": "Conv",
+    "name": "/model.16/m.0/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.16/m.0/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    64,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 16,
+   "producer": {
+    "i": 162,
+    "op": "Conv",
+    "name": "/model.16/m.0/m/m.0/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.16/m.0/m/m.0/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    64,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 16,
+   "producer": {
+    "i": 164,
+    "op": "Conv",
+    "name": "/model.16/m.0/m/m.0/cv2/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.16/m.0/m/m.0/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    64,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 16,
+   "producer": {
+    "i": 166,
+    "op": "Add",
+    "name": "/model.16/m.0/m/m.0/Add"
+   }
+  },
+  {
+   "tensor": "/model.16/m.0/m/m.0/Add_output_0",
+   "op": "Add",
+   "macs": 0,
+   "shape": [
+    1,
+    64,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 16,
+   "producer": {
+    "i": 167,
+    "op": "Conv",
+    "name": "/model.16/m.0/m/m.1/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.16/m.0/m/m.1/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    64,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 16,
+   "producer": {
+    "i": 169,
+    "op": "Conv",
+    "name": "/model.16/m.0/m/m.1/cv2/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.16/m.0/m/m.1/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    64,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 16,
+   "producer": {
+    "i": 171,
+    "op": "Add",
+    "name": "/model.16/m.0/m/m.1/Add"
+   }
+  },
+  {
+   "tensor": "/model.16/m.0/m/m.1/Add_output_0",
+   "op": "Add",
+   "macs": 0,
+   "shape": [
+    1,
+    64,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 16,
+   "producer": {
+    "i": 174,
+    "op": "Concat",
+    "name": "/model.16/m.0/Concat"
+   }
+  },
+  {
+   "tensor": "/model.16/m.0/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    64,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 16,
+   "producer": {
+    "i": 174,
+    "op": "Concat",
+    "name": "/model.16/m.0/Concat"
+   }
+  },
+  {
+   "tensor": "/model.16/m.0/Concat_output_0",
+   "op": "Concat",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 16,
+   "producer": {
+    "i": 175,
+    "op": "Conv",
+    "name": "/model.16/m.0/cv3/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.16/m.0/cv3/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 16,
+   "producer": {
+    "i": 177,
+    "op": "Concat",
+    "name": "/model.16/Concat"
+   }
+  },
+  {
+   "tensor": "/model.16/Concat_output_0",
+   "op": "Concat",
+   "macs": 0,
+   "shape": [
+    1,
+    384,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 7077888,
+   "stage": 16,
+   "producer": {
+    "i": 178,
+    "op": "Conv",
+    "name": "/model.16/cv2/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.16/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 4718592,
+   "stage": 16,
+   "producer": {
+    "i": 180,
+    "op": "Conv",
+    "name": "/model.17/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.17/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 17,
+   "producer": {
+    "i": 182,
+    "op": "Concat",
+    "name": "/model.18/Concat"
+   }
+  },
+  {
+   "tensor": "/model.18/Concat_output_0",
+   "op": "Concat",
+   "macs": 0,
+   "shape": [
+    1,
+    768,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 3538944,
+   "stage": 18,
+   "producer": {
+    "i": 183,
+    "op": "Conv",
+    "name": "/model.19/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.19/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    512,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 19,
+   "producer": {
+    "i": 185,
+    "op": "Split",
+    "name": "/model.19/Split"
+   }
+  },
+  {
+   "tensor": "/model.19/Split_output_0",
+   "op": "Split",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 19,
+   "producer": null
+  },
+  {
+   "tensor": "/model.19/Split_output_1",
+   "op": null,
+   "macs": 0,
+   "shape": null,
+   "act_bytes_fp16": 2,
+   "stage": 19,
+   "producer": {
+    "i": 186,
+    "op": "Conv",
+    "name": "/model.19/m.0/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.19/m.0/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 19,
+   "producer": {
+    "i": 188,
+    "op": "Conv",
+    "name": "/model.19/m.0/m/m.0/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.19/m.0/m/m.0/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 19,
+   "producer": {
+    "i": 190,
+    "op": "Conv",
+    "name": "/model.19/m.0/m/m.0/cv2/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.19/m.0/m/m.0/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 19,
+   "producer": {
+    "i": 192,
+    "op": "Add",
+    "name": "/model.19/m.0/m/m.0/Add"
+   }
+  },
+  {
+   "tensor": "/model.19/m.0/m/m.0/Add_output_0",
+   "op": "Add",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 19,
+   "producer": {
+    "i": 193,
+    "op": "Conv",
+    "name": "/model.19/m.0/m/m.1/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.19/m.0/m/m.1/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 19,
+   "producer": {
+    "i": 195,
+    "op": "Conv",
+    "name": "/model.19/m.0/m/m.1/cv2/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.19/m.0/m/m.1/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 19,
+   "producer": {
+    "i": 197,
+    "op": "Add",
+    "name": "/model.19/m.0/m/m.1/Add"
+   }
+  },
+  {
+   "tensor": "/model.19/m.0/m/m.1/Add_output_0",
+   "op": "Add",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 19,
+   "producer": {
+    "i": 200,
+    "op": "Concat",
+    "name": "/model.19/m.0/Concat"
+   }
+  },
+  {
+   "tensor": "/model.19/m.0/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 19,
+   "producer": {
+    "i": 200,
+    "op": "Concat",
+    "name": "/model.19/m.0/Concat"
+   }
+  },
+  {
+   "tensor": "/model.19/m.0/Concat_output_0",
+   "op": "Concat",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 19,
+   "producer": {
+    "i": 201,
+    "op": "Conv",
+    "name": "/model.19/m.0/cv3/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.19/m.0/cv3/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 19,
+   "producer": {
+    "i": 203,
+    "op": "Concat",
+    "name": "/model.19/Concat"
+   }
+  },
+  {
+   "tensor": "/model.19/Concat_output_0",
+   "op": "Concat",
+   "macs": 0,
+   "shape": [
+    1,
+    768,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 3538944,
+   "stage": 19,
+   "producer": {
+    "i": 204,
+    "op": "Conv",
+    "name": "/model.19/cv2/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.19/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    512,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 19,
+   "producer": {
+    "i": 206,
+    "op": "Conv",
+    "name": "/model.20/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.20/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    512,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 20,
+   "producer": {
+    "i": 208,
+    "op": "Concat",
+    "name": "/model.21/Concat"
+   }
+  },
+  {
+   "tensor": "/model.21/Concat_output_0",
+   "op": "Concat",
+   "macs": 0,
+   "shape": [
+    1,
+    1024,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 21,
+   "producer": {
+    "i": 209,
+    "op": "Conv",
+    "name": "/model.22/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.22/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    512,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 22,
+   "producer": {
+    "i": 211,
+    "op": "Split",
+    "name": "/model.22/Split"
+   }
+  },
+  {
+   "tensor": "/model.22/Split_output_0",
+   "op": "Split",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 22,
+   "producer": null
+  },
+  {
+   "tensor": "/model.22/Split_output_1",
+   "op": null,
+   "macs": 0,
+   "shape": null,
+   "act_bytes_fp16": 2,
+   "stage": 22,
+   "producer": {
+    "i": 212,
+    "op": "Conv",
+    "name": "/model.22/m.0/m.0.0/cv1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.22/m.0/m.0.0/cv1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 147456,
+   "stage": 22,
+   "producer": {
+    "i": 214,
+    "op": "Conv",
+    "name": "/model.22/m.0/m.0.0/cv2/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.22/m.0/m.0.0/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 22,
+   "producer": {
+    "i": 216,
+    "op": "Add",
+    "name": "/model.22/m.0/m.0.0/Add"
+   }
+  },
+  {
+   "tensor": "/model.22/m.0/m.0.0/Add_output_0",
+   "op": "Add",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 22,
+   "producer": {
+    "i": 217,
+    "op": "Conv",
+    "name": "/model.22/m.0/m.0.1/attn/qkv/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.22/m.0/m.0.1/attn/Reshape_output_0",
+   "op": "Reshape",
+   "macs": 0,
+   "shape": [
+    4,
+    128,
+    1,
+    576
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 22,
+   "producer": {
+    "i": 219,
+    "op": "Split",
+    "name": "/model.22/m.0/m.0.1/attn/Split"
+   }
+  },
+  {
+   "tensor": "/model.22/m.0/m.0.1/attn/Split_output_0",
+   "op": "Split",
+   "macs": 0,
+   "shape": [
+    4,
+    32,
+    1,
+    576
+   ],
+   "act_bytes_fp16": 147456,
+   "stage": 22,
+   "producer": {
+    "i": 222,
+    "op": "exSDPAttention",
+    "name": "/model.22/m.0/m.0.1/attn/MatMul_1#1_2sdpa"
+   }
+  },
+  {
+   "tensor": "/model.22/m.0/m.0.1/attn/Split_output_1",
+   "op": null,
+   "macs": 0,
+   "shape": null,
+   "act_bytes_fp16": 2,
+   "stage": 22,
+   "producer": {
+    "i": 222,
+    "op": "exSDPAttention",
+    "name": "/model.22/m.0/m.0.1/attn/MatMul_1#1_2sdpa"
+   }
+  },
+  {
+   "tensor": "/model.22/m.0/m.0.1/attn/Split_output_2_tp",
+   "op": null,
+   "macs": 0,
+   "shape": null,
+   "act_bytes_fp16": 2,
+   "stage": 22,
+   "producer": {
+    "i": 220,
+    "op": "Reshape",
+    "name": "/model.22/m.0/m.0.1/attn/Reshape_2"
+   }
+  },
+  {
+   "tensor": "/model.22/m.0/m.0.1/attn/Reshape_2_output_0",
+   "op": "Reshape",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 22,
+   "producer": {
+    "i": 221,
+    "op": "Conv",
+    "name": "/model.22/m.0/m.0.1/attn/pe/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.22/m.0/m.0.1/attn/MatMul_1_output_0_mm",
+   "op": "exSDPAttention",
+   "macs": 0,
+   "shape": [
+    4,
+    64,
+    1,
+    576
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 22,
+   "producer": {
+    "i": 223,
+    "op": "Reshape",
+    "name": "/model.22/m.0/m.0.1/attn/Reshape_1"
+   }
+  },
+  {
+   "tensor": "/model.22/m.0/m.0.1/attn/MatMul_1#1_2sdpa_q_matmul",
+   "op": null,
+   "macs": 0,
+   "shape": null,
+   "act_bytes_fp16": 2,
+   "stage": 22,
+   "producer": null
+  },
+  {
+   "tensor": "/model.22/m.0/m.0.1/attn/MatMul_1#1_2sdpa_q_softmax",
+   "op": null,
+   "macs": 0,
+   "shape": null,
+   "act_bytes_fp16": 2,
+   "stage": 22,
+   "producer": null
+  },
+  {
+   "tensor": "/model.22/m.0/m.0.1/attn/Reshape_1_output_0",
+   "op": "Reshape",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 22,
+   "producer": {
+    "i": 224,
+    "op": "Add",
+    "name": "/model.22/m.0/m.0.1/attn/Add"
+   }
+  },
+  {
+   "tensor": "/model.22/m.0/m.0.1/attn/Add_output_0",
+   "op": "Add",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 22,
+   "producer": {
+    "i": 225,
+    "op": "Conv",
+    "name": "/model.22/m.0/m.0.1/attn/proj/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.22/m.0/m.0.1/Add_output_0",
+   "op": "Add",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 22,
+   "producer": {
+    "i": 227,
+    "op": "Conv",
+    "name": "/model.22/m.0/m.0.1/ffn/ffn.0/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.22/m.0/m.0.1/ffn/ffn.0/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    512,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 22,
+   "producer": {
+    "i": 229,
+    "op": "Conv",
+    "name": "/model.22/m.0/m.0.1/ffn/ffn.1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.22/m.0/m.0.1/Add_1_output_0",
+   "op": "Add",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 22,
+   "producer": {
+    "i": 231,
+    "op": "Concat",
+    "name": "/model.22/Concat"
+   }
+  },
+  {
+   "tensor": "/model.22/Concat_output_0",
+   "op": "Concat",
+   "macs": 0,
+   "shape": [
+    1,
+    768,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 884736,
+   "stage": 22,
+   "producer": {
+    "i": 232,
+    "op": "Conv",
+    "name": "/model.22/cv2/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.22/cv2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    512,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 589824,
+   "stage": 22,
+   "producer": {
+    "i": 234,
+    "op": "Conv",
+    "name": "/model.23/proj.2/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.23/proj.2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    24,
+    24
+   ],
+   "act_bytes_fp16": 294912,
+   "stage": 23,
+   "producer": {
+    "i": 236,
+    "op": "Resize",
+    "name": "/model.23/Resize"
+   }
+  },
+  {
+   "tensor": "/model.23/Resize_output_0",
+   "op": "Resize",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 23,
+   "producer": {
+    "i": 239,
+    "op": "Add",
+    "name": "/model.23/Add"
+   }
+  },
+  {
+   "tensor": "/model.23/proj.1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 23,
+   "producer": {
+    "i": 239,
+    "op": "Add",
+    "name": "/model.23/Add"
+   }
+  },
+  {
+   "tensor": "/model.23/Add_output_0",
+   "op": "Add",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 23,
+   "producer": {
+    "i": 240,
+    "op": "Conv",
+    "name": "/model.23/refine.1/refine.1.0/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.23/refine.1/refine.1.0/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 23,
+   "producer": {
+    "i": 242,
+    "op": "Conv",
+    "name": "/model.23/refine.1/refine.1.1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.23/refine.1/refine.1.1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    48,
+    48
+   ],
+   "act_bytes_fp16": 1179648,
+   "stage": 23,
+   "producer": {
+    "i": 244,
+    "op": "Resize",
+    "name": "/model.23/Resize_1"
+   }
+  },
+  {
+   "tensor": "/model.23/Resize_1_output_0",
+   "op": "Resize",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 4718592,
+   "stage": 23,
+   "producer": {
+    "i": 247,
+    "op": "Add",
+    "name": "/model.23/Add_1"
+   }
+  },
+  {
+   "tensor": "/model.23/proj.0/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 4718592,
+   "stage": 23,
+   "producer": {
+    "i": 247,
+    "op": "Add",
+    "name": "/model.23/Add_1"
+   }
+  },
+  {
+   "tensor": "/model.23/Add_1_output_0",
+   "op": "Add",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 4718592,
+   "stage": 23,
+   "producer": {
+    "i": 248,
+    "op": "Conv",
+    "name": "/model.23/refine.0/refine.0.0/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.23/refine.0/refine.0.0/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 4718592,
+   "stage": 23,
+   "producer": {
+    "i": 250,
+    "op": "Conv",
+    "name": "/model.23/refine.0/refine.0.1/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.23/refine.0/refine.0.1/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    256,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 4718592,
+   "stage": 23,
+   "producer": {
+    "i": 252,
+    "op": "Conv",
+    "name": "/model.23/head/head.0/conv/Conv"
+   }
+  },
+  {
+   "tensor": "/model.23/head/head.0/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    128,
+    96,
+    96
+   ],
+   "act_bytes_fp16": 2359296,
+   "stage": 23,
+   "producer": {
+    "i": 254,
+    "op": "ConvTranspose",
+    "name": "/model.23/head/head.1/ConvTranspose"
+   }
+  },
+  {
+   "tensor": "/model.23/head/head.2/act/Mul_output_0",
+   "op": "exSwish",
+   "macs": 0,
+   "shape": [
+    1,
+    64,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 4718592,
+   "stage": 23,
+   "producer": {
+    "i": 257,
+    "op": "Conv",
+    "name": "/model.23/head/head.3/Conv"
+   }
+  },
+  {
+   "tensor": "/model.23/Mul_output_0",
+   "op": "Clip",
+   "macs": 0,
+   "shape": [
+    1,
+    1,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 73728,
+   "stage": 23,
+   "producer": {
+    "i": 259,
+    "op": "Add",
+    "name": "/model.23/Add_2"
+   }
+  },
+  {
+   "tensor": "/model.23/Add_2_output_0",
+   "op": "Add",
+   "macs": 0,
+   "shape": [
+    1,
+    1,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 73728,
+   "stage": 23,
+   "producer": {
+    "i": 260,
+    "op": "Exp",
+    "name": "/model.23/Exp"
+   }
+  },
+  {
+   "tensor": "/model.23/Exp_output_0",
+   "op": "Exp",
+   "macs": 0,
+   "shape": [
+    1,
+    1,
+    192,
+    192
+   ],
+   "act_bytes_fp16": 73728,
+   "stage": 23,
+   "producer": {
+    "i": 261,
+    "op": "Resize",
+    "name": "/model.23/Resize_2"
+   }
+  }
+ ]
+}
