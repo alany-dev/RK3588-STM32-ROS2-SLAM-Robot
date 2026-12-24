@@ -10,7 +10,7 @@
     "has_b_frames": false,
     "encoded_frames": 90,
     "bytes": 2138888,
-    "average_mbps": 5.70,
+    "average_mbps": 5.7,
     "keyframes": 4,
     "dma_import": {
       "frames": 10,
@@ -31,7 +31,10 @@
     "input_drops": 0,
     "in_flight": 0,
     "leases_released_equals_created": true,
-    "rss_kb": {"before": 8516, "after": 18024},
+    "rss_kb": {
+      "before": 8516,
+      "after": 18024
+    },
     "fds_threads_within_threshold": true
   },
   "node_smoke": {
@@ -44,5 +47,17 @@
     "diagnostics_prefix": "encode."
   },
   "board_ctest": "32/32 tests passed in a clean app/src workspace",
-  "limitation": "The board had only /dev/video-dec0 and /dev/video-enc0 during validation (no /dev/video11 camera device), so the AV node capture->EIS->encode chain was not run end to end; 1080p30 input was supplied as DMA-BUF FrameLeases directly to EncodeStage + MPP."
+  "limitation": "The board has no V4L2 camera device: /sys/class/video4linux is empty and the device tree has imx415@1a, ov13850@10, rkisp@fdcc0000 and rkcif-mipi-lvds4 all set to status=disabled. /dev/video-dec0 and /dev/video-enc0 are 4-byte regular files written by chromium-rkmpp-nodes.service (contents 'dec'/'enc') for Chromium's RKMPP path; they are not camera devices or real V4L2 nodes. Therefore the AV node capture->EIS->encode chain was not run end to end; 1080p30 input was supplied as DMA-BUF FrameLeases directly to EncodeStage + MPP.",
+  "board_devices": {
+    "video4linux_class_entries": 0,
+    "dev_video_dec0": "regular file (4 bytes, 'dec\\n') created by chromium-rkmpp-nodes.service; not a camera",
+    "dev_video_enc0": "regular file (4 bytes, 'enc\\n') created by chromium-rkmpp-nodes.service; not a camera",
+    "device_tree_camera_status": {
+      "imx415@1a": "disabled",
+      "ov13850@10": "disabled",
+      "rkisp@fdcc0000": "disabled",
+      "rkcif-mipi-lvds4": "disabled"
+    },
+    "dev_i2c3": "absent (buses present: 0,1,5,6,7)"
+  }
 }
