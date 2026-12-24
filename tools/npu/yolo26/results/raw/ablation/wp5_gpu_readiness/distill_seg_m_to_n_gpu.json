@@ -1,0 +1,116 @@
+{
+  "teacher": "/hd_2t/lj/t19/weights/yolo26m-seg.pt",
+  "teacher_sha256": "16b636f04e8fb6a325b3370f22dc5e5535ff473e384f4d041fd28d788f6ee9f5",
+  "student": "/hd_2t/lj/t19/weights/yolo26n-seg.pt",
+  "student_sha256": "361fbfabab285c3237700b6bb91d7ecfa602cd945fffda8dbe1242829b71e73f",
+  "student_checkpoint": null,
+  "torch": "2.4.0+cu121",
+  "ultralytics": "8.4.250",
+  "data_root": "/hd_2t/lj/t19/data/coco16",
+  "imgsz": 640,
+  "batch": 2,
+  "iters": 2,
+  "lr": 0.0001,
+  "w_feat": 0.5,
+  "w_out": 0.1,
+  "device": "cuda:0",
+  "gpu_name": "NVIDIA GeForce RTX 3090",
+  "gpu_total_memory_gb": 23.56,
+  "dataset_size": 16,
+  "dataset_classes": 80,
+  "batch_img_shape": [
+    2,
+    3,
+    640,
+    640
+  ],
+  "batch_num_boxes": 10,
+  "teacher_feat_shapes": [
+    [
+      2,
+      256,
+      80,
+      80
+    ],
+    [
+      2,
+      512,
+      40,
+      40
+    ],
+    [
+      2,
+      512,
+      20,
+      20
+    ]
+  ],
+  "student_feat_shapes": [
+    [
+      2,
+      64,
+      80,
+      80
+    ],
+    [
+      2,
+      128,
+      40,
+      40
+    ],
+    [
+      2,
+      256,
+      20,
+      20
+    ]
+  ],
+  "projectors": [
+    16640,
+    66048,
+    131584
+  ],
+  "history": [
+    {
+      "iter": 0,
+      "total_loss": 31.60862922668457,
+      "task_loss": 28.08135986328125,
+      "task_items": {
+        "box_loss": 1.9914661645889282,
+        "seg_loss": 10.089357376098633,
+        "cls_loss": 2.2947676181793213,
+        "l1_loss": 0.009220115840435028,
+        "sem_loss": 0.504461944103241
+      },
+      "feat_distill_loss": 1.0863254070281982,
+      "out_distill_loss": 29.841054916381836,
+      "n_out_terms": 6,
+      "grad_norm": 538.0499267578125,
+      "step_time_s": 11.503,
+      "peak_alloc_mb": 1154.4,
+      "peak_reserved_mb": 1320.0
+    },
+    {
+      "iter": 1,
+      "total_loss": 21.088098526000977,
+      "task_loss": 17.535846710205078,
+      "task_items": {
+        "box_loss": 2.1689395904541016,
+        "seg_loss": 5.045506000518799,
+        "cls_loss": 2.4132046699523926,
+        "l1_loss": 0.012254646979272366,
+        "sem_loss": 0.3788143992424011
+      },
+      "feat_distill_loss": 1.0794764757156372,
+      "out_distill_loss": 30.12514877319336,
+      "n_out_terms": 6,
+      "grad_norm": 273.3320617675781,
+      "step_time_s": 0.493,
+      "peak_alloc_mb": 1278.1,
+      "peak_reserved_mb": 1400.0
+    }
+  ],
+  "backward_ok": true,
+  "peak_alloc_mb": 1278.1,
+  "elapsed_s": 45.95
+}

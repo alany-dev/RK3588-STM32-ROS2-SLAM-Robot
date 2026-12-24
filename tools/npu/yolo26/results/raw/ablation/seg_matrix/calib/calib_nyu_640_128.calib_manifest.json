@@ -1,0 +1,1818 @@
+{
+  "name": "calib_nyu_640_128",
+  "created": "2026-12-24T19:58:47+0800",
+  "src_dir": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val",
+  "glob": "*.jpg",
+  "available_sources": 654,
+  "count": 128,
+  "sampling": {
+    "mode": "random",
+    "seed": 0
+  },
+  "imgsz": 640,
+  "preprocess": {
+    "mode": "letterbox",
+    "pad_value": 114,
+    "interpolation": "bilinear",
+    "saved_format": "jpeg",
+    "jpeg_quality": 95,
+    "color": "BGR read / BGR saved; RKNN Toolkit applies its own model channel order"
+  },
+  "calib_list": "/home/yang/rknn232/t19-seg/calib/calib_nyu_640_128/calib_list.txt",
+  "calib_list_sha256": "7117b389b4fbdeea03067c3cb71fb1ac811ccc6f9f1d7cb1bed1d81f7d902bfb",
+  "seconds": 0.9,
+  "files": [
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0001.jpg",
+      "source_sha256": "8e00375a9968fce5e70a984b3d995b70ef53b680cda083e16e48400b8eabbd9f",
+      "calib": "0000_nyu_0001.jpg",
+      "calib_sha256": "5b491ce28efb98f58ea6b1d4f566ef7c39b0cd17f199ad3541c973b74e714f7a",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0032.jpg",
+      "source_sha256": "a5eb298761122d9d9dc294392fd5e199af0519cf9e1bb47e94aab7123c59cde0",
+      "calib": "0001_nyu_0032.jpg",
+      "calib_sha256": "a668e4e6c3bf4002d32dec8942b5d7a4e25f1f96e87bd145bec75e2f3c823949",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0034.jpg",
+      "source_sha256": "23b4e507baba4bba050e8b5d493d5c2ab1cfb3daf1a1a876a18dcceaf79e7f0b",
+      "calib": "0002_nyu_0034.jpg",
+      "calib_sha256": "5f7c46cda04fe9876c3109640915ec825559f296290cfc57ffced683a99ced08",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0055.jpg",
+      "source_sha256": "c50edc8d20093fb651311f9e2640ff4f0bd68d9290e2b9ce1156daa7033cca44",
+      "calib": "0003_nyu_0055.jpg",
+      "calib_sha256": "461f06d6ad5d65ee40b3583dc50aadbc38e39e7a588565c6b36cca284e306925",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0062.jpg",
+      "source_sha256": "195a9256ea279a93dc5c4362dbc94bbbbde59895e9512af0638f446ca3e184fb",
+      "calib": "0004_nyu_0062.jpg",
+      "calib_sha256": "582136c2ae961d0402c3ff5a7dc14c727c2f03e6b2fb46e7393494544d5280bc",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0084.jpg",
+      "source_sha256": "6bd38456e578d71090e2dee7ecb6765677bd9ca445f3c54ea3c332da10fac047",
+      "calib": "0005_nyu_0084.jpg",
+      "calib_sha256": "0e3b856800469321127e71c3b5d991fe0a7b269e632a237bde2f8d85ab6a6bb2",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0086.jpg",
+      "source_sha256": "aafa71987cf6d46c3fb0c4c9db7359f48545523f74b0dfc3d994e7012045b548",
+      "calib": "0006_nyu_0086.jpg",
+      "calib_sha256": "aa7b3d6d7632ecede41bc6fe84c06d6a39e755cadb8454c7f473d030c91c897b",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0116.jpg",
+      "source_sha256": "b0c2dad2dfe75196bc0cc060d49fa1176c52b8664058bd1ed06d06923771df5c",
+      "calib": "0007_nyu_0116.jpg",
+      "calib_sha256": "6f2494ce6bc1bde9bf1cabc1e916ca37d729b3a5a69a7a43eaeb7d81d7cc1de7",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0167.jpg",
+      "source_sha256": "44fa37aafc906b5d146b44ec310b2537826c5a653aa117c7cff18b589796c7e4",
+      "calib": "0008_nyu_0167.jpg",
+      "calib_sha256": "bec9bf8866acc66fce8f3d782ec26c962ebb84babb6c30f4259476993e870e4e",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0168.jpg",
+      "source_sha256": "197e1353bf2e41933ab2cefd6afdd80634878199319dd2686eee92e2ac23e89f",
+      "calib": "0009_nyu_0168.jpg",
+      "calib_sha256": "d3730f8dbc73ad6c56262845c48d258450453f2c3482a9b9f13dd14ae854fe82",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0175.jpg",
+      "source_sha256": "8e26895879e58bc1f7caffaad6fa94174bc0ccfa7a38124d86e6d513e44fb687",
+      "calib": "0010_nyu_0175.jpg",
+      "calib_sha256": "103c2ea8c7773e21612241a2ea221ee4211ee1973ed268e4a9971646d6b1c332",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0183.jpg",
+      "source_sha256": "aaf59ef8805905fa8084d9ae7acdf5e9af91c0df6bef34925520312dfbac2dde",
+      "calib": "0011_nyu_0183.jpg",
+      "calib_sha256": "3ac83bc47f841f76c226605b17cb0b6927af7eef5cc16b201dc9e93af095c1b3",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0190.jpg",
+      "source_sha256": "710d62d1c542a57f104229a4fba19d4d9a479e5e1d8e079a8f014c662f3c7d7f",
+      "calib": "0012_nyu_0190.jpg",
+      "calib_sha256": "4d3877b7deec79e660af4ea6fc85771b6ecab1a0cd324391619f47f3db833af4",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0192.jpg",
+      "source_sha256": "8fc13f2d6ce41f71ab1f982a8eba2602173a9a7a6a64aa5b10824f95d3480eb6",
+      "calib": "0013_nyu_0192.jpg",
+      "calib_sha256": "d6c8d9af441f662334c58c292674818b25d812d7e23b61f87875a9b5875f9c8e",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0199.jpg",
+      "source_sha256": "2bb661719a5fabcf6fad0ec98ad0d9b8cc9143ac81de2696ea1eb511271f5bf7",
+      "calib": "0014_nyu_0199.jpg",
+      "calib_sha256": "ceed99addc8f58c6ae09b8589c5709f31a00a72d80cfc5f189e9ecfb6991abb6",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0201.jpg",
+      "source_sha256": "5a8d2118e2bc0e637d27ade24edd9738f35d5b9c06bc1fa721ef02e7421fa66c",
+      "calib": "0015_nyu_0201.jpg",
+      "calib_sha256": "06668e1addcd09fe4fc2d65ad76d10b45cbcb393f7393a51cabdc60bf52c0a66",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0207.jpg",
+      "source_sha256": "12020c46efe72e96d445b5a5062bed2dac2b0bbd074c79f59caf5c1dd34bfc39",
+      "calib": "0016_nyu_0207.jpg",
+      "calib_sha256": "fc9a1f821a9ec0895b37e64a9e077db0f3ed351b4355d1864067ef57f8bba8c8",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0209.jpg",
+      "source_sha256": "777f3b268330bea949f944bd8c38dd13fb9018e969f7c8f74d4e20c54dd6cf69",
+      "calib": "0017_nyu_0209.jpg",
+      "calib_sha256": "41f7149c083636493d46c7d8b54609119efce28ef853474c9600c61a79785ec2",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0220.jpg",
+      "source_sha256": "546d4409b27950330b49458138f8d4244b0188f12b450275c9412ed7f5c7e93f",
+      "calib": "0018_nyu_0220.jpg",
+      "calib_sha256": "0171a29739b374ae6e0132b1ee9cc1cc2ca41ac194b106ee66f77f8d4d88b6d5",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0249.jpg",
+      "source_sha256": "102f8def91edf9e59f00511b57d6c21e0664cec01347a85a77ea3f65f124141d",
+      "calib": "0019_nyu_0249.jpg",
+      "calib_sha256": "da8b2bada8ab6951a5fe093d5e1b81f502c48bd44ad0520f8c767691b2030e7e",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0281.jpg",
+      "source_sha256": "d9aff545453f762fc86e987878671d279fed3b4750d04f51364bdcac2cee910c",
+      "calib": "0020_nyu_0281.jpg",
+      "calib_sha256": "750ed6c878bacdee2bc38568c847dad9a9eddafd7eb0e2ee6187677fdb04ab12",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0298.jpg",
+      "source_sha256": "97bf4f0bf520e8bedb80e080aa433b3ff0e9c6439dc783cd030e407fb1ee9067",
+      "calib": "0021_nyu_0298.jpg",
+      "calib_sha256": "c0b58c7130ee4acdabb96e2d9d60289537a39c88e30ee0dead6ef7a2be704158",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0299.jpg",
+      "source_sha256": "6b6cfbd4333feed34ca45ea0c7f8460bd61271156a714371fca4a45d24a0c4e9",
+      "calib": "0022_nyu_0299.jpg",
+      "calib_sha256": "fcf5e0fe2c81bb63bbfd6e9d2d0ec7deb5f30986f6fc25f6692ceb25d9d33053",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0309.jpg",
+      "source_sha256": "ac47391d6b00e95948a153d01a0b92fe9f82d4675d2453b27835bbae38127e35",
+      "calib": "0023_nyu_0309.jpg",
+      "calib_sha256": "5cd2f7572e337a39b9e4bc464ddad94c853725878eedfccd4653bd795528680a",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0316.jpg",
+      "source_sha256": "10ad9f3ddc51a923fca38aa31dbe3a8585f384d081334fc6b6f70dbe402b9bbd",
+      "calib": "0024_nyu_0316.jpg",
+      "calib_sha256": "2ab9f96eec378cb2b36e6838006e13ca9cc7e12df2f7b7868dc83f8d3c553345",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0329.jpg",
+      "source_sha256": "5b00eaba419ecb99df59228064c31bdb6eef6fef9cd797e10471a66c9b7a0ce0",
+      "calib": "0025_nyu_0329.jpg",
+      "calib_sha256": "adce57bc82b0d46af8f78d54f1fecce6abf06e33c5e8e68ee8259542b68fbaff",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0355.jpg",
+      "source_sha256": "b652038952a5a76fd692f5e0503e18b2206164af86ae020d7d2356cefbdd58a7",
+      "calib": "0026_nyu_0355.jpg",
+      "calib_sha256": "b77d8af9179938980182c02ae58f9d9def3dd0d74fa42a7a2e1b4c138ef498d4",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0356.jpg",
+      "source_sha256": "b2783e27fbe9a38d208027c74ccbbb5e8ae96aaa4fd3837d1b348d7a914e302c",
+      "calib": "0027_nyu_0356.jpg",
+      "calib_sha256": "4080b8487df88c69f124cb46804b2135ea2e604f80bc39ad25287884dabb2577",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0358.jpg",
+      "source_sha256": "2a4bb5880f0dfedc6e4dc808eefa6e0d4399260503bc4d40e8d740701fdf8633",
+      "calib": "0028_nyu_0358.jpg",
+      "calib_sha256": "bab344a375c0dd1b4e66e612f855872e67ed18f8b452eec979347e05bf492d68",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0362.jpg",
+      "source_sha256": "6903fcd99561d9eed6bf40fd974d56e81e45ebbc3f9371301aae7834ec0ddae7",
+      "calib": "0029_nyu_0362.jpg",
+      "calib_sha256": "ced7292c025af9af39e6f7e5fcb4fb8edbe185c85303db9ca48e7e214258bc94",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0363.jpg",
+      "source_sha256": "d7f25fb81db7800702627be0094ae0e8538aed6af28cb68e243d253727f049a9",
+      "calib": "0030_nyu_0363.jpg",
+      "calib_sha256": "bd35e481b7326e1e2da0423d597cc4b2bffc0584e2fd0a81ce05ea2f856f9666",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0385.jpg",
+      "source_sha256": "52ab2062449be4b81b4a14bfbe584fe46278f055141a6be4ef9b50a222024aa2",
+      "calib": "0031_nyu_0385.jpg",
+      "calib_sha256": "0a9c7b211f41d37310f8ebb3a59ab95c8a2d34a79251f7c3aa7b9b898000e7a7",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0443.jpg",
+      "source_sha256": "7b8b8d81e9f34e1c4635134f86f129df5a682f188ed210313d70703b9437fb02",
+      "calib": "0032_nyu_0443.jpg",
+      "calib_sha256": "6ce01ef9e93ceecf03ca4b4df4f3b746ffc8904532a3f058d85ff735c9baaed2",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0472.jpg",
+      "source_sha256": "2dc0955fe70fe15239ad87bb8da6eb9f050dc3acc2a058492ca1b1bc43a2b021",
+      "calib": "0033_nyu_0472.jpg",
+      "calib_sha256": "7f02cfa9dceb33263fa3e83694f0ac013c7446eceb6be1133f17d058fd3fbfa5",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0475.jpg",
+      "source_sha256": "dff3cf923822806179c57e934e6580b140eea26a31b1f34b0f6842308a9b01d3",
+      "calib": "0034_nyu_0475.jpg",
+      "calib_sha256": "13c89e08ab931227cad85db83e9ec8629419abb4b7e5ee8a0f527288e23b5723",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0507.jpg",
+      "source_sha256": "3cf0e797c2764668645d79c95d56a73a480015c736809a7859f2645a0b68cd29",
+      "calib": "0035_nyu_0507.jpg",
+      "calib_sha256": "9ff519b9a22563735f92a875d1a691f00e887688d8e8622e8afe7f6324634fbf",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0508.jpg",
+      "source_sha256": "fb18cde8ae774848f8d9771f12505e10223c89ee52ca6c9e73243a30f013dec4",
+      "calib": "0036_nyu_0508.jpg",
+      "calib_sha256": "62ecffde3e58cd2bb7d14635eff2865b7d07b73634d5edf582ff5a1b16ddadc7",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0509.jpg",
+      "source_sha256": "8babef03e8a4a9a9d1dd4aa6a1e48b093d5706b003f1539ceb0ab5aba472e9a2",
+      "calib": "0037_nyu_0509.jpg",
+      "calib_sha256": "348cdb26cedbb70d23a85cc965b9fce56c1c7d7745c6cc19c720922fca849934",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0523.jpg",
+      "source_sha256": "b5532a8eb2e8ee06efcae42174ca093e1e10a80a5b93b9a9d26aae4900682046",
+      "calib": "0038_nyu_0523.jpg",
+      "calib_sha256": "50f394375131ed1a07845d48fb0d0ad80d472b4604dcc65665b01e43d3ae9749",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0524.jpg",
+      "source_sha256": "fbbef19276a0090331b406066fb278b478c2b0aba38fec6dced833c366a62e30",
+      "calib": "0039_nyu_0524.jpg",
+      "calib_sha256": "9d270a4a2c32341584ffded21f4ede4178c87c9810f71d4bf279e0bc66a6227d",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0554.jpg",
+      "source_sha256": "1d003962fb9e559bc53a44240dc14f092fdab00d919b0a82260b5b207493493b",
+      "calib": "0040_nyu_0554.jpg",
+      "calib_sha256": "b6233f6a45b5a8653395c096cd8bbc2a61636f24432d261208a7148d7045468a",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0557.jpg",
+      "source_sha256": "6112ccc7e1e0a381a8916c7bc2db4a0da41625ebe260608c2dfee8efdfea3c64",
+      "calib": "0041_nyu_0557.jpg",
+      "calib_sha256": "6a184b10f4ea79bc9ef53555daee98598af65f84bc7b50cf705ed52a6466fef1",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0558.jpg",
+      "source_sha256": "c6f9b1ed6694e9f32462b0c3fcc7b7add0c99c1bb76b52755f13feb96d177506",
+      "calib": "0042_nyu_0558.jpg",
+      "calib_sha256": "5d12303271d0bdcc40a1038ff67a4006b980355feaf70870b00f7c63911f8633",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0559.jpg",
+      "source_sha256": "48525819f57af467fd12483f79c0147b4288c2986f1f6a2fab36d8efa249749c",
+      "calib": "0043_nyu_0559.jpg",
+      "calib_sha256": "74375d407cc499468d6dda16acf8424ca88652d4d54b37f560d0b8f3baed2263",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0561.jpg",
+      "source_sha256": "674660bfc330e9053ce8a148195f64d289d57c40bb00655b049241b390292c3f",
+      "calib": "0044_nyu_0561.jpg",
+      "calib_sha256": "8d7573fcb47c4d1ee3065d865490ee0bdc4066221a170c4c163fbba22ff33f85",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0582.jpg",
+      "source_sha256": "b4fafbedc8414f2c606bd487fdd6fe26bc87b7cce4da31085d40ab4c6a3ba99c",
+      "calib": "0045_nyu_0582.jpg",
+      "calib_sha256": "50501e0de82bd53858ec9e5a57278d5a5b6bb099fd38f8480da338b6667e378d",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0592.jpg",
+      "source_sha256": "3a6bb775096974f7c27d093e158608fdc236f3f27ef1875057a4207267ae75aa",
+      "calib": "0046_nyu_0592.jpg",
+      "calib_sha256": "3a8b12e20fb28bea4d0b64809defd38dd219fd706e7ffc7f6bd085c2310ada55",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0603.jpg",
+      "source_sha256": "7601c215d5305cdfe4d3a13a930136a69903a49ce57f8265befaaa3c654193b9",
+      "calib": "0047_nyu_0603.jpg",
+      "calib_sha256": "3ae7fbd2bea23e670911f3ab07b8d552764d338abee93d7d8507d1da19c685a8",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0604.jpg",
+      "source_sha256": "88af48168b997b16a7262f29e0ad0648e6fcb6b678f800f64268f03552ec98c6",
+      "calib": "0048_nyu_0604.jpg",
+      "calib_sha256": "409e2d58b09ee50268909c9bf7001b90e5177d6403486584764a14c3b756f928",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0605.jpg",
+      "source_sha256": "0c0f7c4304a0cd92333d3d577ddcb445f6ea597d55b44d8a4c625667a0c58335",
+      "calib": "0049_nyu_0605.jpg",
+      "calib_sha256": "06c5f70326763050f4b99fae76dd2831984af2bafd29f67940664e9164baa468",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0619.jpg",
+      "source_sha256": "6f2f15cdfc69ac75c196b12304023518dc58cc7c92aa89f2e46886521cbebe50",
+      "calib": "0050_nyu_0619.jpg",
+      "calib_sha256": "7b67e67a69286e7f15dfa089b1a8f1d4d92d54e9f3b188ee36f9c92eb3a199c2",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0644.jpg",
+      "source_sha256": "273a984d62493afca1946e5e58cbd406192086b87f203e2138f374f79389012b",
+      "calib": "0051_nyu_0644.jpg",
+      "calib_sha256": "c5de1adc18650130a0c37699f3da037de43d92d99e8c9e568af1648ac97f3821",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0649.jpg",
+      "source_sha256": "5e58adeb0c604f0c21498e6d8f7cc1c1cc412115f15a0cc9ae3954859fa46c58",
+      "calib": "0052_nyu_0649.jpg",
+      "calib_sha256": "69fe5bde11b9596ee7df3c2f4652e78a42d50d53724bbf5be5de00993c52e301",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0671.jpg",
+      "source_sha256": "4aaa2d2e7ed78452d9578667b79d8b91ec902eae87874d8ecf50505dc3d77ebd",
+      "calib": "0053_nyu_0671.jpg",
+      "calib_sha256": "7c77653b5b9bbac088aff2886c923d7294f6738d6e5c39eac223388e4ccdc7f4",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0677.jpg",
+      "source_sha256": "ea9cecca94591558dd7683b1073110bd277cbe655b0b41329fbcbc775c31ac19",
+      "calib": "0054_nyu_0677.jpg",
+      "calib_sha256": "4bb65bd4f63cf321f6d175c9eb38aa4faa0e719e54da986fade3bccbc0039f12",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0678.jpg",
+      "source_sha256": "f22d9afa6a0a53331035e9c55c87e480f4bc22579e194cdade2845af0f0c0148",
+      "calib": "0055_nyu_0678.jpg",
+      "calib_sha256": "dcb6f9efb21ea51a106f77ffd161dffca88b347bb291f8364cec9a761491ee5f",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0688.jpg",
+      "source_sha256": "07d81c0f1557500c18fef3f0489c28be41245034bf960de17c9e0bcc47af2695",
+      "calib": "0056_nyu_0688.jpg",
+      "calib_sha256": "79894cc2b2d0ab11568b3b677ac60d50b2393da141f18d5042d0cc9041f19110",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0698.jpg",
+      "source_sha256": "fe861edc9aac61bbca4abfe14b2e3849c28496cc5e65bee1bb60cbfac3a559ea",
+      "calib": "0057_nyu_0698.jpg",
+      "calib_sha256": "794a7ae592dda88ca4d80cfbb65b0f165f58efdeb815e6e6ac910768e490fce5",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0707.jpg",
+      "source_sha256": "efd869751258a738ccf656edf783adf18ca479212a2f04950ef4b2f68c564a6e",
+      "calib": "0058_nyu_0707.jpg",
+      "calib_sha256": "8373875633f250b3e7785971f398f7cb2aba6d7cee4147555edc73d2066e8699",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0708.jpg",
+      "source_sha256": "5bf0962b9f7a8a5e782d97d348c48c5a87183458eb1853883b78b9785d689f43",
+      "calib": "0059_nyu_0708.jpg",
+      "calib_sha256": "7a8bef1a5e5e0d075435a467b914ac3f1ed0bc1cbd4df8ebd7c4ad6e132b55ff",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0726.jpg",
+      "source_sha256": "3ccf0151ae29215d5a86d372bcfbdfb0d630405d1bbc68eb6723487b1f5fadfd",
+      "calib": "0060_nyu_0726.jpg",
+      "calib_sha256": "c9aa3740c707631fa35198d882197c21b240ccb8ca6e25056d11961b1d0684a8",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0730.jpg",
+      "source_sha256": "f417f650964bac8cc5d821c437ae74bce54af022f4c822adc4a9fd0f00257c05",
+      "calib": "0061_nyu_0730.jpg",
+      "calib_sha256": "37c283b406ed8e8c4efd7ab9b5b05eef3b76a6ed6cdc37cc91a8393dfc8716b6",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0759.jpg",
+      "source_sha256": "693024c0d7a7edef940a39a3de64d248621829466aeb79a0572d01f7ba98ff0c",
+      "calib": "0062_nyu_0759.jpg",
+      "calib_sha256": "53796f5b70a6ec33ae81695867b850643262a1e70502d7c2bbc7a2a76d084be3",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0765.jpg",
+      "source_sha256": "e354268e339167a573759fc5fe6b60a31b319a3e4ceafd8f06a04ec7df83b5cb",
+      "calib": "0063_nyu_0765.jpg",
+      "calib_sha256": "23213ff53fdbf47400ab887d8b2d65af3823c5071384b351c856ef2f201a597c",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0766.jpg",
+      "source_sha256": "62c609a5b799ee5e7dcbf84fb91899b325ca58ede91b0ea625e9174e4f081258",
+      "calib": "0064_nyu_0766.jpg",
+      "calib_sha256": "9fab3572139108eaa44d71fbfcf91ffb28c9e7b259fc5ed323578e4b6c5b84a7",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0769.jpg",
+      "source_sha256": "4d69cc692dfa0849e6d85ecaa1c8d0193e2a3657792352443084efc90c0a7d2e",
+      "calib": "0065_nyu_0769.jpg",
+      "calib_sha256": "20c0a0f498116ca5bcb60a4f024d5f0e74e2ee89d0d0041dc6d651682ac3a7c4",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0774.jpg",
+      "source_sha256": "d668d6583050ac785f812201384408fb8e1b31feb43c42d0851d26401f6dbe7a",
+      "calib": "0066_nyu_0774.jpg",
+      "calib_sha256": "b78ea7dd7d63603a0c98f74b6571600e79ef0f19c479f7734437d312e33efaa0",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0775.jpg",
+      "source_sha256": "37b3ec0b2069f085d1d567ce03ea61820f57244d89bc4830f05ce963a2f0f630",
+      "calib": "0067_nyu_0775.jpg",
+      "calib_sha256": "847ad33198e64e025781503043be25863cee66a9112865f427105d3ede5a34c2",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0780.jpg",
+      "source_sha256": "44b4aec8fa4a0e314c546ccd1ee68c0afeec4ed51bd2e56d205135487b376513",
+      "calib": "0068_nyu_0780.jpg",
+      "calib_sha256": "ef85af4ee893a27847759e4751f2e0866a7d3328fa95d689cf53bd50e1d46931",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0782.jpg",
+      "source_sha256": "83e2ff3456ac130e5f0a2e48caf105d485edd6b84fdd7970337837126e73a5b5",
+      "calib": "0069_nyu_0782.jpg",
+      "calib_sha256": "bd7988d4a40f8d258aacb3445b750ffda93419d1059e1dd8018601543fd55c03",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0783.jpg",
+      "source_sha256": "35fd70717cf1a4b24acb6f7292ee03f66291b9f07e7789dcaa8516c2f727ff95",
+      "calib": "0070_nyu_0783.jpg",
+      "calib_sha256": "d8f7b635499fd85c76c43193d56c63756c7b88ea1f7ebd716bf9d7b49ea1c12e",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0785.jpg",
+      "source_sha256": "6bd88c04b4d884c7ea900873b96d41655deb7ce7461b0723d52ae15fd21b521f",
+      "calib": "0071_nyu_0785.jpg",
+      "calib_sha256": "235ee16ef6690eca6b68d9903a7b98109739b738ec0741b88646f4e4ebf52f5c",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0836.jpg",
+      "source_sha256": "977df0094fc500c275922f3e01d32942153f42579732cb9fca4d1cadb2f8479a",
+      "calib": "0072_nyu_0836.jpg",
+      "calib_sha256": "440b122fde77cc72b7e5a4c684c26360eb00964501b5069b8539ee617ed58da5",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0839.jpg",
+      "source_sha256": "25ab835285d58e19b521d883f32fac5dd1868f33f478b751ca88dab8f8871eaa",
+      "calib": "0073_nyu_0839.jpg",
+      "calib_sha256": "b647cab18164c69d4a7efbf3e379af0a2e4a42390a2bd1932d7e293ed7b4ca8b",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0840.jpg",
+      "source_sha256": "3d0d08ef0d1cb12d05f3b8696fb3809e9a58e1f33f29a99e309c2b8631705f8f",
+      "calib": "0074_nyu_0840.jpg",
+      "calib_sha256": "ddff909f52305e0dcbb9551dca535dc019cc9a65b67aea3ff5aa664c7e5674a8",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0861.jpg",
+      "source_sha256": "9d09e3b074de3b8f5b567d1f9c71ca91fdbffdd63b2315a46d93f6989e67d183",
+      "calib": "0075_nyu_0861.jpg",
+      "calib_sha256": "577ac136378c2edfe649ac4dba97a73fb764d3b1ea233a16957442a84b02e2e4",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0932.jpg",
+      "source_sha256": "0a02ddb244580915d98005353803ffb1709bc6b546347d508d9f49786bd15a24",
+      "calib": "0076_nyu_0932.jpg",
+      "calib_sha256": "99d609c3930fdce96866cd6d30b9710d6b209d2851401edf071f10fca40f3d01",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0958.jpg",
+      "source_sha256": "b34de6bd33ef47bc3f6ce9afca022c96818a1b0a67865d61e63116df0f89b8fc",
+      "calib": "0077_nyu_0958.jpg",
+      "calib_sha256": "31ad369bcbb3c297e0826dab08c469dc25e5fbe49fde11e6ab917a38639be76c",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0970.jpg",
+      "source_sha256": "6906336d73254ec0c7819e675439f2faba06dbc428c41aae452ce767cd177777",
+      "calib": "0078_nyu_0970.jpg",
+      "calib_sha256": "59272eb3400ebd551fce0d52f25ded8233133f0373d9e5bf1f11d2a6465dbd74",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0976.jpg",
+      "source_sha256": "477ca0fd1bacd1ff8102f7ed62552e171f90e1cd5a469ad56e51d9e36a7c94b9",
+      "calib": "0079_nyu_0976.jpg",
+      "calib_sha256": "948156901696cc800987858730e9856464161a8ff4f0524d852a042843889553",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1022.jpg",
+      "source_sha256": "ac6f9fb46f2dc16d3d35c7ba043bca9df9b866c7d1aefc926084b4b45c3532c7",
+      "calib": "0080_nyu_1022.jpg",
+      "calib_sha256": "48eb97ac6ed66b51de15dc7cd9ddda88ab2b5d8abb76ce1cf41de5fc2f8958a3",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1031.jpg",
+      "source_sha256": "116dd83de37bfa9331c05222d1dfde308750fa347dc1568271ac4d833527a682",
+      "calib": "0081_nyu_1031.jpg",
+      "calib_sha256": "9606e1b50679d3081954d47867e2c20a1c5a0a6e44aa6206f21a0d9b7f01ed84",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1048.jpg",
+      "source_sha256": "f182fbbf618a4acbbab0e02795be5499998538ff285d5a723e25e064357fccfc",
+      "calib": "0082_nyu_1048.jpg",
+      "calib_sha256": "48ff430432e383713bc6d3a6f88c040519726cf3a8f65006b55e7b39722b6d17",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1077.jpg",
+      "source_sha256": "5f935a7106c73c7433c7c1fa2bb7ae33a89f892f4c605bb3f18a98127ac91d95",
+      "calib": "0083_nyu_1077.jpg",
+      "calib_sha256": "6374a44797641004a425931bdae9eddf6c80d06e0a72dd8e991621ade47d02b0",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1089.jpg",
+      "source_sha256": "e4bb8b89a800006efbe659866804af6d8dcda252ec748076ad97272b65bb5b69",
+      "calib": "0084_nyu_1089.jpg",
+      "calib_sha256": "9db86d8533c59b03af3813ab0ad23f468b06646eb442b94c867b53c4c01cf12d",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1091.jpg",
+      "source_sha256": "2cabe1d54c6a0af76c3b1aeaf85705a1ed612b155b12cdd0a6659a6ea41f4110",
+      "calib": "0085_nyu_1091.jpg",
+      "calib_sha256": "f288c1b9b64bddf4060789d92defa7b31740d1f4fa205e87aa03cca71f26049e",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1094.jpg",
+      "source_sha256": "77c25f7b439065de33f78b71e5ccde3d1c17bd0b875815f2b4e48394e93064df",
+      "calib": "0086_nyu_1094.jpg",
+      "calib_sha256": "7c0b183f03e40c75af02876fcd5fd90dab5daacaa0ede665e9d56e7f789ed9e7",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1098.jpg",
+      "source_sha256": "747d24d796f0f8c11873efa12d423cdc2a8967e5273babba61c6746bb26c1111",
+      "calib": "0087_nyu_1098.jpg",
+      "calib_sha256": "c97210f3adbe0cf449eb7aed72bc696bd9f08e8f5a36e92d118b470fa1bfcada",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1134.jpg",
+      "source_sha256": "fb4b1c1393374e798072281de7a7a6b8d45b721d92e80cb8ec0a67c09cfb3e1c",
+      "calib": "0088_nyu_1134.jpg",
+      "calib_sha256": "c8741800bc6b2e30607429b51d232791cd27fa043be17fe4428282fcceab52f9",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1145.jpg",
+      "source_sha256": "9b597bdea353f1fcd3dfca244a9db2311e97f77b32179b2e5f4f5ad0e0b3f35a",
+      "calib": "0089_nyu_1145.jpg",
+      "calib_sha256": "7fb57a2dc704689196358fe36437f91e2783447f3443508ea8578231d2452ba1",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1146.jpg",
+      "source_sha256": "4a01d2a278b4a39f30f72f3735371c9b2bddcf49cf31d95f3b7acd301aa9a6e9",
+      "calib": "0090_nyu_1146.jpg",
+      "calib_sha256": "7b9f4c7b7930de89d30173a8cc258ed48e2caa8536f0fd6668f55b741b405d6a",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1155.jpg",
+      "source_sha256": "2685861884e2e2ce209130e3848fee3fb9497ca46091d5646b40d1443e2ac008",
+      "calib": "0091_nyu_1155.jpg",
+      "calib_sha256": "5418fe867e017df46ab42220f4f5523341bce2cefe05edd4d41c15cb38d0d50d",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1156.jpg",
+      "source_sha256": "75972ad549d499c4ebfd7898cd260ffabc24c1cb289f3c5c0ee78960c1bcf489",
+      "calib": "0092_nyu_1156.jpg",
+      "calib_sha256": "f20cb678f9bf8c6ce18bcd6567274d71397dbfe5b6e5083c6d6bc828ccbbd5b2",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1162.jpg",
+      "source_sha256": "a7d80e9003b12f467c3a2356d0dbd6b0552ac4a3bfb288cfbccd6a0489b7e118",
+      "calib": "0093_nyu_1162.jpg",
+      "calib_sha256": "8f2ac7d29f67308d6899f2662999e79eb76efe7c075854be76608f7047a85841",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1165.jpg",
+      "source_sha256": "7f434d76bf898dcb051247b33c60aebb5bd7bb10848e59d7f324d58cb0c93e85",
+      "calib": "0094_nyu_1165.jpg",
+      "calib_sha256": "e9026afdee428e40a531729c4d58a57112b0f0f1d7df3f68fb050ae88f40dc52",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1166.jpg",
+      "source_sha256": "cda339079c1455ee59a2194cfff7c7cac19ad77c603286de8f5cdbe73d7f3427",
+      "calib": "0095_nyu_1166.jpg",
+      "calib_sha256": "6817993cdfbc34256624178f42f85af852a4bd6f1ca30016deee1175d06718a6",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1183.jpg",
+      "source_sha256": "1c413d965081f1ba48efc56bcb0e73f9e83b53b6200832105d58fb7fc7e6a5aa",
+      "calib": "0096_nyu_1183.jpg",
+      "calib_sha256": "48c5f6f3d330ebde6e4f87d01261cc9cd1b47220c916e0128ead9026dcd13613",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1194.jpg",
+      "source_sha256": "dfda1797f90c060d782102e3b5ae567cc40937426f02e62720f0c088ef8f0725",
+      "calib": "0097_nyu_1194.jpg",
+      "calib_sha256": "bc01c45800dc018ac494d4a45044f2340e2519a73ef170af9f31c14957339d69",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1201.jpg",
+      "source_sha256": "310c11db5918504fb477d24edf25f3d1960f73ccbcd8d3791402282a0dd1b840",
+      "calib": "0098_nyu_1201.jpg",
+      "calib_sha256": "532bdfb4b77709e3e20e140b5c7da2034af241d7c6f623f1b83f6501252381af",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1211.jpg",
+      "source_sha256": "a7819c402b879999643901064a194a40e6d3bf4fdc0ad195b391f3eb475542d7",
+      "calib": "0099_nyu_1211.jpg",
+      "calib_sha256": "5c6a842b01ce59e0e1c5baeb87b9909e61885cd52c013d2fe1b03fbed0e55a22",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1215.jpg",
+      "source_sha256": "7535e015eb34313bc28689a49672d4572ac2104263f1e3b210a1b762d1579deb",
+      "calib": "0100_nyu_1215.jpg",
+      "calib_sha256": "c4010fbc45646fece6316609d6d01078c8d23c8ef0e3cdee80a925ed67ab0b90",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1218.jpg",
+      "source_sha256": "b6bcfcf03b4c075cb5efeeafd5456d3f60b9c8253e74a0a0aba76527618e2e1b",
+      "calib": "0101_nyu_1218.jpg",
+      "calib_sha256": "48f063a1223b794ff988de2cea49b9288e155790fef7c797b30d58527493c386",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1233.jpg",
+      "source_sha256": "9d12bbb7f29aa0f0b7529a8c0c664e4cbb63e05f2aeca8889001bb46c9002fdf",
+      "calib": "0102_nyu_1233.jpg",
+      "calib_sha256": "5f9fb58dd247df22ebf8c4865bd89caa65edb242b5041c19cdcc7b7d4e1b6104",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1255.jpg",
+      "source_sha256": "eef4befac578edaa260c0715dc8b1e4acf80c337a2b255605ec367107b52deb3",
+      "calib": "0103_nyu_1255.jpg",
+      "calib_sha256": "9610f8d92e600bced9ea7a3e9b0b65d94b87474ecff8ff676bf1dc5217769f77",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1258.jpg",
+      "source_sha256": "333bbda45f4893dab18d351980f79b01d40da07d48b5e944c4a1dc5f22fc2c86",
+      "calib": "0104_nyu_1258.jpg",
+      "calib_sha256": "3f933985ea0d47f3751939031a7a279117da250217c198b6ef38b01ba0008141",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1262.jpg",
+      "source_sha256": "f591a53362dbfb7c07fce6e14eab85b2cfb9b2fc65c2f8e4b3f11a4b537b1384",
+      "calib": "0105_nyu_1262.jpg",
+      "calib_sha256": "7d8c9a28f820405b627f93087cc9f88d9c39c58650a3b70742751084212e71f3",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1263.jpg",
+      "source_sha256": "ae7d01e80925f34ad3a134fe85b3335d9db09739c4e458f328643e106de4c138",
+      "calib": "0106_nyu_1263.jpg",
+      "calib_sha256": "b6673edbc607f5a1f564dbfb0deab6c4617b72df55727884d18438da0b74d85d",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1264.jpg",
+      "source_sha256": "af1c89ad6a4a7cc0d9efc2ff19c5a26597ec75923b483e101ddd18996d707fda",
+      "calib": "0107_nyu_1264.jpg",
+      "calib_sha256": "d58bb8402975b26c3f857cb071ebbefe377217dd1f70342cab3d4e7e055362da",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1275.jpg",
+      "source_sha256": "74c9501602325a616c0853d7fae2ecdf7be38bc89ba5d950f15b8e7e24da3c61",
+      "calib": "0108_nyu_1275.jpg",
+      "calib_sha256": "909f9ca780e2a2cff4a07cae6bcad870c61cf20d7169f4ae709eb9912ae46f35",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1276.jpg",
+      "source_sha256": "87ed7e1c7446dae1337b64eada8ba7938e0781610e27702f060bc36cc0fe005c",
+      "calib": "0109_nyu_1276.jpg",
+      "calib_sha256": "b373202cdd3a5d29eed6c82d2c373edaae92bda59905d2381f65d3244fba95d3",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1288.jpg",
+      "source_sha256": "94adc7f866ccd2dd011c188302a2e1f2d48565786e672a49919d3ff9704595f1",
+      "calib": "0110_nyu_1288.jpg",
+      "calib_sha256": "149eb5a1d01fd7b95fef5f2df58b146c6d489aefa18d7cb77b9c93a0dad3a4ad",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1289.jpg",
+      "source_sha256": "ed6ecbbe1827cf92b522f5a528519ec232bb33e65398bd05d33b3e84ff790be4",
+      "calib": "0111_nyu_1289.jpg",
+      "calib_sha256": "5fd8f2aa5b2fe204056398decbed5b671f89cf9f30beb26e83733e92b2cc21a4",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1297.jpg",
+      "source_sha256": "739985858aba479d241d5b34a120a99fa1ce153e6775391aa32f7237f526443d",
+      "calib": "0112_nyu_1297.jpg",
+      "calib_sha256": "8553998e62bf918249d48b5ed01151ced3e107adf35d05ae9a8f12334916be1d",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1303.jpg",
+      "source_sha256": "20132a49b0a591913ee322f74520a7795343ffb66390f24f8a6204da2267d056",
+      "calib": "0113_nyu_1303.jpg",
+      "calib_sha256": "1f27e38d68d5c29955a27c67fb797a4b346019497a140e6c1265464f17129ebd",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1304.jpg",
+      "source_sha256": "64f37bad0c071e34d3da1ed184e05b85c00aa0a046ef5b16be622210f49fa249",
+      "calib": "0114_nyu_1304.jpg",
+      "calib_sha256": "26c68256557c75c99605811769b034370835012a4a140e7459bad4d07f6eb98c",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1305.jpg",
+      "source_sha256": "ddef0645e599f794a759910558c3618f029842ed7e57713bb8cc48a9b0bea87c",
+      "calib": "0115_nyu_1305.jpg",
+      "calib_sha256": "3037c58cddb72973b2ba6b10722374934bb0098e280bd7ed7da7cb562b32b1ef",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1306.jpg",
+      "source_sha256": "a3a123256870cd14eb63a9618a4ff3708564d3c36fa6d655212cd0ad61da20b4",
+      "calib": "0116_nyu_1306.jpg",
+      "calib_sha256": "ebf6854173b6e353c4f09405ce39e19c1330fb42ccd8e2f05e2785ac8cbe9aca",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1334.jpg",
+      "source_sha256": "64f95a300692ac5f472256634e2079d559aa4562af0c3ef83678d29ecc5ca3cf",
+      "calib": "0117_nyu_1334.jpg",
+      "calib_sha256": "bc1a115f461758f0d444997f81a36c8316088aee32cfd38c1401900f9ba2870a",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1335.jpg",
+      "source_sha256": "a2ccfe20f24653b2e1773349a1a2a7cd28e57141c06c7629aeef7283cbea0695",
+      "calib": "0118_nyu_1335.jpg",
+      "calib_sha256": "dcc95cb926db8fb07be0f47d65aeff5430ea65dbdef0964f60e367630322bfe1",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1385.jpg",
+      "source_sha256": "c919a16d08105709ce568b10bdce08dba95e4ee56170e57470680428e81b8195",
+      "calib": "0119_nyu_1385.jpg",
+      "calib_sha256": "2dd20fff154098923964b759e5690bdff04fd742d91715460bc9c082d62f09e9",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1386.jpg",
+      "source_sha256": "07c815cce473ec62a69bd48ba48019b515863dec9e290254ccf6a471465a11fc",
+      "calib": "0120_nyu_1386.jpg",
+      "calib_sha256": "d660a43140e17c5a40865cbab72d93fd811119db92e4bec18381a384abdc0aab",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1397.jpg",
+      "source_sha256": "b888ef6c84b9b6cae9977cb47b42bcbff2d3368d9760c284dddd31d071dba67c",
+      "calib": "0121_nyu_1397.jpg",
+      "calib_sha256": "97575141e4797f943b1f0cdcb217b291098843f5ddb528ad74eb706b592b02dc",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1406.jpg",
+      "source_sha256": "f3e2341fa28aaff49b03b5258cbc79bfc401856d3d15fc642b9dcc605bf75b61",
+      "calib": "0122_nyu_1406.jpg",
+      "calib_sha256": "74ff9acc0764219b36dad2ac0ce05b114bb349a1b2c8366194ed269caa2ab0f4",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1410.jpg",
+      "source_sha256": "d1d4af2f81198b26ab34357cbea32afc52dcf383c4d29fbfb5a81d10642d3824",
+      "calib": "0123_nyu_1410.jpg",
+      "calib_sha256": "c40e6e4994a45764c9610f80ee7e236c129a512b817f74ed38cad7bb474bd4f4",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1413.jpg",
+      "source_sha256": "7ce8c8ce06711f1becb267b1e9cf0d3c3b85cff77ecc7dea45eea841ff9a4cf6",
+      "calib": "0124_nyu_1413.jpg",
+      "calib_sha256": "db33e710e65de3566b67e47badabf37ef99648d747ec57415df3eceedeb3c480",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1431.jpg",
+      "source_sha256": "4c9017677ec195966c32bd93c97256fdce7104e21826f81a2e27c581f12d430e",
+      "calib": "0125_nyu_1431.jpg",
+      "calib_sha256": "60b6b02bf0f919869856f507fc55a96e62c473c5aa7b4407a1134cae1bc48078",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1440.jpg",
+      "source_sha256": "ae404a8b02ae2030b2556b2018b288a7320a8ba0671e5a53d9a05368aff631ce",
+      "calib": "0126_nyu_1440.jpg",
+      "calib_sha256": "78e2c64fb4985a421a7a2808bfce11412c7390cb5cc9ca1a2b289fad207dc58e",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_1448.jpg",
+      "source_sha256": "fa43834300c8ced852678d527793f7f07f9f743ec32fda2a109794cda60f8293",
+      "calib": "0127_nyu_1448.jpg",
+      "calib_sha256": "a2e2ab1f3f336ef8d18b1595ef475e3f8daafa908b0d188a9172a59e14937e33",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    }
+  ]
+}

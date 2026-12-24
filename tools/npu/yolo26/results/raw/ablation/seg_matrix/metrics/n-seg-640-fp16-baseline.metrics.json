@@ -1,0 +1,14 @@
+{
+  "name": "yolo26n-seg-640-fp16-baseline",
+  "gt": "/home/yang/rknn232/coco/subset/instances_val2017_subset300.json",
+  "pred": "/home/yang/rknn232/t19-seg/preds/n-seg-640-fp16-baseline.json",
+  "detections": 48425,
+  "valid_detections": 48425,
+  "images": 300,
+  "mask_AP50": 57.07,
+  "mask_AP": 36.77,
+  "mask_AP75": 40.21,
+  "bbox_AP50": 60.06,
+  "bbox_AP": 42.95,
+  "bbox_AP75": 46.92
+}

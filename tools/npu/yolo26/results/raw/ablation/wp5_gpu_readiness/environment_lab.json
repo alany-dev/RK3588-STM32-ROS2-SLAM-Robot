@@ -1,0 +1,126 @@
+{
+  "probe_time_utc": "2026-12-24T12:55Z",
+  "gpu_host": {
+    "alias": "lab",
+    "host": "10.99.16.13",
+    "hostname": "ai3090",
+    "user": "lj",
+    "path": "/hd_2t/lj/t19"
+  },
+  "hardware": {
+    "gpus": "4x NVIDIA GeForce RTX 3090 24GB",
+    "driver": "580.196.07",
+    "driver_cuda": "13.0",
+    "cpu_cores": 64,
+    "ram_gb": 125,
+    "disk_hd_2t": "1.8T total, 192G avail (90% used)",
+    "disk_root": "877G total, 109G avail (87% used)",
+    "gpu_sharing_at_probe": [
+      {
+        "index": 0,
+        "used_mib": 17733,
+        "free_mib": 6392,
+        "util_pct": 100
+      },
+      {
+        "index": 1,
+        "used_mib": 17602,
+        "free_mib": 6524,
+        "util_pct": 100
+      },
+      {
+        "index": 2,
+        "used_mib": 19654,
+        "free_mib": 4471,
+        "util_pct": 100
+      },
+      {
+        "index": 3,
+        "used_mib": 15986,
+        "free_mib": 8139,
+        "util_pct": 100
+      }
+    ],
+    "gpu_used_for_smoke": 3,
+    "note": "all 4 GPUs were occupied by other users' jobs at 100% util; GPU 3 had most free memory (8.1GB) and smoke peak allocation was ~1.28GB"
+  },
+  "venv": {
+    "path": "/hd_2t/lj/t19/venv",
+    "python": "3.10.12",
+    "torch": "2.4.0+cu121",
+    "torchvision": "0.19.0+cu121",
+    "ultralytics": "8.4.250",
+    "torch_pruning_pip": "1.6.1",
+    "torch_pruning_import_version": "1.6.0",
+    "numpy": "2.2.6 (upgraded by ultralytics install from 1.26.4)",
+    "opencv_python": "5.1.0.95",
+    "other_installed_deps": [
+      "pyyaml",
+      "matplotlib",
+      "pandas",
+      "psutil",
+      "requests",
+      "ultralytics-thop",
+      "nvidia-* cu12 packages",
+      "triton 3.0.0"
+    ],
+    "install_mirror": "https://mirrors.cloud.tencent.com/pypi/simple/ (aliyun also reachable; pypi.org and tuna blocked)",
+    "note": "created own venv under /hd_2t/lj/t19; did not modify /hd_2t/lj/envs or other users' dirs"
+  },
+  "network_from_lab": {
+    "pypi.org": "fail",
+    "pypi.tuna.tsinghua.edu.cn": "403",
+    "mirrors.aliyun.com/pypi": "200",
+    "mirrors.cloud.tencent.com/pypi": "200",
+    "download.pytorch.org": "200",
+    "github.com": "200",
+    "images.cocodataset.org": "fail (curl 000)",
+    "horatio.cs.nyu.edu": "200"
+  },
+  "network_from_x86_vmware": {
+    "pypi.org": "fail",
+    "download.pytorch.org": "200",
+    "github.com": "200",
+    "images.cocodataset.org": "fail (curl 000)",
+    "horatio.cs.nyu.edu": "fail"
+  },
+  "x86_tools": {
+    "python": "/home/yang/rknn232-venv/bin/python",
+    "python_version": "3.10.12",
+    "torch": "2.4.0+cpu",
+    "ultralytics": "8.4.250",
+    "onnx": "1.16.1",
+    "onnxruntime": "1.19.2",
+    "opencv": "4.11.0.86",
+    "torch_pruning_source_clone": "/home/yang/rknn232/t19_src/Torch-Pruning (commit 14600cf60760c6b97f4462fb16769d942c7c60aa, v1.6.0)",
+    "note": "used for CPU checks and dataset prep; lab has its own venv"
+  },
+  "weights_on_lab": {
+    "/hd_2t/lj/t19/weights/yolo26n-seg.pt": "361fbfabab285c3237700b6bb91d7ecfa602cd945fffda8dbe1242829b71e73f",
+    "/hd_2t/lj/t19/weights/yolo26s-seg.pt": "3da1d83e31caec96f9300eb4064f4f62882c133c7c264d63dfe61a7c197837a4",
+    "/hd_2t/lj/t19/weights/yolo26m-seg.pt": "16b636f04e8fb6a325b3370f22dc5e5535ff473e384f4d041fd28d788f6ee9f5",
+    "/hd_2t/lj/t19/weights/yolo26n-depth.pt": "befed1b8561d8b2eaa66274b070cdfc9c44853bda6d6d62a04759f9383af74e9",
+    "/hd_2t/lj/t19/weights/yolo26m-depth.pt": "c0ff310571f0f159436e95a2a4fa3f8c40e1fbf36fac66a211347bd189990165"
+  },
+  "pruned_checkpoints_on_lab_only": {
+    "/hd_2t/lj/t19/logs/pruned_seg_n_p10.pt": {
+      "sha256": "3c068eb402e7a88a0f55296a21d33367627c9f8cfa40ce0d4d96763cef23ba9b",
+      "note": "plain-conv DepGraph ratio 0.25 -> 9.945% param reduction, 16-aligned"
+    },
+    "/hd_2t/lj/t19/logs/pruned_depth_n_p10.pt": {
+      "sha256": "6225433daa4d155a0c8b98d7184f41263f6953359ad6ac4ecbcda66ab68118da",
+      "note": "plain-conv DepGraph ratio 0.20 -> 4.254% param reduction"
+    },
+    "/hd_2t/lj/t19/logs/pruned_depth_n_p10_r50.pt": {
+      "sha256": "da6e53b63b55ac3cfeac41078cfd67ec0a5061c9d5814908102e22fa12d800cd",
+      "note": "plain-conv DepGraph ratio 0.50 -> 9.462% param reduction"
+    },
+    "note": "checkpoints left on lab, not committed to repo"
+  },
+  "smoke_gpu_environment": {
+    "force_short_runs": true,
+    "max_iters": 2,
+    "batch": 2,
+    "peak_alloc_mb_seg": 1278.1
+  }
+}

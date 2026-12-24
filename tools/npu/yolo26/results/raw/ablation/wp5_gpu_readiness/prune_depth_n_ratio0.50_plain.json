@@ -1,0 +1,212 @@
+{
+  "model_path": "/hd_2t/lj/t19/weights/yolo26n-depth.pt",
+  "model_sha256": "befed1b8561d8b2eaa66274b070cdfc9c44853bda6d6d62a04759f9383af74e9",
+  "torch": "2.4.0+cu121",
+  "torch_pruning": "1.6.0",
+  "ultralytics": "8.4.250",
+  "ratio_target": 0.5,
+  "imgsz": 768,
+  "round_to": 16,
+  "min_channels": 64,
+  "device": "cpu",
+  "method": "DepGraph.manual_groups (exclude head roots + C2PSA/C3k2-attn roots)",
+  "root_scope": "plain",
+  "excluded_name_fragments": [
+    "model.10.",
+    "model.22.m."
+  ],
+  "task": "depth",
+  "head_class": "Depth",
+  "nc": 0,
+  "nm": null,
+  "npr": null,
+  "params_before": {
+    "total": 6355617,
+    "trainable": 0
+  },
+  "channel_stats_before": {
+    "n_conv2d": 90,
+    "out_channel_gcd": 1,
+    "mult_of_16": 88,
+    "mult_of_8": 89,
+    "min_out": 1,
+    "max_out": 256
+  },
+  "contract_before": {
+    "T": [
+      1,
+      1,
+      192,
+      192
+    ],
+    "dtype": "torch.float32"
+  },
+  "outputs_finite_before": true,
+  "depgraph_nodes": 360,
+  "candidates": [
+    {
+      "name": "model.17.conv",
+      "out_channels": 64
+    },
+    {
+      "name": "model.20.conv",
+      "out_channels": 128
+    },
+    {
+      "name": "model.3.conv",
+      "out_channels": 64
+    },
+    {
+      "name": "model.5.conv",
+      "out_channels": 128
+    },
+    {
+      "name": "model.7.conv",
+      "out_channels": 256
+    },
+    {
+      "name": "model.9.cv1.conv",
+      "out_channels": 128
+    },
+    {
+      "name": "model.9.cv2.conv",
+      "out_channels": 256
+    }
+  ],
+  "layer_log": [
+    {
+      "name": "model.17.conv",
+      "out_channels_before": 64,
+      "pruned_channels": 32,
+      "kept_channels": 32,
+      "group_size": 5,
+      "out_targets": [
+        "model.17.conv",
+        "model.17.bn",
+        "_ElementWiseOp",
+        "_ConcatOp"
+      ],
+      "n_in_targets": 4
+    },
+    {
+      "name": "model.20.conv",
+      "out_channels_before": 128,
+      "pruned_channels": 64,
+      "kept_channels": 64,
+      "group_size": 5,
+      "out_targets": [
+        "model.20.conv",
+        "model.20.bn",
+        "_ElementWiseOp",
+        "_ConcatOp"
+      ],
+      "n_in_targets": 4
+    },
+    {
+      "name": "model.3.conv",
+      "out_channels_before": 64,
+      "pruned_channels": 32,
+      "kept_channels": 32,
+      "group_size": 4,
+      "out_targets": [
+        "model.3.conv",
+        "model.3.bn",
+        "_ElementWiseOp"
+      ],
+      "n_in_targets": 3
+    },
+    {
+      "name": "model.5.conv",
+      "out_channels_before": 128,
+      "pruned_channels": 64,
+      "kept_channels": 64,
+      "group_size": 4,
+      "out_targets": [
+        "model.5.conv",
+        "model.5.bn",
+        "_ElementWiseOp"
+      ],
+      "n_in_targets": 3
+    },
+    {
+      "name": "model.7.conv",
+      "out_channels_before": 256,
+      "pruned_channels": 128,
+      "kept_channels": 128,
+      "group_size": 4,
+      "out_targets": [
+        "model.7.conv",
+        "model.7.bn",
+        "_ElementWiseOp"
+      ],
+      "n_in_targets": 3
+    },
+    {
+      "name": "model.9.cv1.conv",
+      "out_channels_before": 128,
+      "pruned_channels": 64,
+      "kept_channels": 64,
+      "group_size": 10,
+      "out_targets": [
+        "model.9.cv1.conv",
+        "model.9.cv1.bn",
+        "_ConcatOp",
+        "_ElementWiseOp",
+        "_ElementWiseOp",
+        "_ElementWiseOp",
+        "_ElementWiseOp",
+        "_ElementWiseOp",
+        "_ElementWiseOp"
+      ],
+      "n_in_targets": 9
+    },
+    {
+      "name": "model.9.cv2.conv",
+      "out_channels_before": 256,
+      "pruned_channels": 128,
+      "kept_channels": 128,
+      "group_size": 9,
+      "out_targets": [
+        "model.9.cv2.conv",
+        "model.9.cv2.bn",
+        "_ElementWiseOp",
+        "_ElementWiseOp",
+        "_ElementWiseOp",
+        "model.8.cv2.bn",
+        "model.8.cv2.conv"
+      ],
+      "n_in_targets": 7
+    }
+  ],
+  "total_out_channels_pruned": 512,
+  "forward_after_ok": true,
+  "contract_after": {
+    "T": [
+      1,
+      1,
+      192,
+      192
+    ],
+    "dtype": "torch.float32"
+  },
+  "outputs_finite_after": true,
+  "n_output_tensors": 1,
+  "contract_equal": true,
+  "params_after": {
+    "total": 5754273,
+    "trainable": 5754273
+  },
+  "param_reduction_pct": 9.462,
+  "channel_stats_after": {
+    "n_conv2d": 90,
+    "out_channel_gcd": 1,
+    "mult_of_16": 88,
+    "mult_of_8": 89,
+    "min_out": 1,
+    "max_out": 256
+  },
+  "head_params_after": 4092993,
+  "saved": "/hd_2t/lj/t19/logs/pruned_depth_n_p10_r50.pt",
+  "saved_sha256": "da6e53b63b55ac3cfeac41078cfd67ec0a5061c9d5814908102e22fa12d800cd",
+  "elapsed_s": 0.92
+}

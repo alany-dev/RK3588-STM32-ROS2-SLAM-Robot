@@ -1,0 +1,14 @@
+{
+  "name": "yolo26-n-seg-640-coco128-bgrswap-int8",
+  "gt": "/home/yang/rknn232/coco/subset/instances_val2017_subset300.json",
+  "pred": "n-seg-640-coco128-bgrswap-int8.json",
+  "detections": 31328,
+  "valid_detections": 31328,
+  "images": 300,
+  "mask_AP50": 47.11,
+  "mask_AP": 29.57,
+  "mask_AP75": 32.54,
+  "bbox_AP50": 47.99,
+  "bbox_AP": 29.05,
+  "bbox_AP75": 31.33
+}

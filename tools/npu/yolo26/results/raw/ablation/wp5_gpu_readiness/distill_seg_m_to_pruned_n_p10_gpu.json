@@ -1,0 +1,117 @@
+{
+  "teacher": "/hd_2t/lj/t19/weights/yolo26m-seg.pt",
+  "teacher_sha256": "16b636f04e8fb6a325b3370f22dc5e5535ff473e384f4d041fd28d788f6ee9f5",
+  "student": "/hd_2t/lj/t19/weights/yolo26n-seg.pt",
+  "student_sha256": "361fbfabab285c3237700b6bb91d7ecfa602cd945fffda8dbe1242829b71e73f",
+  "student_checkpoint": "/hd_2t/lj/t19/logs/pruned_seg_n_p10.pt",
+  "torch": "2.4.0+cu121",
+  "ultralytics": "8.4.250",
+  "data_root": "/hd_2t/lj/t19/data/coco16",
+  "imgsz": 640,
+  "batch": 2,
+  "iters": 2,
+  "lr": 0.0001,
+  "w_feat": 0.5,
+  "w_out": 0.1,
+  "device": "cuda:0",
+  "gpu_name": "NVIDIA GeForce RTX 3090",
+  "gpu_total_memory_gb": 23.56,
+  "dataset_size": 16,
+  "dataset_classes": 80,
+  "batch_img_shape": [
+    2,
+    3,
+    640,
+    640
+  ],
+  "batch_num_boxes": 10,
+  "student_checkpoint_sha256": "3c068eb402e7a88a0f55296a21d33367627c9f8cfa40ce0d4d96763cef23ba9b",
+  "teacher_feat_shapes": [
+    [
+      2,
+      256,
+      80,
+      80
+    ],
+    [
+      2,
+      512,
+      40,
+      40
+    ],
+    [
+      2,
+      512,
+      20,
+      20
+    ]
+  ],
+  "student_feat_shapes": [
+    [
+      2,
+      64,
+      80,
+      80
+    ],
+    [
+      2,
+      128,
+      40,
+      40
+    ],
+    [
+      2,
+      256,
+      20,
+      20
+    ]
+  ],
+  "projectors": [
+    16640,
+    66048,
+    131584
+  ],
+  "history": [
+    {
+      "iter": 0,
+      "total_loss": 33.865997314453125,
+      "task_loss": 30.059104919433594,
+      "task_items": {
+        "box_loss": 2.282829761505127,
+        "seg_loss": 7.875711441040039,
+        "cls_loss": 3.5534870624542236,
+        "l1_loss": 0.016081208363175392,
+        "sem_loss": 0.5008949637413025
+      },
+      "feat_distill_loss": 1.0900840759277344,
+      "out_distill_loss": 32.618492126464844,
+      "n_out_terms": 6,
+      "grad_norm": 600.6444091796875,
+      "step_time_s": 4.881,
+      "peak_alloc_mb": 1149.3,
+      "peak_reserved_mb": 1304.0
+    },
+    {
+      "iter": 1,
+      "total_loss": 20.306358337402344,
+      "task_loss": 16.53680419921875,
+      "task_items": {
+        "box_loss": 2.058164119720459,
+        "seg_loss": 4.42181921005249,
+        "cls_loss": 2.549973487854004,
+        "l1_loss": 0.010038048028945923,
+        "sem_loss": 0.4949938952922821
+      },
+      "feat_distill_loss": 1.0811179876327515,
+      "out_distill_loss": 32.289939880371094,
+      "n_out_terms": 6,
+      "grad_norm": 315.1651611328125,
+      "step_time_s": 0.695,
+      "peak_alloc_mb": 1264.3,
+      "peak_reserved_mb": 1386.0
+    }
+  ],
+  "backward_ok": true,
+  "peak_alloc_mb": 1264.3,
+  "elapsed_s": 29.85
+}

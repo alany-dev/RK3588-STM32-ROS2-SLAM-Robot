@@ -1,0 +1,543 @@
+{
+  "model_path": "/hd_2t/lj/t19/weights/yolo26n-seg.pt",
+  "model_sha256": "361fbfabab285c3237700b6bb91d7ecfa602cd945fffda8dbe1242829b71e73f",
+  "torch": "2.4.0+cu121",
+  "torch_pruning": "1.6.0",
+  "ultralytics": "8.4.250",
+  "ratio_target": 0.1,
+  "imgsz": 640,
+  "round_to": 16,
+  "min_channels": 128,
+  "device": "cpu",
+  "method": "DepGraph.manual_groups (exclude head roots + C2PSA/C3k2-attn roots)",
+  "excluded_name_fragments": [
+    "model.10.",
+    "model.22.m."
+  ],
+  "task": "segment",
+  "head_class": "Segment26",
+  "nc": 80,
+  "nm": 32,
+  "npr": 64,
+  "params_before": {
+    "total": 3126280,
+    "trainable": 0
+  },
+  "channel_stats_before": {
+    "n_conv2d": 153,
+    "out_channel_gcd": 4,
+    "mult_of_16": 146,
+    "mult_of_8": 147,
+    "min_out": 4,
+    "max_out": 256
+  },
+  "contract_before": [
+    [
+      {
+        "T": [
+          1,
+          116,
+          8400
+        ],
+        "dtype": "torch.float32"
+      },
+      {
+        "T": [
+          1,
+          32,
+          160,
+          160
+        ],
+        "dtype": "torch.float32"
+      }
+    ],
+    {
+      "one2many": {
+        "boxes": {
+          "T": [
+            1,
+            4,
+            8400
+          ],
+          "dtype": "torch.float32"
+        },
+        "scores": {
+          "T": [
+            1,
+            80,
+            8400
+          ],
+          "dtype": "torch.float32"
+        },
+        "feats": [
+          {
+            "T": [
+              1,
+              64,
+              80,
+              80
+            ],
+            "dtype": "torch.float32"
+          },
+          {
+            "T": [
+              1,
+              128,
+              40,
+              40
+            ],
+            "dtype": "torch.float32"
+          },
+          {
+            "T": [
+              1,
+              256,
+              20,
+              20
+            ],
+            "dtype": "torch.float32"
+          }
+        ],
+        "mask_coefficient": {
+          "T": [
+            1,
+            32,
+            8400
+          ],
+          "dtype": "torch.float32"
+        },
+        "proto": {
+          "T": [
+            1,
+            32,
+            160,
+            160
+          ],
+          "dtype": "torch.float32"
+        }
+      },
+      "one2one": {
+        "boxes": {
+          "T": [
+            1,
+            4,
+            8400
+          ],
+          "dtype": "torch.float32"
+        },
+        "scores": {
+          "T": [
+            1,
+            80,
+            8400
+          ],
+          "dtype": "torch.float32"
+        },
+        "feats": [
+          {
+            "T": [
+              1,
+              64,
+              80,
+              80
+            ],
+            "dtype": "torch.float32"
+          },
+          {
+            "T": [
+              1,
+              128,
+              40,
+              40
+            ],
+            "dtype": "torch.float32"
+          },
+          {
+            "T": [
+              1,
+              256,
+              20,
+              20
+            ],
+            "dtype": "torch.float32"
+          }
+        ],
+        "mask_coefficient": {
+          "T": [
+            1,
+            32,
+            8400
+          ],
+          "dtype": "torch.float32"
+        },
+        "proto": {
+          "T": [
+            1,
+            32,
+            160,
+            160
+          ],
+          "dtype": "torch.float32"
+        }
+      }
+    }
+  ],
+  "outputs_finite_before": true,
+  "depgraph_nodes": 544,
+  "candidates": [
+    {
+      "name": "model.13.cv1.conv",
+      "out_channels": 128
+    },
+    {
+      "name": "model.13.cv2.conv",
+      "out_channels": 128
+    },
+    {
+      "name": "model.19.cv1.conv",
+      "out_channels": 128
+    },
+    {
+      "name": "model.19.cv2.conv",
+      "out_channels": 128
+    },
+    {
+      "name": "model.20.conv",
+      "out_channels": 128
+    },
+    {
+      "name": "model.22.cv1.conv",
+      "out_channels": 256
+    },
+    {
+      "name": "model.22.cv2.conv",
+      "out_channels": 256
+    },
+    {
+      "name": "model.4.cv2.conv",
+      "out_channels": 128
+    },
+    {
+      "name": "model.5.conv",
+      "out_channels": 128
+    },
+    {
+      "name": "model.6.cv1.conv",
+      "out_channels": 128
+    },
+    {
+      "name": "model.6.cv2.conv",
+      "out_channels": 128
+    },
+    {
+      "name": "model.7.conv",
+      "out_channels": 256
+    },
+    {
+      "name": "model.8.cv1.conv",
+      "out_channels": 256
+    },
+    {
+      "name": "model.8.cv2.conv",
+      "out_channels": 256
+    },
+    {
+      "name": "model.8.m.0.cv3.conv",
+      "out_channels": 128
+    },
+    {
+      "name": "model.9.cv1.conv",
+      "out_channels": 128
+    },
+    {
+      "name": "model.9.cv2.conv",
+      "out_channels": 256
+    }
+  ],
+  "layer_log": [
+    {
+      "name": "model.13.cv1.conv",
+      "out_channels_before": 128,
+      "pruned_channels": 16,
+      "kept_channels": 112,
+      "group_size": 9,
+      "out_targets": [
+        "model.13.cv1.conv",
+        "model.13.cv1.bn",
+        "_ElementWiseOp",
+        "_SplitOp",
+        "_ConcatOp",
+        "_ElementWiseOp",
+        "model.13.m.0.cv3.bn",
+        "model.13.m.0.cv3.conv"
+      ],
+      "n_in_targets": 7
+    },
+    {
+      "name": "model.13.cv2.conv",
+      "out_channels_before": 128,
+      "pruned_channels": 16,
+      "kept_channels": 112,
+      "group_size": 8,
+      "out_targets": [
+        "model.13.cv2.conv",
+        "model.13.cv2.bn",
+        "_ElementWiseOp",
+        "_ConcatOp",
+        "_ElementWiseOp",
+        "_ConcatOp"
+      ],
+      "n_in_targets": 7
+    },
+    {
+      "name": "model.19.cv1.conv",
+      "out_channels_before": 128,
+      "pruned_channels": 16,
+      "kept_channels": 112,
+      "group_size": 9,
+      "out_targets": [
+        "model.19.cv1.conv",
+        "model.19.cv1.bn",
+        "_ElementWiseOp",
+        "_SplitOp",
+        "_ConcatOp",
+        "_ElementWiseOp",
+        "model.19.m.0.cv3.bn",
+        "model.19.m.0.cv3.conv"
+      ],
+      "n_in_targets": 7
+    },
+    {
+      "name": "model.19.cv2.conv",
+      "out_channels_before": 128,
+      "pruned_channels": 16,
+      "kept_channels": 112,
+      "group_size": 17,
+      "out_targets": [
+        "model.19.cv2.conv",
+        "model.19.cv2.bn",
+        "_ElementWiseOp",
+        "model.23.cv3.1.0.0.conv",
+        "model.23.one2one_cv3.1.0.0.conv",
+        "model.23.one2one_cv3.1.0.0.bn",
+        "_ElementWiseOp",
+        "model.23.cv3.1.0.0.bn",
+        "_ElementWiseOp"
+      ],
+      "n_in_targets": 16
+    },
+    {
+      "name": "model.20.conv",
+      "out_channels_before": 128,
+      "pruned_channels": 16,
+      "kept_channels": 112,
+      "group_size": 5,
+      "out_targets": [
+        "model.20.conv",
+        "model.20.bn",
+        "_ElementWiseOp",
+        "_ConcatOp"
+      ],
+      "n_in_targets": 4
+    },
+    {
+      "name": "model.22.cv1.conv",
+      "out_channels_before": 256,
+      "pruned_channels": 32,
+      "kept_channels": 224,
+      "group_size": 19,
+      "out_targets": [
+        "model.22.cv1.conv",
+        "model.22.cv1.bn",
+        "_ElementWiseOp",
+        "_SplitOp",
+        "_ConcatOp",
+        "_ElementWiseOp",
+        "_ElementWiseOp",
+        "model.22.m.0.1.ffn.1.bn",
+        "model.22.m.0.1.ffn.1.conv",
+        "_ElementWiseOp",
+        "model.22.m.0.1.attn.proj.bn",
+        "model.22.m.0.1.attn.proj.conv"
+      ],
+      "n_in_targets": 15
+    },
+    {
+      "name": "model.22.cv2.conv",
+      "out_channels_before": 256,
+      "pruned_channels": 32,
+      "kept_channels": 224,
+      "group_size": 16,
+      "out_targets": [
+        "model.22.cv2.conv",
+        "model.22.cv2.bn",
+        "_ElementWiseOp",
+        "model.23.cv3.2.0.0.conv",
+        "model.23.one2one_cv3.2.0.0.conv",
+        "model.23.one2one_cv3.2.0.0.bn",
+        "_ElementWiseOp",
+        "model.23.cv3.2.0.0.bn",
+        "_ElementWiseOp"
+      ],
+      "n_in_targets": 15
+    },
+    {
+      "name": "model.4.cv2.conv",
+      "out_channels_before": 128,
+      "pruned_channels": 16,
+      "kept_channels": 112,
+      "group_size": 6,
+      "out_targets": [
+        "model.4.cv2.conv",
+        "model.4.cv2.bn",
+        "_ElementWiseOp",
+        "_ConcatOp"
+      ],
+      "n_in_targets": 5
+    },
+    {
+      "name": "model.5.conv",
+      "out_channels_before": 128,
+      "pruned_channels": 16,
+      "kept_channels": 112,
+      "group_size": 4,
+      "out_targets": [
+        "model.5.conv",
+        "model.5.bn",
+        "_ElementWiseOp"
+      ],
+      "n_in_targets": 3
+    },
+    {
+      "name": "model.6.cv1.conv",
+      "out_channels_before": 128,
+      "pruned_channels": 16,
+      "kept_channels": 112,
+      "group_size": 9,
+      "out_targets": [
+        "model.6.cv1.conv",
+        "model.6.cv1.bn",
+        "_ElementWiseOp",
+        "_SplitOp",
+        "_ConcatOp",
+        "_ElementWiseOp",
+        "model.6.m.0.cv3.bn",
+        "model.6.m.0.cv3.conv"
+      ],
+      "n_in_targets": 7
+    },
+    {
+      "name": "model.6.cv2.conv",
+      "out_channels_before": 128,
+      "pruned_channels": 16,
+      "kept_channels": 112,
+      "group_size": 6,
+      "out_targets": [
+        "model.6.cv2.conv",
+        "model.6.cv2.bn",
+        "_ElementWiseOp",
+        "_ConcatOp"
+      ],
+      "n_in_targets": 5
+    },
+    {
+      "name": "model.7.conv",
+      "out_channels_before": 256,
+      "pruned_channels": 32,
+      "kept_channels": 224,
+      "group_size": 4,
+      "out_targets": [
+        "model.7.conv",
+        "model.7.bn",
+        "_ElementWiseOp"
+      ],
+      "n_in_targets": 3
+    },
+    {
+      "name": "model.8.cv1.conv",
+      "out_channels_before": 256,
+      "pruned_channels": 32,
+      "kept_channels": 224,
+      "group_size": 9,
+      "out_targets": [
+        "model.8.cv1.conv",
+        "model.8.cv1.bn",
+        "_ElementWiseOp",
+        "_SplitOp",
+        "_ConcatOp",
+        "_ElementWiseOp",
+        "model.8.m.0.cv3.bn",
+        "model.8.m.0.cv3.conv"
+      ],
+      "n_in_targets": 7
+    },
+    {
+      "name": "model.8.cv2.conv",
+      "out_channels_before": 256,
+      "pruned_channels": 32,
+      "kept_channels": 224,
+      "group_size": 9,
+      "out_targets": [
+        "model.8.cv2.conv",
+        "model.8.cv2.bn",
+        "_ElementWiseOp",
+        "_ElementWiseOp",
+        "_ElementWiseOp",
+        "model.9.cv2.bn",
+        "model.9.cv2.conv"
+      ],
+      "n_in_targets": 7
+    },
+    {
+      "name": "model.8.m.0.cv3.conv",
+      "out_channels_before": 128,
+      "skipped": "channel count changed by earlier group (128->96)"
+    },
+    {
+      "name": "model.9.cv1.conv",
+      "out_channels_before": 128,
+      "pruned_channels": 16,
+      "kept_channels": 112,
+      "group_size": 10,
+      "out_targets": [
+        "model.9.cv1.conv",
+        "model.9.cv1.bn",
+        "_ConcatOp",
+        "_ElementWiseOp",
+        "_ElementWiseOp",
+        "_ElementWiseOp",
+        "_ElementWiseOp",
+        "_ElementWiseOp",
+        "_ElementWiseOp"
+      ],
+      "n_in_targets": 9
+    },
+    {
+      "name": "model.9.cv2.conv",
+      "out_channels_before": 256,
+      "skipped": "channel count changed by earlier group (256->224)"
+    }
+  ],
+  "total_out_channels_pruned": 320,
+  "forward_after_ok": false,
+  "forward_error": "RuntimeError: Given groups=1, weight of size [32, 64, 1, 1], expected input[1, 56, 40, 40] to have 64 channels, but got 56 channels instead",
+  "forward_traceback": "n _wrapped_call_impl\n    return self._call_impl(*args, **kwargs)\n  File \"/hd_2t/lj/t19/venv/lib/python3.10/site-packages/torch/nn/modules/module.py\", line 1562, in _call_impl\n    return forward_call(*args, **kwargs)\n  File \"/hd_2t/lj/t19/venv/lib/python3.10/site-packages/ultralytics/nn/tasks.py\", line 165, in forward\n    return self.predict(x, *args, **kwargs)\n  File \"/hd_2t/lj/t19/venv/lib/python3.10/site-packages/ultralytics/nn/tasks.py\", line 183, in predict\n    return self._predict_once(x, profile, embed)\n  File \"/hd_2t/lj/t19/venv/lib/python3.10/site-packages/ultralytics/nn/tasks.py\", line 207, in _predict_once\n    x = m(x)  # run\n  File \"/hd_2t/lj/t19/venv/lib/python3.10/site-packages/torch/nn/modules/module.py\", line 1553, in _wrapped_call_impl\n    return self._call_impl(*args, **kwargs)\n  File \"/hd_2t/lj/t19/venv/lib/python3.10/site-packages/torch/nn/modules/module.py\", line 1562, in _call_impl\n    return forward_call(*args, **kwargs)\n  File \"/hd_2t/lj/t19/venv/lib/python3.10/site-packages/ultralytics/nn/modules/block.py\", line 325, in forward\n    y.extend(m(y[-1]) for m in self.m)\n  File \"/hd_2t/lj/t19/venv/lib/python3.10/site-packages/ultralytics/nn/modules/block.py\", line 325, in <genexpr>\n    y.extend(m(y[-1]) for m in self.m)\n  File \"/hd_2t/lj/t19/venv/lib/python3.10/site-packages/torch/nn/modules/module.py\", line 1553, in _wrapped_call_impl\n    return self._call_impl(*args, **kwargs)\n  File \"/hd_2t/lj/t19/venv/lib/python3.10/site-packages/torch/nn/modules/module.py\", line 1562, in _call_impl\n    return forward_call(*args, **kwargs)\n  File \"/hd_2t/lj/t19/venv/lib/python3.10/site-packages/ultralytics/nn/modules/block.py\", line 359, in forward\n    return self.cv3(torch.cat((self.m(self.cv1(x)), self.cv2(x)), 1))\n  File \"/hd_2t/lj/t19/venv/lib/python3.10/site-packages/torch/nn/modules/module.py\", line 1553, in _wrapped_call_impl\n    return self._call_impl(*args, **kwargs)\n  File \"/hd_2t/lj/t19/venv/lib/python3.10/site-packages/torch/nn/modules/module.py\", line 1562, in _call_impl\n    return forward_call(*args, **kwargs)\n  File \"/hd_2t/lj/t19/venv/lib/python3.10/site-packages/ultralytics/nn/modules/conv.py\", line 89, in forward\n    return self.act(self.bn(self.conv(x)))\n  File \"/hd_2t/lj/t19/venv/lib/python3.10/site-packages/torch/nn/modules/module.py\", line 1553, in _wrapped_call_impl\n    return self._call_impl(*args, **kwargs)\n  File \"/hd_2t/lj/t19/venv/lib/python3.10/site-packages/torch/nn/modules/module.py\", line 1562, in _call_impl\n    return forward_call(*args, **kwargs)\n  File \"/hd_2t/lj/t19/venv/lib/python3.10/site-packages/torch/nn/modules/conv.py\", line 458, in forward\n    return self._conv_forward(input, self.weight, self.bias)\n  File \"/hd_2t/lj/t19/venv/lib/python3.10/site-packages/torch/nn/modules/conv.py\", line 454, in _conv_forward\n    return F.conv2d(input, weight, bias, self.stride,\nRuntimeError: Given groups=1, weight of size [32, 64, 1, 1], expected input[1, 56, 40, 40] to have 64 channels, but got 56 channels instead\n",
+  "contract_after": null,
+  "outputs_finite_after": false,
+  "contract_equal": false,
+  "params_after": {
+    "total": 2733438,
+    "trainable": 2733438
+  },
+  "param_reduction_pct": 12.566,
+  "channel_stats_after": {
+    "n_conv2d": 153,
+    "out_channel_gcd": 4,
+    "mult_of_16": 146,
+    "mult_of_8": 147,
+    "min_out": 4,
+    "max_out": 256
+  },
+  "head_params_after": 810376,
+  "elapsed_s": 5.9
+}
