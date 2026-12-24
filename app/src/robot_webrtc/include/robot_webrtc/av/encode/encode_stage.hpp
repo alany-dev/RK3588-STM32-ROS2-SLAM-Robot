@@ -155,6 +155,7 @@ private:
   {
     uint64_t frame_id = 0;
     int64_t offer_ts_mono_ns = 0;
+    FrameMeta meta;
   };
 
   struct OutputEntry

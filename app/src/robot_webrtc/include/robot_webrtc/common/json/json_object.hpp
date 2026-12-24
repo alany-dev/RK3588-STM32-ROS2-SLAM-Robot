@@ -118,6 +118,8 @@ public:
   JsonBuilder & integer(const std::string & key, int64_t value);
   JsonBuilder & boolean(const std::string & key, bool value);
   JsonBuilder & null(const std::string & key);
+  // Inserts an already-serialized JSON value verbatim (arrays/objects).
+  JsonBuilder & raw(const std::string & key, const std::string & json_value);
   std::string str() const;
 
 private:

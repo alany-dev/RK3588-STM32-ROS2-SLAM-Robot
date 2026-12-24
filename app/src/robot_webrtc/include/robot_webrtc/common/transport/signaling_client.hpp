@@ -58,6 +58,12 @@ struct SignalingRelay
   std::string sdp;
   std::string candidate;
   std::string mid;
+  // Device-originated rejection/result fields (optional).
+  std::string reason;
+  int max_viewers = 0;
+  bool has_ok = false;
+  bool ok = false;
+  std::string fallback;
 };
 
 // Inbound signalling message from a browser session.  `role` is what the
@@ -80,6 +86,15 @@ struct SignalingMessage
   // `error` only.
   std::string error;
   std::string message;
+  // Optional offer/rejection metadata.
+  bool ice_restart = false;
+  std::string reason;
+  int max_viewers = 0;
+  bool has_ok = false;
+  bool ok = false;
+  std::string fallback;
+  bool has_ts = false;
+  int64_t ts = 0;
 };
 
 // HMAC-SHA256 signature the device sends during `auth`

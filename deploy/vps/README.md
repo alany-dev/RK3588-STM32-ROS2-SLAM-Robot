@@ -55,6 +55,7 @@ bash scripts/dev-down.sh          # 保留卷；加 -v 会清空配对码与证�
 ## 协议与安全要点
 
 - WebSocket 使用 JSON 消息：`hello` → `auth` → `ready`，随后中继 `offer` / `answer` / `candidate` / `bye`，错误统一为 `{"type":"error","error":"..."}`；
+- AV 视频拒绝/重连补充：第 5 个观众由 AV 节点在创建 PeerConnection 前拒绝，设备回 `bye`（带 `reason:"busy"`、`max_viewers:4`）；libdatachannel 0.24.1 不支持既有 PC 的 ICE restart，设备对 `ice_restart:true` 的 offer 回 `ice_restart_result`（`ok:false`、`reason:"ice_restart_not_supported"`、`fallback:"full_rebuild"`），只有设备可发该类型，`hub.py` 转发 `reason`/`fallback`/`ok`/`max_viewers` 字段；
 - 浏览器使用一次性配对码或 15 分钟 session JWT；JWT 绑定 `session_id` / `role` / `robot_id`；角色变更、踢出立即吊销；
 - 设备用 `device_id` + 长期密钥对服务器 challenge 做 HMAC-SHA256，密钥不进入浏览器；
 - 角色：`viewer` 只读（最多 4 个）、`operator`（最多 1 个）、`admin` 可管理会话；

@@ -23,9 +23,11 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <deque>
 #include <exception>
 #include <iomanip>
 #include <memory>
+#include <mutex>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -39,8 +41,12 @@
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/camera_info.hpp>
 #include <sensor_msgs/msg/image.hpp>
+#include <tf2_msgs/msg/tf_message.hpp>
+#include <tf2_ros/buffer.hpp>
 
 #include "robot_webrtc/common/capabilities/capabilities.hpp"
+#include "robot_webrtc/common/transport/signaling_client.hpp"
+#include "robot_webrtc/av/webrtc/av_webrtc_bridge.hpp"
 #include "robot_webrtc/av/capture/capture_pipeline.hpp"
 #include "robot_webrtc/common/time/clock.hpp"
 #include "robot_webrtc/av/image/debug_tap.hpp"
@@ -53,6 +59,13 @@
 namespace robot_webrtc::av
 {
 using common::ClockOffsetEstimator;
+using common::IceServerEntry;
+using common::IceServerSpec;
+using common::SignalingClient;
+using common::SignalingConfig;
+using common::SignalingMessage;
+using common::SignalingRelay;
+using common::SignalingWebSocketTransport;
 using common::monotonic_now_ns;
 using common::realtime_now_ns;
 
@@ -79,6 +92,31 @@ std::string fps_to_string(double fps)
   std::ostringstream out;
   out << std::fixed << std::setprecision(3) << fps;
   return out.str();
+}
+
+bool split_urls(const std::string & value, std::vector<std::string> & out)
+{
+  out.clear();
+  size_t start = 0;
+  while (start <= value.size()) {
+    const size_t comma = value.find(',', start);
+    const size_t end = comma == std::string::npos ? value.size() : comma;
+    std::string item = value.substr(start, end - start);
+    while (!item.empty() && item.front() == ' ') {
+      item.erase(item.begin());
+    }
+    while (!item.empty() && item.back() == ' ') {
+      item.pop_back();
+    }
+    if (!item.empty()) {
+      out.push_back(item);
+    }
+    if (comma == std::string::npos) {
+      break;
+    }
+    start = comma + 1;
+  }
+  return !out.empty();
 }
 }  // namespace
 
@@ -189,6 +227,27 @@ public:
     const int encode_max_queue_bytes = declare_parameter<int>(
       "encode_max_queue_bytes",
       static_cast<int>(encode_defaults.max_queue_bytes));
+    const AvWebRtcBridgeConfig webrtc_defaults;
+    const bool streaming = declare_parameter<bool>("streaming", true);
+    const std::string signaling_url =
+      declare_parameter<std::string>("signaling_url", "");
+    const std::string signaling_device_id =
+      declare_parameter<std::string>("signaling_device_id", "");
+    const std::string signaling_secret =
+      declare_parameter<std::string>("signaling_secret", "");
+    const std::string ice_servers = declare_parameter<std::string>("ice_servers", "");
+    const int webrtc_max_viewers = declare_parameter<int>(
+      "webrtc_max_viewers", static_cast<int>(webrtc_defaults.max_viewers));
+    const int webrtc_max_queue_bytes = declare_parameter<int>(
+      "webrtc_max_queue_bytes",
+      static_cast<int>(webrtc_defaults.max_queue_bytes));
+    const int webrtc_max_track_buffer_bytes = declare_parameter<int>(
+      "webrtc_max_track_buffer_bytes",
+      static_cast<int>(webrtc_defaults.max_track_buffer_bytes));
+    const int frame_meta_buffer_ms = declare_parameter<int>(
+      "frame_meta_buffer_ms",
+      static_cast<int>(webrtc_defaults.frame_meta_window_ns / 1'000'000LL));
+    const bool pose_enabled = declare_parameter<bool>("pose_enabled", true);
 
     auto validated_int = [this](
       const char * name, int value, int minimum, int maximum, int fallback) {
@@ -281,6 +340,19 @@ public:
       safe_encode_width = encode_defaults.encoder.width;
       safe_encode_height = encode_defaults.encoder.height;
     }
+    const int safe_webrtc_max_viewers = validated_int(
+      "webrtc_max_viewers", webrtc_max_viewers, 1, 4,
+      static_cast<int>(webrtc_defaults.max_viewers));
+    const int safe_webrtc_max_queue = validated_int(
+      "webrtc_max_queue_bytes", webrtc_max_queue_bytes, 64 * 1024, 64 * 1024 * 1024,
+      static_cast<int>(webrtc_defaults.max_queue_bytes));
+    const int safe_webrtc_max_track = validated_int(
+      "webrtc_max_track_buffer_bytes", webrtc_max_track_buffer_bytes,
+      64 * 1024, 64 * 1024 * 1024,
+      static_cast<int>(webrtc_defaults.max_track_buffer_bytes));
+    const int safe_frame_meta_buffer_ms = validated_int(
+      "frame_meta_buffer_ms", frame_meta_buffer_ms, 1000, 2000,
+      static_cast<int>(webrtc_defaults.frame_meta_window_ns / 1'000'000LL));
     if (eis_lookahead_frames != 0) {
       RCLCPP_WARN(
         get_logger(),
@@ -288,6 +360,24 @@ public:
         eis_lookahead_frames);
     }
 
+    streaming_ = streaming;
+    signaling_url_ = signaling_url;
+    signaling_device_id_ = signaling_device_id;
+    signaling_secret_ = signaling_secret;
+    pose_enabled_ = pose_enabled;
+    std::vector<std::string> ice_uris;
+    if (split_urls(ice_servers, ice_uris)) {
+      for (const std::string & uri : ice_uris) {
+        IceServerEntry entry;
+        entry.uri = uri;
+        fallback_ice_servers_.push_back(std::move(entry));
+      }
+    }
+    webrtc_config_.max_viewers = static_cast<size_t>(safe_webrtc_max_viewers);
+    webrtc_config_.max_queue_bytes = static_cast<size_t>(safe_webrtc_max_queue);
+    webrtc_config_.max_track_buffer_bytes = static_cast<size_t>(safe_webrtc_max_track);
+    webrtc_config_.frame_meta_window_ns =
+      static_cast<int64_t>(safe_frame_meta_buffer_ms) * 1'000'000LL;
     capture_enabled_ = capture_enabled;
     eis_imu_device_ = eis_imu_device;
     encode_enabled_ = encode_enabled;
@@ -417,9 +507,6 @@ public:
         encode_config, std::move(encoder), &monotonic_now_ns);
       std::string start_error;
       if (encode_stage_->start(start_error)) {
-        EncodeOutput output = encode_stage_->addOutput(
-          "monitor", encode_config.max_queue_bytes);
-        encode_monitor_queue_ = output.queue;
         encode_ok_ = true;
         RCLCPP_INFO(
           get_logger(),
@@ -451,6 +538,44 @@ public:
           }
         });
     }
+
+    if (pose_enabled_) {
+      tf_buffer_ = std::make_unique<tf2_ros::Buffer>(get_clock());
+      tf_subscription_ = create_subscription<tf2_msgs::msg::TFMessage>(
+        "/tf", rclcpp::QoS(100),
+        [this](const tf2_msgs::msg::TFMessage::SharedPtr message) {
+          if (!tf_buffer_) {
+            return;
+          }
+          for (const auto & transform : message->transforms) {
+            try {
+              tf_buffer_->setTransform(transform, "robot_webrtc_av", false);
+            } catch (const std::exception &) {
+            }
+          }
+        });
+      tf_static_subscription_ = create_subscription<tf2_msgs::msg::TFMessage>(
+        "/tf_static", rclcpp::QoS(100).transient_local(),
+        [this](const tf2_msgs::msg::TFMessage::SharedPtr message) {
+          if (!tf_buffer_) {
+            return;
+          }
+          for (const auto & transform : message->transforms) {
+            try {
+              tf_buffer_->setTransform(transform, "robot_webrtc_av", true);
+            } catch (const std::exception &) {
+            }
+          }
+        });
+    }
+    webrtc_ = std::make_unique<AvWebRtcBridge>(webrtc_config_, encode_stage_.get());
+    webrtc_->set_pose_lookup(
+      [this](
+        const FrameMeta & meta, PoseStamped & map_from_base,
+        PoseStamped & base_from_camera) {
+        lookup_pose(meta, map_from_base, base_from_camera);
+      });
+    webrtc_->start();
     pipeline_->add_consumer(
       "eis",
       [this](const FrameLease & lease, int64_t now_ns) {
@@ -497,6 +622,7 @@ public:
     }
     diag_timer_ = create_wall_timer(
       std::chrono::seconds(1), [this]() {publish_diagnostics();});
+    open_signaling();
   }
 
   ~AvNode() override
@@ -513,6 +639,11 @@ public:
     }
     if (publish_thread_.joinable()) {
       publish_thread_.join();
+    }
+    close_signaling();
+    if (webrtc_) {
+      webrtc_->stop();
+      webrtc_.reset();
     }
     if (encode_stage_) {
       encode_stage_->stop();
@@ -571,13 +702,13 @@ private:
   void publish_loop()
   {
     while (running_.load() && rclcpp::ok()) {
-      if (encode_monitor_queue_) {
-        for (int i = 0; i < 64; ++i) {
-          VideoAccessUnitPtr unit = encode_monitor_queue_->pop();
-          if (!unit) {
-            break;
-          }
-        }
+      const int64_t now_ns = monotonic_now_ns();
+      if (signaling_) {
+        signaling_->poll(now_ns);
+      }
+      drain_relays();
+      if (webrtc_) {
+        webrtc_->poll();
       }
       FrameLease lease = tap_->take();
       if (!lease.valid()) {
@@ -635,6 +766,252 @@ private:
     }
   }
 
+  void queue_relay(const std::string & type, SignalingRelay relay)
+  {
+    std::lock_guard<std::mutex> lock(relay_mutex_);
+    if (outgoing_relays_.size() >= 256) {
+      outgoing_relays_.pop_front();
+    }
+    outgoing_relays_.emplace_back(type, std::move(relay));
+  }
+
+  void drain_relays()
+  {
+    std::deque<std::pair<std::string, SignalingRelay>> queued;
+    {
+      std::lock_guard<std::mutex> lock(relay_mutex_);
+      queued.swap(outgoing_relays_);
+    }
+    for (const auto & item : queued) {
+      if (signaling_) {
+        signaling_->send_relay(item.first, item.second);
+      }
+    }
+    if (!webrtc_) {
+      return;
+    }
+    std::string type;
+    SignalingRelay relay;
+    while (webrtc_->poll_relay(type, relay)) {
+      if (signaling_) {
+        signaling_->send_relay(type, relay);
+      }
+    }
+  }
+
+  bool on_offer(const SignalingMessage & message)
+  {
+    if (message.session_id.empty() || message.sdp.empty()) {
+      RCLCPP_WARN(get_logger(), "ignoring AV offer without session_id or sdp");
+      return false;
+    }
+    if (!webrtc_) {
+      return false;
+    }
+    const AvOfferOutcome outcome = webrtc_->handle_offer(
+      message.session_id, message.sdp, message.role, message.ice_restart);
+    switch (outcome) {
+      case AvOfferOutcome::kAccepted:
+        RCLCPP_INFO(
+          get_logger(), "browser session %s offered AV video (role %s%s)",
+          message.session_id.c_str(), message.role.c_str(),
+          message.ice_restart ? ", ice restart" : "");
+        return true;
+      case AvOfferOutcome::kBusy: {
+          RCLCPP_INFO(
+            get_logger(), "AV viewer limit reached (%zu); rejecting session %s",
+            webrtc_config_.max_viewers, message.session_id.c_str());
+          SignalingRelay relay;
+          relay.session_id = message.session_id;
+          relay.reason = "busy";
+          relay.max_viewers = static_cast<int>(webrtc_config_.max_viewers);
+          queue_relay("bye", std::move(relay));
+          return false;
+        }
+      case AvOfferOutcome::kInvalid: {
+          RCLCPP_WARN(
+            get_logger(), "rejecting invalid AV offer from session %s",
+            message.session_id.c_str());
+          SignalingRelay relay;
+          relay.session_id = message.session_id;
+          relay.reason = "invalid_offer";
+          queue_relay("bye", std::move(relay));
+          return false;
+        }
+      case AvOfferOutcome::kIceRestartUnsupported: {
+          RCLCPP_INFO(
+            get_logger(),
+            "session %s requested ICE restart; libdatachannel 0.24.1 cannot "
+            "renegotiate ICE, asking the browser to rebuild the PeerConnection",
+            message.session_id.c_str());
+          SignalingRelay relay;
+          relay.session_id = message.session_id;
+          relay.reason = "ice_restart_not_supported";
+          relay.fallback = "full_rebuild";
+          relay.has_ok = true;
+          relay.ok = false;
+          queue_relay("ice_restart_result", std::move(relay));
+          return false;
+        }
+    }
+    return false;
+  }
+
+  void on_signaling_reply(const SignalingMessage & message)
+  {
+    if (message.session_id.empty() || !webrtc_) {
+      return;
+    }
+    if (message.type == "candidate" || !message.candidate.empty()) {
+      webrtc_->apply_candidate(
+        message.session_id, message.candidate, message.mid);
+    }
+  }
+
+  void open_signaling()
+  {
+    if (!streaming_) {
+      RCLCPP_INFO(
+        get_logger(),
+        "streaming disabled: AV runs without a browser WebRTC transport");
+      return;
+    }
+    if (signaling_url_.empty()) {
+      RCLCPP_INFO(
+        get_logger(),
+        "signaling_url not set: AV runs without a browser WebRTC transport");
+      return;
+    }
+    if (signaling_device_id_.empty() || signaling_secret_.empty()) {
+      RCLCPP_ERROR(
+        get_logger(),
+        "signaling_device_id/signaling_secret missing: refusing to pair AV endpoint");
+      return;
+    }
+    SignalingConfig config;
+    config.url = signaling_url_;
+    config.device_id = signaling_device_id_;
+    config.secret = signaling_secret_;
+    config.endpoint = "av";
+    config.robot_id = robot_id_;
+    auto transport = std::make_unique<SignalingWebSocketTransport>(signaling_url_);
+    transport->set_message_handler(
+      [this](const std::string & payload) {
+        if (signaling_) {
+          signaling_->on_transport_message(payload);
+        }
+      });
+    transport->set_closed_handler(
+      [this]() {
+        if (signaling_) {
+          signaling_->on_transport_closed();
+        }
+      });
+    signaling_ = std::make_unique<SignalingClient>(
+      config, std::move(transport), [this]() {return monotonic_now_ns();});
+    signaling_->set_offer_handler(
+      [this](const SignalingMessage & message) {return on_offer(message);});
+    signaling_->set_answer_handler(
+      [this](const SignalingMessage & message) {on_signaling_reply(message);});
+    signaling_->set_connection_handler(
+      [this](bool connected) {
+        if (!connected) {
+          RCLCPP_WARN(get_logger(), "AV signaling connection lost");
+          return;
+        }
+        RCLCPP_INFO(get_logger(), "AV signaling connected");
+        std::vector<IceServerEntry> entries;
+        for (const IceServerSpec & spec : signaling_->ice_servers()) {
+          for (const std::string & url : spec.urls) {
+            IceServerEntry entry;
+            entry.uri = url;
+            entry.username = spec.username;
+            entry.password = spec.password;
+            entries.push_back(std::move(entry));
+          }
+        }
+        if (entries.empty()) {
+          entries = fallback_ice_servers_;
+        }
+        if (webrtc_) {
+          webrtc_->set_ice_servers(entries);
+        }
+      });
+    signaling_->set_closed_handler(
+      [this](const SignalingMessage & message) {
+        if (message.session_id.empty()) {
+          return;
+        }
+        RCLCPP_INFO(
+          get_logger(), "signalling ended AV session %s",
+          message.session_id.c_str());
+        if (webrtc_) {
+          webrtc_->close_session(message.session_id, "signaling_bye");
+        }
+      });
+    if (!signaling_->connect()) {
+      RCLCPP_ERROR(
+        get_logger(), "failed to open the AV signaling socket to %s",
+        signaling_url_.c_str());
+    }
+  }
+
+  void close_signaling()
+  {
+    if (signaling_) {
+      signaling_->disconnect();
+      signaling_.reset();
+    }
+  }
+
+  void lookup_pose(
+    const FrameMeta & meta, PoseStamped & map_from_base,
+    PoseStamped & base_from_camera)
+  {
+    map_from_base = PoseStamped{};
+    base_from_camera = PoseStamped{};
+    if (!tf_buffer_ || meta.ros_stamp_ns <= 0) {
+      return;
+    }
+    const tf2::TimePoint stamp(std::chrono::nanoseconds(meta.ros_stamp_ns));
+    auto fill = [](
+      const geometry_msgs::msg::TransformStamped & transform,
+      PoseStamped & out, const std::string & target, const std::string & source,
+      int64_t fallback_stamp_ns) {
+        out.valid = true;
+        out.target_frame = target;
+        out.source_frame = source;
+        out.stamp_ns = static_cast<int64_t>(transform.header.stamp.sec) *
+          1'000'000'000LL + static_cast<int64_t>(transform.header.stamp.nanosec);
+        if (out.stamp_ns == 0) {
+          out.stamp_ns = fallback_stamp_ns;
+        }
+        out.translation[0] = transform.transform.translation.x;
+        out.translation[1] = transform.transform.translation.y;
+        out.translation[2] = transform.transform.translation.z;
+        out.rotation[0] = transform.transform.rotation.x;
+        out.rotation[1] = transform.transform.rotation.y;
+        out.rotation[2] = transform.transform.rotation.z;
+        out.rotation[3] = transform.transform.rotation.w;
+      };
+    try {
+      const auto transform = tf_buffer_->lookupTransform(
+        "map", "base_link", stamp);
+      fill(transform, map_from_base, "map", "base_link", meta.ros_stamp_ns);
+    } catch (const std::exception &) {
+    }
+    if (!meta.ros_frame_id.empty()) {
+      try {
+        const auto transform = tf_buffer_->lookupTransform(
+          "base_link", meta.ros_frame_id, stamp);
+        fill(
+          transform, base_from_camera, "base_link", meta.ros_frame_id,
+          meta.ros_stamp_ns);
+      } catch (const std::exception &) {
+      }
+    }
+  }
+
   void publish_diagnostics()
   {
     const int64_t now_ns = monotonic_now_ns();
@@ -648,6 +1025,8 @@ private:
       eis_stage_ ? eis_stage_->output_pool_stats() : FramePoolStats{};
     const EncodeStageStatus encode_status =
       encode_stage_ ? encode_stage_->status() : EncodeStageStatus{};
+    const AvWebRtcBridgeStatus webrtc_status =
+      webrtc_ ? webrtc_->status() : AvWebRtcBridgeStatus{};
     FrameMeta meta = pipeline_->last_meta();
     if (eis_status.last_meta.frame_id != 0) {
       meta = eis_status.last_meta;
@@ -701,6 +1080,12 @@ private:
         status.level = diagnostic_msgs::msg::DiagnosticStatus::WARN;
       }
       status.message += "; encode drops observed";
+    }
+    if (signaling_ && signaling_->state().rfind("rejected", 0) == 0) {
+      if (status.level == diagnostic_msgs::msg::DiagnosticStatus::OK) {
+        status.level = diagnostic_msgs::msg::DiagnosticStatus::WARN;
+      }
+      status.message += "; AV signaling rejected: " + signaling_->state();
     }
 
     auto add = [&status](const std::string & key, const std::string & value) {
@@ -769,6 +1154,91 @@ private:
     for (const auto & field : encode_diagnostics_fields(encode_status, encode_error_)) {
       add(field.key, field.value);
     }
+    add("webrtc.enabled", streaming_ ? "true" : "false");
+    add("webrtc.signaling_configured", signaling_url_.empty() ? "false" : "true");
+    add("webrtc.signaling_state", signaling_ ? signaling_->state() : "disabled");
+    add("webrtc.max_viewers", std::to_string(webrtc_config_.max_viewers));
+    add("webrtc.viewers", std::to_string(webrtc_status.session.viewers));
+    add("webrtc.offers_received", std::to_string(webrtc_status.session.offers_received));
+    add("webrtc.offers_accepted", std::to_string(webrtc_status.session.offers_accepted));
+    add(
+      "webrtc.offers_rejected_busy",
+      std::to_string(webrtc_status.session.offers_rejected_busy));
+    add(
+      "webrtc.offers_rejected_invalid",
+      std::to_string(webrtc_status.session.offers_rejected_invalid));
+    add(
+      "webrtc.ice_restart_requests",
+      std::to_string(webrtc_status.session.ice_restart_requests));
+    add(
+      "webrtc.ice_restart_fallbacks",
+      std::to_string(webrtc_status.session.ice_restart_fallbacks));
+    add("webrtc.reconnects", std::to_string(webrtc_status.session.reconnects));
+    add("webrtc.pli_requests", std::to_string(webrtc_status.session.pli_requests));
+    add(
+      "webrtc.keyframe_requests",
+      std::to_string(webrtc_status.session.keyframe_requests));
+    add("webrtc.frames_sent", std::to_string(webrtc_status.session.frames_sent));
+    add("webrtc.keyframes_sent", std::to_string(webrtc_status.session.keyframes_sent));
+    add("webrtc.bytes_sent", std::to_string(webrtc_status.session.bytes_sent));
+    add(
+      "webrtc.frames_dropped_waiting_keyframe",
+      std::to_string(webrtc_status.session.frames_dropped_waiting_keyframe));
+    add(
+      "webrtc.frames_dropped_track_buffer",
+      std::to_string(webrtc_status.session.frames_dropped_track_buffer));
+    add("webrtc.send_failures", std::to_string(webrtc_status.session.send_failures));
+    add(
+      "webrtc.control_messages_received",
+      std::to_string(webrtc_status.session.control_messages_received));
+    add(
+      "webrtc.control_messages_sent",
+      std::to_string(webrtc_status.session.control_messages_sent));
+    add(
+      "webrtc.frame_meta_messages_sent",
+      std::to_string(webrtc_status.session.frame_meta_messages_sent));
+    add(
+      "webrtc.connections_established",
+      std::to_string(webrtc_status.session.connections_established));
+    add(
+      "webrtc.frame_meta_records",
+      std::to_string(webrtc_status.frame_meta_records));
+    add(
+      "webrtc.frame_meta_broadcasts",
+      std::to_string(webrtc_status.frame_meta_broadcasts));
+    add(
+      "webrtc.frame_meta_buffer_records",
+      std::to_string(webrtc_status.frame_meta_buffer_size));
+    add(
+      "webrtc.e2e_reports_received",
+      std::to_string(webrtc_status.e2e_reports_received));
+    add(
+      "webrtc.media_configs_accepted",
+      std::to_string(webrtc_status.media_configs_accepted));
+    add(
+      "webrtc.media_configs_rejected",
+      std::to_string(webrtc_status.media_configs_rejected));
+    add(
+      "webrtc.bridge_keyframe_requests",
+      std::to_string(webrtc_status.keyframe_requests));
+    add(
+      "webrtc.meta_output_registered",
+      webrtc_status.meta_output_registered ? "true" : "false");
+    add("webrtc.encode_running", webrtc_status.encode_running ? "true" : "false");
+    if (!webrtc_status.last_encode_error.empty()) {
+      add("webrtc.encode_error", webrtc_status.last_encode_error);
+    }
+    for (const auto & viewer : webrtc_status.session.viewer_list) {
+      const std::string prefix = "webrtc.viewer." + viewer.session_id + ".";
+      add(prefix + "role", viewer.role);
+      add(prefix + "track_open", viewer.track_open ? "true" : "false");
+      add(prefix + "control_open", viewer.control_open ? "true" : "false");
+      add(prefix + "frames_sent", std::to_string(viewer.frames_sent));
+      add(prefix + "keyframes_sent", std::to_string(viewer.keyframes_sent));
+      add(prefix + "bytes_sent", std::to_string(viewer.bytes_sent));
+      add(prefix + "pli_count", std::to_string(viewer.pli_count));
+      add(prefix + "reconnects", std::to_string(viewer.reconnects));
+    }
     if (meta.frame_id != 0) {
       add("frame.frame_id", std::to_string(meta.frame_id));
       add("frame.sequence", std::to_string(meta.sequence));
@@ -802,6 +1272,13 @@ private:
   std::string robot_id_;
   bool capture_enabled_ = true;
   bool encode_enabled_ = true;
+  bool streaming_ = true;
+  bool pose_enabled_ = true;
+  std::string signaling_url_;
+  std::string signaling_device_id_;
+  std::string signaling_secret_;
+  std::vector<IceServerEntry> fallback_ice_servers_;
+  AvWebRtcBridgeConfig webrtc_config_;
   bool encode_ok_ = false;
   std::string encode_error_;
   bool debug_enabled_ = true;
@@ -824,8 +1301,14 @@ private:
   std::unique_ptr<DebugTap> tap_;
   std::unique_ptr<EisStage> eis_stage_;
   std::unique_ptr<EncodeStage> encode_stage_;
-  std::shared_ptr<EncodedFrameQueue> encode_monitor_queue_;
   std::string eis_imu_device_;
+  std::mutex relay_mutex_;
+  std::deque<std::pair<std::string, SignalingRelay>> outgoing_relays_;
+  std::unique_ptr<SignalingClient> signaling_;
+  std::unique_ptr<AvWebRtcBridge> webrtc_;
+  std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
+  rclcpp::Subscription<tf2_msgs::msg::TFMessage>::SharedPtr tf_subscription_;
+  rclcpp::Subscription<tf2_msgs::msg::TFMessage>::SharedPtr tf_static_subscription_;
   std::thread capture_thread_;
   std::thread publish_thread_;
 };

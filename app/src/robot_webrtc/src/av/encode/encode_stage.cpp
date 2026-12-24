@@ -372,8 +372,11 @@ void EncodeStage::submitFrame(PendingFrame frame)
     std::lock_guard<std::mutex> lock(stats_mutex_);
     stats_.frames_submitted++;
   }
-  pending_submits_.push_back(
-    PendingSubmit{frame.lease.meta().frame_id, frame.offer_ts_mono_ns});
+  PendingSubmit pending;
+  pending.frame_id = frame.lease.meta().frame_id;
+  pending.offer_ts_mono_ns = frame.offer_ts_mono_ns;
+  pending.meta = frame.lease.meta();
+  pending_submits_.push_back(std::move(pending));
   pending_submit_depth_.store(pending_submits_.size());
   submitted_width_ = frame.lease.meta().width;
   submitted_height_ = frame.lease.meta().height;
@@ -397,6 +400,7 @@ void EncodeStage::drainEncoder()
       if (unit.frame_id == 0) {
         unit.frame_id = submit.frame_id;
       }
+      unit.meta = std::move(submit.meta);
     }
     unit.submit_ts_mono_ns = submit_ns;
     unit.done_ts_mono_ns = done_ns;

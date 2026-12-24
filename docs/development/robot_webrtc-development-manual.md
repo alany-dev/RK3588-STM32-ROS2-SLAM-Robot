@@ -6,7 +6,7 @@
 
 ## 1. 当前基线与目标状态
 
-当前 `robot_webrtc` 是一个 ament_cmake 单包，提供 `robot_webrtc_av` 和 `robot_webrtc_data` 两个可执行文件。已落地感知采集/帧租约（票 07）、EIS/IMU 稳定链路（票 08）、MPP 编码与发送队列（票 09）和 Data 控制面/仲裁（票 13）；RKNN 感知、音频、AV WebRTC、遥测/地图等后续票按总规格接入。
+当前 `robot_webrtc` 是一个 ament_cmake 单包，提供 `robot_webrtc_av` 和 `robot_webrtc_data` 两个可执行文件。已落地感知采集/帧租约（票 07）、EIS/IMU 稳定链路（票 08）、MPP 编码与发送队列（票 09）、AV WebRTC 视频推流与观众管理（票 11）和 Data 控制面/仲裁（票 13）；RKNN 感知、音频、遥测/地图等后续票按总规格接入。
 
 当前代码的核心模块拆得不错：`ControlArbiter` 是纯状态机，`FramePool`/`FrameLease` 是 RAII 租约 + watchdog，`DebugTap` 与采集线程解耦，`WebRtcDataSession` 把 libdatachannel 回调排队到节点线程，`SignalingClient` 有 transport 抽象。问题不在这些核心类，而在外层组织：
 
@@ -60,7 +60,11 @@ app/src/robot_webrtc/
 │   │   ├── encode/                     # 后续：MPP、软件兜底
 │   │   ├── perception/                 # 后续：RKNN、seg/dep、后处理、跟踪、融合
 │   │   ├── audio/                      # 后续：ALSA、Opus、AEC
-│   │   ├── transport/                  # 后续：AV PeerConnection、观众管理、RTP 时间戳
+│   │   ├── webrtc/                     # AV PeerConnection、观众管理、av-control、frame_meta
+│   │   │   ├── av_webrtc_session.hpp
+│   │   │   ├── av_webrtc_bridge.hpp
+│   │   │   ├── av_control_protocol.hpp
+│   │   │   └── frame_meta.hpp
 │   │   └── node/
 │   │       ├── av_node.hpp
 │   │       ├── capture_runtime.hpp
@@ -107,7 +111,7 @@ app/src/robot_webrtc/
     └── launch/
 ```
 
-`eis/`、`encode/`、`perception/`、`audio/`、`av/transport/` 和 `common/transport/webrtc_config.hpp` 是后续预留路径，**现在不创建空目录**；对应票实现时直接按此路径落文件。新增未列出的模块前，先确认属于哪一层，并在本文补一行归属。
+`perception/`、`audio/` 是后续预留路径，**现在不创建空目录**；对应票实现时直接按此路径落文件。`av/webrtc/` 已随票 11 创建（`av_webrtc_session`/`av_webrtc_bridge`/`av_control_protocol`/`frame_meta`），libdatachannel 类型只出现在 `.cpp` 中，公共头通过 pimpl/forward declaration 隔离。新增未列出的模块前，先确认属于哪一层，并在本文补一行归属。
 
 ## 3. 现有文件迁移表
 
@@ -217,7 +221,7 @@ app/src/robot_webrtc/
 
 ## 8. 构建目标与可选依赖
 
-- CMake 目标建议固定为：`robot_webrtc_common`（纯工具）、`robot_webrtc_transport`（信令/WebRTC 基础，可选第三方）、`robot_webrtc_av_core`、`robot_webrtc_control_core`、`robot_webrtc_av_node`、`robot_webrtc_control_node`，以及只含 main 的 `robot_webrtc_av`、`robot_webrtc_data` 可执行文件。测试按层链接对应库，不再为测试直接重编译节点源文件。
+- CMake 目标建议固定为：`robot_webrtc_common`（纯工具）、`robot_webrtc_transport`（信令/WebRTC 基础，可选第三方）、`robot_webrtc_av_core`、`robot_webrtc_av_webrtc`（AV 视频 WebRTC 会话/桥接/frame_meta，ROS-free，链接 transport 与 av_core，libdatachannel 仅经 transport 引入）、`robot_webrtc_control_core`、`robot_webrtc_av_node`、`robot_webrtc_control_node`，以及只含 main 的 `robot_webrtc_av`、`robot_webrtc_data` 可执行文件。测试按层链接对应库，不再为测试直接重编译节点源文件。
 - 用 `cmake/robot_webrtc.cmake` 提供统一的加库/加测试辅助，减少当前 15 段重复的 `ament_add_gtest` 代码。
 - 可选依赖只在确实使用它的目标上探测/链接：RKNN/MPP/RGA/ALSA/Opus/OpenCV/FFmpeg 归属 AV 目标；libdatachannel/OpenSSL 归属 `transport` 目标；缺少依赖时对应能力缺失并在启动日志/诊断中报告，不阻断无关功能构建。
 - 第三方依赖安装前缀必须持久化，不能放在会被清理的 `/tmp`：x86 开发环境使用项目本地 `deps/libdatachannel/<arch>/`，由 `tools/deps/install_libdatachannel.sh` 构建/安装，`robot_webrtc` 的 CMake 通过 `ROBOT_WEBRTC_DEPS_DIR` 自动查找；板端优先复用 `/home/cat/local`。依赖二进制与构建产物不入库（见 `deps/.gitignore`），安装脚本与 `deps/README.md` 入库；当前 libdatachannel 尚未实现真正的“缺库可构建”隔离，按后续阶段补齐。
@@ -284,3 +288,4 @@ app/src/robot_webrtc/
 - 2026-12-23：基础分层迁移完成（commit `2ea0118`）：目录/命名空间/CMake target/混合头拆分/测试路径已落地；节点拆分、配置拆分和可选依赖隔离留待后续阶段。
 - 2026-12-23：票 08 在 `av/eis/` 落地 IMU 直读、标定解析、稳定器、旁路控制器、GLES warp 后端与 `EisStage`（含 ROS-free 诊断格式化）；AV 节点把采集→EIS→稳定帧消费者/调试 tap 接起来；EIS 默认值集中在 `EisStageConfig`，未改动兼容聚合 YAML 与 launch（按节点 YAML 拆分留待独立迁移提交）。
 - 2026-12-24：票 09 在 `av/encode/` 落地 `VideoEncoder` 接口、MPP Constrained Baseline 后端（DMA-BUF 导入 + 拷贝兜底）、`EncodedFrameQueue` 有界发送队列与 `EncodeStage` 异步编码阶段；AV 节点把编码注册为 `EisStage` 稳定帧消费者并输出 `encode.*` 诊断；默认值集中在 `EncodeStageConfig`/`VideoEncoderConfig`，兼容聚合 YAML 未新增参数。
+- 2026-12-24：票 11 在 `av/webrtc/` 落地 AV PeerConnection/H.264 视频 track/`av-control`/观众上限与 IDR/RTP-SOF 时间戳/frame_meta 环形缓冲（含 Web ES module）与 ICE restart 完整重建回退；新增 `robot_webrtc_av_webrtc` 目标；AV 节点接入 `SignalingClient`（endpoint=av）、`/tf`+`/tf_static` 位姿查询（tf2_ros/tf2_msgs）与 `webrtc.*` 诊断；可执行文件名/节点名/topic 不变，兼容聚合 YAML 未新增参数。

@@ -123,6 +123,18 @@ std::string encode_relay(const std::string & type, const SignalingRelay & relay)
   if (!relay.mid.empty()) {
     builder.string("mid", relay.mid);
   }
+  if (!relay.reason.empty()) {
+    builder.string("reason", relay.reason);
+  }
+  if (relay.max_viewers > 0) {
+    builder.integer("max_viewers", relay.max_viewers);
+  }
+  if (relay.has_ok) {
+    builder.boolean("ok", relay.ok);
+  }
+  if (!relay.fallback.empty()) {
+    builder.string("fallback", relay.fallback);
+  }
   return builder.str();
 }
 
@@ -156,6 +168,26 @@ SignalingParseResult parse_signaling_payload(const std::string & payload)
   read("robot_id", result.message.robot_id);
   read("error", result.message.error);
   read("message", result.message.message);
+  read("reason", result.message.reason);
+  read("fallback", result.message.fallback);
+  JsonValue ice_restart;
+  if (object.get("ice_restart", ice_restart) && ice_restart.is_bool()) {
+    result.message.ice_restart = ice_restart.boolean;
+  }
+  JsonValue ok;
+  if (object.get("ok", ok) && ok.is_bool()) {
+    result.message.has_ok = true;
+    result.message.ok = ok.boolean;
+  }
+  JsonValue max_viewers;
+  if (object.get("max_viewers", max_viewers) && max_viewers.is_number()) {
+    result.message.max_viewers = static_cast<int>(max_viewers.number);
+  }
+  JsonValue ts;
+  if (object.get("ts", ts) && ts.is_number()) {
+    result.message.has_ts = true;
+    result.message.ts = static_cast<int64_t>(ts.number);
+  }
   read_ice_servers(object, result.message.ice_servers);
   result.ok = true;
   return result;
@@ -270,6 +302,15 @@ void SignalingClient::on_transport_message(const std::string & payload)
     if (connection_handler_) {
       connection_handler_(true);
     }
+    return;
+  }
+  if (message.type == "ping") {
+    JsonBuilder pong;
+    pong.string("type", "pong");
+    if (message.has_ts) {
+      pong.integer("ts", message.ts);
+    }
+    send_json(pong.str());
     return;
   }
   if (message.type == "error") {

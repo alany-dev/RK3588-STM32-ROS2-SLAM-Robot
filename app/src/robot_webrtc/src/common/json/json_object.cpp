@@ -475,6 +475,13 @@ JsonBuilder & JsonBuilder::null(const std::string & key)
   return *this;
 }
 
+JsonBuilder & JsonBuilder::raw(const std::string & key, const std::string & json_value)
+{
+  key_prefix(key);
+  out_ += json_value.empty() ? std::string("null") : json_value;
+  return *this;
+}
+
 std::string JsonBuilder::str() const
 {
   return out_ + "}";

@@ -18,13 +18,14 @@ MESSAGE_TYPES = (
   "candidate",
   "bye",
   "error",
+  "ice_restart_result",
 )
 
 # Application-level heartbeat frames. WebSocket control ping/pong is not
 # observable from ASGI, so 10s/30s liveness is implemented with JSON frames.
 HEARTBEAT_TYPES = ("ping", "pong")
 
-RELAY_TYPES = ("offer", "answer", "candidate", "bye")
+RELAY_TYPES = ("offer", "answer", "candidate", "bye", "ice_restart_result")
 
 ERROR_CODES = frozenset(
   {
@@ -39,4 +40,13 @@ ERROR_CODES = frozenset(
   }
 )
 
-RELAY_FIELDS = ("sdp", "candidate", "mid", "ice_restart")
+RELAY_FIELDS = (
+  "sdp",
+  "candidate",
+  "mid",
+  "ice_restart",
+  "reason",
+  "max_viewers",
+  "ok",
+  "fallback",
+)

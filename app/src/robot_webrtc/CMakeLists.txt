@@ -19,6 +19,8 @@ find_package(action_msgs REQUIRED)
 find_package(rclcpp_action REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(camera_info_manager REQUIRED)
+find_package(tf2_ros REQUIRED)
+find_package(tf2_msgs REQUIRED)
 find_package(PkgConfig QUIET)
 
 # Optional media/acceleration dependencies.  The package must build on x86 dev
@@ -65,8 +67,26 @@ else()
   set(ROBOT_WEBRTC_HAVE_OPUS 0)
 endif()
 
-find_path(LIBDATACHANNEL_INCLUDE_DIR rtc/rtc.hpp)
-find_library(LIBDATACHANNEL_LIBRARY datachannel)
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
+  set(_robot_webrtc_deps_arch aarch64)
+else()
+  set(_robot_webrtc_deps_arch x86_64)
+endif()
+set(ROBOT_WEBRTC_DEPS_DIR
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../../deps/libdatachannel/${_robot_webrtc_deps_arch}"
+  CACHE PATH "Project-local dependency prefix (libdatachannel)")
+if(LIBDATACHANNEL_INCLUDE_DIR AND NOT EXISTS "${LIBDATACHANNEL_INCLUDE_DIR}/rtc/rtc.hpp")
+  unset(LIBDATACHANNEL_INCLUDE_DIR CACHE)
+endif()
+if(LIBDATACHANNEL_LIBRARY AND NOT EXISTS "${LIBDATACHANNEL_LIBRARY}")
+  unset(LIBDATACHANNEL_LIBRARY CACHE)
+endif()
+find_path(LIBDATACHANNEL_INCLUDE_DIR rtc/rtc.hpp
+  HINTS "${ROBOT_WEBRTC_DEPS_DIR}/include" "$ENV{HOME}/local/include" /home/cat/local/include
+)
+find_library(LIBDATACHANNEL_LIBRARY datachannel
+  HINTS "${ROBOT_WEBRTC_DEPS_DIR}/lib" "$ENV{HOME}/local/lib" /home/cat/local/lib
+)
 if(LIBDATACHANNEL_INCLUDE_DIR AND LIBDATACHANNEL_LIBRARY)
   set(ROBOT_WEBRTC_HAVE_LIBDATACHANNEL 1)
 else()
@@ -187,6 +207,25 @@ endif()
 
 # Motion authority, control protocol and the browser transport.  These sources
 # are ROS-free so the safety rules are unit tested without a simulator.
+# AV video WebRTC session and frame_meta bridge (ROS-free, libdatachannel
+# transport).  Kept separate from av_core so x86 hosts without the WebRTC
+# stack can still build/test capture/EIS/encoding logic.
+add_library(robot_webrtc_av_webrtc STATIC
+  src/av/webrtc/frame_meta.cpp
+  src/av/webrtc/av_control_protocol.cpp
+  src/av/webrtc/av_webrtc_session.cpp
+  src/av/webrtc/av_webrtc_bridge.cpp
+)
+target_include_directories(robot_webrtc_av_webrtc PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include>
+)
+target_link_libraries(robot_webrtc_av_webrtc PUBLIC
+  robot_webrtc_av_core
+  robot_webrtc_transport
+  robot_webrtc_common
+)
+
 add_library(robot_webrtc_control_core STATIC
   src/control/arbiter/control_arbiter.cpp
   src/control/nav2/nav_cancel_tracker.cpp
@@ -225,8 +264,13 @@ ament_target_dependencies(robot_webrtc_control_node
 # AV node keeps its node class in the executable translation unit for now;
 # splitting it into av_node + main is the next migration step in the manual.
 add_executable(robot_webrtc_av src/av/node/av_node.cpp)
-target_link_libraries(robot_webrtc_av robot_webrtc_av_core robot_webrtc_common)
-ament_target_dependencies(robot_webrtc_av rclcpp sensor_msgs diagnostic_msgs)
+target_link_libraries(robot_webrtc_av
+  robot_webrtc_av_webrtc
+  robot_webrtc_av_core
+  robot_webrtc_transport
+  robot_webrtc_common
+)
+ament_target_dependencies(robot_webrtc_av rclcpp sensor_msgs diagnostic_msgs geometry_msgs tf2_ros tf2_msgs)
 target_link_libraries(robot_webrtc_av camera_info_manager::camera_info_manager)
 
 add_executable(robot_webrtc_data src/main/robot_webrtc_data_main.cpp)
@@ -300,6 +344,12 @@ if(BUILD_TESTING)
         test_mpp_encoder test/unit/av/test_mpp_encoder.cpp robot_webrtc_av_core)
       set_tests_properties(test_mpp_encoder PROPERTIES TIMEOUT 1500)
     endif()
+    robot_webrtc_add_gtest(
+      test_frame_meta_buffer test/unit/av/test_frame_meta_buffer.cpp
+      robot_webrtc_av_webrtc)
+    robot_webrtc_add_gtest(
+      test_av_control_protocol test/unit/av/test_av_control_protocol.cpp
+      robot_webrtc_av_webrtc)
 
     ament_add_gtest(test_control_arbiter test/unit/control/test_control_arbiter.cpp)
     target_link_libraries(test_control_arbiter robot_webrtc_control_core)
@@ -339,6 +389,10 @@ if(BUILD_TESTING)
         test/integration/data_node/test_data_channel_loopback.cpp)
       target_link_libraries(test_data_channel_loopback robot_webrtc_control_core)
       set_tests_properties(test_data_channel_loopback PROPERTIES TIMEOUT 60)
+      ament_add_gtest(test_av_webrtc_loopback
+        test/integration/av_node/test_av_webrtc_loopback.cpp)
+      target_link_libraries(test_av_webrtc_loopback robot_webrtc_av_webrtc)
+      set_tests_properties(test_av_webrtc_loopback PROPERTIES TIMEOUT 120)
     endif()
   endif()
   find_package(ament_lint_auto QUIET)

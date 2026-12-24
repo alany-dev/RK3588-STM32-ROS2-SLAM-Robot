@@ -402,6 +402,10 @@ class Hub:
     message_type = message.get("type")
     if message_type not in RELAY_TYPES:
       return None, None, "invalid_message"
+    if message_type == "ice_restart_result" and session.kind == "browser":
+      # Only the robot endpoint may answer an ICE restart attempt; a browser
+      # sending this type would be an unsolicited notice to the device.
+      return None, None, "invalid_message"
     payload: dict[str, Any] = {}
     if message_type in {"offer", "answer"}:
       sdp = message.get("sdp")
@@ -416,6 +420,15 @@ class Hub:
       payload["mid"] = message["mid"]
     if message_type == "offer" and message.get("ice_restart") is True:
       payload["ice_restart"] = True
+    if isinstance(message.get("reason"), str):
+      payload["reason"] = message["reason"]
+    if isinstance(message.get("fallback"), str):
+      payload["fallback"] = message["fallback"]
+    if isinstance(message.get("ok"), bool):
+      payload["ok"] = message["ok"]
+    max_viewers = message.get("max_viewers")
+    if isinstance(max_viewers, int) and not isinstance(max_viewers, bool):
+      payload["max_viewers"] = max_viewers
     if session.kind == "browser":
       endpoint = message.get("endpoint")
       if endpoint not in ENDPOINTS:

@@ -25,6 +25,7 @@
 #include <string>
 #include <vector>
 
+#include "robot_webrtc/av/frame/frame_meta.hpp"
 #include "robot_webrtc/av/frame/frame_pool.hpp"
 
 namespace robot_webrtc::av
@@ -69,6 +70,9 @@ struct VideoAccessUnit
   int64_t done_ts_mono_ns = 0;
   uint32_t width = 0;
   uint32_t height = 0;
+  // Capture/EIS sidecar copied from the input FrameLease; the WebRTC frame_meta
+  // record is derived from it without retaining the pixel buffer.
+  FrameMeta meta;
 
   size_t size_bytes() const {return data.size();}
 };

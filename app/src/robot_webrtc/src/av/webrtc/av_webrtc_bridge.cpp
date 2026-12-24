@@ -1,0 +1,322 @@
+// Copyright 2026 alany-dev
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+// THE SOFTWARE.
+#include "robot_webrtc/av/webrtc/av_webrtc_bridge.hpp"
+
+#include <algorithm>
+#include <utility>
+
+namespace robot_webrtc::av
+{
+namespace
+{
+AvWebRtcSessionConfig session_config(const AvWebRtcBridgeConfig & config)
+{
+  AvWebRtcSessionConfig out;
+  out.max_viewers = config.max_viewers;
+  out.max_queue_bytes = config.max_queue_bytes;
+  out.max_track_buffer_bytes = config.max_track_buffer_bytes;
+  return out;
+}
+}  // namespace
+
+AvWebRtcBridge::AvWebRtcBridge(
+  AvWebRtcBridgeConfig config, EncodeStage * encode_stage)
+: config_(std::move(config)),
+  encode_stage_(encode_stage),
+  ring_(config_.frame_meta_window_ns)
+{
+  config_.max_viewers = std::max<size_t>(config_.max_viewers, 1);
+  config_.max_queue_bytes = std::max<size_t>(config_.max_queue_bytes, 1);
+  config_.max_track_buffer_bytes = std::max<size_t>(config_.max_track_buffer_bytes, 1);
+  AvWebRtcSink sink;
+  sink.add_output =
+    [this](const std::string & name, size_t max_bytes) -> AvWebRtcViewerOutput {
+      AvWebRtcViewerOutput output;
+      if (encode_stage_ == nullptr || !encode_stage_->running()) {
+        return output;
+      }
+      const EncodeOutput added = encode_stage_->addOutput(name, max_bytes);
+      output.id = added.id;
+      output.queue = added.queue;
+      return output;
+    };
+  sink.remove_output = [this](uint64_t output_id) {
+      if (encode_stage_ != nullptr && output_id != 0) {
+        encode_stage_->removeOutput(output_id);
+      }
+    };
+  sink.request_keyframe = [this]() {
+      {
+        std::lock_guard<std::mutex> lock(mutex_);
+        keyframe_requests_++;
+      }
+      if (encode_stage_ != nullptr && encode_stage_->running()) {
+        encode_stage_->requestKeyframe();
+      }
+    };
+  session_ = std::make_unique<AvWebRtcSession>(
+    session_config(config_), std::move(sink));
+  session_->set_control_handler(
+    [this](const std::string & session_id, const std::string & role,
+    const AvControlCommand & command) {
+      return handle_control(session_id, role, command);
+    });
+}
+
+AvWebRtcBridge::~AvWebRtcBridge()
+{
+  stop();
+}
+
+void AvWebRtcBridge::start()
+{
+  bool register_output = false;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    register_output = !meta_output_registered_ && encode_stage_ != nullptr &&
+      encode_stage_->running();
+  }
+  if (register_output) {
+    const EncodeOutput output =
+      encode_stage_->addOutput("meta", config_.max_queue_bytes);
+    std::lock_guard<std::mutex> lock(mutex_);
+    meta_output_id_ = output.id;
+    meta_queue_ = output.queue;
+    meta_output_registered_ = output.queue != nullptr;
+  }
+  update_media_state();
+}
+
+void AvWebRtcBridge::stop()
+{
+  uint64_t meta_output_id = 0;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    meta_output_id = meta_output_id_;
+    meta_output_id_ = 0;
+    meta_queue_.reset();
+    meta_output_registered_ = false;
+  }
+  if (encode_stage_ != nullptr && meta_output_id != 0) {
+    encode_stage_->removeOutput(meta_output_id);
+  }
+  if (session_) {
+    session_->close_all();
+  }
+}
+
+void AvWebRtcBridge::set_pose_lookup(PoseLookup lookup)
+{
+  pose_lookup_ = std::move(lookup);
+}
+
+void AvWebRtcBridge::set_ice_servers(
+  const std::vector<common::IceServerEntry> & servers)
+{
+  session_->set_ice_servers(servers);
+}
+
+AvOfferOutcome AvWebRtcBridge::handle_offer(
+  const std::string & session_id, const std::string & sdp,
+  const std::string & role, bool ice_restart)
+{
+  return session_->apply_offer(session_id, sdp, role, ice_restart);
+}
+
+void AvWebRtcBridge::apply_candidate(
+  const std::string & session_id, const std::string & candidate,
+  const std::string & mid)
+{
+  session_->apply_candidate(session_id, candidate, mid);
+}
+
+void AvWebRtcBridge::close_session(
+  const std::string & session_id, const std::string & reason)
+{
+  session_->close_session(session_id, reason);
+}
+
+void AvWebRtcBridge::close_all()
+{
+  session_->close_all();
+}
+
+bool AvWebRtcBridge::poll_relay(std::string & type, common::SignalingRelay & out)
+{
+  return session_->poll_relay(type, out);
+}
+
+AvMediaState AvWebRtcBridge::current_media_state() const
+{
+  AvMediaState state;
+  state.encoder = "unavailable";
+  state.max_viewers = config_.max_viewers;
+  state.viewers = session_->open_sessions();
+  if (encode_stage_ == nullptr) {
+    return state;
+  }
+  const EncodeStageStatus status = encode_stage_->status();
+  state.encoder = status.encoder_name.empty() ?
+    (status.available ? "encoder" : "unavailable") : status.encoder_name;
+  state.encoding = status.running && status.available;
+  state.width = static_cast<int>(status.width != 0 ? status.width : status.config.width);
+  state.height = static_cast<int>(status.height != 0 ? status.height : status.config.height);
+  state.fps = status.config.fps;
+  state.bitrate_bps = status.config.bitrate_bps;
+  state.gop_frames = status.config.resolved_gop_frames();
+  return state;
+}
+
+void AvWebRtcBridge::update_media_state()
+{
+  AvMediaState state = current_media_state();
+  if (encode_stage_ != nullptr) {
+    const EncodeStageStatus status = encode_stage_->status();
+    std::lock_guard<std::mutex> lock(mutex_);
+    last_encode_error_ = status.error;
+  }
+  session_->set_media_state(state);
+}
+
+void AvWebRtcBridge::poll()
+{
+  if (encode_stage_ != nullptr) {
+    std::shared_ptr<EncodedFrameQueue> queue;
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      queue = meta_queue_;
+    }
+    if (queue) {
+      for (int index = 0; index < 64; ++index) {
+        const VideoAccessUnitPtr unit = queue->pop();
+        if (!unit) {
+          break;
+        }
+        PoseStamped map_from_base;
+        PoseStamped base_from_camera;
+        if (pose_lookup_) {
+          pose_lookup_(unit->meta, map_from_base, base_from_camera);
+        }
+        const FrameMetaRecord record = make_frame_meta_record(
+          *unit, map_from_base, base_from_camera);
+        ring_.push(record);
+        {
+          std::lock_guard<std::mutex> lock(mutex_);
+          frame_meta_records_++;
+          frame_meta_broadcasts_++;
+        }
+        session_->broadcast_frame_meta(record);
+      }
+    }
+  }
+  update_media_state();
+  session_->pump();
+  std::vector<std::string> closed;
+  session_->take_closed_sessions(closed);
+}
+
+std::string AvWebRtcBridge::handle_control(
+  const std::string & session_id, const std::string & role,
+  const AvControlCommand & command)
+{
+  (void)session_id;
+  if (command.type == AvControlCommandType::kE2eReport) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    e2e_reports_received_++;
+    return std::string();
+  }
+  if (command.type != AvControlCommandType::kMediaConfig) {
+    return control_error_json("unsupported_type", command.raw_type);
+  }
+  AvMediaState state = current_media_state();
+  if (role != "operator" && role != "admin") {
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      media_configs_rejected_++;
+    }
+    return media_config_ack_json(false, state, "forbidden");
+  }
+  if (encode_stage_ == nullptr || !encode_stage_->running()) {
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      media_configs_rejected_++;
+    }
+    return media_config_ack_json(false, state, "encode_unavailable");
+  }
+  const EncodeStageStatus status = encode_stage_->status();
+  AvMediaConfig current;
+  current.width = static_cast<int>(
+    status.width != 0 ? status.width : status.config.width);
+  current.height = static_cast<int>(
+    status.height != 0 ? status.height : status.config.height);
+  current.fps = status.config.fps;
+  current.bitrate_bps = status.config.bitrate_bps;
+  AvMediaConfig resolved;
+  std::string error;
+  if (!resolve_media_config(command.media_config, current, resolved, error)) {
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      media_configs_rejected_++;
+    }
+    return media_config_ack_json(false, state, error);
+  }
+  VideoEncoderConfig config = status.config;
+  config.width = resolved.width;
+  config.height = resolved.height;
+  config.fps = resolved.fps;
+  config.bitrate_bps = resolved.bitrate_bps;
+  encode_stage_->requestReconfigure(config);
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    media_configs_accepted_++;
+  }
+  state.width = resolved.width;
+  state.height = resolved.height;
+  state.fps = resolved.fps;
+  state.bitrate_bps = resolved.bitrate_bps;
+  state.gop_frames = config.resolved_gop_frames();
+  return media_config_ack_json(true, state, std::string());
+}
+
+size_t AvWebRtcBridge::viewer_count() const
+{
+  return session_->open_sessions();
+}
+
+AvWebRtcBridgeStatus AvWebRtcBridge::status() const
+{
+  AvWebRtcBridgeStatus out;
+  out.session = session_->status();
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    out.frame_meta_records = frame_meta_records_;
+    out.frame_meta_broadcasts = frame_meta_broadcasts_;
+    out.e2e_reports_received = e2e_reports_received_;
+    out.media_configs_accepted = media_configs_accepted_;
+    out.media_configs_rejected = media_configs_rejected_;
+    out.keyframe_requests = keyframe_requests_;
+    out.meta_output_registered = meta_output_registered_;
+    out.last_encode_error = last_encode_error_;
+  }
+  out.frame_meta_buffer_size = ring_.size();
+  out.encode_running = encode_stage_ != nullptr && encode_stage_->running();
+  return out;
+}
+}  // namespace robot_webrtc::av

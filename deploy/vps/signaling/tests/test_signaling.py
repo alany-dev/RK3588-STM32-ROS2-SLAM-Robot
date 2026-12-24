@@ -305,6 +305,38 @@ def test_device_registration_relay_and_endpoint_offline(tmp_path: Path) -> None:
           assert answer["type"] == "answer"
           assert answer["endpoint"] == "av"
           assert answer["sdp"] == "v=0 answer"
+          # ICE restart falls back to a browser-side full rebuild, reported
+          # explicitly by the device; a busy viewer gets bye with a reason.
+          av_ws.send_json({
+            "type": "ice_restart_result",
+            "session_id": ready["session_id"],
+            "ok": False,
+            "reason": "ice_restart_not_supported",
+            "fallback": "full_rebuild",
+          })
+          restart = admin_ws.receive_json()
+          assert restart["type"] == "ice_restart_result"
+          assert restart["ok"] is False
+          assert restart["reason"] == "ice_restart_not_supported"
+          assert restart["fallback"] == "full_rebuild"
+          av_ws.send_json({
+            "type": "bye",
+            "session_id": ready["session_id"],
+            "reason": "busy",
+            "max_viewers": 4,
+          })
+          busy = admin_ws.receive_json()
+          assert busy["type"] == "bye"
+          assert busy["reason"] == "busy"
+          assert busy["max_viewers"] == 4
+          # Only the device may originate an ice_restart_result.
+          admin_ws.send_json({
+            "type": "ice_restart_result",
+            "endpoint": "av",
+            "reason": "spoofed",
+          })
+          spoof = recv_type(admin_ws, "error")
+          assert spoof["error"] == "invalid_message"
           # candidate and bye relay
           admin_ws.send_json({"type": "candidate", "endpoint": "data", "candidate": {"candidate": "c"}})
           cand = data_ws.receive_json()

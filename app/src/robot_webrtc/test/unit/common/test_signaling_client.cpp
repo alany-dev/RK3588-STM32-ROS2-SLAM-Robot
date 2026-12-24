@@ -193,6 +193,53 @@ TEST_F(SignalingTest, LosingTheSocketWhileReadyTellsTheNodeToStopControl)
   EXPECT_EQ(client_->state(), "disconnected");
 }
 
+TEST_F(SignalingTest, PingIsAnsweredWithPongAndOfferCarriesIceRestart)
+{
+  ASSERT_TRUE(client_->connect());
+  client_->on_transport_message("{\"type\":\"ping\",\"ts\":1234}");
+  const std::string pong = last_sent();
+  EXPECT_NE(pong.find("\"type\":\"pong\""), std::string::npos) << pong;
+  EXPECT_NE(pong.find("\"ts\":1234"), std::string::npos) << pong;
+
+  const auto parsed = client_->parse(
+    "{\"type\":\"offer\",\"session_id\":\"b1\",\"sdp\":\"v=0\","
+    "\"ice_restart\":true,\"reason\":\"busy\",\"ok\":false,"
+    "\"fallback\":\"full_rebuild\",\"max_viewers\":4}");
+  ASSERT_TRUE(parsed.ok);
+  EXPECT_TRUE(parsed.message.ice_restart);
+  EXPECT_EQ(parsed.message.reason, "busy");
+  EXPECT_TRUE(parsed.message.has_ok);
+  EXPECT_FALSE(parsed.message.ok);
+  EXPECT_EQ(parsed.message.fallback, "full_rebuild");
+  EXPECT_EQ(parsed.message.max_viewers, 4);
+}
+
+TEST_F(SignalingTest, DeviceRejectionRelayCarriesReasonAndMaxViewers)
+{
+  ASSERT_TRUE(client_->connect());
+  SignalingRelay busy;
+  busy.session_id = "b1";
+  busy.reason = "busy";
+  busy.max_viewers = 4;
+  client_->send_relay("bye", busy);
+  const std::string bye = last_sent();
+  EXPECT_NE(bye.find("\"type\":\"bye\""), std::string::npos) << bye;
+  EXPECT_NE(bye.find("\"reason\":\"busy\""), std::string::npos) << bye;
+  EXPECT_NE(bye.find("\"max_viewers\":4"), std::string::npos) << bye;
+
+  SignalingRelay restart;
+  restart.session_id = "b1";
+  restart.reason = "ice_restart_not_supported";
+  restart.fallback = "full_rebuild";
+  restart.has_ok = true;
+  restart.ok = false;
+  client_->send_relay("ice_restart_result", restart);
+  const std::string result = last_sent();
+  EXPECT_NE(result.find("\"type\":\"ice_restart_result\""), std::string::npos) << result;
+  EXPECT_NE(result.find("\"ok\":false"), std::string::npos) << result;
+  EXPECT_NE(result.find("\"fallback\":\"full_rebuild\""), std::string::npos) << result;
+}
+
 TEST(SignalingParseTest, MalformedPayloadIsRejectedWithAReason)
 {
   const auto bad = parse_signaling_payload("{not json");
