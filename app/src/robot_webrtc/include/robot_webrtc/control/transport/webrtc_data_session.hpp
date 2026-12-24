@@ -84,6 +84,12 @@ public:
   // both as a dead connection, never as a retryable hiccup.
   bool send_control(const std::string & session_id, const std::string & payload);
   bool send_motion(const std::string & session_id, const uint8_t * data, size_t size);
+  // Telemetry uses the same DataChannel session: `telemetry-state` carries
+  // unreliable JSON snapshots (browser opens it ordered=false, maxRetransmits=0)
+  // and `telemetry-map` reliable ordered 32 KB map chunks.
+  bool send_telemetry_state(const std::string & session_id, const std::string & payload);
+  bool send_telemetry_map(const std::string & session_id, const uint8_t * data, size_t size);
+  bool channel_open(const std::string & session_id, const std::string & channel) const;
   bool session_open(const std::string & session_id) const;
   size_t open_sessions() const;
 
@@ -104,6 +110,8 @@ private:
     // whose only owner is the temporary passed to onDataChannel.
     std::shared_ptr<rtc::DataChannel> control;
     std::shared_ptr<rtc::DataChannel> motion;
+    std::shared_ptr<rtc::DataChannel> telemetry_state;
+    std::shared_ptr<rtc::DataChannel> telemetry_map;
     bool answered = false;
   };
 

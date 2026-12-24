@@ -29,6 +29,8 @@ namespace
 {
 const char * kControlLabel = "control";
 const char * kMotionLabel = "motion";
+const char * kTelemetryStateLabel = "telemetry-state";
+const char * kTelemetryMapLabel = "telemetry-map";
 constexpr size_t kMaxQueuedMessages = 2048;
 
 int64_t steady_now_ns()
@@ -102,15 +104,18 @@ bool WebRtcDataSession::prepare_for_offer(const std::string & session_id)
       relay.sdp = std::string(description);
       queue_relay(std::move(relay));
     });
-  // The browser creates both channels; the robot never initiates one, so an
-  // unknown label is closed instead of being silently accepted.
+  // The browser creates the channels; the robot never initiates one, so an
+  // unknown label is closed instead of being silently accepted.  The
+  // telemetry channels are outbound only and never carry browser input.
   pc->onDataChannel(
     [this, session_id](std::shared_ptr<rtc::DataChannel> channel) {
       if (channel == nullptr) {
         return;
       }
       const std::string label = channel->label();
-      if (label != kControlLabel && label != kMotionLabel) {
+      if (label != kControlLabel && label != kMotionLabel &&
+      label != kTelemetryStateLabel && label != kTelemetryMapLabel)
+      {
         channel->close();
         return;
       }
@@ -141,8 +146,12 @@ void WebRtcDataSession::attach_channel(
     }
     if (label == kControlLabel) {
       it->second.control = channel;
-    } else {
+    } else if (label == kMotionLabel) {
       it->second.motion = channel;
+    } else if (label == kTelemetryStateLabel) {
+      it->second.telemetry_state = channel;
+    } else {
+      it->second.telemetry_map = channel;
     }
   }
   channel->onMessage(
@@ -178,7 +187,12 @@ void WebRtcDataSession::attach_channel(
       messages_.push_back(std::move(message));
     });
   channel->onClosed(
-    [this, session_id]() {
+    [this, session_id, label]() {
+      if (label != kControlLabel) {
+        // Losing an auxiliary telemetry/motion channel must not tear down the
+        // control session; the browser can recreate it on reconnect.
+        return;
+      }
       std::lock_guard<std::mutex> lock(mutex_);
       const auto it = sessions_.find(session_id);
       if (it == sessions_.end()) {
@@ -312,6 +326,77 @@ bool WebRtcDataSession::send_control(const std::string & session_id, const std::
   } catch (const std::exception &) {
     return false;
   }
+}
+
+bool WebRtcDataSession::send_telemetry_state(
+  const std::string & session_id, const std::string & payload)
+{
+  std::shared_ptr<rtc::DataChannel> channel;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto it = sessions_.find(session_id);
+    if (it == sessions_.end() || !it->second.telemetry_state) {
+      return false;
+    }
+    channel = it->second.telemetry_state;
+  }
+  if (!channel->isOpen()) {
+    return false;
+  }
+  try {
+    return channel->send(payload);
+  } catch (const std::exception &) {
+    return false;
+  }
+}
+
+bool WebRtcDataSession::send_telemetry_map(
+  const std::string & session_id, const uint8_t * data, size_t size)
+{
+  std::shared_ptr<rtc::DataChannel> channel;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto it = sessions_.find(session_id);
+    if (it == sessions_.end() || !it->second.telemetry_map) {
+      return false;
+    }
+    channel = it->second.telemetry_map;
+  }
+  if (!channel->isOpen()) {
+    return false;
+  }
+  try {
+    rtc::binary payload(size);
+    for (size_t i = 0; i < size; ++i) {
+      payload[i] = static_cast<std::byte>(data[i]);
+    }
+    return channel->send(payload);
+  } catch (const std::exception &) {
+    return false;
+  }
+}
+
+bool WebRtcDataSession::channel_open(
+  const std::string & session_id, const std::string & channel) const
+{
+  std::shared_ptr<rtc::DataChannel> handle;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto it = sessions_.find(session_id);
+    if (it == sessions_.end()) {
+      return false;
+    }
+    if (channel == kControlLabel) {
+      handle = it->second.control;
+    } else if (channel == kMotionLabel) {
+      handle = it->second.motion;
+    } else if (channel == kTelemetryStateLabel) {
+      handle = it->second.telemetry_state;
+    } else if (channel == kTelemetryMapLabel) {
+      handle = it->second.telemetry_map;
+    }
+  }
+  return handle != nullptr && handle->isOpen();
 }
 
 bool WebRtcDataSession::send_motion(

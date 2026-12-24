@@ -69,8 +69,12 @@ struct BrowserPeer
   std::shared_ptr<rtc::PeerConnection> pc;
   std::shared_ptr<rtc::DataChannel> control;
   std::shared_ptr<rtc::DataChannel> motion;
+  std::shared_ptr<rtc::DataChannel> telemetry_state;
+  std::shared_ptr<rtc::DataChannel> telemetry_map;
   std::vector<std::string> control_messages;
   std::vector<std::vector<uint8_t>> motion_messages;
+  std::vector<std::string> telemetry_state_messages;
+  std::vector<std::vector<uint8_t>> telemetry_map_messages;
 };
 
 class LoopbackTest : public ::testing::Test
@@ -102,6 +106,13 @@ protected:
     motion_init.reliability.unordered = true;
     motion_init.reliability.maxRetransmits = 0;
     browser->motion = browser->pc->createDataChannel("motion", motion_init);
+    rtc::DataChannelInit state_init;
+    state_init.reliability.unordered = true;
+    state_init.reliability.maxRetransmits = 0;
+    browser->telemetry_state = browser->pc->createDataChannel("telemetry-state", state_init);
+    rtc::DataChannelInit map_init;
+    map_init.reliability.unordered = false;
+    browser->telemetry_map = browser->pc->createDataChannel("telemetry-map", map_init);
     rtc::DataChannel * control = browser->control.get();
     control->onMessage(
       [this, browser](rtc::message_variant data) {
@@ -119,6 +130,25 @@ protected:
             reinterpret_cast<const uint8_t *>(payload.data()),
             reinterpret_cast<const uint8_t *>(payload.data()) + payload.size());
           browser->motion_messages.push_back(std::move(bytes));
+        }
+      });
+    rtc::DataChannel * telemetry_state = browser->telemetry_state.get();
+    telemetry_state->onMessage(
+      [browser](rtc::message_variant data) {
+        if (std::holds_alternative<rtc::string>(data)) {
+          browser->telemetry_state_messages.push_back(std::get<rtc::string>(data));
+        }
+      });
+    rtc::DataChannel * telemetry_map = browser->telemetry_map.get();
+    telemetry_map->onMessage(
+      [browser](rtc::message_variant data) {
+        if (std::holds_alternative<rtc::binary>(data)) {
+          const rtc::binary & payload = std::get<rtc::binary>(data);
+          std::vector<uint8_t> bytes;
+          bytes.assign(
+            reinterpret_cast<const uint8_t *>(payload.data()),
+            reinterpret_cast<const uint8_t *>(payload.data()) + payload.size());
+          browser->telemetry_map_messages.push_back(std::move(bytes));
         }
       });
     // The answer is produced automatically once apply_offer() runs.
@@ -156,7 +186,9 @@ protected:
   // Full negotiation handshake up to open channels.
   void connect()
   {
-    rtc::DataChannel * channels[] = {browser_.control.get(), browser_.motion.get()};
+    rtc::DataChannel * channels[] = {
+      browser_.control.get(), browser_.motion.get(),
+      browser_.telemetry_state.get(), browser_.telemetry_map.get()};
     for (size_t i = 0; i < 4000; ++i) {
       pump_relays();
       bool open = true;
@@ -240,6 +272,23 @@ TEST_F(LoopbackTest, RepliesTravelBackOnTheControlChannel)
   ASSERT_TRUE(robot_->send_control(session_id_, "{\"type\":\"state\"}"));
   ASSERT_TRUE(wait_for([&]() {return !browser_.control_messages.empty();}));
   EXPECT_EQ(browser_.control_messages.back(), "{\"type\":\"state\"}");
+}
+
+TEST_F(LoopbackTest, TelemetryStateAndMapTravelOnTheirChannels)
+{
+  connect();
+  ASSERT_TRUE(robot_->channel_open(session_id_, "telemetry-state"));
+  ASSERT_TRUE(robot_->channel_open(session_id_, "telemetry-map"));
+  ASSERT_FALSE(robot_->channel_open(session_id_, "missing-channel"));
+  ASSERT_TRUE(robot_->send_telemetry_state(session_id_, "{\"seq\":1}"));
+  ASSERT_TRUE(wait_for([&]() {return !browser_.telemetry_state_messages.empty();}));
+  EXPECT_EQ(browser_.telemetry_state_messages.back(), "{\"seq\":1}");
+
+  const std::vector<uint8_t> chunk = {0x52, 0x4D, 0x41, 0x50, 0x01, 0x02, 0x03};
+  ASSERT_TRUE(robot_->send_telemetry_map(session_id_, chunk.data(), chunk.size()));
+  ASSERT_TRUE(wait_for([&]() {return !browser_.telemetry_map_messages.empty();}));
+  EXPECT_EQ(browser_.telemetry_map_messages.back(), chunk);
+  EXPECT_FALSE(robot_->send_telemetry_map("nobody", chunk.data(), chunk.size()));
 }
 
 TEST_F(LoopbackTest, ClosingTheBrowserPeerIsReportedAsASessionEnd)

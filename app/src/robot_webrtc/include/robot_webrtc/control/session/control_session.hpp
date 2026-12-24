@@ -25,6 +25,8 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "robot_webrtc/control/arbiter/control_arbiter.hpp"
 #include "robot_webrtc/control/protocol/control_protocol.hpp"
@@ -79,6 +81,10 @@ public:
   void on_connection_closed(const SessionId & session_id, int64_t now_ns);
 
   Role role_of(const SessionId & session_id) const;
+  // Sessions that completed `auth` and may receive telemetry.  The node uses
+  // this to start a fresh state/map snapshot after reconnect and to stamp each
+  // message with the session's role.
+  std::vector<std::pair<SessionId, Role>> authenticated_sessions() const;
   bool has_session(const SessionId & session_id) const {return find(session_id) != nullptr;}
   ControlArbiter & arbiter() {return arbiter_;}
   const ControlArbiter & arbiter() const {return arbiter_;}

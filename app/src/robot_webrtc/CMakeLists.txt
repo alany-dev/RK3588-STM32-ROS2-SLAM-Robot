@@ -19,8 +19,10 @@ find_package(action_msgs REQUIRED)
 find_package(rclcpp_action REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(camera_info_manager REQUIRED)
+find_package(tf2 REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(tf2_msgs REQUIRED)
+find_package(ZLIB REQUIRED)
 find_package(PkgConfig QUIET)
 
 # Optional media/acceleration dependencies.  The package must build on x86 dev
@@ -235,6 +237,9 @@ add_library(robot_webrtc_control_core STATIC
   src/control/protocol/motion_frame.cpp
   src/control/session/control_session.cpp
   src/control/telemetry/telemetry.cpp
+  src/control/telemetry/telemetry_state.cpp
+  src/control/telemetry/board_health.cpp
+  src/control/telemetry/map_snapshot.cpp
   src/control/transport/webrtc_data_session.cpp
 )
 target_include_directories(robot_webrtc_control_core PUBLIC
@@ -245,6 +250,7 @@ target_link_libraries(robot_webrtc_control_core PUBLIC
   robot_webrtc_common
   robot_webrtc_transport
   OpenSSL::Crypto
+  ZLIB::ZLIB
 )
 if(ROBOT_WEBRTC_HAVE_LIBDATACHANNEL)
   target_include_directories(robot_webrtc_control_core PUBLIC ${LIBDATACHANNEL_INCLUDE_DIR})
@@ -253,6 +259,7 @@ endif()
 
 add_library(robot_webrtc_control_node STATIC
   src/control/node/control_node.cpp
+  src/control/node/telemetry_publisher.cpp
 )
 target_link_libraries(robot_webrtc_control_node
   robot_webrtc_control_core
@@ -261,7 +268,7 @@ target_link_libraries(robot_webrtc_control_node
 )
 ament_target_dependencies(robot_webrtc_control_node
   rclcpp rclcpp_action action_msgs nav2_msgs geometry_msgs nav_msgs std_msgs
-  diagnostic_msgs)
+  diagnostic_msgs sensor_msgs tf2 tf2_ros)
 
 # AV node keeps its node class in the executable translation unit for now;
 # splitting it into av_node + main is the next migration step in the manual.
@@ -373,6 +380,25 @@ if(BUILD_TESTING)
 
     ament_add_gtest(test_webrtc_data_session test/unit/control/test_webrtc_data_session.cpp)
     target_link_libraries(test_webrtc_data_session robot_webrtc_control_core)
+
+    ament_add_gtest(test_telemetry_state test/unit/control/test_telemetry_state.cpp)
+    target_link_libraries(test_telemetry_state robot_webrtc_control_core)
+
+    ament_add_gtest(test_map_snapshot test/unit/control/test_map_snapshot.cpp)
+    target_link_libraries(test_map_snapshot robot_webrtc_control_core)
+
+    ament_add_gtest(test_board_health test/unit/control/test_board_health.cpp)
+    target_link_libraries(test_board_health robot_webrtc_control_core)
+
+    ament_add_gtest(test_telemetry_publisher
+      test/unit/control/test_telemetry_publisher.cpp)
+    target_link_libraries(test_telemetry_publisher
+      robot_webrtc_control_node
+      robot_webrtc_control_core
+      robot_webrtc_common)
+    ament_target_dependencies(test_telemetry_publisher
+      rclcpp action_msgs geometry_msgs nav_msgs sensor_msgs diagnostic_msgs std_msgs)
+    set_tests_properties(test_telemetry_publisher PROPERTIES TIMEOUT 60)
 
     # The node contract: topic names, the E-stop gate and latched telemetry.
     ament_add_gtest(test_data_node_topics

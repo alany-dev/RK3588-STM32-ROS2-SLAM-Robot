@@ -20,9 +20,15 @@
 
 #include "robot_webrtc/control/node/control_node.hpp"
 
+#include <tf2/exceptions.h>
+#include <tf2/time.h>
+
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -50,6 +56,13 @@ namespace
 constexpr const char * kEstopTopic = "/emergency_stop";
 constexpr const char * kEstopDiagnosticName = "Emergency Stop";
 constexpr int64_t kGatewayEstopStaleNs = 2'000'000'000;
+
+double quaternion_yaw(const geometry_msgs::msg::Quaternion & q)
+{
+  const double siny_cosp = 2.0 * (q.w * q.z + q.x * q.y);
+  const double cosy_cosp = 1.0 - 2.0 * (q.y * q.y + q.z * q.z);
+  return std::atan2(siny_cosp, cosy_cosp);
+}
 
 bool split_urls(const std::string & value, std::vector<std::string> & out)
 {
@@ -84,6 +97,17 @@ ControlNode::ControlNode(const rclcpp::NodeOptions & options)
   load_parameters();
   arbiter_ = ControlArbiter(params_);
 
+  TelemetryPublisherConfig telemetry_config;
+  telemetry_config.state_period_ns = static_cast<int64_t>(telemetry_state_period_s_ * 1e9);
+  telemetry_config.health_period_ns = static_cast<int64_t>(telemetry_health_period_s_ * 1e9);
+  telemetry_config.max_state_bytes = static_cast<size_t>(telemetry_max_bytes_);
+  telemetry_config.map_chunk_bytes = static_cast<size_t>(telemetry_map_chunk_bytes_);
+  telemetry_config.local_map_max_hz = telemetry_local_map_max_hz_;
+  telemetry_config.board_health_enabled = telemetry_board_health_enabled_;
+  telemetry_ = std::make_unique<TelemetryPublisher>(telemetry_config);
+  tf_buffer_ = std::make_shared<tf2_ros::Buffer>(get_clock());
+  tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
+
   ControllerSessionConfig session_config;
   session_config.jwt_secret = jwt_secret_;
   session_config.robot_id = robot_id_;
@@ -116,6 +140,48 @@ ControlNode::ControlNode(const rclcpp::NodeOptions & options)
   diagnostics_sub_ = create_subscription<diagnostic_msgs::msg::DiagnosticArray>(
     "/diagnostics", 10,
     [this](const diagnostic_msgs::msg::DiagnosticArray & array) {on_diagnostics(array);});
+  if (!battery_topic_.empty()) {
+    battery_sub_ = create_subscription<sensor_msgs::msg::BatteryState>(
+      battery_topic_, 10,
+      [this](const sensor_msgs::msg::BatteryState & battery) {on_battery(battery);});
+  }
+  if (!joint_states_topic_.empty()) {
+    joint_states_sub_ = create_subscription<sensor_msgs::msg::JointState>(
+      joint_states_topic_, 10,
+      [this](const sensor_msgs::msg::JointState & joints) {on_joints(joints);});
+  }
+  if (!global_map_topic_.empty()) {
+    global_map_sub_ = create_subscription<nav_msgs::msg::OccupancyGrid>(
+      global_map_topic_, rclcpp::QoS(1).reliable().transient_local(),
+      [this](const nav_msgs::msg::OccupancyGrid & grid) {on_global_map(grid);});
+  }
+  if (!local_costmap_topic_.empty()) {
+    local_costmap_sub_ = create_subscription<nav_msgs::msg::OccupancyGrid>(
+      local_costmap_topic_, rclcpp::QoS(10).reliable(),
+      [this](const nav_msgs::msg::OccupancyGrid & grid) {on_local_map(grid);});
+  }
+  if (!nav_path_topic_.empty()) {
+    nav_path_sub_ = create_subscription<nav_msgs::msg::Path>(
+      nav_path_topic_, 10,
+      [this](const nav_msgs::msg::Path & path) {on_nav_path(path);});
+  }
+  if (!footprint_topic_.empty()) {
+    footprint_sub_ = create_subscription<geometry_msgs::msg::PolygonStamped>(
+      footprint_topic_, 10,
+      [this](const geometry_msgs::msg::PolygonStamped & footprint) {
+        on_nav_footprint(footprint);
+      });
+  }
+  if (!goal_pose_topic_.empty()) {
+    goal_pose_sub_ = create_subscription<geometry_msgs::msg::PoseStamped>(
+      goal_pose_topic_, 10,
+      [this](const geometry_msgs::msg::PoseStamped & pose) {on_goal_pose(pose);});
+  }
+  if (!audio_state_topic_.empty()) {
+    audio_state_sub_ = create_subscription<std_msgs::msg::String>(
+      audio_state_topic_, 10,
+      [this](const std_msgs::msg::String & state) {on_audio_state(state);});
+  }
 
   tick_timer_ = create_wall_timer(
     std::chrono::microseconds(static_cast<int64_t>(tick_period_s_ * 1e6)),
@@ -123,6 +189,9 @@ ControlNode::ControlNode(const rclcpp::NodeOptions & options)
   telemetry_timer_ = create_wall_timer(
     std::chrono::microseconds(static_cast<int64_t>(telemetry_period_s_ * 1e6)),
     [this]() {publish_telemetry(monotonic_ns());});
+  telemetry_state_timer_ = create_wall_timer(
+    std::chrono::microseconds(static_cast<int64_t>(telemetry_state_period_s_ * 1e6)),
+    [this]() {on_telemetry_state_timer();});
 
   if (jwt_secret_.empty()) {
     if (allow_unverified_sessions_) {
@@ -199,6 +268,31 @@ void ControlNode::declare_parameters()
   declare_parameter<bool>("nav2_actions_enabled", nav2_actions_enabled_);
   declare_parameter<std::string>("nav_to_pose_action", nav_to_pose_action_);
   declare_parameter<std::string>("nav_through_poses_action", nav_through_poses_action_);
+  // Telemetry DataChannel (ticket 14): defaults live in TelemetryPublisherConfig;
+  // the compatibility YAML does not repeat them.
+  const TelemetryPublisherConfig telemetry_defaults;
+  declare_parameter<double>(
+    "telemetry_state_period_s",
+    static_cast<double>(telemetry_defaults.state_period_ns) / 1e9);
+  declare_parameter<double>(
+    "telemetry_health_period_s",
+    static_cast<double>(telemetry_defaults.health_period_ns) / 1e9);
+  declare_parameter<int64_t>(
+    "telemetry_max_bytes", static_cast<int64_t>(telemetry_defaults.max_state_bytes));
+  declare_parameter<int64_t>(
+    "telemetry_map_chunk_bytes", static_cast<int64_t>(telemetry_defaults.map_chunk_bytes));
+  declare_parameter<double>(
+    "telemetry_local_map_max_hz", telemetry_defaults.local_map_max_hz);
+  declare_parameter<bool>(
+    "telemetry_board_health_enabled", telemetry_defaults.board_health_enabled);
+  declare_parameter<std::string>("telemetry_battery_topic", battery_topic_);
+  declare_parameter<std::string>("telemetry_joint_states_topic", joint_states_topic_);
+  declare_parameter<std::string>("telemetry_global_map_topic", global_map_topic_);
+  declare_parameter<std::string>("telemetry_local_costmap_topic", local_costmap_topic_);
+  declare_parameter<std::string>("telemetry_nav_path_topic", nav_path_topic_);
+  declare_parameter<std::string>("telemetry_footprint_topic", footprint_topic_);
+  declare_parameter<std::string>("telemetry_goal_pose_topic", goal_pose_topic_);
+  declare_parameter<std::string>("telemetry_audio_state_topic", audio_state_topic_);
 }
 
 void ControlNode::load_parameters()
@@ -235,6 +329,40 @@ void ControlNode::load_parameters()
   get_parameter("nav2_actions_enabled", nav2_actions_enabled_);
   get_parameter("nav_to_pose_action", nav_to_pose_action_);
   get_parameter("nav_through_poses_action", nav_through_poses_action_);
+  const TelemetryPublisherConfig telemetry_defaults;
+  double telemetry_state_period_s = static_cast<double>(telemetry_defaults.state_period_ns) / 1e9;
+  double telemetry_health_period_s = static_cast<double>(telemetry_defaults.health_period_ns) / 1e9;
+  int64_t telemetry_max_bytes = static_cast<int64_t>(telemetry_defaults.max_state_bytes);
+  int64_t telemetry_map_chunk_bytes = static_cast<int64_t>(telemetry_defaults.map_chunk_bytes);
+  double telemetry_local_map_max_hz = telemetry_defaults.local_map_max_hz;
+  bool telemetry_board_health_enabled = telemetry_defaults.board_health_enabled;
+  get_parameter("telemetry_state_period_s", telemetry_state_period_s);
+  get_parameter("telemetry_health_period_s", telemetry_health_period_s);
+  get_parameter("telemetry_max_bytes", telemetry_max_bytes);
+  get_parameter("telemetry_map_chunk_bytes", telemetry_map_chunk_bytes);
+  get_parameter("telemetry_local_map_max_hz", telemetry_local_map_max_hz);
+  get_parameter("telemetry_board_health_enabled", telemetry_board_health_enabled);
+  get_parameter("telemetry_battery_topic", battery_topic_);
+  get_parameter("telemetry_joint_states_topic", joint_states_topic_);
+  get_parameter("telemetry_global_map_topic", global_map_topic_);
+  get_parameter("telemetry_local_costmap_topic", local_costmap_topic_);
+  get_parameter("telemetry_nav_path_topic", nav_path_topic_);
+  get_parameter("telemetry_footprint_topic", footprint_topic_);
+  get_parameter("telemetry_goal_pose_topic", goal_pose_topic_);
+  get_parameter("telemetry_audio_state_topic", audio_state_topic_);
+  if (telemetry_state_period_s <= 0.0) {
+    telemetry_state_period_s = static_cast<double>(telemetry_defaults.state_period_ns) / 1e9;
+  }
+  if (telemetry_health_period_s <= 0.0) {
+    telemetry_health_period_s = static_cast<double>(telemetry_defaults.health_period_ns) / 1e9;
+  }
+  telemetry_state_period_s_ = telemetry_state_period_s;
+  telemetry_health_period_s_ = telemetry_health_period_s;
+  telemetry_max_bytes_ = std::clamp<int64_t>(telemetry_max_bytes, 512, 16 * 1024);
+  telemetry_map_chunk_bytes_ = std::clamp<int64_t>(
+    telemetry_map_chunk_bytes, 1024, static_cast<int64_t>(kMapChunkMaxBytes));
+  telemetry_local_map_max_hz_ = telemetry_local_map_max_hz;
+  telemetry_board_health_enabled_ = telemetry_board_health_enabled;
   params_.lease_ns = static_cast<int64_t>(lease_ms * 1e6);
   params_.nav_command_timeout_ns = static_cast<int64_t>(nav_ms * 1e6);
   params_.nav_cancel_timeout_ns = static_cast<int64_t>(cancel_s * 1e9);
@@ -360,6 +488,9 @@ bool ControlNode::on_offer(const SignalingMessage & message)
   RCLCPP_INFO(
     get_logger(), "browser session %s offered a DataChannel (role %s)",
     message.session_id.c_str(), message.role.c_str());
+  // A fresh offer is a reconnect: force the next tick to send a complete state
+  // and map snapshot again instead of assuming the browser kept its cache.
+  telemetry_sessions_.erase(message.session_id);
   rtc_->prepare_for_offer(message.session_id);
   rtc_->apply_offer(message.session_id, message.sdp);
   return true;
@@ -388,6 +519,7 @@ void ControlNode::register_data_session(const std::string & session_id)
 
 void ControlNode::drop_data_session(const std::string & session_id, int64_t now_ns)
 {
+  telemetry_sessions_.erase(session_id);
   sessions_->on_connection_closed(session_id, now_ns);
   rtc_->close_session(session_id);
 }
@@ -484,6 +616,9 @@ void ControlNode::record_cancel_response(
 void ControlNode::observe_nav_status(
   NavCancelTracker::Action action, const action_msgs::msg::GoalStatusArray & message)
 {
+  if (telemetry_) {
+    telemetry_->update_nav_status(message);
+  }
   if (!nav_cancel_tracker_.active()) {
     return;
   }
@@ -533,6 +668,16 @@ void ControlNode::on_tick()
   const int64_t now_ns = monotonic_ns();
   if (signaling_) {
     signaling_->poll(now_ns);
+  }
+  // Peer connections that failed or whose control channel closed: treat them
+  // as deadman releases and clear their telemetry snapshot bookkeeping so a
+  // reconnect starts from a full snapshot.
+  std::vector<std::string> closed_sessions;
+  rtc_->take_closed_sessions(closed_sessions);
+  for (const std::string & closed_id : closed_sessions) {
+    if (sessions_->has_session(closed_id)) {
+      drop_data_session(closed_id, now_ns);
+    }
   }
 
   // 1. Drain everything that arrived since the last tick.  Nothing below this
@@ -705,7 +850,18 @@ void ControlNode::on_odom(const nav_msgs::msg::Odometry & odom)
   OdomState state;
   state.linear = odom.twist.twist.linear.x;
   state.angular = odom.twist.twist.angular.z;
-  arbiter_.odom(state, monotonic_ns());
+  const int64_t now_ns = monotonic_ns();
+  arbiter_.odom(state, now_ns);
+  odom_pose_x_ = odom.pose.pose.position.x;
+  odom_pose_y_ = odom.pose.pose.position.y;
+  odom_pose_yaw_ = quaternion_yaw(odom.pose.pose.orientation);
+  odom_child_frame_ = odom.child_frame_id.empty() ?
+    (odom.header.frame_id.empty() ? "base_footprint" : odom.header.frame_id) :
+    odom.child_frame_id;
+  have_odom_pose_ = true;
+  if (telemetry_) {
+    telemetry_->update_odom(odom, now_ns);
+  }
 }
 
 void ControlNode::on_diagnostics(
@@ -745,6 +901,9 @@ void ControlNode::on_diagnostics(
       RCLCPP_INFO(get_logger(), "E-stop released by the gateway; re-arm required");
     }
   }
+  if (telemetry_) {
+    telemetry_->update_diagnostics(array);
+  }
 }
 
 std::string ControlNode::state_descriptor(const ControlState & state) const
@@ -761,7 +920,7 @@ std::string ControlNode::state_descriptor(const ControlState & state) const
   return key;
 }
 
-void ControlNode::publish_telemetry(int64_t now_ns)
+TelemetrySnapshot ControlNode::build_control_snapshot(int64_t now_ns) const
 {
   const ControlState & state = arbiter_.state();
   TelemetrySnapshot snapshot;
@@ -771,8 +930,7 @@ void ControlNode::publish_telemetry(int64_t now_ns)
   snapshot.motion_armed = state.motion_armed;
   snapshot.nav_goal_state = state.nav_goal_state;
   // Lease left before this snapshot is sent, bounded by the configured lease.
-  const int64_t lease_ms = arbiter_.lease_remaining_ms(now_ns);
-  snapshot.lease_remaining_ms = lease_ms;
+  snapshot.lease_remaining_ms = arbiter_.lease_remaining_ms(now_ns);
   snapshot.last_reject_reason = state.last_reject_reason;
   snapshot.last_transition_reason = state.last_transition_reason;
   snapshot.speed_limit = arbiter_.params().limits.max_linear_mps;
@@ -785,6 +943,12 @@ void ControlNode::publish_telemetry(int64_t now_ns)
   snapshot.signaling_state = signaling_ ? signaling_->state() : "disabled";
   snapshot.data_sessions = static_cast<int>(rtc_->open_sessions());
   snapshot.control_sessions_verified = !jwt_secret_.empty();
+  return snapshot;
+}
+
+void ControlNode::publish_telemetry(int64_t now_ns)
+{
+  const ControlState & state = arbiter_.state();
   // Only the descriptor is compared: a live lease changes the JSON on every
   // message, so comparing the JSON itself would republish an idle robot at
   // `telemetry_period_s` forever.  The state is latched (transient_local), so a
@@ -795,7 +959,187 @@ void ControlNode::publish_telemetry(int64_t now_ns)
   }
   last_published_telemetry_ = descriptor;
   std_msgs::msg::String message;
-  message.data = telemetry_json(snapshot);
+  message.data = telemetry_json(build_control_snapshot(now_ns));
   telemetry_pub_->publish(message);
+}
+
+void ControlNode::on_telemetry_state_timer()
+{
+  if (!telemetry_) {
+    return;
+  }
+  const int64_t now_ns = monotonic_ns();
+  const TelemetrySnapshot snapshot = build_control_snapshot(now_ns);
+  telemetry_->update_control_state(
+    arbiter_.state(), arbiter_.params(), snapshot.lease_remaining_ms,
+    snapshot.control_latency_ms_p95, snapshot.arbiter_latency_ms_p95,
+    snapshot.local_override_active);
+  update_pose_and_map_tf();
+  telemetry_->tick(now_ns, wall_ns());
+  send_telemetry_to_sessions();
+}
+
+void ControlNode::update_pose_and_map_tf()
+{
+  if (!telemetry_) {
+    return;
+  }
+  bool map_pose_valid = false;
+  double map_x = 0.0;
+  double map_y = 0.0;
+  double map_yaw = 0.0;
+  if (have_odom_pose_ && tf_buffer_) {
+    try {
+      const auto transform = tf_buffer_->lookupTransform(
+        "map", odom_child_frame_, tf2::TimePointZero);
+      const double yaw_t = quaternion_yaw(transform.transform.rotation);
+      map_x = transform.transform.translation.x +
+        std::cos(yaw_t) * odom_pose_x_ - std::sin(yaw_t) * odom_pose_y_;
+      map_y = transform.transform.translation.y +
+        std::sin(yaw_t) * odom_pose_x_ + std::cos(yaw_t) * odom_pose_y_;
+      map_yaw = yaw_t + odom_pose_yaw_;
+      map_pose_valid = true;
+    } catch (const tf2::TransformException &) {
+      // No map->odom yet (localization offline): telemetry falls back to the
+      // odom frame rather than pretending the odom pose is in map.
+    }
+  }
+  telemetry_->set_pose_in_map(map_x, map_y, map_yaw, map_pose_valid, "map");
+
+  bool map_to_odom_valid = false;
+  double to_x = 0.0;
+  double to_y = 0.0;
+  double to_yaw = 0.0;
+  if (tf_buffer_) {
+    try {
+      const auto transform = tf_buffer_->lookupTransform(
+        "map", "odom", tf2::TimePointZero);
+      to_x = transform.transform.translation.x;
+      to_y = transform.transform.translation.y;
+      to_yaw = quaternion_yaw(transform.transform.rotation);
+      map_to_odom_valid = true;
+    } catch (const tf2::TransformException &) {
+      // The local costmap snapshot carries zeros until localization is ready.
+    }
+  }
+  telemetry_->set_map_to_odom(to_x, to_y, to_yaw, map_to_odom_valid);
+}
+
+void ControlNode::send_telemetry_to_sessions()
+{
+  if (!telemetry_) {
+    return;
+  }
+  const auto sessions = sessions_->authenticated_sessions();
+  std::set<std::string> active;
+  for (const auto & entry : sessions) {
+    const std::string & id = entry.first;
+    active.insert(id);
+    TelemetrySessionState & sent = telemetry_sessions_[id];
+    if (rtc_->channel_open(id, "telemetry-state")) {
+      // A new session gets health in its very first snapshot even when the
+      // 1 Hz health tick is not due yet; later messages only carry it at 1 Hz.
+      const bool include_health =
+        telemetry_->health_was_due_this_tick() || !sent.state_sent;
+      const std::string json =
+        telemetry_->state_json(role_name(entry.second), include_health);
+      if (rtc_->send_telemetry_state(id, json)) {
+        sent.state_sent = true;
+      }
+    }
+    if (rtc_->channel_open(id, "telemetry-map")) {
+      const uint64_t global_version = telemetry_->maps().version("global");
+      if (global_version != 0 && sent.global_sent != global_version) {
+        bool sent_all = true;
+        for (const auto & chunk : telemetry_->maps().chunks("global")) {
+          if (!rtc_->send_telemetry_map(id, chunk.data(), chunk.size())) {
+            sent_all = false;
+            break;
+          }
+        }
+        if (sent_all) {
+          sent.global_sent = global_version;
+        }
+      }
+      const uint64_t local_version = telemetry_->maps().version("local");
+      if (local_version != 0 && sent.local_sent != local_version) {
+        bool sent_all = true;
+        for (const auto & chunk : telemetry_->maps().chunks("local")) {
+          if (!rtc_->send_telemetry_map(id, chunk.data(), chunk.size())) {
+            sent_all = false;
+            break;
+          }
+        }
+        if (sent_all) {
+          sent.local_sent = local_version;
+        }
+      }
+    }
+  }
+  // A session that closed or lost auth must not keep stale snapshot state: a
+  // reconnect with the same id has to start from a complete snapshot.
+  for (auto it = telemetry_sessions_.begin(); it != telemetry_sessions_.end(); ) {
+    if (active.find(it->first) == active.end()) {
+      it = telemetry_sessions_.erase(it);
+    } else {
+      ++it;
+    }
+  }
+}
+
+void ControlNode::on_battery(const sensor_msgs::msg::BatteryState & battery)
+{
+  if (telemetry_) {
+    telemetry_->update_battery(battery);
+  }
+}
+
+void ControlNode::on_joints(const sensor_msgs::msg::JointState & joints)
+{
+  if (telemetry_) {
+    telemetry_->update_joints(joints);
+  }
+}
+
+void ControlNode::on_global_map(const nav_msgs::msg::OccupancyGrid & grid)
+{
+  if (telemetry_) {
+    telemetry_->update_global_map(grid);
+  }
+}
+
+void ControlNode::on_local_map(const nav_msgs::msg::OccupancyGrid & grid)
+{
+  if (telemetry_) {
+    telemetry_->update_local_map(grid);
+  }
+}
+
+void ControlNode::on_nav_path(const nav_msgs::msg::Path & path)
+{
+  if (telemetry_) {
+    telemetry_->update_nav_path(path);
+  }
+}
+
+void ControlNode::on_nav_footprint(const geometry_msgs::msg::PolygonStamped & footprint)
+{
+  if (telemetry_) {
+    telemetry_->update_nav_footprint(footprint);
+  }
+}
+
+void ControlNode::on_goal_pose(const geometry_msgs::msg::PoseStamped & pose)
+{
+  if (telemetry_) {
+    telemetry_->update_goal_pose(pose);
+  }
+}
+
+void ControlNode::on_audio_state(const std_msgs::msg::String & state)
+{
+  if (telemetry_) {
+    telemetry_->update_audio_json(state.data);
+  }
 }
 }  // namespace robot_webrtc::control

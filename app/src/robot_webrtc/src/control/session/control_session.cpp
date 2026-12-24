@@ -120,6 +120,17 @@ Role ControlSessionManager::role_of(const SessionId & session_id) const
   return session == nullptr ? Role::kNone : session->role;
 }
 
+std::vector<std::pair<SessionId, Role>> ControlSessionManager::authenticated_sessions() const
+{
+  std::vector<std::pair<SessionId, Role>> result;
+  for (const auto & entry : sessions_) {
+    if (entry.second.authenticated) {
+      result.emplace_back(entry.first, entry.second.role);
+    }
+  }
+  return result;
+}
+
 void ControlSessionManager::reply(const Session & session, const Reply & result)
 {
   if (session.send) {
