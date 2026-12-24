@@ -156,3 +156,35 @@
 - **矩阵缺口**：seg 512/480 FP16 基线、one2one INT8、L2 生产 decode/L3 可行性、CPU 后处理因子（最大类优先/scratch/多线程/A55&A76/tail ONNX）、finalist 500/1000 COCO、真实机器人 16:9 帧（当前只有 NYU 裁剪拉伸模拟）、s-depth FP16 rect。
 - **系统验证缺口**：Roofline/预算图尚未按 finalist（n-seg FP16 + n-depth INT8 640×480）重新生成；AI 线程默认未绑 A55（可用 `perception_worker_cpus/control_cpus` 设置）；`depth_valid` 目前只表示推理成功（值域/无效深度判断在票 20 后处理）；sink 在 joiner 线程同步执行（票 20 后处理需保持快速或移到独立 worker）；采集/EIS 池默认增大缺视频回归证据。
 - **测试**：生产感知测试仍用真实单调时钟 + sleep/waitUntil，未注入确定性时钟；缺少 AV 节点参数/launch 级集成测试（28 个新参数）。
+
+## 11. 后续进展（2026-12-24 晚，评审后）
+
+### 11.1 seg CPU 后处理优化（`seg_postprocess_opt.md`）
+
+- 复测基线（NYU 1536×864、99 框、7.95M mask px/帧、A76 单线程）：**47.52/47.60 ms** p50/p95。拆解：canvas→原图双线性+阈值 29.32 ms（61.8%）、coeff×proto 7.46 ms（15.7%）、proto→canvas 3.82 ms、mask 分配/清零 3.23 ms、80 类分数扫描 3.10 ms；候选/NMS/letterbox 逆变换 ~0.1 ms。
+- 优化（`seg_decode` 可切换变体，默认参考行为不变）：scratch 复用、可分离 bit-exact 双线性、SIMD coeff 点积、持久线程池、A76 绑核（core4–7）。
+
+| 变体（4 线程 A76） | NYU p50/p95 | COCO139 p50/p95 | 正确性 | 结论 |
+|---|---:|---:|---|---|
+| V1 参考 plain（1 线程） | 47.52 / 47.60 ms | 14.61 / 14.67 ms | 与 Python 参考 0 像素差（25 图 47M 像素） | 基线，不进交付 |
+| V5 Image（bit-exact） | **7.52 / 7.57 ms** | 3.29 / 3.34 ms | 全 4848 框 mask 0 像素差；与参考 det 一致 | 首选（要求逐像素精确） |
+| V3 Model（640 空间 mask） | **2.89 / 4.25 ms** | 2.81 / 3.63 ms | 重建回原图：像素加权 IoU 0.99906，mean 0.9965，min 0.739（极小框），NYU mask 像素 1.40M（17.6%） | **推荐生产默认**（票 20 发布 model-space mask + mask_rect） |
+| V2 Proto（160 空间 mask） | 1.88 / 1.91 ms | 2.17 / 2.19 ms | mean IoU 0.912，min 0.286，35% 框 <0.9 | 不推荐（除非票 20 接收 proto logits 再上采样） |
+
+- **A55 不可用**：参考 202 ms、V5 125 ms、V3 29.3 ms、V2 13.1 ms（单线程）；A55 4 线程 V5 仍 35.6 ms。后处理必须绑 A76（core4–7）。
+- 关键：4 线程必须用持久线程池（每帧新建线程额外 3–6 ms）；`-march=armv8.2-a+fp16` + `simd=true`。conf 0.25 会把 NYU 存活框降到 0，仅作因子参考。
+- 未做：one2one C++ 解码成本对比、与 NPU pool 并发时的 CPU 争用测量、10 min 隔离多轮中位数。
+
+### 11.2 更新后的 100 ms 预算投影（待真实 system 验证）
+
+用阶段级实测（`perception_stage_smoke.md`，真 RKNN/RGA，10 Hz，30 fps 源，无采集 DQ/EIS、无后处理）+ 优化后后处理估算：
+
+| 布局 | stage p95 | + seg/depth post（并行 max，Model mask 4t A76） | + 采集 DQ 16.4 + EIS 2.3 | + 3D 2.4 + 跟踪 ~1 + 发布 ~2 | 粗估 system p95 | 判定 |
+|---|---:|---:|---:|---:|---:|---|
+| 1+1 分核（seg core2 / depth core0） | 66.2 ms | +4.6 → 70.8 ms | 89.5 ms | 94.9 ms | **~95 ms** | 边缘可行（须实测；p99 曾有 140 ms 单点） |
+| 1+1 + Image mask（7.5 ms） | 66.2 ms | +7.5 → 73.7 ms | 92.4 ms | 97.8 ms | ~98 ms | 边缘可行（逐像素精确） |
+| 2+2 AUTO | 76.1 ms | +4.6 → 80.7 ms | 99.4 ms | 104.8 ms | **~105 ms** | 超过 100 ms |
+
+- 以上是粗估，**不是实测 system**；仍需票 20 的 `av-perception` 发布/3D/跟踪与真实采集/EIS/相机联调、10 分钟稳定与视频并发验证。
+- 结论：seg 后处理优化后不再是不可逾越的 44 ms 阻塞；剩余风险是 2+2 的队列尾延迟（应选 1+1/1+2 分核）和真实采集/EIS/系统开销，仍需系统验证。
+- 生产路径精度复核（RGA + zero-copy native）正在进行（`prod_path_gate.md` 稍后补充）。

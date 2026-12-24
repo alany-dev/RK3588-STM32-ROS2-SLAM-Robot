@@ -210,6 +210,18 @@ public:
       error = std::string("RGA improcess failed: ") + imStrError_t(status);
       return false;
     }
+    // RGA writes the model input through DMA, bypassing the CPU cache.
+    // Without this sync, runs after the first frame read stale cached input
+    // (prod-path gate: 15/15 clean with sync vs 8/15 without; the grey-fill
+    // TO_DEVICE sync only covers the border fill, not the per-frame RGA
+    // write).
+    const int sync_ret =
+      rknn_mem_sync(ctx_, in_mem_, RKNN_MEMORY_SYNC_BIDIRECTIONAL);
+    if (sync_ret != 0) {
+      error = "rknn_mem_sync(input) after RGA failed: " +
+        std::to_string(sync_ret);
+      return false;
+    }
     return true;
   }
 
@@ -231,6 +243,18 @@ public:
     for (size_t i = 0; i < out_attrs_.size(); ++i) {
       const rknn_tensor_attr & attr = out_attrs_[i];
       rknn_tensor_mem * mem = out_mems_[i];
+      if (mem != nullptr) {
+        // The NPU wrote the output memory; make it visible to the CPU before
+        // copying the native layout out of virt_addr (rknn_api.h requires
+        // FROM_DEVICE sync for CPU reads of device-written memory).
+        const int sync_ret =
+          rknn_mem_sync(ctx_, mem, RKNN_MEMORY_SYNC_FROM_DEVICE);
+        if (sync_ret != 0) {
+          error = "rknn_mem_sync(output " + std::to_string(i) + ") failed: " +
+            std::to_string(sync_ret);
+          return false;
+        }
+      }
       RawTensor tensor;
       tensor.name = attr.name;
       tensor.dims.reserve(attr.n_dims);
