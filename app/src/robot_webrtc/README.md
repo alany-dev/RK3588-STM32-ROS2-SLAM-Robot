@@ -108,6 +108,16 @@ Data 节点在同一个 Data PeerConnection 上向已认证会话推送两条遥
 - 参数默认值唯一定义在 `TelemetryPublisherConfig`（`telemetry_state_period_s=0.1`、`telemetry_health_period_s=1.0`、`telemetry_max_bytes=16384`、`telemetry_map_chunk_bytes=32768`、`telemetry_local_map_max_hz=4.0`、`telemetry_board_health_enabled=true`、`telemetry_wheel_track_width_m=0.195` 及上述 topic 名），兼容聚合 YAML 不重复默认值，可用 `--ros-args -p <name>:=<value>` 覆盖；周期非正、字节上下界越界、局部图频率越界或轮距非法时都会告警并回退默认值。
 - 验证：主机（VM，ROS 2 Humble）`colcon build --base-paths app/src --packages-select robot_webrtc --cmake-args -DBUILD_TESTING=ON` 通过；`colcon test --packages-select robot_webrtc` 736 项 0 errors / 0 failures（128 项按环境跳过，含 cppcheck）。新增 `test_telemetry_state`（契约字段/无 AV 字段、seq 单调、health 1 Hz、超限截断、非有限数归零）、`test_map_snapshot`（PNG 灰度映射、32 KB 分块乱序重组、版本/旧包丢弃、重复/冲突/畸形帧、局部 map_to_odom、缓存替换与清理）、`test_board_health`（/proc、/sys 解析与差值采样）、`test_telemetry_publisher`（ROS 输入→状态、地图节流、票 15 hooks）、`test_data_node_topics`（遥测参数默认值、输入 topic 订阅存在、无 AV 感知/媒体订阅）；`test_data_channel_loopback` 用真实 libdatachannel 验证 `telemetry-state`/`telemetry-map` 两条通道。板端实际运行与真实浏览器渲染验收留待票 16/17 的端到端场景。
 
+## Web 目标点/巡航点与 RViz 目标仲裁（票 15）
+
+- 协议：`control` 可靠 JSON 新增 `nav_goal_request`（`{request_id, session_id, frame_id:"map", poses:[{x,y,yaw}]}`，请求 ≤4 KB、1–64 点、坐标有限、`yaw` 缺省 0）与 `nav_cancel_request`；结果 `nav_goal_result`/`nav_cancel_result` 带 `request_id`、`accepted`、`reason`、`nav_state`、`active_goal_id`、`waypoint_count`，按请求配对。
+- 门控：operator/admin 可发，viewer 返回 `forbidden`，未认证 `unauthorized`；E-stop 锁存 `estop_latched`、未 re-arm `motion_disarmed`、非 AUTO `invalid_state`（含 `WAITING_FOR_NAV2_CANCEL`/`REMOTE`/`SAFE_STOP`）、已有活动目标或派发在途 `busy`；`nav_cancel_request` 无活动目标时返回 `invalid_state`。
+- 映射：1 点 → Nav2 `NavigateToPose`，2–64 点 → `NavigateThroughPoses`（`map` 帧）；`nav_goal_result` 在 Nav2 action server 应答目标请求后才发（服务器不可用/拒绝/5 s 响应超时均配对 `accepted:false`）。
+- 仲裁：`NavGoalTracker`（纯逻辑，`control/nav2/nav_goal_tracker`）跟踪两个 action 状态流与 Web 已受理目标；`NavGoalService`（node 层，`control/node/nav_goal_service`）在 `WAITING_FOR_NAV2_CANCEL`、`REMOTE`、`SAFE_STOP`、E-stop 锁存或未 re-arm 时对活动/新出现目标（含 RViz `/goal_pose`）发 `cancel_all_goals`，释放回 AUTO 后仍继续取消旧目标、不恢复它。
+- 遥测回显：Web 路线受理后 `telemetry-state.nav` 写 `goal_id`、`source:"web"`、`waypoints`、`current_index`（巡航 feedback 更新）、`state`；RViz 目标 `source:"rviz"`。接管/E-stop 取消所有来源目标；无本地 Unix socket/CLI 控制入口。
+- 参数：`nav_goal_frame_id`（默认 `map`）、`nav_goal_response_timeout_s`（5.0）、`nav_goal_retire_repeat_s`（0.25）、`nav_goal_pending_grace_s`（2.0），默认值唯一来源 `NavGoalServiceConfig`，未加入聚合 YAML。
+- 验证：主机（VM，ROS 2 Humble）`colcon build --base-paths app/src --packages-select robot_webrtc --cmake-args -DBUILD_TESTING=ON -DROBOT_WEBRTC_DEPS_DIR=<deps>` 通过；`colcon test --packages-select robot_webrtc` 780 项 0 errors / 0 failures（136 项跳过，含 cppcheck）。新增 `test_nav_goal_protocol`(7)、`test_nav_goal_tracker`(9)、`test_nav_goal_session`(9)、`test_nav_goal_service`(3，真实 fake action server：1 点→NavigateToPose、3 点→NavigateThroughPoses、REMOTE 下 cancel-all)、`test_data_node_topics` 新增导航参数/状态流断言（共 3 项）。
+
 ## 构建与测试
 
 x86 开发环境使用的 `libdatachannel 0.24.1` 放在项目本地 `deps/libdatachannel/<arch>/`（当前主机为 `x86_64`），由 `tools/deps/install_libdatachannel.sh` 构建/安装，`robot_webrtc` 的 CMake 会自动查找；板端已有 `/home/cat/local` 安装可直接复用。详见 `deps/README.md`。

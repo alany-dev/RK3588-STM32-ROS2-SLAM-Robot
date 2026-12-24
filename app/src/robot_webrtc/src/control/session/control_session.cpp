@@ -46,6 +46,8 @@ const char * reply_type_for(ControlEventType type)
     case ControlEventType::kForceRelease: return "force_release_result";
     case ControlEventType::kStatus: return "status_result";
     case ControlEventType::kAuth: return "auth_result";
+    case ControlEventType::kNavGoal: return "nav_goal_result";
+    case ControlEventType::kNavCancel: return "nav_cancel_result";
     case ControlEventType::kUnknown: return "error";
   }
   return "error";
@@ -75,6 +77,29 @@ std::string state_json(
   builder.string("last_transition_reason", state.last_transition_reason);
   return builder.str();
 }
+
+// Builds the paired `nav_goal_result`/`nav_cancel_result`.  Both carry the same
+// navigation fields whether they accept or refuse, so a browser can render the
+// current Nav2 state from the reply instead of waiting for the next telemetry
+// tick.
+Reply nav_reply(
+  const std::string & type, const std::string & request_id,
+  const SessionId & session_id, const NavGoalOutcome & outcome)
+{
+  Reply reply;
+  reply.type = type;
+  reply.request_id = request_id;
+  reply.session_id = session_id;
+  reply.has_accepted = true;
+  reply.accepted = outcome.accepted;
+  reply.reason = outcome.reason;
+  reply.detail = outcome.detail;
+  reply.nav_fields = true;
+  reply.nav_state = outcome.nav_state;
+  reply.active_goal_id = outcome.active_goal_id;
+  reply.waypoint_count = outcome.waypoint_count;
+  return reply;
+}
 }  // namespace
 
 ControlSessionManager::ControlSessionManager(
@@ -98,6 +123,13 @@ void ControlSessionManager::unregister_session(const SessionId & session_id)
   sessions_.erase(session_id);
   if (pending_.connection_id == session_id) {
     pending_ = PendingTakeover{};
+  }
+  for (auto entry = pending_nav_goals_.begin(); entry != pending_nav_goals_.end(); ) {
+    if (entry->second.connection_id == session_id) {
+      entry = pending_nav_goals_.erase(entry);
+    } else {
+      ++entry;
+    }
   }
 }
 
@@ -183,6 +215,15 @@ void ControlSessionManager::handle_control_message(
       if (object.get("request_id", value) && value.is_string()) {
         error_event.request_id = value.text;
       }
+      // A malformed navigation request is still paired: the browser waits on
+      // `nav_goal_result`/`nav_cancel_result` by request_id, not on `error`.
+      if (object.get("type", value) && value.is_string()) {
+        if (value.text == "nav_goal_request") {
+          error_event.type = ControlEventType::kNavGoal;
+        } else if (value.text == "nav_cancel_request") {
+          error_event.type = ControlEventType::kNavCancel;
+        }
+      }
     }
     error_event.session_id = connection_id;
     fail(*session, error_event, parsed.error_code, parsed.detail);
@@ -216,6 +257,8 @@ void ControlSessionManager::handle_control_message(
     case ControlEventType::kRearm: handle_rearm(*session, event, now_ns); break;
     case ControlEventType::kForceRelease: handle_force_release(*session, event, now_ns); break;
     case ControlEventType::kStatus: handle_status(*session, event, now_ns); break;
+    case ControlEventType::kNavGoal: handle_nav_goal(*session, event, now_ns); break;
+    case ControlEventType::kNavCancel: handle_nav_cancel(*session, event, now_ns); break;
     case ControlEventType::kAuth:
     case ControlEventType::kUnknown:
       fail(*session, event, kErrInvalidMessage);
@@ -522,6 +565,124 @@ void ControlSessionManager::handle_status(
       session.id,
       state_json(arbiter_, now_ns, "status_result", event.request_id, session.id));
   }
+}
+
+// Web target/cruise dispatch (ticket 15).  The wire contract from
+// `.scratch/robot-webrtc/issues/13-control-protocol.md` §需求变更: operator or
+// admin, arbiter in AUTO, E-stop cleared and re-armed, and no goal already
+// active.  A refusal is final and answered in place; an accepted request is
+// paired later by the node once Nav2 has answered the action goal, so the
+// browser never infers acceptance from a telemetry tick.
+void ControlSessionManager::handle_nav_goal(
+  const Session & session, const ControlEvent & event, int64_t now_ns)
+{
+  (void)now_ns;
+  const ControlState & state = arbiter_.state();
+  NavGoalOutcome outcome;
+  outcome.waypoint_count = static_cast<int>(event.poses.size());
+  outcome.nav_state = state.nav_goal_state;
+  if (state.estop.latched) {
+    outcome.reason = "estop_latched";
+    outcome.detail = "release the E-stop and re-arm before navigating";
+    send_nav_goal_result(session, event.request_id, outcome);
+    return;
+  }
+  if (!state.motion_armed) {
+    outcome.reason = "motion_disarmed";
+    outcome.detail = "re-arm motion before navigating";
+    send_nav_goal_result(session, event.request_id, outcome);
+    return;
+  }
+  if (state.mode != AuthorityMode::kAuto) {
+    outcome.reason = "invalid_state";
+    outcome.detail = std::string("authority is ") + authority_mode_name(state.mode);
+    send_nav_goal_result(session, event.request_id, outcome);
+    return;
+  }
+  if (config_.nav_goal_busy && config_.nav_goal_busy()) {
+    outcome.reason = "busy";
+    outcome.detail = "a Nav2 goal is already active";
+    send_nav_goal_result(session, event.request_id, outcome);
+    return;
+  }
+  if (!config_.start_nav_goal) {
+    outcome.reason = "invalid_state";
+    outcome.detail = "Nav2 goal dispatch is not configured";
+    send_nav_goal_result(session, event.request_id, outcome);
+    return;
+  }
+  NavGoalRequestInfo request;
+  request.connection_id = session.id;
+  request.request_id = event.request_id;
+  request.controller_id = session.controller_id;
+  request.poses = event.poses;
+  const uint64_t token = next_nav_goal_token_++;
+  outcome = config_.start_nav_goal(request, token);
+  if (!outcome.accepted) {
+    send_nav_goal_result(session, event.request_id, outcome);
+    return;
+  }
+  PendingNavGoal pending;
+  pending.connection_id = session.id;
+  pending.request_id = event.request_id;
+  pending.waypoint_count = outcome.waypoint_count;
+  pending_nav_goals_[token] = pending;
+  // The browser's first answer is the deferred one from `complete_nav_goal`
+  // (Nav2 accepted or refused the action goal).  Nothing is sent here yet so a
+  // slow server cannot be mistaken for a rejection.
+}
+
+void ControlSessionManager::handle_nav_cancel(
+  const Session & session, const ControlEvent & event, int64_t now_ns)
+{
+  (void)now_ns;
+  NavGoalOutcome outcome;
+  outcome.nav_state = arbiter_.state().nav_goal_state;
+  if (!config_.cancel_nav_goal) {
+    outcome.reason = "invalid_state";
+    outcome.detail = "Nav2 goal cancellation is not configured";
+    send_nav_goal_result(session, event.request_id, outcome);
+    return;
+  }
+  const NavCancelOutcome cancel = config_.cancel_nav_goal();
+  outcome.accepted = cancel.accepted;
+  outcome.reason = cancel.reason;
+  outcome.detail = cancel.detail;
+  outcome.nav_state = cancel.nav_state;
+  outcome.active_goal_id = cancel.active_goal_id;
+  reply(session, nav_reply("nav_cancel_result", event.request_id, session.id, outcome));
+  send_state(session, "state");
+}
+
+void ControlSessionManager::send_nav_goal_result(
+  const Session & session, const std::string & request_id, const NavGoalOutcome & outcome)
+{
+  reply(session, nav_reply("nav_goal_result", request_id, session.id, outcome));
+  send_state(session, "state");
+}
+
+bool ControlSessionManager::complete_nav_goal(uint64_t token, const NavGoalOutcome & outcome)
+{
+  const auto entry = pending_nav_goals_.find(token);
+  if (entry == pending_nav_goals_.end()) {
+    return false;
+  }
+  const PendingNavGoal pending = entry->second;
+  pending_nav_goals_.erase(entry);
+  Session * session = find(pending.connection_id);
+  if (session == nullptr) {
+    return false;
+  }
+  NavGoalOutcome filled = outcome;
+  if (filled.waypoint_count == 0) {
+    filled.waypoint_count = pending.waypoint_count;
+  }
+  if (filled.nav_state.empty()) {
+    filled.nav_state = arbiter_.state().nav_goal_state;
+  }
+  reply(*session, nav_reply("nav_goal_result", pending.request_id, session->id, filled));
+  send_state(*session, "state");
+  return true;
 }
 
 bool ControlSessionManager::handle_motion_frame(

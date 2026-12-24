@@ -20,10 +20,13 @@
 
 #include "robot_webrtc/control/protocol/control_protocol.hpp"
 
+#include <cmath>
+
 #include "robot_webrtc/common/json/json_object.hpp"
 
 namespace robot_webrtc::control
 {
+using common::JsonArray;
 using common::JsonBuilder;
 using common::JsonObject;
 using common::JsonValue;
@@ -40,6 +43,8 @@ const char * control_event_name(ControlEventType type)
     case ControlEventType::kRearm: return "rearm_request";
     case ControlEventType::kForceRelease: return "force_release_request";
     case ControlEventType::kStatus: return "status_request";
+    case ControlEventType::kNavGoal: return "nav_goal_request";
+    case ControlEventType::kNavCancel: return "nav_cancel_request";
     case ControlEventType::kUnknown: return "unknown";
   }
   return "unknown";
@@ -57,6 +62,8 @@ ControlEventType event_type_from_name(const std::string & name)
   if (name == "rearm_request") {return ControlEventType::kRearm;}
   if (name == "force_release_request") {return ControlEventType::kForceRelease;}
   if (name == "status_request") {return ControlEventType::kStatus;}
+  if (name == "nav_goal_request") {return ControlEventType::kNavGoal;}
+  if (name == "nav_cancel_request") {return ControlEventType::kNavCancel;}
   return ControlEventType::kUnknown;
 }
 
@@ -76,6 +83,80 @@ bool read_string(const JsonObject & object, const std::string & key, std::string
     return false;
   }
   out = value.text;
+  return true;
+}
+
+bool read_finite_number(const JsonObject & object, const char * key, double & out)
+{
+  JsonValue value;
+  if (!object.get(key, value) || !value.is_number() || !std::isfinite(value.number)) {
+    return false;
+  }
+  out = value.number;
+  return true;
+}
+
+bool parse_nav_goal(
+  const JsonObject & object, size_t message_size, ControlEvent & event,
+  ControlParseResult & failure)
+{
+  if (message_size > kNavGoalRequestMaxBytes) {
+    failure = fail(kErrInvalidMessage, "nav_goal_request exceeds 4096 bytes");
+    return false;
+  }
+  std::string frame_id;
+  if (!read_string(object, "frame_id", frame_id) || frame_id != kNavFrameId) {
+    failure = fail(kErrInvalidMessage, "frame_id must be map");
+    return false;
+  }
+  event.frame_id = frame_id;
+  JsonValue poses_value;
+  if (!object.get("poses", poses_value) || !poses_value.is_array()) {
+    failure = fail(kErrInvalidMessage, "missing poses array");
+    return false;
+  }
+  JsonArray poses;
+  if (!poses_value.as_array(poses) || poses.overflowed()) {
+    failure = fail(kErrInvalidMessage, "poses array is malformed or exceeds 64 waypoints");
+    return false;
+  }
+  if (poses.count() < kNavMinWaypoints || poses.count() > kNavMaxWaypoints) {
+    failure = fail(kErrInvalidMessage, "poses must contain 1..64 waypoints");
+    return false;
+  }
+  event.poses.clear();
+  event.poses.reserve(poses.count());
+  for (size_t index = 0; index < poses.count(); ++index) {
+    JsonValue element;
+    if (!poses.at(index, element) || !element.is_object()) {
+      failure = fail(kErrInvalidMessage, "pose must be an object");
+      return false;
+    }
+    JsonObject pose_object;
+    std::string error;
+    if (!pose_object.parse(element.text.data(), element.text.size(), error)) {
+      failure = fail(kErrInvalidMessage, "invalid pose: " + error);
+      return false;
+    }
+    NavPose pose;
+    if (!read_finite_number(pose_object, "x", pose.x) ||
+      !read_finite_number(pose_object, "y", pose.y))
+    {
+      failure = fail(kErrInvalidMessage, "pose x and y must be finite numbers");
+      return false;
+    }
+    // yaw is optional on the wire and defaults to 0; when present it must be a
+    // finite number so a malformed orientation never reaches Nav2.
+    JsonValue yaw_value;
+    if (pose_object.get("yaw", yaw_value)) {
+      if (!yaw_value.is_number() || !std::isfinite(yaw_value.number)) {
+        failure = fail(kErrInvalidMessage, "pose yaw must be a finite number");
+        return false;
+      }
+      pose.yaw = yaw_value.number;
+    }
+    event.poses.push_back(pose);
+  }
   return true;
 }
 }  // namespace
@@ -145,6 +226,12 @@ ControlParseResult parse_control_event(const char * data, size_t size)
         }
         break;
       }
+    case ControlEventType::kNavGoal: {
+        if (!parse_nav_goal(object, size, result.event, result)) {
+          return result;
+        }
+        break;
+      }
     default:
       break;
   }
@@ -190,6 +277,8 @@ bool role_allows(Role role, ControlEventType type)
     case ControlEventType::kRecover:
     case ControlEventType::kEstop:
     case ControlEventType::kRearm:
+    case ControlEventType::kNavGoal:
+    case ControlEventType::kNavCancel:
       return role == Role::kOperator || role == Role::kAdmin;
     case ControlEventType::kAuth:
       return true;
@@ -223,6 +312,11 @@ std::string Reply::to_json() const
   if (!detail.empty()) {
     builder.string("detail", detail);
   }
+  if (nav_fields) {
+    builder.string("nav_state", nav_state);
+    builder.string("active_goal_id", active_goal_id);
+    builder.integer("waypoint_count", waypoint_count);
+  }
   return builder.str();
 }
 
@@ -240,6 +334,8 @@ Reply make_error_reply(
     case ControlEventType::kForceRelease: reply.type = "force_release_result"; break;
     case ControlEventType::kStatus: reply.type = "status_result"; break;
     case ControlEventType::kAuth: reply.type = "auth_result"; break;
+    case ControlEventType::kNavGoal: reply.type = "nav_goal_result"; break;
+    case ControlEventType::kNavCancel: reply.type = "nav_cancel_result"; break;
     case ControlEventType::kUnknown: reply.type = "error"; break;
   }
   reply.request_id = event.request_id;
@@ -248,6 +344,12 @@ Reply make_error_reply(
   reply.accepted = false;
   reply.reason = code;
   reply.detail = detail;
+  if (event.type == ControlEventType::kNavGoal ||
+    event.type == ControlEventType::kNavCancel)
+  {
+    reply.nav_fields = true;
+    reply.waypoint_count = static_cast<int>(event.poses.size());
+  }
   return reply;
 }
 

@@ -233,6 +233,7 @@ target_link_libraries(robot_webrtc_av_webrtc PUBLIC
 add_library(robot_webrtc_control_core STATIC
   src/control/arbiter/control_arbiter.cpp
   src/control/nav2/nav_cancel_tracker.cpp
+  src/control/nav2/nav_goal_tracker.cpp
   src/control/protocol/control_protocol.cpp
   src/control/protocol/motion_frame.cpp
   src/control/session/control_session.cpp
@@ -259,6 +260,7 @@ endif()
 
 add_library(robot_webrtc_control_node STATIC
   src/control/node/control_node.cpp
+  src/control/node/nav_goal_service.cpp
   src/control/node/telemetry_publisher.cpp
 )
 target_link_libraries(robot_webrtc_control_node
@@ -378,6 +380,15 @@ if(BUILD_TESTING)
     ament_add_gtest(test_nav_cancel_tracker test/unit/control/test_nav_cancel_tracker.cpp)
     target_link_libraries(test_nav_cancel_tracker robot_webrtc_control_core)
 
+    ament_add_gtest(test_nav_goal_protocol test/unit/control/test_nav_goal_protocol.cpp)
+    target_link_libraries(test_nav_goal_protocol robot_webrtc_control_core)
+
+    ament_add_gtest(test_nav_goal_tracker test/unit/control/test_nav_goal_tracker.cpp)
+    target_link_libraries(test_nav_goal_tracker robot_webrtc_control_core)
+
+    ament_add_gtest(test_nav_goal_session test/unit/control/test_nav_goal_session.cpp)
+    target_link_libraries(test_nav_goal_session robot_webrtc_control_core)
+
     ament_add_gtest(test_webrtc_data_session test/unit/control/test_webrtc_data_session.cpp)
     target_link_libraries(test_webrtc_data_session robot_webrtc_control_core)
 
@@ -399,6 +410,18 @@ if(BUILD_TESTING)
     ament_target_dependencies(test_telemetry_publisher
       rclcpp action_msgs geometry_msgs nav_msgs sensor_msgs diagnostic_msgs std_msgs)
     set_tests_properties(test_telemetry_publisher PROPERTIES TIMEOUT 60)
+
+    # Web/RViz Nav2 goal dispatch against a real action server pair.
+    ament_add_gtest(test_nav_goal_service
+      test/integration/data_node/test_nav_goal_service.cpp)
+    target_link_libraries(test_nav_goal_service
+      robot_webrtc_control_node
+      robot_webrtc_control_core
+      robot_webrtc_common
+      robot_webrtc_transport)
+    ament_target_dependencies(test_nav_goal_service
+      rclcpp rclcpp_action nav2_msgs action_msgs geometry_msgs std_msgs)
+    set_tests_properties(test_nav_goal_service PROPERTIES TIMEOUT 60)
 
     # The node contract: topic names, the E-stop gate and latched telemetry.
     ament_add_gtest(test_data_node_topics

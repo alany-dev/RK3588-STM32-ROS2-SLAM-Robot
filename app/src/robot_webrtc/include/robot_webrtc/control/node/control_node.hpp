@@ -54,6 +54,7 @@
 #include "robot_webrtc/control/nav2/nav_cancel_tracker.hpp"
 #include "robot_webrtc/common/transport/signaling_client.hpp"
 #include "robot_webrtc/common/metrics/latency_stats.hpp"
+#include "robot_webrtc/control/node/nav_goal_service.hpp"
 #include "robot_webrtc/control/node/telemetry_publisher.hpp"
 #include "robot_webrtc/control/telemetry/telemetry.hpp"
 #include "robot_webrtc/control/transport/webrtc_data_session.hpp"
@@ -127,6 +128,9 @@ private:
     const std::vector<std::string> & goal_ids);
   void observe_nav_status(
     NavCancelTracker::Action action, const action_msgs::msg::GoalStatusArray & message);
+  // Ticket 15: Web target/cruise dispatch, RViz tracking and goal retirement.
+  void create_nav_goal_service();
+  void on_nav_goal_tick(int64_t now_ns);
   // Unconditional stop with no JS round trip: a dead Nav2 server is a safety
   // event, and the arbiter records the reason for telemetry.
   void fail_nav_cancel(const char * reason);
@@ -189,12 +193,21 @@ private:
   bool nav2_actions_enabled_ = true;
   std::string nav_to_pose_action_ = "navigate_to_pose";
   std::string nav_through_poses_action_ = "navigate_through_poses";
+  // Web/RViz goal dispatch (ticket 15): defaults live in NavGoalServiceConfig.
+  std::string nav_goal_frame_id_ = "map";
+  double nav_goal_response_timeout_s_ = 5.0;
+  double nav_goal_retire_repeat_s_ = 0.25;
+  double nav_goal_pending_grace_s_ = 2.0;
   rclcpp_action::Client<Navigate>::SharedPtr navigate_client_;
   rclcpp_action::Client<NavigateThrough>::SharedPtr navigate_through_client_;
   rclcpp::Subscription<action_msgs::msg::GoalStatusArray>::SharedPtr navigate_status_sub_;
   rclcpp::Subscription<action_msgs::msg::GoalStatusArray>::SharedPtr
     navigate_through_status_sub_;
   NavCancelTracker nav_cancel_tracker_;
+  // Web/RViz Nav2 goal arbitration (ticket 15).  Created with the action
+  // clients; absent when `nav2_actions_enabled` is false.
+  std::unique_ptr<NavGoalService> nav_goals_;
+  std::string last_nav_goal_state_ = "idle";
   // Monotonic attempt counter: a response that arrives after the next takeover
   // began belongs to the previous attempt and is dropped.
   uint64_t nav_cancel_generation_ = 0;
