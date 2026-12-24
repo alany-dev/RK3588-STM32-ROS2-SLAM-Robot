@@ -19,6 +19,10 @@
 // THE SOFTWARE.
 #include "robot_webrtc/control/node/telemetry_publisher.hpp"
 
+#include <tf2/exceptions.h>
+#include <tf2/time.h>
+#include <tf2_ros/buffer.h>
+
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -33,6 +37,8 @@
 #include <diagnostic_msgs/msg/diagnostic_status.hpp>
 
 #include "robot_webrtc/common/json/json_object.hpp"
+#include "robot_webrtc/control/session/control_session.hpp"
+#include "robot_webrtc/control/transport/webrtc_data_session.hpp"
 
 namespace robot_webrtc::control
 {
@@ -193,7 +199,7 @@ TelemetryPublisher::TelemetryPublisher(TelemetryPublisherConfig config)
   if (!std::isfinite(config_.local_map_max_hz) ||
     config_.local_map_max_hz < 2.0 || config_.local_map_max_hz > 5.0)
   {
-    config_.local_map_max_hz = 4.0;
+    config_.local_map_max_hz = TelemetryPublisherConfig{}.local_map_max_hz;
   }
 }
 
@@ -273,10 +279,8 @@ std::string TelemetryPublisher::degraded_reason() const
   return reason;
 }
 
-void TelemetryPublisher::update_odom(
-  const nav_msgs::msg::Odometry & odom, int64_t mono_ns)
+void TelemetryPublisher::update_odom(const nav_msgs::msg::Odometry & odom)
 {
-  (void)mono_ns;
   const auto & pose = odom.pose.pose;
   odom_x_ = pose.position.x;
   odom_y_ = pose.position.y;
@@ -284,12 +288,17 @@ void TelemetryPublisher::update_odom(
   odom_vx_ = odom.twist.twist.linear.x;
   odom_wz_ = odom.twist.twist.angular.z;
   odom_frame_ = odom.header.frame_id.empty() ? "odom" : odom.header.frame_id;
+  odom_child_frame_ = odom.child_frame_id.empty() ?
+    (odom.header.frame_id.empty() ? "base_footprint" : odom.header.frame_id) :
+    odom.child_frame_id;
   have_odom_ = true;
   refresh_pose();
   TelemetryVehicle & vehicle = stream_.state().vehicle;
   vehicle.speed_mps = finite_or_zero(odom_vx_);
-  vehicle.wheel_speeds_mps[0] = finite_or_zero(odom_vx_);
-  vehicle.wheel_speeds_mps[1] = finite_or_zero(odom_vx_);
+  // Ackermann differential: v_x = (v_l + v_r) / 2, w_z = (v_r - v_l) / track.
+  const double half_track = config_.wheel_track_width_m * 0.5;
+  vehicle.wheel_speeds_mps[0] = finite_or_zero(odom_vx_ - odom_wz_ * half_track);
+  vehicle.wheel_speeds_mps[1] = finite_or_zero(odom_vx_ + odom_wz_ * half_track);
 }
 
 void TelemetryPublisher::set_pose_in_map(
@@ -305,6 +314,55 @@ void TelemetryPublisher::set_pose_in_map(
     have_map_pose_ = false;
   }
   refresh_pose();
+}
+
+void TelemetryPublisher::update_tf(const tf2_ros::Buffer & buffer)
+{
+  bool map_pose_valid = false;
+  double map_x = 0.0;
+  double map_y = 0.0;
+  double map_yaw = 0.0;
+  if (have_odom_) {
+    if (odom_frame_ == "map") {
+      map_x = odom_x_;
+      map_y = odom_y_;
+      map_yaw = odom_yaw_;
+      map_pose_valid = true;
+    } else {
+      try {
+        const auto transform = buffer.lookupTransform(
+          "map", odom_frame_, tf2::TimePointZero);
+        const double yaw_t = quaternion_yaw(transform.transform.rotation);
+        map_x = transform.transform.translation.x +
+          std::cos(yaw_t) * odom_x_ - std::sin(yaw_t) * odom_y_;
+        map_y = transform.transform.translation.y +
+          std::sin(yaw_t) * odom_x_ + std::cos(yaw_t) * odom_y_;
+        map_yaw = yaw_t + odom_yaw_;
+        map_pose_valid = true;
+      } catch (const tf2::TransformException &) {
+        // No map->odom yet (localization offline): keep the odom-frame pose
+        // and label its frame honestly instead of pretending it is in map.
+      }
+    }
+  }
+  set_pose_in_map(map_x, map_y, map_yaw, map_pose_valid, "map");
+
+  bool map_to_odom_valid = false;
+  double to_x = 0.0;
+  double to_y = 0.0;
+  double to_yaw = 0.0;
+  try {
+    const auto transform = buffer.lookupTransform(
+      "map", "odom", tf2::TimePointZero);
+    to_x = transform.transform.translation.x;
+    to_y = transform.transform.translation.y;
+    to_yaw = quaternion_yaw(transform.transform.rotation);
+    map_to_odom_valid = true;
+  } catch (const tf2::TransformException &) {
+    // The local costmap metadata marks map_to_odom.valid=false until
+    // localization publishes map->odom.
+  }
+  set_map_to_odom(to_x, to_y, to_yaw, map_to_odom_valid);
 }
 
 void TelemetryPublisher::update_battery(const sensor_msgs::msg::BatteryState & battery)
@@ -415,6 +473,18 @@ void TelemetryPublisher::update_diagnostics(
       }
     } else if (status.name.rfind("CAN ", 0) == 0 || status.name == "STM32 System Status") {
       can_level = std::max(can_level, level);
+      std::string value;
+      bool battery_valid = false;
+      if (find_value(status, "battery_valid", value)) {
+        battery_valid = value == "true";
+      }
+      if (battery_valid && find_value(status, "battery_mV", value)) {
+        char * end = nullptr;
+        const double millivolts = std::strtod(value.c_str(), &end);
+        if (end != value.c_str() && std::isfinite(millivolts) && millivolts > 0.0) {
+          stream_.state().vehicle.voltage_v = millivolts / 1000.0;
+        }
+      }
     } else if (name.find("rkaiq") != std::string::npos) {
       services_.rkaiq = level_to_service_health(level);
     } else if (name.find("audio") != std::string::npos) {
@@ -685,6 +755,68 @@ void TelemetryPublisher::tick(int64_t mono_ns, int64_t epoch_ns)
   }
   refresh_nav_state();
   stream_.begin_tick(mono_ns, epoch_ns);
+}
+
+void TelemetryPublisher::publish(
+  WebRtcDataSession & rtc, const ControlSessionManager & sessions)
+{
+  const auto authenticated = sessions.authenticated_sessions();
+  std::vector<std::string> active;
+  active.reserve(authenticated.size());
+  for (const auto & entry : authenticated) {
+    const std::string & id = entry.first;
+    active.push_back(id);
+    SessionState & sent = session_states_[id];
+    if (rtc.channel_open(id, "telemetry-state")) {
+      // A new session gets health in its very first snapshot even when the
+      // 1 Hz health tick is not due yet; later messages only carry it at 1 Hz.
+      const bool include_health =
+        health_was_due_this_tick() || !sent.state_sent;
+      const std::string json = state_json(role_name(entry.second), include_health);
+      if (rtc.send_telemetry_state(id, json)) {
+        sent.state_sent = true;
+      }
+    }
+    if (!rtc.channel_open(id, "telemetry-map")) {
+      continue;
+    }
+    const auto send_map = [this, &rtc, &id](
+      const std::string & kind, uint64_t & sent_version) {
+        const uint64_t version = maps_.version(kind);
+        if (version == 0 || sent_version == version) {
+          return;
+        }
+        for (const auto & chunk : maps_.chunks(kind)) {
+          if (!rtc.send_telemetry_map(id, chunk.data(), chunk.size())) {
+            return;
+          }
+        }
+        sent_version = version;
+      };
+    send_map("global", sent.global_sent);
+    send_map("local", sent.local_sent);
+  }
+  // A session that closed or lost auth must not keep stale snapshot state: a
+  // reconnect with the same id has to start from a complete snapshot.
+  for (auto it = session_states_.begin(); it != session_states_.end(); ) {
+    bool present = false;
+    for (const std::string & id : active) {
+      if (id == it->first) {
+        present = true;
+        break;
+      }
+    }
+    if (present) {
+      ++it;
+    } else {
+      it = session_states_.erase(it);
+    }
+  }
+}
+
+void TelemetryPublisher::reset_session(const std::string & session_id)
+{
+  session_states_.erase(session_id);
 }
 
 std::string TelemetryPublisher::state_json(

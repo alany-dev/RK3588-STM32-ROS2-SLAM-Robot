@@ -154,4 +154,45 @@ TEST(DataNodeTopics, PublishesTheControlContractAndGatesOnEstop)
   node.reset();
   driver.reset();
 }
+
+TEST(DataNodeTopics, DeclaresTelemetryParametersAndInputSubscriptions)
+{
+  rclcpp::init(0, nullptr);
+  rclcpp::NodeOptions options;
+  options.parameter_overrides(
+    {
+      rclcpp::Parameter("streaming", false),
+      rclcpp::Parameter("telemetry_board_health_enabled", false)});
+  auto node = std::make_shared<robot_webrtc::control::ControlNode>(options);
+
+  // Telemetry streaming parameters are declared with the config-owned defaults.
+  EXPECT_DOUBLE_EQ(node->get_parameter("telemetry_state_period_s").as_double(), 0.1);
+  EXPECT_DOUBLE_EQ(node->get_parameter("telemetry_health_period_s").as_double(), 1.0);
+  EXPECT_EQ(node->get_parameter("telemetry_max_bytes").as_int(), 16 * 1024);
+  EXPECT_EQ(node->get_parameter("telemetry_map_chunk_bytes").as_int(), 32 * 1024);
+  EXPECT_DOUBLE_EQ(node->get_parameter("telemetry_local_map_max_hz").as_double(), 4.0);
+  EXPECT_DOUBLE_EQ(
+    node->get_parameter("telemetry_wheel_track_width_m").as_double(), 0.195);
+  EXPECT_FALSE(node->get_parameter("telemetry_board_health_enabled").as_bool());
+
+  // The ROS inputs telemetry-state/map are built from exist on the graph.
+  const char * topics[] = {
+    "/battery_state", "/joint_states", "/map", "/local_costmap/costmap",
+    "/plan", "/local_costmap/published_footprint", "/goal_pose",
+    "/robot_webrtc/audio_state"};
+  for (const char * topic : topics) {
+    EXPECT_GE(node->get_subscriptions_info_by_topic(topic).size(), 1u) << topic;
+  }
+
+  // Data must not subscribe to or forward AV perception or media telemetry.
+  const char * forbidden[] = {
+    "/robot_webrtc/av/perception", "/robot_webrtc/av/control",
+    "/robot_webrtc/av/image_raw", "/robot_webrtc/av/camera_info"};
+  for (const char * topic : forbidden) {
+    EXPECT_TRUE(node->get_subscriptions_info_by_topic(topic).empty()) << topic;
+  }
+
+  rclcpp::shutdown();
+  node.reset();
+}
 }  // namespace

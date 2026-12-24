@@ -154,6 +154,11 @@ void WebRtcDataSession::attach_channel(
       it->second.telemetry_map = channel;
     }
   }
+  if (label == kTelemetryStateLabel || label == kTelemetryMapLabel) {
+    // Telemetry channels are outbound only; browser data on them must never
+    // enter the control/motion ingress path.
+    return;
+  }
   channel->onMessage(
     [this, session_id, label](rtc::message_variant data) {
       Message message;
@@ -188,9 +193,9 @@ void WebRtcDataSession::attach_channel(
     });
   channel->onClosed(
     [this, session_id, label]() {
-      if (label != kControlLabel) {
-        // Losing an auxiliary telemetry/motion channel must not tear down the
-        // control session; the browser can recreate it on reconnect.
+      if (label == kTelemetryStateLabel || label == kTelemetryMapLabel) {
+        // Losing an outbound telemetry channel must not tear down the control
+        // session; the browser can recreate it on reconnect.
         return;
       }
       std::lock_guard<std::mutex> lock(mutex_);

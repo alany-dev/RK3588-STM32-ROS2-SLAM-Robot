@@ -19,7 +19,9 @@
 // THE SOFTWARE.
 #pragma once
 
+#include <cmath>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -42,8 +44,16 @@
 // `telemetry-state` snapshot and the versioned `telemetry-map` snapshots.
 // It owns no ROS entities and no transport: ControlNode feeds messages in and
 // sends the produced strings/chunks to authenticated DataChannel sessions.
+namespace tf2_ros
+{
+class Buffer;
+}  // namespace tf2_ros
+
 namespace robot_webrtc::control
 {
+class ControlSessionManager;
+class WebRtcDataSession;
+
 struct TelemetryPublisherConfig
 {
   int64_t state_period_ns = 100'000'000;
@@ -52,6 +62,17 @@ struct TelemetryPublisherConfig
   size_t map_chunk_bytes = kMapChunkMaxBytes;
   double local_map_max_hz = 4.0;
   bool board_health_enabled = true;
+  // Same default as robot_can_gateway's chassis.track_width_mm calibration.
+  double wheel_track_width_m = 0.195;
+  // Default ROS topic names (contract: ticket 14 / robot_bringup).
+  std::string battery_topic = "/battery_state";
+  std::string joint_states_topic = "/joint_states";
+  std::string global_map_topic = "/map";
+  std::string local_costmap_topic = "/local_costmap/costmap";
+  std::string nav_path_topic = "/plan";
+  std::string footprint_topic = "/local_costmap/published_footprint";
+  std::string goal_pose_topic = "/goal_pose";
+  std::string audio_state_topic = "/robot_webrtc/audio_state";
 };
 
 class TelemetryPublisher
@@ -60,9 +81,11 @@ public:
   explicit TelemetryPublisher(TelemetryPublisherConfig config = TelemetryPublisherConfig());
 
   // ROS input adapters (called from ControlNode callbacks).
-  void update_odom(const nav_msgs::msg::Odometry & odom, int64_t mono_ns);
+  void update_odom(const nav_msgs::msg::Odometry & odom);
   void set_pose_in_map(
     double x, double y, double yaw, bool valid, const std::string & frame_id);
+  // Composes the odom pose into map and extracts map->odom from the TF buffer.
+  void update_tf(const tf2_ros::Buffer & buffer);
   void update_battery(const sensor_msgs::msg::BatteryState & battery);
   void update_joints(const sensor_msgs::msg::JointState & joints);
   void update_diagnostics(const diagnostic_msgs::msg::DiagnosticArray & diagnostics);
@@ -87,9 +110,21 @@ public:
   void set_nav_current_index(int index);
   void set_nav_state(const std::string & state);
 
+  void set_wheel_track_width_m(double track_width_m)
+  {
+    if (std::isfinite(track_width_m) && track_width_m > 0.0) {
+      config_.wheel_track_width_m = track_width_m;
+    }
+  }
+
   // Advances the 10 Hz clock, samples the 1 Hz health block, builds pending
   // map snapshots (local throttled to 2-5 Hz) and refreshes the sequence.
   void tick(int64_t mono_ns, int64_t epoch_ns);
+  // Sends state + map snapshots to every authenticated session, resending the
+  // full snapshot on a new/reconnected session and dropping stale session
+  // bookkeeping when a session disappears.
+  void publish(WebRtcDataSession & rtc, const ControlSessionManager & sessions);
+  void reset_session(const std::string & session_id);
 
   bool health_was_due_this_tick() const {return health_due_this_tick_;}
   std::string state_json(const std::string & role, bool include_health) const;
@@ -102,8 +137,16 @@ private:
   TelemetryStream stream_;
   BoardHealthCollector board_health_;
   MapSnapshotCache maps_;
+  struct SessionState
+  {
+    bool state_sent = false;
+    uint64_t global_sent = 0;
+    uint64_t local_sent = 0;
+  };
+
   bool board_health_enabled_ = true;
   bool health_due_this_tick_ = false;
+  std::map<std::string, SessionState> session_states_;
   bool have_local_map_build_ = false;
   int64_t last_local_map_build_ns_ = 0;
 
@@ -114,6 +157,7 @@ private:
   double odom_vx_ = 0.0;
   double odom_wz_ = 0.0;
   std::string odom_frame_ = "odom";
+  std::string odom_child_frame_ = "base_footprint";
   bool have_map_pose_ = false;
   double map_x_ = 0.0;
   double map_y_ = 0.0;

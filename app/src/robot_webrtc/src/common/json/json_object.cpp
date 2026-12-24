@@ -449,7 +449,8 @@ JsonBuilder & JsonBuilder::number(const std::string & key, double value)
 {
   key_prefix(key);
   char buffer[32];
-  std::snprintf(buffer, sizeof(buffer), "%.4f", value);
+  const double finite = std::isfinite(value) ? value : 0.0;
+  std::snprintf(buffer, sizeof(buffer), "%.4f", finite);
   out_ += buffer;
   return *this;
 }

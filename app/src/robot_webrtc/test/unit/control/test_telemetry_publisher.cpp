@@ -106,7 +106,7 @@ TEST(TelemetryPublisherTest, BuildsTheFullStateFromRosInputs)
   odom.pose.pose.orientation.w = std::cos(0.5 / 2.0);
   odom.twist.twist.linear.x = 0.3;
   odom.twist.twist.angular.z = 0.1;
-  publisher.update_odom(odom, 0);
+  publisher.update_odom(odom);
   publisher.set_pose_in_map(10.0, 20.0, 0.5, true, "map");
 
   sensor_msgs::msg::BatteryState battery;

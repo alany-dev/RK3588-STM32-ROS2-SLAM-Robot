@@ -25,12 +25,12 @@
 #include <string>
 #include <utility>
 
-#include "json_writer.hpp"
+
 #include "robot_webrtc/common/json/json_object.hpp"
 
 namespace robot_webrtc::control
 {
-using detail::JsonWriter;
+using common::JsonBuilder;
 
 namespace
 {
@@ -76,7 +76,7 @@ std::string truncate_utf8(const std::string & value, size_t max_len)
 
 std::string point_json(const TelemetryPoint & point, bool include_yaw)
 {
-  JsonWriter builder;
+  JsonBuilder builder;
   builder.number("x", point.x);
   builder.number("y", point.y);
   if (include_yaw) {
@@ -116,7 +116,7 @@ std::string numbers_json(const std::vector<double> & values, size_t max_count)
 
 std::string pose_json(const TelemetryPose & pose, const Limits & limits)
 {
-  JsonWriter builder;
+  JsonBuilder builder;
   builder.string("frame_id", truncate_utf8(pose.frame_id, limits.max_string));
   builder.number("x", pose.x);
   builder.number("y", pose.y);
@@ -128,7 +128,7 @@ std::string pose_json(const TelemetryPose & pose, const Limits & limits)
 
 std::string nav_json(const TelemetryNav & nav, const Limits & limits)
 {
-  JsonWriter builder;
+  JsonBuilder builder;
   builder.string("state", truncate_utf8(nav.state, limits.max_string));
   builder.string("goal_id", truncate_utf8(nav.goal_id, limits.max_string));
   builder.string("source", truncate_utf8(nav.source, limits.max_string));
@@ -155,7 +155,7 @@ std::string joints_json(const std::vector<TelemetryJoint> & joints, const Limits
     if (i > 0) {
       out.push_back(',');
     }
-    JsonWriter builder;
+    JsonBuilder builder;
     builder.string("name", truncate_utf8(joints[i].name, limits.max_string));
     builder.number("position", joints[i].position);
     out += builder.str();
@@ -166,7 +166,7 @@ std::string joints_json(const std::vector<TelemetryJoint> & joints, const Limits
 
 std::string vehicle_json(const TelemetryVehicle & vehicle, const Limits & limits)
 {
-  JsonWriter builder;
+  JsonBuilder builder;
   builder.number("speed_mps", vehicle.speed_mps);
   builder.number("battery_percent", vehicle.battery_percent);
   builder.number("voltage_v", vehicle.voltage_v);
@@ -178,7 +178,7 @@ std::string vehicle_json(const TelemetryVehicle & vehicle, const Limits & limits
   builder.number("steer_rad", vehicle.steer_rad);
   builder.raw("joints", joints_json(vehicle.joints, limits));
   {
-    JsonWriter diagnostics;
+    JsonBuilder diagnostics;
     diagnostics.integer("level", static_cast<int64_t>(vehicle.diagnostics_level));
     diagnostics.string(
       "summary", truncate_utf8(vehicle.diagnostics_summary, limits.max_string));
@@ -208,35 +208,35 @@ std::string vehicle_json(const TelemetryVehicle & vehicle, const Limits & limits
 
 std::string health_json(const TelemetryHealth & health, const Limits & limits)
 {
-  JsonWriter builder;
+  JsonBuilder builder;
   {
-    JsonWriter cpu;
+    JsonBuilder cpu;
     cpu.number("avg_percent", health.cpu_avg_percent);
     cpu.raw("per_core", numbers_json(health.cpu_per_core, limits.max_cores));
     builder.raw("cpu", cpu.str());
   }
   {
-    JsonWriter npu;
+    JsonBuilder npu;
     npu.number("util_percent", health.npu_util_percent);
     npu.number("freq_mhz", health.npu_freq_mhz);
     builder.raw("npu", npu.str());
   }
   {
-    JsonWriter memory;
+    JsonBuilder memory;
     memory.number("used_mb", health.memory_used_mb);
     memory.number("total_mb", health.memory_total_mb);
     builder.raw("memory", memory.str());
   }
   builder.raw("temperature_c", numbers_json(health.temperature_c, limits.max_temps));
   {
-    JsonWriter network;
+    JsonBuilder network;
     network.number("rx_bps", health.network_rx_bps);
     network.number("tx_bps", health.network_tx_bps);
     network.number("rtt_ms", health.network_rtt_ms);
     builder.raw("network", network.str());
   }
   {
-    JsonWriter services;
+    JsonBuilder services;
     services.string("av", health.services.av);
     services.string("data", health.services.data);
     services.string("rkaiq", health.services.rkaiq);
@@ -252,7 +252,7 @@ std::string health_json(const TelemetryHealth & health, const Limits & limits)
 
 std::string audio_json(const TelemetryAudio & audio)
 {
-  JsonWriter builder;
+  JsonBuilder builder;
   builder.boolean("ptt_active", audio.ptt_active);
   builder.boolean("speaker_muted", audio.speaker_muted);
   builder.boolean("mic_muted", audio.mic_muted);
@@ -263,7 +263,7 @@ std::string audio_json(const TelemetryAudio & audio)
 
 std::string build_state_json(const TelemetryState & state, const Limits & limits)
 {
-  JsonWriter builder;
+  JsonBuilder builder;
   builder.integer("schema_version", kTelemetryStateSchemaVersion);
   builder.integer("seq", static_cast<int64_t>(state.seq));
   builder.integer("ts_mono_ms", state.ts_mono_ms);

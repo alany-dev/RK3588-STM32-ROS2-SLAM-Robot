@@ -24,7 +24,6 @@
 #include <tf2_ros/transform_listener.h>
 
 #include <cstdint>
-#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -99,8 +98,6 @@ private:
   TelemetrySnapshot build_control_snapshot(int64_t now_ns) const;
   std::string state_descriptor(const ControlState & state) const;
   void on_telemetry_state_timer();
-  void update_pose_and_map_tf();
-  void send_telemetry_to_sessions();
 
   void on_nav_command(const geometry_msgs::msg::Twist & twist);
   void on_odom(const nav_msgs::msg::Odometry & odom);
@@ -150,21 +147,9 @@ private:
   double tick_period_s_ = 0.02;
   double telemetry_period_s_ = 0.2;
   double chassis_period_s_ = 0.05;
-  // Telemetry DataChannel parameters (defaults are owned by TelemetryPublisherConfig).
-  double telemetry_state_period_s_ = 0.1;
-  double telemetry_health_period_s_ = 1.0;
-  int64_t telemetry_max_bytes_ = 16 * 1024;
-  int64_t telemetry_map_chunk_bytes_ = 32 * 1024;
-  double telemetry_local_map_max_hz_ = 4.0;
-  bool telemetry_board_health_enabled_ = true;
-  std::string battery_topic_ = "/battery_state";
-  std::string joint_states_topic_ = "/joint_states";
-  std::string global_map_topic_ = "/map";
-  std::string local_costmap_topic_ = "/local_costmap/costmap";
-  std::string nav_path_topic_ = "/plan";
-  std::string footprint_topic_ = "/local_costmap/published_footprint";
-  std::string goal_pose_topic_ = "/goal_pose";
-  std::string audio_state_topic_ = "/robot_webrtc/audio_state";
+  // Telemetry DataChannel parameters: defaults are owned by
+  // TelemetryPublisherConfig and loaded into this single struct.
+  TelemetryPublisherConfig telemetry_config_;
   ArbiterParams params_;
 
   ControlArbiter arbiter_;
@@ -235,21 +220,5 @@ private:
   bool gateway_estop_latched_ = false;
   bool gateway_seen_ = false;
   int64_t last_gateway_estop_ns_ = 0;
-
-  // Odom pose cached for the map-frame TF composition done on the telemetry
-  // timer (the arbiter only needs twist; telemetry needs the full pose).
-  bool have_odom_pose_ = false;
-  double odom_pose_x_ = 0.0;
-  double odom_pose_y_ = 0.0;
-  double odom_pose_yaw_ = 0.0;
-  std::string odom_child_frame_ = "base_footprint";
-
-  struct TelemetrySessionState
-  {
-    bool state_sent = false;
-    uint64_t global_sent = 0;
-    uint64_t local_sent = 0;
-  };
-  std::map<std::string, TelemetrySessionState> telemetry_sessions_;
 };
 }  // namespace robot_webrtc::control

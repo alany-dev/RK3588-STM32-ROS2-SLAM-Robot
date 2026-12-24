@@ -29,12 +29,12 @@
 #include <utility>
 #include <vector>
 
-#include "json_writer.hpp"
+
 #include "robot_webrtc/common/json/json_object.hpp"
 
 namespace robot_webrtc::control
 {
-using detail::JsonWriter;
+using common::JsonBuilder;
 using common::JsonObject;
 using common::JsonValue;
 
@@ -124,7 +124,7 @@ std::string metadata_json(
   const MapSnapshot & snapshot, uint32_t chunk_index, uint32_t chunk_count,
   uint32_t total_size)
 {
-  JsonWriter builder;
+  JsonBuilder builder;
   builder.integer("schema_version", kMapProtocolVersion);
   builder.integer("msg_id", static_cast<int64_t>(snapshot.msg_id));
   builder.integer("version", static_cast<int64_t>(snapshot.version));
@@ -140,10 +140,11 @@ std::string metadata_json(
   builder.integer("chunk_index", static_cast<int64_t>(chunk_index));
   builder.integer("chunk_count", static_cast<int64_t>(chunk_count));
   if (snapshot.kind == "local") {
-    JsonWriter map_to_odom;
+    JsonBuilder map_to_odom;
     map_to_odom.number("x", snapshot.map_to_odom.x);
     map_to_odom.number("y", snapshot.map_to_odom.y);
     map_to_odom.number("yaw", snapshot.map_to_odom.yaw);
+    map_to_odom.boolean("valid", snapshot.map_to_odom.valid);
     builder.raw("map_to_odom", map_to_odom.str());
   }
   return builder.str();
@@ -194,6 +195,16 @@ bool get_string(const JsonObject & object, const char * key, std::string & out)
   return true;
 }
 
+bool get_bool(const JsonObject & object, const char * key, bool & out)
+{
+  JsonValue value;
+  if (!object.get(key, value) || !value.is_bool()) {
+    return false;
+  }
+  out = value.boolean;
+  return true;
+}
+
 bool same_map(const MapSnapshot & a, const MapSnapshot & b)
 {
   return a.kind == b.kind && a.frame_id == b.frame_id &&
@@ -203,7 +214,8 @@ bool same_map(const MapSnapshot & a, const MapSnapshot & b)
          a.encoding == b.encoding && a.payload == b.payload &&
          a.map_to_odom.x == b.map_to_odom.x &&
          a.map_to_odom.y == b.map_to_odom.y &&
-         a.map_to_odom.yaw == b.map_to_odom.yaw;
+         a.map_to_odom.yaw == b.map_to_odom.yaw &&
+         a.map_to_odom.valid == b.map_to_odom.valid;
 }
 
 bool valid_chunk_metadata(const MapChunk & chunk, size_t max_payload_bytes)
@@ -431,7 +443,10 @@ bool parse_map_chunk(
     {
       return fail("invalid map_to_odom");
     }
-    chunk.map_to_odom.valid = true;
+    bool valid = false;
+    if (get_bool(nested, "valid", valid)) {
+      chunk.map_to_odom.valid = valid;
+    }
   }
   const size_t payload_offset = 12 + json_len;
   chunk.payload.assign(data + payload_offset, data + size);
@@ -569,7 +584,8 @@ bool MapSnapshotAssembler::same_pending_metadata(
          chunk.chunk_count == pending.chunk_count &&
          chunk.map_to_odom.x == pending.map_to_odom.x &&
          chunk.map_to_odom.y == pending.map_to_odom.y &&
-         chunk.map_to_odom.yaw == pending.map_to_odom.yaw;
+         chunk.map_to_odom.yaw == pending.map_to_odom.yaw &&
+         chunk.map_to_odom.valid == pending.map_to_odom.valid;
 }
 
 MapSnapshotAssembler::KindState & MapSnapshotAssembler::state_for(const std::string & kind)
