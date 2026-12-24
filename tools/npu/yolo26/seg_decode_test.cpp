@@ -30,6 +30,10 @@
 #include <string>
 #include <vector>
 
+#if defined(__linux__)
+#include <sched.h>
+#endif
+
 #ifdef SEG_DECODE_TEST_WITH_RKNN
 #include <rknn_api.h>
 #endif
@@ -40,6 +44,56 @@ double now_ms() {
   return std::chrono::duration<double, std::milli>(
              std::chrono::steady_clock::now().time_since_epoch())
       .count();
+}
+
+const char* mask_space_name(yolo26::MaskSpace s) {
+  switch (s) {
+    case yolo26::MaskSpace::Model:
+      return "model";
+    case yolo26::MaskSpace::Proto:
+      return "proto";
+    default:
+      return "image";
+  }
+}
+
+yolo26::MaskMode parse_mask_mode(const std::string& s) {
+  if (s == "model") return yolo26::MaskMode::Model;
+  if (s == "proto") return yolo26::MaskMode::Proto;
+  return yolo26::MaskMode::Image;
+}
+
+const char* mask_mode_name(yolo26::MaskMode m) {
+  switch (m) {
+    case yolo26::MaskMode::Model:
+      return "model";
+    case yolo26::MaskMode::Proto:
+      return "proto";
+    default:
+      return "image";
+  }
+}
+
+yolo26::AffinityMode parse_affinity(const std::string& s) {
+  if (s == "a55") return yolo26::AffinityMode::A55;
+  if (s == "a76") return yolo26::AffinityMode::A76;
+  if (s == "all") return yolo26::AffinityMode::All;
+  return yolo26::AffinityMode::None;
+}
+
+void pin_current_cpu(const std::string& token) {
+  if (token.empty() || token == "none" || token == "auto") return;
+#if defined(__linux__)
+  int cpu = std::atoi(token.c_str());
+  cpu_set_t set;
+  CPU_ZERO(&set);
+  CPU_SET(cpu, &set);
+  if (sched_setaffinity(0, sizeof(set), &set) != 0) {
+    std::fprintf(stderr, "sched_setaffinity(cpu=%d) failed\n", cpu);
+  }
+#else
+  (void)token;
+#endif
 }
 
 std::vector<uint8_t> read_file(const std::string& path) {
@@ -222,11 +276,27 @@ DecodeInputs make_inputs(const Args& a) {
   return in;
 }
 
-void decode_once(const DecodeInputs& in, std::vector<yolo26::SegDetection>& dets,
-                 yolo26::SegDecodeStats* stats) {
+yolo26::SegPostOptions make_opts(const Args& a, const DecodeInputs& in) {
   yolo26::SegPostOptions opt;
   opt.nc = in.nc;
   opt.n_coeff = in.n_coeff;
+  if (a.has("conf")) opt.conf_thres = (float)std::atof(a.get("conf").c_str());
+  if (a.has("iou")) opt.iou_thres = (float)std::atof(a.get("iou").c_str());
+  if (a.has("max-det")) opt.max_det = a.get_int("max-det", 300);
+  if (a.has("mask-thres")) opt.mask_thres = (float)std::atof(a.get("mask-thres").c_str());
+  if (a.get("masks", "1") == "0") opt.want_masks = false;
+  opt.mask_mode = parse_mask_mode(a.get("mask-mode", "image"));
+  opt.threads = a.get_int("threads", 1);
+  opt.simd = a.get_int("simd", 0) != 0;
+  opt.fast_bilinear = a.get_int("fast-bilinear", 0) != 0;
+  opt.reuse_output = a.get_int("reuse-output", 0) != 0;
+  opt.profile = a.get_int("profile", 0) != 0;
+  opt.worker_affinity = parse_affinity(a.get("worker-affinity", "none"));
+  return opt;
+}
+
+void decode_once(const DecodeInputs& in, const yolo26::SegPostOptions& opt,
+                 std::vector<yolo26::SegDetection>& dets, yolo26::SegDecodeStats* stats) {
   yolo26::SegDecoder dec(opt);
   yolo26::RawTensor dt;
   dt.data = in.det.data();
@@ -249,9 +319,9 @@ std::string dets_json(const DecodeInputs& in, const std::vector<yolo26::SegDetec
     const auto& d = dets[i];
     std::snprintf(buf, sizeof(buf),
                   "{\"x1\":%.17g,\"y1\":%.17g,\"x2\":%.17g,\"y2\":%.17g,\"score\":%.9g,\"cls\":%d,"
-                  "\"mask_rect\":[%d,%d,%d,%d],\"mask_b64\":\"",
-                  d.x1, d.y1, d.x2, d.y2, (double)d.score, d.cls, d.mask_x0, d.mask_y0, d.mask_w,
-                  d.mask_h);
+                  "\"mask_space\":\"%s\",\"mask_rect\":[%d,%d,%d,%d],\"mask_b64\":\"",
+                  d.x1, d.y1, d.x2, d.y2, (double)d.score, d.cls,
+                  mask_space_name(d.mask_space), d.mask_x0, d.mask_y0, d.mask_w, d.mask_h);
     s += buf;
     s += base64(pack_mask(d));
     s += "\"}";
@@ -268,10 +338,12 @@ int mode_decode(int argc, char** argv) {
     return 2;
   }
   DecodeInputs in = make_inputs(a);
+  yolo26::SegPostOptions opt = make_opts(a, in);
+  if (a.has("cpu")) pin_current_cpu(a.get("cpu"));
   std::vector<yolo26::SegDetection> dets;
   yolo26::SegDecodeStats st;
   double t0 = now_ms();
-  decode_once(in, dets, &st);
+  decode_once(in, opt, dets, &st);
   double t1 = now_ms();
   std::string base = dets_json(in, dets);
   std::string out = "{\"image_id\":\"" + json_escape(a.get("image-id", "fixture")) + "\",";
@@ -286,7 +358,12 @@ int mode_decode(int argc, char** argv) {
          (in.proto_type == yolo26::ScalarType::F16 ? "f16" : "f32") +
          "\",\"proto_layout\":\"" +
          (in.proto_layout == yolo26::ProtoLayout::NHWC ? "nhwc" : "nchw") +
-         "\",\"decode_ms\":" + std::to_string(t1 - t0) + ",\"stats\":{\"anchors\":" +
+         "\",\"mask_mode\":\"" + mask_mode_name(opt.mask_mode) + "\",\"threads\":" +
+         std::to_string(opt.threads) + ",\"simd\":" + (opt.simd ? "true" : "false") +
+         ",\"fast_bilinear\":" + (opt.fast_bilinear ? "true" : "false") +
+         ",\"reuse_output\":" + (opt.reuse_output ? "true" : "false") +
+         ",\"conf_thres\":" + std::to_string(opt.conf_thres) +
+         ",\"decode_ms\":" + std::to_string(t1 - t0) + ",\"stats\":{\"anchors\":" +
          std::to_string(st.anchors) + ",\"rows\":" + std::to_string(st.rows) +
          ",\"above_conf\":" + std::to_string(st.above_conf) +
          ",\"after_nms\":" + std::to_string(st.after_nms) +
@@ -308,10 +385,9 @@ int mode_bench(int argc, char** argv) {
   }
   DecodeInputs in = make_inputs(a);
   int iters = a.get_int("iters", 50);
-  yolo26::SegPostOptions opt;
-  opt.nc = in.nc;
-  opt.n_coeff = in.n_coeff;
-  if (a.get("masks", "1") == "0") opt.want_masks = false;
+  int warmup = a.get_int("warmup", 2);
+  yolo26::SegPostOptions opt = make_opts(a, in);
+  if (a.has("cpu")) pin_current_cpu(a.get("cpu"));
   yolo26::SegDecoder dec(opt);
   yolo26::RawTensor dt;
   dt.data = in.det.data();
@@ -323,7 +399,7 @@ int mode_bench(int argc, char** argv) {
   pt.type = in.proto_type;
   std::vector<yolo26::SegDetection> dets;
   yolo26::SegDecodeStats st;
-  for (int i = 0; i < 2; ++i) {
+  for (int i = 0; i < warmup; ++i) {
     dec.decode(dt, in.anchors, pt, in.proto_h, in.proto_w, in.proto_layout, in.lb, dets, &st);
   }
   std::vector<double> times;
@@ -339,7 +415,17 @@ int mode_bench(int argc, char** argv) {
   }
   Percentiles p = pct(times);
   std::string out = "{\"mode\":\"bench\",\"iters\":" + std::to_string(iters) +
-                    ",\"src_w\":" + std::to_string(in.lb.img_w) +
+                    ",\"mask_mode\":\"" + mask_mode_name(opt.mask_mode) + "\",\"threads\":" +
+                    std::to_string(opt.threads) + ",\"simd\":" + (opt.simd ? "true" : "false") +
+                    ",\"fast_bilinear\":" + (opt.fast_bilinear ? "true" : "false") +
+                    ",\"reuse_output\":" + (opt.reuse_output ? "true" : "false") +
+                    ",\"conf\":" + std::to_string(opt.conf_thres) +
+                    ",\"iou\":" + std::to_string(opt.iou_thres) +
+                    ",\"max_det\":" + std::to_string(opt.max_det) +
+                    ",\"mask_thres\":" + std::to_string(opt.mask_thres) +
+                    ",\"worker_affinity\":\"" + a.get("worker-affinity", "none") +
+                    "\",\"cpu\":\"" + a.get("cpu", "none") +
+                    "\",\"src_w\":" + std::to_string(in.lb.img_w) +
                     ",\"src_h\":" + std::to_string(in.lb.img_h) +
                     ",\"detections\":" + std::to_string(dets.size()) +
                     ",\"stats\":{\"above_conf\":" + std::to_string(st.above_conf) +
@@ -347,6 +433,17 @@ int mode_bench(int argc, char** argv) {
                     ",\"emitted\":" + std::to_string(st.emitted) +
                     ",\"skipped_invalid_box\":" + std::to_string(st.skipped_invalid_box) +
                     ",\"skipped_empty_mask\":" + std::to_string(st.skipped_empty_mask) +
+                    ",\"total_ms\":" + std::to_string(st.total_ms) +
+                    ",\"scan_ms\":" + std::to_string(st.scan_ms) +
+                    ",\"cand_ms\":" + std::to_string(st.cand_ms) +
+                    ",\"nms_ms\":" + std::to_string(st.nms_ms) +
+                    ",\"transform_ms\":" + std::to_string(st.transform_ms) +
+                    ",\"map_ms\":" + std::to_string(st.map_ms) +
+                    ",\"dot_ms\":" + std::to_string(st.dot_ms) +
+                    ",\"up1_ms\":" + std::to_string(st.up1_ms) +
+                    ",\"alloc_ms\":" + std::to_string(st.alloc_ms) +
+                    ",\"up2_ms\":" + std::to_string(st.up2_ms) +
+                    ",\"emit_ms\":" + std::to_string(st.emit_ms) +
                     "},\"checksum\":" + std::to_string((unsigned long long)checksum) +
                     ",\"decode_ms\":" + pct_json(p) + "}";
   std::printf("%s\n", out.c_str());
