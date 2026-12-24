@@ -32,8 +32,10 @@ else()
   set(ROBOT_WEBRTC_HAVE_RKNN 0)
 endif()
 
-find_path(MPP_INCLUDE_DIR rk_mpi.h)
-find_library(MPP_LIBRARY rockchip_mpp)
+find_path(MPP_INCLUDE_DIR rockchip/rk_mpi.h
+  HINTS /home/cat/local/include $ENV{HOME}/local/include)
+find_library(MPP_LIBRARY rockchip_mpp
+  HINTS /home/cat/local/lib $ENV{HOME}/local/lib)
 if(MPP_INCLUDE_DIR AND MPP_LIBRARY)
   set(ROBOT_WEBRTC_HAVE_MPP 1)
 else()
@@ -160,6 +162,10 @@ add_library(robot_webrtc_av_core STATIC
   src/av/eis/eis_stabilizer.cpp
   src/av/eis/eis_stage.cpp
   src/av/eis/eis_warp_backend.cpp
+  src/av/encode/encoded_frame_queue.cpp
+  src/av/encode/encode_diagnostics.cpp
+  src/av/encode/encode_stage.cpp
+  src/av/encode/mpp_video_encoder.cpp
   src/av/eis/imu.cpp
   src/av/eis/imu_reader.cpp
 )
@@ -173,6 +179,10 @@ if(ROBOT_WEBRTC_HAVE_EIS_GPU)
     ${EGL_INCLUDE_DIR} ${GLES3_INCLUDE_DIR} ${GBM_INCLUDE_DIR} ${DRM_INCLUDE_DIR})
   target_link_libraries(robot_webrtc_av_core PRIVATE
     ${EGL_LIBRARY} ${GLES_LIBRARY} ${GBM_LIBRARY} ${DRM_LIBRARY})
+endif()
+if(ROBOT_WEBRTC_HAVE_MPP)
+  target_include_directories(robot_webrtc_av_core PRIVATE ${MPP_INCLUDE_DIR})
+  target_link_libraries(robot_webrtc_av_core PRIVATE ${MPP_LIBRARY})
 endif()
 
 # Motion authority, control protocol and the browser transport.  These sources
@@ -279,6 +289,17 @@ if(BUILD_TESTING)
     robot_webrtc_add_gtest(
       test_eis_stage test/unit/av/test_eis_stage.cpp robot_webrtc_av_core)
     set_tests_properties(test_eis_stage PROPERTIES TIMEOUT 120)
+    robot_webrtc_add_gtest(
+      test_encoded_frame_queue test/unit/av/test_encoded_frame_queue.cpp
+      robot_webrtc_av_core)
+    robot_webrtc_add_gtest(
+      test_encode_stage test/unit/av/test_encode_stage.cpp robot_webrtc_av_core)
+    set_tests_properties(test_encode_stage PROPERTIES TIMEOUT 120)
+    if(ROBOT_WEBRTC_HAVE_MPP)
+      robot_webrtc_add_gtest(
+        test_mpp_encoder test/unit/av/test_mpp_encoder.cpp robot_webrtc_av_core)
+      set_tests_properties(test_mpp_encoder PROPERTIES TIMEOUT 1500)
+    endif()
 
     ament_add_gtest(test_control_arbiter test/unit/control/test_control_arbiter.cpp)
     target_link_libraries(test_control_arbiter robot_webrtc_control_core)

@@ -1,0 +1,48 @@
+{
+  "ticket": "09",
+  "title": "AV MPP encoder and bounded send queue",
+  "board": "LubanCat-5 (RK3588, Linux 6.1.172, Ubuntu 24.04.5, ROS 2 Jazzy, /dev/mpp_service)",
+  "date": "2026-12-24",
+  "mpp_short": {
+    "test": "test_mpp_encoder (MppEncoder.Encodes1080p30ConstrainedBaselineWithoutBFrames, ImportsDmaBufFramesWithoutCopy, ReconfiguresGeometryAndRequestsIdr)",
+    "input": "1920x1080@30 NV12",
+    "profile": "Constrained Baseline (SPS profile_idc 66, constraint_set1, level_idc 40)",
+    "has_b_frames": false,
+    "encoded_frames": 90,
+    "bytes": 2138888,
+    "average_mbps": 5.70,
+    "keyframes": 4,
+    "dma_import": {
+      "frames": 10,
+      "buffers_imported": 10,
+      "buffers_copied": 0
+    },
+    "reconfigure": "1920x1080@30/4.0 Mbps -> 1280x720@21/2.8 Mbps; first access unit is IDR"
+  },
+  "stage_soak_600s": {
+    "test": "test_mpp_encoder (MppEncoder.StageProjectedSoak)",
+    "input": "18001 frames of 1920x1080 NV12 DMA-BUF through EncodeStage + real MPP encoder",
+    "offered": 18001,
+    "encoded": 18001,
+    "popped": 18001,
+    "keyframes": 601,
+    "average_mbps": 4.33,
+    "put_failures": 0,
+    "input_drops": 0,
+    "in_flight": 0,
+    "leases_released_equals_created": true,
+    "rss_kb": {"before": 8516, "after": 18024},
+    "fds_threads_within_threshold": true
+  },
+  "node_smoke": {
+    "capture_enabled": false,
+    "encode_available": true,
+    "encoder": "mpp",
+    "fps": 30,
+    "bitrate_bps": 4000000,
+    "gop_frames": 30,
+    "diagnostics_prefix": "encode."
+  },
+  "board_ctest": "32/32 tests passed in a clean app/src workspace",
+  "limitation": "The board had only /dev/video-dec0 and /dev/video-enc0 during validation (no /dev/video11 camera device), so the AV node capture->EIS->encode chain was not run end to end; 1080p30 input was supplied as DMA-BUF FrameLeases directly to EncodeStage + MPP."
+}

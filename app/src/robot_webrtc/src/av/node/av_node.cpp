@@ -45,6 +45,8 @@
 #include "robot_webrtc/common/time/clock.hpp"
 #include "robot_webrtc/av/image/debug_tap.hpp"
 #include "robot_webrtc/av/capture/v4l2_capture.hpp"
+#include "robot_webrtc/av/encode/encode_diagnostics.hpp"
+#include "robot_webrtc/av/encode/encode_stage.hpp"
 #include "robot_webrtc/av/eis/eis_diagnostics.hpp"
 #include "robot_webrtc/av/eis/eis_stage.hpp"
 
@@ -162,6 +164,31 @@ public:
     const double eis_warp_budget_ms = declare_parameter<double>(
       "eis_warp_budget_ms",
       static_cast<double>(eis_defaults.warp_budget_ns) / 1'000'000.0);
+    const EncodeStageConfig encode_defaults;
+    const bool encode_enabled =
+      declare_parameter<bool>("encode_enabled", encode_defaults.enabled);
+    const int encode_bitrate_bps = declare_parameter<int>(
+      "encode_bitrate_bps", encode_defaults.encoder.bitrate_bps);
+    const int encode_fps =
+      declare_parameter<int>("encode_fps", encode_defaults.encoder.fps);
+    const int encode_gop_frames = declare_parameter<int>(
+      "encode_gop_frames", encode_defaults.encoder.gop_frames);
+    const int encode_level =
+      declare_parameter<int>("encode_level", encode_defaults.encoder.level);
+    const int encode_width =
+      declare_parameter<int>("encode_width", encode_defaults.encoder.width);
+    const int encode_height =
+      declare_parameter<int>("encode_height", encode_defaults.encoder.height);
+    const bool encode_low_delay_split = declare_parameter<bool>(
+      "encode_low_delay_split", encode_defaults.encoder.low_delay_split);
+    const int encode_split_arg = declare_parameter<int>(
+      "encode_split_arg", encode_defaults.encoder.split_arg);
+    const int encode_max_pending_frames = declare_parameter<int>(
+      "encode_max_pending_frames",
+      static_cast<int>(encode_defaults.max_pending_frames));
+    const int encode_max_queue_bytes = declare_parameter<int>(
+      "encode_max_queue_bytes",
+      static_cast<int>(encode_defaults.max_queue_bytes));
 
     auto validated_int = [this](
       const char * name, int value, int minimum, int maximum, int fallback) {
@@ -220,6 +247,40 @@ public:
     const double safe_budget_ms = validated_double(
       "eis_warp_budget_ms", eis_warp_budget_ms, 1.0, 1000.0,
       static_cast<double>(eis_defaults.warp_budget_ns) / 1'000'000.0);
+    const int safe_encode_bitrate = validated_int(
+      "encode_bitrate_bps", encode_bitrate_bps, 100'000, 100'000'000,
+      encode_defaults.encoder.bitrate_bps);
+    const int safe_encode_fps = validated_int(
+      "encode_fps", encode_fps, 1, 60, encode_defaults.encoder.fps);
+    const int safe_encode_gop = validated_int(
+      "encode_gop_frames", encode_gop_frames, 0, 600,
+      encode_defaults.encoder.gop_frames);
+    const int safe_encode_level = validated_int(
+      "encode_level", encode_level, 1, 62, encode_defaults.encoder.level);
+    const int safe_encode_split_arg = validated_int(
+      "encode_split_arg", encode_split_arg, 128, 1'048'576,
+      encode_defaults.encoder.split_arg);
+    const int safe_encode_max_pending = validated_int(
+      "encode_max_pending_frames", encode_max_pending_frames, 1, 16,
+      static_cast<int>(encode_defaults.max_pending_frames));
+    const int safe_encode_max_queue = validated_int(
+      "encode_max_queue_bytes", encode_max_queue_bytes, 64 * 1024, 64 * 1024 * 1024,
+      static_cast<int>(encode_defaults.max_queue_bytes));
+    int safe_encode_width = encode_width;
+    int safe_encode_height = encode_height;
+    if ((safe_encode_width == 0) != (safe_encode_height == 0) ||
+      safe_encode_width < 0 || safe_encode_height < 0 ||
+      safe_encode_width > 4096 || safe_encode_height > 4096 ||
+      (safe_encode_width > 0 && ((safe_encode_width % 2) != 0 ||
+      (safe_encode_height % 2) != 0)))
+    {
+      RCLCPP_WARN(
+        get_logger(),
+        "encode_width/encode_height=%d/%d invalid; following input frame geometry",
+        encode_width, encode_height);
+      safe_encode_width = encode_defaults.encoder.width;
+      safe_encode_height = encode_defaults.encoder.height;
+    }
     if (eis_lookahead_frames != 0) {
       RCLCPP_WARN(
         get_logger(),
@@ -229,6 +290,7 @@ public:
 
     capture_enabled_ = capture_enabled;
     eis_imu_device_ = eis_imu_device;
+    encode_enabled_ = encode_enabled;
     debug_enabled_ = image_publish_fps > 0.0;
     const int64_t watchdog_timeout_ns =
       static_cast<int64_t>(std::max(1, watchdog_timeout_ms)) * 1'000'000LL;
@@ -334,6 +396,46 @@ public:
       RCLCPP_WARN(
         get_logger(), "EIS configure failed: %s", eis_config_error.c_str());
     }
+    if (encode_enabled_) {
+      EncodeStageConfig encode_config;
+      encode_config.enabled = true;
+      encode_config.encoder.width = safe_encode_width;
+      encode_config.encoder.height = safe_encode_height;
+      encode_config.encoder.fps = safe_encode_fps;
+      encode_config.encoder.bitrate_bps = safe_encode_bitrate;
+      encode_config.encoder.gop_frames = safe_encode_gop;
+      encode_config.encoder.level = safe_encode_level;
+      encode_config.encoder.low_delay_split = encode_low_delay_split;
+      encode_config.encoder.split_arg = safe_encode_split_arg;
+      encode_config.max_pending_frames =
+        static_cast<size_t>(safe_encode_max_pending);
+      encode_config.max_queue_bytes =
+        static_cast<size_t>(safe_encode_max_queue);
+      std::string factory_error;
+      auto encoder = make_h264_video_encoder(factory_error);
+      encode_stage_ = std::make_unique<EncodeStage>(
+        encode_config, std::move(encoder), &monotonic_now_ns);
+      std::string start_error;
+      if (encode_stage_->start(start_error)) {
+        EncodeOutput output = encode_stage_->addOutput(
+          "monitor", encode_config.max_queue_bytes);
+        encode_monitor_queue_ = output.queue;
+        encode_ok_ = true;
+        RCLCPP_INFO(
+          get_logger(),
+          "encode: encoder=%s bitrate=%d fps=%d gop=%d pending=%zu queue_bytes=%zu",
+          encode_stage_->status().encoder_name.c_str(),
+          safe_encode_bitrate, safe_encode_fps,
+          encode_stage_->status().config.resolved_gop_frames(),
+          encode_config.max_pending_frames, encode_config.max_queue_bytes);
+      } else {
+        encode_error_ = start_error;
+        if (!factory_error.empty()) {
+          encode_error_ += " (" + factory_error + ")";
+        }
+        RCLCPP_WARN(get_logger(), "encode start failed: %s", encode_error_.c_str());
+      }
+    }
     eis_stage_->add_consumer(
       [this](const FrameLease & lease, int64_t now_ns) {
         const bool subscribers = debug_enabled_ &&
@@ -341,6 +443,14 @@ public:
         info_pub_->get_subscription_count() > 0);
         tap_->offer(lease, now_ns, subscribers);
       });
+    if (encode_stage_ && encode_ok_) {
+      eis_stage_->add_consumer(
+        [this](const FrameLease & lease, int64_t now_ns) {
+          if (encode_stage_) {
+            encode_stage_->offer(lease, now_ns);
+          }
+        });
+    }
     pipeline_->add_consumer(
       "eis",
       [this](const FrameLease & lease, int64_t now_ns) {
@@ -404,6 +514,9 @@ public:
     if (publish_thread_.joinable()) {
       publish_thread_.join();
     }
+    if (encode_stage_) {
+      encode_stage_->stop();
+    }
   }
 
 private:
@@ -424,6 +537,8 @@ private:
         const auto ts = tap_->stats();
         const auto es = eis_stage_->stats();
         const auto eis_status = eis_stage_->status(now_ns);
+        const EncodeStageStatus enc =
+          encode_stage_ ? encode_stage_->status() : EncodeStageStatus{};
         const std::string message =
           "capture: accepted=" + std::to_string(st.accepted) +
           " paced_drop=" + std::to_string(st.paced_dropped) +
@@ -439,7 +554,14 @@ private:
           " bypass_frames=" + std::to_string(es.frames_bypass) +
           " imu_hz=" + fps_to_string(eis_status.imu.rate_hz) +
           " | tap published=" + std::to_string(ts.published) +
-          " copied_bytes=" + std::to_string(ts.rgb_bytes_copied);
+          " copied_bytes=" + std::to_string(ts.rgb_bytes_copied) +
+          " | encode=" + (enc.available ? enc.encoder_name : std::string("unavailable")) +
+          " frames=" + std::to_string(enc.stats.frames_encoded) +
+          " key=" + std::to_string(enc.stats.keyframes) +
+          " drop_in=" + std::to_string(enc.stats.frames_dropped_input) +
+          " drop_put=" + std::to_string(enc.stats.put_failures) +
+          " p50_ms=" + fps_to_string(enc.stats.latency_ms_p50) +
+          " p95_ms=" + fps_to_string(enc.stats.latency_ms_p95);
         RCLCPP_INFO(get_logger(), "%s", message.c_str());
         last_log_ns = now_ns;
       }
@@ -449,6 +571,14 @@ private:
   void publish_loop()
   {
     while (running_.load() && rclcpp::ok()) {
+      if (encode_monitor_queue_) {
+        for (int i = 0; i < 64; ++i) {
+          VideoAccessUnitPtr unit = encode_monitor_queue_->pop();
+          if (!unit) {
+            break;
+          }
+        }
+      }
       FrameLease lease = tap_->take();
       if (!lease.valid()) {
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
@@ -516,6 +646,8 @@ private:
     const EisStageStats eis_stats = eis_stage_ ? eis_stage_->stats() : EisStageStats{};
     const FramePoolStats eis_pool =
       eis_stage_ ? eis_stage_->output_pool_stats() : FramePoolStats{};
+    const EncodeStageStatus encode_status =
+      encode_stage_ ? encode_stage_->status() : EncodeStageStatus{};
     FrameMeta meta = pipeline_->last_meta();
     if (eis_status.last_meta.frame_id != 0) {
       meta = eis_status.last_meta;
@@ -551,6 +683,24 @@ private:
       status.level = diagnostic_msgs::msg::DiagnosticStatus::WARN;
       status.message = "capture running; EIS bypassed: " +
         std::string(eis_bypass_reason_name(eis_status.controller.reason));
+    }
+    const bool encode_drops =
+      encode_ok_ &&
+      (encode_status.stats.put_failures > 0 ||
+      encode_status.stats.frames_dropped_input > 0);
+    if (encode_enabled_ && !encode_ok_) {
+      if (status.level == diagnostic_msgs::msg::DiagnosticStatus::OK) {
+        status.level = diagnostic_msgs::msg::DiagnosticStatus::WARN;
+      }
+      const std::string reason =
+        encode_error_.empty() ? encode_status.error : encode_error_;
+      status.message += "; encode unavailable" +
+        (reason.empty() ? std::string() : ": " + reason);
+    } else if (encode_drops) {
+      if (status.level == diagnostic_msgs::msg::DiagnosticStatus::OK) {
+        status.level = diagnostic_msgs::msg::DiagnosticStatus::WARN;
+      }
+      status.message += "; encode drops observed";
     }
 
     auto add = [&status](const std::string & key, const std::string & value) {
@@ -616,6 +766,9 @@ private:
     {
       add(field.key, field.value);
     }
+    for (const auto & field : encode_diagnostics_fields(encode_status, encode_error_)) {
+      add(field.key, field.value);
+    }
     if (meta.frame_id != 0) {
       add("frame.frame_id", std::to_string(meta.frame_id));
       add("frame.sequence", std::to_string(meta.sequence));
@@ -648,6 +801,9 @@ private:
 
   std::string robot_id_;
   bool capture_enabled_ = true;
+  bool encode_enabled_ = true;
+  bool encode_ok_ = false;
+  std::string encode_error_;
   bool debug_enabled_ = true;
   bool capture_ok_ = false;
   std::string capture_error_;
@@ -667,6 +823,8 @@ private:
   std::unique_ptr<CapturePipeline> pipeline_;
   std::unique_ptr<DebugTap> tap_;
   std::unique_ptr<EisStage> eis_stage_;
+  std::unique_ptr<EncodeStage> encode_stage_;
+  std::shared_ptr<EncodedFrameQueue> encode_monitor_queue_;
   std::string eis_imu_device_;
   std::thread capture_thread_;
   std::thread publish_thread_;
