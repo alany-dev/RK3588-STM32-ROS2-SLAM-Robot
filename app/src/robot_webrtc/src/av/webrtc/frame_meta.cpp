@@ -103,7 +103,7 @@ void FrameMetaRingBuffer::push(const FrameMetaRecord & record)
   }
 }
 
-bool FrameMetaRingBuffer::findByRtpTimestamp(
+bool FrameMetaRingBuffer::find_by_rtp_timestamp(
   uint32_t rtp_timestamp, FrameMetaRecord & out, uint32_t tolerance) const
 {
   std::lock_guard<std::mutex> lock(mutex_);
@@ -123,7 +123,7 @@ bool FrameMetaRingBuffer::findByRtpTimestamp(
   return found;
 }
 
-bool FrameMetaRingBuffer::findByCaptureTs(
+bool FrameMetaRingBuffer::find_by_capture_ts(
   int64_t capture_ts_mono_ns, FrameMetaRecord & out) const
 {
   std::lock_guard<std::mutex> lock(mutex_);

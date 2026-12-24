@@ -49,7 +49,11 @@ struct AvWebRtcBridgeStatus
   uint64_t e2e_reports_received = 0;
   uint64_t media_configs_accepted = 0;
   uint64_t media_configs_rejected = 0;
+  uint64_t media_configs_failed = 0;
   uint64_t keyframe_requests = 0;
+  uint64_t viewers_closed = 0;
+  std::string last_closed_session;
+  std::string last_closed_reason;
   bool meta_output_registered = false;
   bool encode_running = false;
   std::string last_encode_error;
@@ -102,8 +106,16 @@ private:
   std::string handle_control(
     const std::string & session_id, const std::string & role,
     const AvControlCommand & command);
+  struct PendingMediaConfig
+  {
+    std::string session_id;
+    AvMediaConfig requested;
+    std::string initial_error;
+  };
+
   AvMediaState current_media_state() const;
   void update_media_state();
+  void process_pending_media_configs();
 
   AvWebRtcBridgeConfig config_;
   EncodeStage * encode_stage_ = nullptr;
@@ -119,7 +131,12 @@ private:
   uint64_t e2e_reports_received_ = 0;
   uint64_t media_configs_accepted_ = 0;
   uint64_t media_configs_rejected_ = 0;
+  uint64_t media_configs_failed_ = 0;
   uint64_t keyframe_requests_ = 0;
+  uint64_t viewers_closed_ = 0;
+  std::string last_closed_session_;
+  std::string last_closed_reason_;
+  std::vector<PendingMediaConfig> pending_media_configs_;
   std::string last_encode_error_;
 };
 }  // namespace robot_webrtc::av

@@ -89,10 +89,10 @@ public:
 
   void push(const FrameMetaRecord & record);
   // Nearest record within `tolerance` RTP ticks (wrap-safe). Default exact.
-  bool findByRtpTimestamp(
+  bool find_by_rtp_timestamp(
     uint32_t rtp_timestamp, FrameMetaRecord & out,
     uint32_t tolerance = 0) const;
-  bool findByCaptureTs(int64_t capture_ts_mono_ns, FrameMetaRecord & out) const;
+  bool find_by_capture_ts(int64_t capture_ts_mono_ns, FrameMetaRecord & out) const;
   bool latest(FrameMetaRecord & out) const;
   size_t size() const;
   void clear();

@@ -63,6 +63,8 @@ app/src/robot_webrtc/
 │   │   ├── webrtc/                     # AV PeerConnection、观众管理、av-control、frame_meta
 │   │   │   ├── av_webrtc_session.hpp
 │   │   │   ├── av_webrtc_bridge.hpp
+│   │   │   ├── av_webrtc_runtime.hpp
+│   │   │   ├── av_webrtc_diagnostics.hpp
 │   │   │   ├── av_control_protocol.hpp
 │   │   │   └── frame_meta.hpp
 │   │   └── node/
@@ -111,7 +113,7 @@ app/src/robot_webrtc/
     └── launch/
 ```
 
-`perception/`、`audio/` 是后续预留路径，**现在不创建空目录**；对应票实现时直接按此路径落文件。`av/webrtc/` 已随票 11 创建（`av_webrtc_session`/`av_webrtc_bridge`/`av_control_protocol`/`frame_meta`），libdatachannel 类型只出现在 `.cpp` 中，公共头通过 pimpl/forward declaration 隔离。新增未列出的模块前，先确认属于哪一层，并在本文补一行归属。
+`perception/`、`audio/` 是后续预留路径，**现在不创建空目录**；对应票实现时直接按此路径落文件。`av/webrtc/` 已随票 11 创建（`av_webrtc_session`/`av_webrtc_bridge`/`av_webrtc_runtime`/`av_webrtc_diagnostics`/`av_control_protocol`/`frame_meta`），libdatachannel 类型只出现在 `.cpp` 中，公共头通过 pimpl/forward declaration 隔离；WebSocket/DataChannel 回调只入队，信令/会话/编码器交互都在 `poll()/pump()` 的 owner 线程发生。新增未列出的模块前，先确认属于哪一层，并在本文补一行归属。
 
 ## 3. 现有文件迁移表
 
@@ -288,4 +290,4 @@ app/src/robot_webrtc/
 - 2026-12-23：基础分层迁移完成（commit `2ea0118`）：目录/命名空间/CMake target/混合头拆分/测试路径已落地；节点拆分、配置拆分和可选依赖隔离留待后续阶段。
 - 2026-12-23：票 08 在 `av/eis/` 落地 IMU 直读、标定解析、稳定器、旁路控制器、GLES warp 后端与 `EisStage`（含 ROS-free 诊断格式化）；AV 节点把采集→EIS→稳定帧消费者/调试 tap 接起来；EIS 默认值集中在 `EisStageConfig`，未改动兼容聚合 YAML 与 launch（按节点 YAML 拆分留待独立迁移提交）。
 - 2026-12-24：票 09 在 `av/encode/` 落地 `VideoEncoder` 接口、MPP Constrained Baseline 后端（DMA-BUF 导入 + 拷贝兜底）、`EncodedFrameQueue` 有界发送队列与 `EncodeStage` 异步编码阶段；AV 节点把编码注册为 `EisStage` 稳定帧消费者并输出 `encode.*` 诊断；默认值集中在 `EncodeStageConfig`/`VideoEncoderConfig`，兼容聚合 YAML 未新增参数。
-- 2026-12-24：票 11 在 `av/webrtc/` 落地 AV PeerConnection/H.264 视频 track/`av-control`/观众上限与 IDR/RTP-SOF 时间戳/frame_meta 环形缓冲（含 Web ES module）与 ICE restart 完整重建回退；新增 `robot_webrtc_av_webrtc` 目标；AV 节点接入 `SignalingClient`（endpoint=av）、`/tf`+`/tf_static` 位姿查询（tf2_ros/tf2_msgs）与 `webrtc.*` 诊断；可执行文件名/节点名/topic 不变，兼容聚合 YAML 未新增参数。
+- 2026-12-24：票 11 在 `av/webrtc/` 落地 AV PeerConnection/H.264 视频 track/`av-control`/观众上限与 IDR/RTP-SOF 时间戳/frame_meta 环形缓冲（含 Web ES module）与 ICE restart 完整重建回退；新增 `robot_webrtc_av_webrtc` 目标；AV 节点通过 `AvWebRtcRuntime` 接入 `SignalingClient`（endpoint=av）、`/tf`+`/tf_static` 位姿查询（tf2_ros/tf2_msgs）与 `av_webrtc_diagnostics` 的 `webrtc.*` 诊断；参数默认值单点在 `AvWebRtcRuntimeConfig` 并由 `validate_av_webrtc_runtime_config` 校验；`media_config` 延迟到编码器应用后才回 ack，几何变更在票 12 缩放接入前明确拒绝；可执行文件名/节点名/topic 不变，兼容聚合 YAML 未新增参数。

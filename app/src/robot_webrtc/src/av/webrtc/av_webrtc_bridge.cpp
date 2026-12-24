@@ -227,9 +227,63 @@ void AvWebRtcBridge::poll()
     }
   }
   update_media_state();
+  process_pending_media_configs();
   session_->pump();
   std::vector<std::string> closed;
-  session_->take_closed_sessions(closed);
+  std::vector<std::string> reasons;
+  session_->take_closed_sessions(closed, &reasons);
+  if (!closed.empty()) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    viewers_closed_ += closed.size();
+    last_closed_session_ = closed.back();
+    last_closed_reason_ = reasons.empty() ? std::string() : reasons.back();
+  }
+}
+
+void AvWebRtcBridge::process_pending_media_configs()
+{
+  if (encode_stage_ == nullptr) {
+    return;
+  }
+  std::vector<PendingMediaConfig> pending;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    pending.swap(pending_media_configs_);
+  }
+  if (pending.empty()) {
+    return;
+  }
+  const EncodeStageStatus status = encode_stage_->status();
+  const AvMediaState state = current_media_state();
+  std::vector<PendingMediaConfig> keep;
+  for (PendingMediaConfig & item : pending) {
+    const bool applied = status.config.fps == item.requested.fps &&
+      status.config.bitrate_bps == item.requested.bitrate_bps &&
+      (item.requested.width == 0 ||
+      (status.config.width == item.requested.width &&
+      status.config.height == item.requested.height));
+    if (applied) {
+      session_->send_control(
+        item.session_id, media_config_ack_json(true, state, std::string()));
+      std::lock_guard<std::mutex> lock(mutex_);
+      media_configs_accepted_++;
+      continue;
+    }
+    if (!status.error.empty() && status.error != item.initial_error) {
+      session_->send_control(
+        item.session_id, media_config_ack_json(false, state, status.error));
+      std::lock_guard<std::mutex> lock(mutex_);
+      media_configs_failed_++;
+      continue;
+    }
+    keep.push_back(std::move(item));
+  }
+  if (!keep.empty()) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    pending_media_configs_.insert(
+      pending_media_configs_.begin(),
+      std::make_move_iterator(keep.begin()), std::make_move_iterator(keep.end()));
+  }
 }
 
 std::string AvWebRtcBridge::handle_control(
@@ -262,12 +316,10 @@ std::string AvWebRtcBridge::handle_control(
   }
   const EncodeStageStatus status = encode_stage_->status();
   AvMediaConfig current;
-  current.width = static_cast<int>(
-    status.width != 0 ? status.width : status.config.width);
-  current.height = static_cast<int>(
-    status.height != 0 ? status.height : status.config.height);
-  current.fps = status.config.fps;
-  current.bitrate_bps = status.config.bitrate_bps;
+  current.width = state.width;
+  current.height = state.height;
+  current.fps = state.fps;
+  current.bitrate_bps = state.bitrate_bps;
   AvMediaConfig resolved;
   std::string error;
   if (!resolve_media_config(command.media_config, current, resolved, error)) {
@@ -277,22 +329,39 @@ std::string AvWebRtcBridge::handle_control(
     }
     return media_config_ack_json(false, state, error);
   }
+  // Resolution scaling lives in the media graph; until it is wired (ticket 12)
+  // only fps/bitrate can change without changing the encoder input geometry.
+  if (resolved.width != current.width || resolved.height != current.height) {
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      media_configs_rejected_++;
+    }
+    return media_config_ack_json(false, state, "resolution_change_unsupported");
+  }
   VideoEncoderConfig config = status.config;
   config.width = resolved.width;
   config.height = resolved.height;
   config.fps = resolved.fps;
   config.bitrate_bps = resolved.bitrate_bps;
-  encode_stage_->requestReconfigure(config);
+  std::vector<PendingMediaConfig> superseded;
   {
     std::lock_guard<std::mutex> lock(mutex_);
-    media_configs_accepted_++;
+    superseded.swap(pending_media_configs_);
   }
-  state.width = resolved.width;
-  state.height = resolved.height;
-  state.fps = resolved.fps;
-  state.bitrate_bps = resolved.bitrate_bps;
-  state.gop_frames = config.resolved_gop_frames();
-  return media_config_ack_json(true, state, std::string());
+  for (const PendingMediaConfig & old : superseded) {
+    session_->send_control(
+      old.session_id, media_config_ack_json(false, state, "superseded"));
+  }
+  PendingMediaConfig pending;
+  pending.session_id = session_id;
+  pending.requested = resolved;
+  pending.initial_error = status.error;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    pending_media_configs_.push_back(std::move(pending));
+  }
+  encode_stage_->requestReconfigure(config);
+  return std::string();
 }
 
 size_t AvWebRtcBridge::viewer_count() const
@@ -311,7 +380,11 @@ AvWebRtcBridgeStatus AvWebRtcBridge::status() const
     out.e2e_reports_received = e2e_reports_received_;
     out.media_configs_accepted = media_configs_accepted_;
     out.media_configs_rejected = media_configs_rejected_;
+    out.media_configs_failed = media_configs_failed_;
     out.keyframe_requests = keyframe_requests_;
+    out.viewers_closed = viewers_closed_;
+    out.last_closed_session = last_closed_session_;
+    out.last_closed_reason = last_closed_reason_;
     out.meta_output_registered = meta_output_registered_;
     out.last_encode_error = last_encode_error_;
   }

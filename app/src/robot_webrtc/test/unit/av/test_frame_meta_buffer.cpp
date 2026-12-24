@@ -126,16 +126,16 @@ TEST(FrameMetaBufferTest, RingKeepsWindowAndCapacityAndFindsByRtpWithWrap)
   EXPECT_EQ(out.frame_id, 4u);
   // Oldest record is outside the 1 s window.
   EXPECT_FALSE(
-    ring.findByRtpTimestamp(
+    ring.find_by_rtp_timestamp(
       rtp_timestamp_from_capture_mono_ns(1'000'000'000LL), out));
   EXPECT_TRUE(
-    ring.findByRtpTimestamp(
+    ring.find_by_rtp_timestamp(
       rtp_timestamp_from_capture_mono_ns(2'500'000'000LL), out));
   EXPECT_EQ(out.frame_id, 4u);
-  EXPECT_TRUE(ring.findByCaptureTs(1'900'000'000LL, out));
+  EXPECT_TRUE(ring.find_by_capture_ts(1'900'000'000LL, out));
   EXPECT_EQ(out.frame_id, 3u);
   // Tolerance selects the nearest tick inside the band.
-  EXPECT_TRUE(ring.findByRtpTimestamp(out.rtp_timestamp + 3, out, 5));
+  EXPECT_TRUE(ring.find_by_rtp_timestamp(out.rtp_timestamp + 3, out, 5));
   ring.clear();
   EXPECT_EQ(ring.size(), 0u);
   EXPECT_FALSE(ring.latest(out));
@@ -155,9 +155,9 @@ TEST(FrameMetaBufferTest, RingFindByRtpTimestampHandles32BitWrap)
   ring.push(before);
   ring.push(after);
   FrameMetaRecord out;
-  ASSERT_TRUE(ring.findByRtpTimestamp(4'294'967'292u, out, 5));
+  ASSERT_TRUE(ring.find_by_rtp_timestamp(4'294'967'292u, out, 5));
   EXPECT_EQ(out.frame_id, 10u);
-  ASSERT_TRUE(ring.findByRtpTimestamp(8u, out, 5));
+  ASSERT_TRUE(ring.find_by_rtp_timestamp(8u, out, 5));
   EXPECT_EQ(out.frame_id, 11u);
 }
 }  // namespace

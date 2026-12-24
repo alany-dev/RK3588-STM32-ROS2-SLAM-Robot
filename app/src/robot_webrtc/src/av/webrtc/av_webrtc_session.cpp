@@ -43,13 +43,9 @@ namespace
 constexpr const char * kControlLabel = "av-control";
 constexpr size_t kMaxRemoteCandidatesPerViewer = 64;
 constexpr size_t kMaxQueuedRelays = 1024;
+constexpr size_t kMaxQueuedEvents = 1024;
 constexpr int kMaxFramesPerPump = 8;
-
-int64_t steady_now_ns()
-{
-  return std::chrono::duration_cast<std::chrono::nanoseconds>(
-    std::chrono::steady_clock::now().time_since_epoch()).count();
-}
+constexpr int kMaxEventsPerPump = 256;
 
 std::string find_video_mid(const std::string & sdp)
 {
@@ -148,7 +144,6 @@ public:
     bool track_open = false;
     bool control_open = false;
     bool waiting_first_keyframe = true;
-    int64_t joined_ts_mono_ns = 0;
     size_t remote_candidates = 0;
     uint64_t frames_sent = 0;
     uint64_t keyframes_sent = 0;
@@ -168,6 +163,28 @@ public:
   {
     std::string session_id;
     std::string reason;
+  };
+
+  // libdatachannel callbacks only enqueue these events; pump() applies them on
+  // the owner (node publish) thread, so encoder/viewer state has one owner.
+  struct PendingEvent
+  {
+    enum class Type
+    {
+      kPli,
+      kTrackOpen,
+      kTrackClosed,
+      kPcFailed,
+      kPcClosed,
+      kControlOpen,
+      kControlClosed,
+      kControlMessage,
+    };
+    Type type = Type::kControlMessage;
+    std::string session_id;
+    std::shared_ptr<rtc::PeerConnection> pc;
+    std::shared_ptr<rtc::DataChannel> channel;
+    std::string text;
   };
 
   Impl(AvWebRtcSessionConfig config, AvWebRtcSink sink)
@@ -222,6 +239,15 @@ public:
       relays_.pop_front();
     }
     relays_.emplace_back(type, std::move(relay));
+  }
+
+  void enqueue_event(PendingEvent event)
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (events_.size() >= kMaxQueuedEvents) {
+      events_.pop_front();
+    }
+    events_.push_back(std::move(event));
   }
 
   void retire(
@@ -372,7 +398,6 @@ public:
         viewer->remote_candidates = 0;
         viewer->reconnects++;
         stats_.reconnects++;
-        stats_.offers_accepted++;
       } else {
         if (viewers_.size() >= config_.max_viewers) {
           stats_.offers_rejected_busy++;
@@ -381,7 +406,6 @@ public:
         viewer = std::make_shared<Viewer>();
         viewer->session_id = session_id;
         viewer->role = role;
-        viewer->joined_ts_mono_ns = steady_now_ns();
         new_viewer = true;
       }
     }
@@ -430,19 +454,11 @@ public:
             if (!current) {
               return;
             }
-            bool active = false;
-            {
-              std::lock_guard<std::mutex> lock(mutex_);
-              const auto it = viewers_.find(session_id);
-              if (it != viewers_.end() && it->second->pc == current) {
-                it->second->pli_count++;
-                stats_.pli_requests++;
-                active = true;
-              }
-            }
-            if (active && sink_.request_keyframe) {
-              sink_.request_keyframe();
-            }
+            PendingEvent event;
+            event.type = PendingEvent::Type::kPli;
+            event.session_id = session_id;
+            event.pc = current;
+            enqueue_event(std::move(event));
           }));
       track->setMediaHandler(packetizer);
 
@@ -494,20 +510,12 @@ public:
           if (!current) {
             return;
           }
-          std::shared_ptr<Viewer> viewer;
-          {
-            std::lock_guard<std::mutex> lock(mutex_);
-            const auto it = viewers_.find(session_id);
-            if (it != viewers_.end() && it->second->pc == current) {
-              viewer = it->second;
-            }
-          }
-          if (viewer) {
-            close_viewer(
-              session_id, viewer,
-              state == rtc::PeerConnection::State::Failed ?
-              "pc_failed" : "pc_closed");
-          }
+          PendingEvent event;
+          event.type = state == rtc::PeerConnection::State::Failed ?
+          PendingEvent::Type::kPcFailed : PendingEvent::Type::kPcClosed;
+          event.session_id = session_id;
+          event.pc = current;
+          enqueue_event(std::move(event));
         });
       track->onOpen(
         [this, session_id, weak_pc]() {
@@ -515,23 +523,11 @@ public:
           if (!current) {
             return;
           }
-          bool active = false;
-          {
-            std::lock_guard<std::mutex> lock(mutex_);
-            const auto it = viewers_.find(session_id);
-            if (it != viewers_.end() && it->second->pc == current) {
-              it->second->track_open = true;
-              it->second->waiting_first_keyframe = true;
-              if (it->second->queue) {
-                it->second->queue->clear();
-              }
-              stats_.connections_established++;
-              active = true;
-            }
-          }
-          if (active) {
-            request_keyframe();
-          }
+          PendingEvent event;
+          event.type = PendingEvent::Type::kTrackOpen;
+          event.session_id = session_id;
+          event.pc = current;
+          enqueue_event(std::move(event));
         });
       track->onClosed(
         [this, session_id, weak_pc]() {
@@ -539,17 +535,11 @@ public:
           if (!current) {
             return;
           }
-          std::shared_ptr<Viewer> viewer;
-          {
-            std::lock_guard<std::mutex> lock(mutex_);
-            const auto it = viewers_.find(session_id);
-            if (it != viewers_.end() && it->second->pc == current) {
-              viewer = it->second;
-            }
-          }
-          if (viewer) {
-            close_viewer(session_id, viewer, "track_closed");
-          }
+          PendingEvent event;
+          event.type = PendingEvent::Type::kTrackClosed;
+          event.session_id = session_id;
+          event.pc = current;
+          enqueue_event(std::move(event));
         });
       pc->onDataChannel(
         [this, session_id, weak_pc](std::shared_ptr<rtc::DataChannel> channel) {
@@ -590,19 +580,27 @@ public:
         viewer->waiting_first_keyframe = true;
         viewer->remote_candidates = 0;
         viewers_[session_id] = viewer;
-        if (new_viewer) {
-          stats_.offers_accepted++;
-        }
       }
       pc->setRemoteDescription(rtc::Description(sdp, "offer"));
+      {
+        std::lock_guard<std::mutex> lock(mutex_);
+        stats_.offers_accepted++;
+      }
     } catch (const std::exception &) {
-      if (pc || track) {
+      bool in_map = false;
+      {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const auto it = viewers_.find(session_id);
+        in_map = it != viewers_.end() && it->second == viewer;
+      }
+      if (in_map) {
         close_viewer(session_id, viewer, "offer_failed");
-      } else {
-        if (new_viewer && viewer->output_id != 0 && sink_.remove_output) {
-          sink_.remove_output(viewer->output_id);
-          viewer->output_id = 0;
-        }
+      } else if (viewer->output_id != 0 && sink_.remove_output) {
+        sink_.remove_output(viewer->output_id);
+        viewer->output_id = 0;
+        viewer->queue.reset();
+      }
+      {
         std::lock_guard<std::mutex> lock(mutex_);
         stats_.offers_rejected_invalid++;
       }
@@ -626,20 +624,12 @@ public:
         if (!pc || !dc) {
           return;
         }
-        bool active = false;
-        {
-          std::lock_guard<std::mutex> lock(mutex_);
-          const auto it = viewers_.find(session_id);
-          if (it != viewers_.end() && it->second->pc == pc &&
-          it->second->control == dc && !it->second->control_open)
-          {
-            it->second->control_open = true;
-            active = true;
-          }
-        }
-        if (active) {
-          send_media_state_to(session_id);
-        }
+        PendingEvent event;
+        event.type = PendingEvent::Type::kControlOpen;
+        event.session_id = session_id;
+        event.pc = pc;
+        event.channel = dc;
+        enqueue_event(std::move(event));
       });
     channel->onMessage(
       [this, session_id, weak_pc, weak_channel](rtc::message_variant data) {
@@ -651,59 +641,158 @@ public:
         if (!pc || !dc) {
           return;
         }
-        std::string role;
-        bool active = false;
-        {
-          std::lock_guard<std::mutex> lock(mutex_);
-          const auto it = viewers_.find(session_id);
-          if (it != viewers_.end() && it->second->pc == pc &&
-          it->second->control == dc)
-          {
-            stats_.control_messages_received++;
-            role = it->second->role;
-            active = true;
-          }
-        }
-        if (!active) {
-          return;
-        }
-        handle_control_text(session_id, role, std::get<rtc::string>(data));
+        PendingEvent event;
+        event.type = PendingEvent::Type::kControlMessage;
+        event.session_id = session_id;
+        event.pc = pc;
+        event.channel = dc;
+        event.text = std::get<rtc::string>(data);
+        enqueue_event(std::move(event));
       });
     channel->onClosed(
       [this, session_id, weak_pc, weak_channel]() {
         const std::shared_ptr<rtc::PeerConnection> pc = weak_pc.lock();
-        const std::shared_ptr<rtc::DataChannel> dc = weak_channel.lock();
         if (!pc) {
           return;
         }
-        std::shared_ptr<Viewer> viewer;
-        {
-          std::lock_guard<std::mutex> lock(mutex_);
-          const auto it = viewers_.find(session_id);
-          if (it != viewers_.end() && it->second->pc == pc &&
-          (!dc || it->second->control == dc))
-          {
-            viewer = it->second;
-          }
-        }
-        if (viewer) {
-          close_viewer(session_id, viewer, "control_closed");
-        }
+        PendingEvent event;
+        event.type = PendingEvent::Type::kControlClosed;
+        event.session_id = session_id;
+        event.pc = pc;
+        event.channel = weak_channel.lock();
+        enqueue_event(std::move(event));
       });
     if (channel->isOpen()) {
-      bool active = false;
+      PendingEvent event;
+      event.type = PendingEvent::Type::kControlOpen;
+      event.session_id = session_id;
+      event.pc = weak_pc.lock();
+      event.channel = channel;
+      enqueue_event(std::move(event));
+    }
+  }
+
+  void process_events()
+  {
+    for (int processed = 0; processed < kMaxEventsPerPump; ++processed) {
+      PendingEvent event;
       {
         std::lock_guard<std::mutex> lock(mutex_);
-        const auto it = viewers_.find(session_id);
-        if (it != viewers_.end() && it->second->control == channel &&
-          !it->second->control_open)
-        {
-          it->second->control_open = true;
-          active = true;
+        if (events_.empty()) {
+          return;
         }
+        event = std::move(events_.front());
+        events_.pop_front();
       }
-      if (active) {
-        send_media_state_to(session_id);
+      if (!event.pc) {
+        continue;
+      }
+      switch (event.type) {
+        case PendingEvent::Type::kPli: {
+            bool active = false;
+            {
+              std::lock_guard<std::mutex> lock(mutex_);
+              const auto it = viewers_.find(event.session_id);
+              if (it != viewers_.end() && it->second->pc == event.pc) {
+                it->second->pli_count++;
+                stats_.pli_requests++;
+                active = true;
+              }
+            }
+            if (active && sink_.request_keyframe) {
+              sink_.request_keyframe();
+            }
+            break;
+          }
+        case PendingEvent::Type::kTrackOpen: {
+            bool active = false;
+            {
+              std::lock_guard<std::mutex> lock(mutex_);
+              const auto it = viewers_.find(event.session_id);
+              if (it != viewers_.end() && it->second->pc == event.pc &&
+                it->second->track)
+              {
+                it->second->track_open = true;
+                it->second->waiting_first_keyframe = true;
+                if (it->second->queue) {
+                  it->second->queue->clear();
+                }
+                stats_.connections_established++;
+                active = true;
+              }
+            }
+            if (active) {
+              request_keyframe();
+            }
+            break;
+          }
+        case PendingEvent::Type::kPcFailed:
+        case PendingEvent::Type::kPcClosed:
+        case PendingEvent::Type::kTrackClosed:
+        case PendingEvent::Type::kControlClosed: {
+            std::shared_ptr<Viewer> viewer;
+            {
+              std::lock_guard<std::mutex> lock(mutex_);
+              const auto it = viewers_.find(event.session_id);
+              if (it != viewers_.end() && it->second->pc == event.pc &&
+                (event.type != PendingEvent::Type::kControlClosed ||
+                !event.channel || it->second->control == event.channel))
+              {
+                viewer = it->second;
+              }
+            }
+            if (viewer) {
+              const char * reason = "closed";
+              if (event.type == PendingEvent::Type::kPcFailed) {
+                reason = "pc_failed";
+              } else if (event.type == PendingEvent::Type::kPcClosed) {
+                reason = "pc_closed";
+              } else if (event.type == PendingEvent::Type::kTrackClosed) {
+                reason = "track_closed";
+              } else {
+                reason = "control_closed";
+              }
+              close_viewer(event.session_id, viewer, reason);
+            }
+            break;
+          }
+        case PendingEvent::Type::kControlOpen: {
+            bool active = false;
+            {
+              std::lock_guard<std::mutex> lock(mutex_);
+              const auto it = viewers_.find(event.session_id);
+              if (it != viewers_.end() && it->second->pc == event.pc &&
+                it->second->control == event.channel &&
+                !it->second->control_open)
+              {
+                it->second->control_open = true;
+                active = true;
+              }
+            }
+            if (active) {
+              send_media_state_to(event.session_id);
+            }
+            break;
+          }
+        case PendingEvent::Type::kControlMessage: {
+            std::string role;
+            bool active = false;
+            {
+              std::lock_guard<std::mutex> lock(mutex_);
+              const auto it = viewers_.find(event.session_id);
+              if (it != viewers_.end() && it->second->pc == event.pc &&
+                it->second->control == event.channel)
+              {
+                stats_.control_messages_received++;
+                role = it->second->role;
+                active = true;
+              }
+            }
+            if (active) {
+              handle_control_text(event.session_id, role, event.text);
+            }
+            break;
+          }
       }
     }
   }
@@ -928,6 +1017,7 @@ public:
   void pump()
   {
     reap_retired();
+    process_events();
     std::vector<std::shared_ptr<Viewer>> snapshot;
     {
       std::lock_guard<std::mutex> lock(mutex_);
@@ -1092,6 +1182,7 @@ public:
   mutable std::mutex mutex_;
   std::map<std::string, std::shared_ptr<Viewer>> viewers_;
   std::deque<std::pair<std::string, common::SignalingRelay>> relays_;
+  std::deque<PendingEvent> events_;
   std::vector<ClosedEvent> closed_;
   std::vector<Retired> retired_;
   AvMediaState media_state_;

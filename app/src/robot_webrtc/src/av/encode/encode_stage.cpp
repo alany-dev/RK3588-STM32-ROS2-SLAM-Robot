@@ -401,6 +401,17 @@ void EncodeStage::drainEncoder()
         unit.frame_id = submit.frame_id;
       }
       unit.meta = std::move(submit.meta);
+      if (unit.meta.frame_id != 0) {
+        // The sidecar is authoritative for identity/timing so the RTP
+        // timestamp is always derived from the capture SOF, regardless of
+        // which encoder backend produced the access unit.
+        unit.frame_id = unit.meta.frame_id;
+        unit.sequence = unit.meta.sequence;
+        unit.capture_ts_mono_ns = unit.meta.capture_ts_mono_ns;
+        unit.ros_stamp_ns = unit.meta.ros_stamp_ns;
+        unit.width = unit.meta.width;
+        unit.height = unit.meta.height;
+      }
     }
     unit.submit_ts_mono_ns = submit_ns;
     unit.done_ts_mono_ns = done_ns;

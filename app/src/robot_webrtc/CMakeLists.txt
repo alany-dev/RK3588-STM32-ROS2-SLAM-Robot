@@ -215,6 +215,8 @@ add_library(robot_webrtc_av_webrtc STATIC
   src/av/webrtc/av_control_protocol.cpp
   src/av/webrtc/av_webrtc_session.cpp
   src/av/webrtc/av_webrtc_bridge.cpp
+  src/av/webrtc/av_webrtc_runtime.cpp
+  src/av/webrtc/av_webrtc_diagnostics.cpp
 )
 target_include_directories(robot_webrtc_av_webrtc PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -350,6 +352,9 @@ if(BUILD_TESTING)
     robot_webrtc_add_gtest(
       test_av_control_protocol test/unit/av/test_av_control_protocol.cpp
       robot_webrtc_av_webrtc)
+    robot_webrtc_add_gtest(
+      test_av_webrtc_runtime test/unit/av/test_av_webrtc_runtime.cpp
+      robot_webrtc_av_webrtc)
 
     ament_add_gtest(test_control_arbiter test/unit/control/test_control_arbiter.cpp)
     target_link_libraries(test_control_arbiter robot_webrtc_control_core)
@@ -390,7 +395,7 @@ if(BUILD_TESTING)
       target_link_libraries(test_data_channel_loopback robot_webrtc_control_core)
       set_tests_properties(test_data_channel_loopback PROPERTIES TIMEOUT 60)
       ament_add_gtest(test_av_webrtc_loopback
-        test/integration/av_node/test_av_webrtc_loopback.cpp)
+        test/unit/av/test_av_webrtc_loopback.cpp)
       target_link_libraries(test_av_webrtc_loopback robot_webrtc_av_webrtc)
       set_tests_properties(test_av_webrtc_loopback PROPERTIES TIMEOUT 120)
     endif()

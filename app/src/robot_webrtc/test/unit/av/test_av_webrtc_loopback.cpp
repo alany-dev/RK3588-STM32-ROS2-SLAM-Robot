@@ -36,7 +36,7 @@
 #include "robot_webrtc/av/encode/encode_stage.hpp"
 #include "robot_webrtc/av/webrtc/av_webrtc_bridge.hpp"
 #include "robot_webrtc/av/webrtc/frame_meta.hpp"
-#include "../../unit/av/encode_test_support.hpp"
+#include "encode_test_support.hpp"
 
 // The production AV WebRTC path over real loopback libdatachannel peers: a
 // fake Annex-B encoder feeds EncodeStage, the bridge turns access units into
@@ -612,7 +612,7 @@ TEST_F(AvLoopbackTest, StreamsH264WithSofDerivedRtpAndFrameMeta)
   EXPECT_GE(bridge_->status().frame_meta_buffer_size, 1u);
   FrameMetaRecord found;
   EXPECT_TRUE(
-    bridge_->frame_meta_ring().findByRtpTimestamp(expected_rtp, found));
+    bridge_->frame_meta_ring().find_by_rtp_timestamp(expected_rtp, found));
   EXPECT_EQ(found.capture_ts_mono_ns, capture_times_.front());
   EXPECT_TRUE(found.keyframe);
 }
@@ -662,50 +662,55 @@ TEST_F(AvLoopbackTest, KeyframeRequestsPliAndRoleGatedMediaConfig)
   ASSERT_TRUE(
     wait_for(
       [&]() {
-        return message_count(viewer_browser) > messages_before;
-      }));
-  bool forbidden = false;
-  for (size_t i = messages_before; i < message_count(viewer_browser); ++i) {
-    const std::string message = message_at(viewer_browser, i);
-    if (message.find("media_config_ack") != std::string::npos &&
-      message.find("\"ok\":false") != std::string::npos &&
-      message.find("forbidden") != std::string::npos)
-    {
-      forbidden = true;
-    }
-  }
-  EXPECT_TRUE(forbidden);
-
-  const size_t operator_messages_before = message_count(operator_browser);
-  send_control(
-    operator_browser,
-    "{\"type\":\"media_config\",\"width\":640,\"height\":360,\"fps\":20,\"bitrate\":1500000}");
-  ASSERT_TRUE(
-    wait_for(
-      [&]() {
-        for (size_t i = operator_messages_before;
-        i < message_count(operator_browser); ++i)
+        for (size_t i = messages_before;
+        i < message_count(viewer_browser); ++i)
         {
-          const std::string message = message_at(operator_browser, i);
+          const std::string message = message_at(viewer_browser, i);
           if (message.find("media_config_ack") != std::string::npos &&
-          message.find("\"ok\":true") != std::string::npos)
+          message.find("\"ok\":false") != std::string::npos &&
+          message.find("forbidden") != std::string::npos)
           {
             return true;
           }
         }
         return false;
       }));
+
+  auto wait_for_ack = [this, &operator_browser](
+    size_t from, const std::string & needle) {
+      return wait_for(
+        [&]() {
+          for (size_t i = from; i < message_count(operator_browser); ++i) {
+            const std::string message = message_at(operator_browser, i);
+            if (message.find("media_config_ack") != std::string::npos &&
+            message.find(needle) != std::string::npos)
+            {
+              return true;
+            }
+          }
+          return false;
+        });
+    };
+  const size_t geometry_before = message_count(operator_browser);
+  send_control(
+    operator_browser,
+    "{\"type\":\"media_config\",\"width\":640,\"height\":360,\"fps\":20,\"bitrate\":1500000}");
+  ASSERT_TRUE(
+    wait_for_ack(geometry_before, "resolution_change_unsupported"));
+  const size_t operator_messages_before = message_count(operator_browser);
+  send_control(
+    operator_browser,
+    "{\"type\":\"media_config\",\"fps\":20,\"bitrate\":1500000}");
+  ASSERT_TRUE(wait_for_ack(operator_messages_before, "\"ok\":true"));
   ASSERT_TRUE(
     wait_for(
       [&]() {
         return stage_->status().stats.reconfigures >= 1;
       }));
-  EXPECT_EQ(stage_->status().config.width, 640);
-  EXPECT_EQ(stage_->status().config.height, 360);
   EXPECT_EQ(stage_->status().config.fps, 20);
   EXPECT_EQ(stage_->status().config.bitrate_bps, 1'500'000);
   EXPECT_GE(bridge_->status().media_configs_accepted, 1u);
-  EXPECT_GE(bridge_->status().media_configs_rejected, 1u);
+  EXPECT_GE(bridge_->status().media_configs_rejected, 2u);
 }
 
 TEST_F(AvLoopbackTest, FifthViewerIsRejectedAndSingleDisconnectKeepsEncoderRunning)
