@@ -656,6 +656,44 @@ TEST(PerceptionStage, StopAndRestartRebuildsWorkers)
   EXPECT_EQ(fixture.result(1).frame_id, 2u);
 }
 
+TEST(PerceptionStage, SlowWorkersDoNotHoldPoolLeases)
+{
+  StageFixture fixture;
+  fixture.config.in_flight_window = 1;
+  fixture.config.ring_capacity = 1;
+  fixture.seg->block_run = true;
+  fixture.depth->block_run = true;
+  std::string error;
+  ASSERT_TRUE(fixture.start(error)) << error;
+  offer_one(fixture);
+  // The dispatcher copied the frame into the AI-owned ring and released the
+  // media pool lease even though both model workers are still blocked.
+  ASSERT_TRUE(
+    waitUntil(
+      [&]() {
+        return fixture.source.pool().stats().slots_leased == 0u;
+      }, 2000));
+  PerceptionStageStats ring_stats = fixture.stage->stats();
+  EXPECT_EQ(ring_stats.in_flight, 1u);
+  EXPECT_EQ(ring_stats.ring_in_use, 1u);
+  // Later offers hit the in-flight window cap and release their leases too.
+  fixture.next_lease();
+  fixture.next_lease();
+  offer_one(fixture);
+  ASSERT_TRUE(
+    waitUntil(
+      [&]() {
+        return fixture.source.pool().stats().slots_leased == 0u;
+      }, 2000));
+  EXPECT_EQ(fixture.stage->stats().window_full_drops, 1u);
+  fixture.seg->unblock();
+  fixture.depth->unblock();
+  ASSERT_TRUE(waitUntil([&]() {return fixture.result_count() == 1u;}, 4000));
+  EXPECT_EQ(fixture.result(0).frame_id, 1u);
+  ring_stats = fixture.stage->stats();
+  EXPECT_EQ(ring_stats.ring_in_use, 0u);
+}
+
 TEST(PerceptionStageDiagnostics, FormatsKeysAndFallbackError)
 {
   PerceptionStageStatus status;
