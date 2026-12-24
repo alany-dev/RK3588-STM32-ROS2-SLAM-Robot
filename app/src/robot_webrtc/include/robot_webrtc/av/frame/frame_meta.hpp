@@ -52,6 +52,22 @@ struct EisTransform
   bool valid = false;
   float matrix[9] = {1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f};
   std::string calibration_version;
+
+  // Traceable EIS metadata (ticket 08).  When valid is false these remain at
+  // their identity/default values and the frame is an unwarped capture frame.
+  float k_stab[9] = {1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f};
+  // Rotation applied at the frame SOF: virtual (stabilized) -> source camera.
+  float virtual_rotation[9] = {1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f};
+  // 80% source crop rectangle; the output buffer is source_crop.width x
+  // source_crop.height at 1:1 pixels (for example 1536x864 from 1920x1080).
+  CropRect source_crop;
+  uint32_t lookahead_frames = 0;
+  uint32_t warp_rows = 0;
+  double imu_time_offset_sec = 0.0;
+  double imu_rate_hz = 0.0;
+  // Raw CLOCK_MONOTONIC timestamp of the gyro sample closest to the frame SOF
+  // after applying imu_time_offset_sec.
+  int64_t imu_sample_ts_mono_ns = 0;
 };
 
 // Sidecar metadata that travels with a FrameLease.  Geometry and timestamps

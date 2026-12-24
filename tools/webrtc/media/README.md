@@ -107,6 +107,10 @@ GPU devfreq 为 `simple_ondemand`：空闲 200 MHz，600 帧 sweep 期间 60 次
   - IMX415 读出时间/方向（按 1080p30/60 模式分别标定）、曝光时间获取路径（rkaiq/ISP 3A；非特权进程当前不可用）；
 - 版本化记录：`eis_calibration_record.json`（缺失字段为 null，`eis_enabled=false`），补齐后更新 `calibration_version` 与字段并回填票 08。
 
+## 运行时消费（票 08）
+
+`robot_webrtc_av` 通过参数 `eis_calibration_file` 读取本目录的 `eis_calibration_record.json`（或其他同 schema 的版本化文件）。启用条件由运行时强校验：`calibration_version`、相机 K/D、`K_stab`、`R_optical_imu`、`time_offset_sec`、`readout_time_ms`、`readout_direction`、逐帧曝光路径可用性（记录中的 `exposure_time_path` 不可为 unavailable，或显式 `exposure_time_available` 为 true）与陀螺零偏都必须有效；任一缺失即旁路并上报 `calibration_incomplete`，这是票 02 定义的启用条件。当前文件所有几何/时序字段为 null 且曝光路径标记 unavailable，因此板上按设计保持旁路。时间对齐约定为 `camera_time = gyro_timestamp - time_offset_sec`（样本与 V4L2 SOF 同用 CLOCK_MONOTONIC）；运行时把所用的原始样本时间与偏移写入 `FrameMeta.eis`。注意：本次实现只按该记录做启用门校验，尚未接入逐帧曝光时间读取（rkaiq/ISP 3A 集成仍属票 23 范围）；因此即使补齐几何标定，也只有在曝光路径真实可用并接入后才能宣称板端 EIS 启用完成。
+
 ## 注意与限制
 
 - 本次直读 I2C 方案已修改板端系统状态：安装 udev 规则、黑名单并卸载 `mpu6500_gyro`/`mpu6500_acc`/`sensor_dev`、启用 `robot-imu-direct-prepare.service`。部署文件与幂等脚本在 `targets/lubancat-5/cam-imu/`；回滚需删除这些文件、恢复被改名的 `robot-camera-imu.conf` 后重启。

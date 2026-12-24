@@ -89,8 +89,8 @@ bool DebugTap::convert_to_rgb8(
     return false;
   }
   const FrameMeta & meta = lease.meta();
-  if (meta.width != width_ || meta.height != height_) {
-    error = "frame size does not match debug tap configuration";
+  if (meta.width == 0 || meta.height == 0) {
+    error = "frame has invalid geometry";
     return false;
   }
   const size_t needed = static_cast<size_t>(meta.width) * meta.height * 3;

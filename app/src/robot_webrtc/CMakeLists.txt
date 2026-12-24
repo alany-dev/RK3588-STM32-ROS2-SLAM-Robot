@@ -89,6 +89,23 @@ else()
   set(ROBOT_WEBRTC_HAVE_FFMPEG 0)
 endif()
 
+# EIS GPU warp (EGL/GLES3 + GBM DMA-BUF import).  Optional so x86 dev hosts
+# without the Mali stack still build the EIS logic and bypass cleanly.
+find_path(EGL_INCLUDE_DIR EGL/egl.h)
+find_library(EGL_LIBRARY EGL)
+find_path(GLES3_INCLUDE_DIR GLES3/gl32.h)
+find_library(GLES_LIBRARY GLESv2)
+find_path(GBM_INCLUDE_DIR gbm.h)
+find_library(GBM_LIBRARY gbm)
+find_path(DRM_INCLUDE_DIR libdrm/drm_fourcc.h)
+find_library(DRM_LIBRARY drm)
+if(EGL_INCLUDE_DIR AND EGL_LIBRARY AND GLES3_INCLUDE_DIR AND GLES_LIBRARY AND
+  GBM_INCLUDE_DIR AND GBM_LIBRARY AND DRM_INCLUDE_DIR AND DRM_LIBRARY)
+  set(ROBOT_WEBRTC_HAVE_EIS_GPU 1)
+else()
+  set(ROBOT_WEBRTC_HAVE_EIS_GPU 0)
+endif()
+
 configure_file(
   cmake/features.hpp.in
   "${CMAKE_CURRENT_BINARY_DIR}/include/robot_webrtc/features.hpp"
@@ -136,12 +153,27 @@ add_library(robot_webrtc_av_core STATIC
   src/av/frame/frame_pool.cpp
   src/av/image/debug_tap.cpp
   src/av/image/image_convert.cpp
+  src/av/eis/eis_calibration.cpp
+  src/av/eis/eis_controller.cpp
+  src/av/eis/eis_diagnostics.cpp
+  src/av/eis/eis_math.cpp
+  src/av/eis/eis_stabilizer.cpp
+  src/av/eis/eis_stage.cpp
+  src/av/eis/eis_warp_backend.cpp
+  src/av/eis/imu.cpp
+  src/av/eis/imu_reader.cpp
 )
 target_include_directories(robot_webrtc_av_core PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>
 )
 target_link_libraries(robot_webrtc_av_core PUBLIC robot_webrtc_common)
+if(ROBOT_WEBRTC_HAVE_EIS_GPU)
+  target_include_directories(robot_webrtc_av_core PRIVATE
+    ${EGL_INCLUDE_DIR} ${GLES3_INCLUDE_DIR} ${GBM_INCLUDE_DIR} ${DRM_INCLUDE_DIR})
+  target_link_libraries(robot_webrtc_av_core PRIVATE
+    ${EGL_LIBRARY} ${GLES_LIBRARY} ${GBM_LIBRARY} ${DRM_LIBRARY})
+endif()
 
 # Motion authority, control protocol and the browser transport.  These sources
 # are ROS-free so the safety rules are unit tested without a simulator.
@@ -211,6 +243,7 @@ install(DIRECTORY launch config
 
 if(BUILD_TESTING)
   find_package(ament_cmake_gtest QUIET)
+  include(cmake/robot_webrtc.cmake)
   if(ament_cmake_gtest_FOUND)
     ament_add_gtest(test_capabilities test/unit/common/test_capabilities.cpp)
     target_link_libraries(test_capabilities robot_webrtc_common)
@@ -232,6 +265,20 @@ if(BUILD_TESTING)
 
     ament_add_gtest(test_debug_tap test/unit/av/test_debug_tap.cpp)
     target_link_libraries(test_debug_tap robot_webrtc_av_core)
+
+    robot_webrtc_add_gtest(
+      test_eis_math test/unit/av/test_eis_math.cpp robot_webrtc_av_core)
+    robot_webrtc_add_gtest(
+      test_imu test/unit/av/test_imu.cpp robot_webrtc_av_core)
+    robot_webrtc_add_gtest(
+      test_eis_calibration test/unit/av/test_eis_calibration.cpp robot_webrtc_av_core)
+    robot_webrtc_add_gtest(
+      test_eis_stabilizer test/unit/av/test_eis_stabilizer.cpp robot_webrtc_av_core)
+    robot_webrtc_add_gtest(
+      test_eis_controller test/unit/av/test_eis_controller.cpp robot_webrtc_av_core)
+    robot_webrtc_add_gtest(
+      test_eis_stage test/unit/av/test_eis_stage.cpp robot_webrtc_av_core)
+    set_tests_properties(test_eis_stage PROPERTIES TIMEOUT 120)
 
     ament_add_gtest(test_control_arbiter test/unit/control/test_control_arbiter.cpp)
     target_link_libraries(test_control_arbiter robot_webrtc_control_core)

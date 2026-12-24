@@ -9,7 +9,7 @@
 - `robot_webrtc_av`：V4L2/ISP NV12 DMA-BUF 采集（`V4L2CaptureDevice` + `CapturePipeline`），有界 `FramePool` 与 `FrameLease` 引用计数，500 ms 租约 watchdog，按需限速的 `image_raw` / `camera_info` 调试输出与 1 Hz `/diagnostics`；
 - `robot_webrtc_data`：Data 节点，承载控制面（WebRTC control/motion DataChannel、信号连接、控制仲裁与 E-stop 安全链），详见下文「控制面与仲裁（票 13）」；
 - `launch/robot_webrtc.launch.py`：`use_av` / `use_data` / `robot_id` 参数；
-- `config/robot_webrtc.yaml`：节点参数（`video_device`、`width`、`height`、`max_fps`、`num_buffers`、`watchdog_timeout_ms`、`image_publish_fps`、`image_topic`、`camera_info_topic` 等）；
+- `config/robot_webrtc.yaml`：兼容参数入口（未新增 EIS 参数；按节点 YAML 拆分属于迁移工作）。EIS 参数默认值唯一定义在 `EisStageConfig`，暂可用 `--ros-args -p <name>:=<value>` 覆盖；
 - CMake 构建时探测 RKNN、MPP、RGA、ALSA、Opus、libdatachannel、OpenCV、FFmpeg 可选依赖，
   编译期结果写入 `robot_webrtc/features.hpp`，节点启动日志会打印可用性汇总。
 
@@ -22,6 +22,18 @@
 - 池耗尽策略：`high_priority_reserve` 为高优先级消费者保留缓冲；`acquire_exhausted`、`acquire_dropped_low_priority`、`begin_busy`、`skipped_unhealthy`、`overdue_leases`、`slots_quarantined` 等计数全部进入 `/diagnostics`。
 - 调试输出：`/robot_webrtc/av/image_raw`（`sensor_msgs/Image`，rgb8，NV12 经 CPU 转换）与 `/robot_webrtc/av/camera_info`（`sensor_msgs/CameraInfo`）只在存在订阅者时发布，并按 `image_publish_fps` 限速；无订阅者时不做转换、不拷贝，主链路保持零拷贝。CPU 读取 DMA-BUF 前使用 `DMA_BUF_IOCTL_SYNC`。
 - 诊断：`/diagnostics` 以 1 Hz 发布 `robot_webrtc_av` 状态与采集/池/消费者/调试/帧元数据键值；`capture_enabled:=false` 或无相机设备时节点仍可启动并报告状态。
+
+## EIS/IMU 稳定链路（票 08）
+
+- **链路位置**：采集管线按高优先级把原始 `FrameLease` 交给 `EisStage`（`av/eis/eis_stage`）；worker 线程决定旁路或 GPU 变形，再扇出给稳定帧消费者（当前是调试 tap，后续编码/AI 直接注册到同一稳定帧出口）。旁路时不拷贝像素，原样转发采集帧租约；启用时从有界稳定帧池分配 NV12 1536×864 缓冲。两条路径都保持 `frame_id`、`sequence`、`capture_ts_mono_ns` 不变，且旁路/启用切换不改变消费者看到的帧租约语义。
+- **IMU 直读**：`Mpu6050I2cSource` 直读 `/dev/i2c-3` 0x68（1 kHz ODR、DLPF_CFG=3、±500 dps、±2 g），`ImuReader` 后台轮询并保有最近样本环；样本时间为 I2C burst 完成后的 CLOCK_MONOTONIC。`ImuHealth` 以最近 500 ms 窗口计算采样率，要求 ≥200 Hz、样本陈旧 ≤200 ms 且 window span 足够；断流/低速率/设备不可用分别给出旁路原因，读取失败自动关闭并按 1 s 间隔重开。
+- **时间对齐记录**：采集 SOF 与 IMU 样本都在 CLOCK_MONOTONIC 上；标定记录的 `time_offset_sec` 按 `camera_time = gyro_timestamp - time_offset_sec` 应用（即记录中的 `gyro(t_cam + offset)` 对齐到相机时刻 `t_cam`）。`FrameMeta.eis.imu_sample_ts_mono_ns` 记录帧参考时刻最近的原始陀螺样本时间，`imu_time_offset_sec` 记录所用偏移；诊断键 `imu.alignment` 给出同一口径。
+- **稳定器**：`EisStabilizer` 读取标定的 `R_optical_imu`、陀螺零偏与 `time_offset_sec`，把陀螺转换到光学坐标系并积分 3-DOF 姿态；参考姿态用可配置时间常数（默认 0.5 s）低通跟随，实现相对稳定（不做绝对水平锁定）。卷帘快门按 `readout_time_ms` 与 `readout_direction` 计算每行/网格对应的采样时刻（默认 9 行网格，可配 1..16），再叠加镜头畸变模型、`K_stab` 与 80% 中心裁剪（1920×1080 → 1536×864）。默认 lookahead 为 0 帧；非 0 值会被节点拒绝并强制回 0，需重新核算 100 ms 感知预算才能启用。`K_stab`、虚拟旋转矩阵、源裁剪矩形、lookahead、行数、标定版本与 IMU 速率/样本时间全部写入 `FrameMeta.eis`；稳定帧的 `width/height/stride/uv_offset` 与 `calibration_version` 同步更新，调试 `/robot_webrtc/av/camera_info` 在 EIS 启用时发布 `K_stab`。
+- **标定与旁路条件**：启动读取 `eis_calibration_file`（票 02 的版本化记录，当前板端记录未完成标定）。只有顶层 `calibration_version`、相机内参 K/D、`K_stab`、`R_optical_imu`、`time_offset_sec`、`readout_time_ms`、`readout_direction`、逐帧曝光可用性和陀螺零偏全部存在且有效才启用；缺失/畸形/版本或源尺寸不匹配、IMU 设备不可用/无样本/低速率/断流、GPU 初始化或 warp 失败、稳定输出池耗尽都会旁路并产出未变形采集帧，原因写进 `/diagnostics` 的 `eis.bypass_reason`/`eis.last_frame_reason`，状态级别降为 WARN（`capture running; EIS bypassed: ...`）。失败立即旁路；IMU、GPU 恢复需连续满足条件 `eis_recovery_stable_ms`（默认 2 s）才重新启用；标定文件每 `eis_calibration_reload_ms`（默认 5 s）重读，GPU 每 `eis_gpu_retry_ms`（默认 5 s）重试。旁路期间稳定器状态复位，IMU 断流恢复后从新帧重新起稳，不跨断流积分。
+- **GPU 后端**：`GpuEisWarpBackend` 在 Mali-G610 上用 EGL/GLES3 + GBM 导入 NV12 的 R8/GR88 DMA-BUF，warp 到内部 RGBA，再输出 R8/GR88 的 NV12 DMA-BUF（渲染目标不可用时退回 glReadPixels + CPU NV12 转换）；每次 warp 结束做 DMA-BUF sync。构建时自动探测 EGL/GLES3/GBM/libdrm（`features.hpp` 的 `ROBOT_WEBRTC_HAVE_EIS_GPU`，能力汇总 `eis_gpu`）；缺失时 backend 初始化失败并按 GPU 失败旁路，不阻断包构建。
+- **可观测性**：1 Hz `/diagnostics` 新增 `eis.*`（状态、旁路原因、标定完整性/缺失字段、GPU 后端/错误/重试、lookahead、输出尺寸与裁剪、帧计数/切换计数/丢弃计数、warp 延迟 last/p50/p95/max 与 33 ms 预算超限计数、输出池占用）与 `imu.*`（设备、可用/健康、速率、样本年龄、样本/错误计数、对齐口径）；`frame.*` 增加 `frame.eis_k_stab`、`frame.eis_virtual_rotation`、`frame.eis_matrix`、`frame.eis_source_crop`、`frame.eis_lookahead_frames`、`frame.eis_warp_rows`、`frame.eis_calibration_version`、`frame.eis_imu_*_*`。
+- **参数**（默认值由 `EisStageConfig` 单点定义，迁移收口前用 `--ros-args -p` 覆盖，不写入兼容聚合 YAML）：`eis_enabled`、`eis_calibration_file`、`eis_imu_device`、`eis_imu_address`、`eis_imu_gyro_fsr`、`eis_imu_dlpf`、`eis_imu_rate_div`、`eis_min_imu_rate_hz`、`eis_imu_timeout_ms`、`eis_imu_max_gap_ms`、`eis_recovery_stable_ms`、`eis_lookahead_frames`、`eis_warp_rows`、`eis_stabilization_tau_s`、`eis_gpu_enabled`、`eis_gpu_device`、`eis_gpu_retry_ms`、`eis_calibration_reload_ms`、`eis_output_buffers`、`eis_warp_budget_ms`；非法 IMU 寄存器参数告警回退默认值，lookahead 强制 0。
+- **验证**：新增主机单测 `test_eis_math`、`test_imu`、`test_eis_calibration`、`test_eis_stabilizer`、`test_eis_controller`、`test_eis_stage`；覆盖静态/旋转/卷帘/时间偏移/IMU gap、标定完整与缺失字段、控制器迟滞与失败原因、GPU 失败/恢复、IMU 断流/恢复、标定后补恢复、帧序列连续与旁路/启用切换，以及 18,000 帧（30 fps × 10 min）无池泄漏/无计划失败的主机浸泡。板端运行态 EIS/IMU 联调与板端 10 min 浸泡尚未在本环境执行（无板端连接）；硬件依据为票 02 基准（1080p30 GPU warp p95 2.33 ms ≤33 ms、IMU 直读 588 Hz），且当前 `eis_calibration_record.json` 标定不完整，板上按设计保持旁路。
 
 ## 控制面与仲裁（票 13）
 

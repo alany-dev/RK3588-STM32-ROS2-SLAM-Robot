@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <exception>
 #include <iomanip>
@@ -44,6 +45,8 @@
 #include "robot_webrtc/common/time/clock.hpp"
 #include "robot_webrtc/av/image/debug_tap.hpp"
 #include "robot_webrtc/av/capture/v4l2_capture.hpp"
+#include "robot_webrtc/av/eis/eis_diagnostics.hpp"
+#include "robot_webrtc/av/eis/eis_stage.hpp"
 
 namespace robot_webrtc::av
 {
@@ -113,8 +116,119 @@ public:
     const double fy_param = declare_parameter<double>("fy", 0.0);
     const double cx_param = declare_parameter<double>("cx", 0.0);
     const double cy_param = declare_parameter<double>("cy", 0.0);
+    const EisStageConfig eis_defaults;
+    const bool eis_enabled =
+      declare_parameter<bool>("eis_enabled", eis_defaults.enabled);
+    const std::string eis_calibration_file =
+      declare_parameter<std::string>("eis_calibration_file", eis_defaults.calibration_file);
+    const std::string eis_imu_device =
+      declare_parameter<std::string>("eis_imu_device", eis_defaults.imu_device);
+    const int eis_imu_address =
+      declare_parameter<int>("eis_imu_address", eis_defaults.imu_address);
+    const int eis_imu_gyro_fsr =
+      declare_parameter<int>("eis_imu_gyro_fsr", eis_defaults.imu_gyro_fsr);
+    const int eis_imu_dlpf =
+      declare_parameter<int>("eis_imu_dlpf", eis_defaults.imu_dlpf);
+    const int eis_imu_rate_div =
+      declare_parameter<int>("eis_imu_rate_div", eis_defaults.imu_rate_div);
+    const double eis_min_imu_rate_hz =
+      declare_parameter<double>("eis_min_imu_rate_hz", eis_defaults.min_imu_rate_hz);
+    const int eis_imu_timeout_ms = declare_parameter<int>(
+      "eis_imu_timeout_ms",
+      static_cast<int>(eis_defaults.imu_timeout_ns / 1'000'000LL));
+    const int eis_imu_max_gap_ms = declare_parameter<int>(
+      "eis_imu_max_gap_ms",
+      static_cast<int>(eis_defaults.imu_max_sample_gap_ns / 1'000'000LL));
+    const int eis_recovery_stable_ms = declare_parameter<int>(
+      "eis_recovery_stable_ms",
+      static_cast<int>(eis_defaults.recovery_stable_ns / 1'000'000LL));
+    const int eis_lookahead_frames = declare_parameter<int>(
+      "eis_lookahead_frames", static_cast<int>(eis_defaults.lookahead_frames));
+    const int eis_warp_rows =
+      declare_parameter<int>("eis_warp_rows", static_cast<int>(eis_defaults.warp_rows));
+    const double eis_stabilization_tau_s = declare_parameter<double>(
+      "eis_stabilization_tau_s", eis_defaults.stabilization_tau_s);
+    const bool eis_gpu_enabled =
+      declare_parameter<bool>("eis_gpu_enabled", eis_defaults.gpu_enabled);
+    const std::string eis_gpu_device =
+      declare_parameter<std::string>("eis_gpu_device", eis_defaults.gpu_device);
+    const int eis_gpu_retry_ms = declare_parameter<int>(
+      "eis_gpu_retry_ms", static_cast<int>(eis_defaults.gpu_retry_ns / 1'000'000LL));
+    const int eis_calibration_reload_ms = declare_parameter<int>(
+      "eis_calibration_reload_ms",
+      static_cast<int>(eis_defaults.calibration_reload_ns / 1'000'000LL));
+    const int eis_output_buffers = declare_parameter<int>(
+      "eis_output_buffers", static_cast<int>(eis_defaults.output_buffers));
+    const double eis_warp_budget_ms = declare_parameter<double>(
+      "eis_warp_budget_ms",
+      static_cast<double>(eis_defaults.warp_budget_ns) / 1'000'000.0);
+
+    auto validated_int = [this](
+      const char * name, int value, int minimum, int maximum, int fallback) {
+        if (value < minimum || value > maximum) {
+          RCLCPP_WARN(
+            get_logger(), "%s=%d outside [%d, %d]; using default %d",
+            name, value, minimum, maximum, fallback);
+          return fallback;
+        }
+        return value;
+      };
+    auto validated_double = [this](
+      const char * name, double value, double minimum, double maximum, double fallback) {
+        if (!std::isfinite(value) || value < minimum || value > maximum) {
+          RCLCPP_WARN(
+            get_logger(), "%s=%.4f outside [%.4f, %.4f]; using default %.4f",
+            name, value, minimum, maximum, fallback);
+          return fallback;
+        }
+        return value;
+      };
+    const int safe_address = validated_int(
+      "eis_imu_address", eis_imu_address, 0, 127, eis_defaults.imu_address);
+    const int safe_gyro_fsr = validated_int(
+      "eis_imu_gyro_fsr", eis_imu_gyro_fsr, 0, 3, eis_defaults.imu_gyro_fsr);
+    const int safe_dlpf = validated_int(
+      "eis_imu_dlpf", eis_imu_dlpf, 0, 6, eis_defaults.imu_dlpf);
+    const int safe_rate_div = validated_int(
+      "eis_imu_rate_div", eis_imu_rate_div, 0, 255, eis_defaults.imu_rate_div);
+    const double safe_min_rate = validated_double(
+      "eis_min_imu_rate_hz", eis_min_imu_rate_hz, 1.0, 2000.0,
+      eis_defaults.min_imu_rate_hz);
+    const int safe_timeout_ms = validated_int(
+      "eis_imu_timeout_ms", eis_imu_timeout_ms, 1, 60000,
+      static_cast<int>(eis_defaults.imu_timeout_ns / 1'000'000LL));
+    const int safe_gap_ms = validated_int(
+      "eis_imu_max_gap_ms", eis_imu_max_gap_ms, 1, 1000,
+      static_cast<int>(eis_defaults.imu_max_sample_gap_ns / 1'000'000LL));
+    const int safe_recovery_ms = validated_int(
+      "eis_recovery_stable_ms", eis_recovery_stable_ms, 0, 600000,
+      static_cast<int>(eis_defaults.recovery_stable_ns / 1'000'000LL));
+    const int safe_warp_rows = validated_int(
+      "eis_warp_rows", eis_warp_rows, 1, 16, static_cast<int>(eis_defaults.warp_rows));
+    const double safe_tau = validated_double(
+      "eis_stabilization_tau_s", eis_stabilization_tau_s, 0.0, 1000.0,
+      eis_defaults.stabilization_tau_s);
+    const int safe_gpu_retry_ms = validated_int(
+      "eis_gpu_retry_ms", eis_gpu_retry_ms, 0, 3600000,
+      static_cast<int>(eis_defaults.gpu_retry_ns / 1'000'000LL));
+    const int safe_reload_ms = validated_int(
+      "eis_calibration_reload_ms", eis_calibration_reload_ms, 0, 3600000,
+      static_cast<int>(eis_defaults.calibration_reload_ns / 1'000'000LL));
+    const int safe_output_buffers = validated_int(
+      "eis_output_buffers", eis_output_buffers, 1, 8,
+      static_cast<int>(eis_defaults.output_buffers));
+    const double safe_budget_ms = validated_double(
+      "eis_warp_budget_ms", eis_warp_budget_ms, 1.0, 1000.0,
+      static_cast<double>(eis_defaults.warp_budget_ns) / 1'000'000.0);
+    if (eis_lookahead_frames != 0) {
+      RCLCPP_WARN(
+        get_logger(),
+        "eis_lookahead_frames=%d is not supported (default 0); forcing 0",
+        eis_lookahead_frames);
+    }
 
     capture_enabled_ = capture_enabled;
+    eis_imu_device_ = eis_imu_device;
     debug_enabled_ = image_publish_fps > 0.0;
     const int64_t watchdog_timeout_ns =
       static_cast<int64_t>(std::max(1, watchdog_timeout_ms)) * 1'000'000LL;
@@ -185,15 +299,61 @@ public:
           get_logger(), *get_clock(), 1000, "%s", message.c_str());
       });
 
-    pipeline_->add_consumer(
-      "debug",
+    EisStageConfig eis_config;
+    eis_config.enabled = eis_enabled;
+    eis_config.calibration_file = eis_calibration_file;
+    eis_config.dma_heap = dma_heap;
+    eis_config.output_buffers = static_cast<size_t>(safe_output_buffers);
+    eis_config.min_imu_rate_hz = safe_min_rate;
+    eis_config.imu_timeout_ns =
+      static_cast<int64_t>(safe_timeout_ms) * 1'000'000LL;
+    eis_config.imu_max_sample_gap_ns =
+      static_cast<int64_t>(safe_gap_ms) * 1'000'000LL;
+    eis_config.imu_device = eis_imu_device;
+    eis_config.imu_address = static_cast<uint8_t>(safe_address);
+    eis_config.imu_gyro_fsr = static_cast<uint8_t>(safe_gyro_fsr);
+    eis_config.imu_dlpf = static_cast<uint8_t>(safe_dlpf);
+    eis_config.imu_rate_div = static_cast<uint8_t>(safe_rate_div);
+    eis_config.recovery_stable_ns =
+      static_cast<int64_t>(safe_recovery_ms) * 1'000'000LL;
+    eis_config.gpu_retry_ns =
+      static_cast<int64_t>(safe_gpu_retry_ms) * 1'000'000LL;
+    eis_config.calibration_reload_ns =
+      static_cast<int64_t>(safe_reload_ms) * 1'000'000LL;
+    eis_config.stabilization_tau_s = safe_tau;
+    eis_config.warp_rows = static_cast<uint32_t>(safe_warp_rows);
+    eis_config.lookahead_frames = 0;
+    eis_config.gpu_enabled = eis_gpu_enabled;
+    eis_config.gpu_device = eis_gpu_device;
+    eis_config.output_watchdog_ns = watchdog_timeout_ns;
+    eis_config.warp_budget_ns = static_cast<int64_t>(safe_budget_ms * 1'000'000.0);
+
+    eis_stage_ = std::make_unique<EisStage>(eis_config, &monotonic_now_ns);
+    std::string eis_config_error;
+    if (!eis_stage_->configure(eis_config_error)) {
+      RCLCPP_WARN(
+        get_logger(), "EIS configure failed: %s", eis_config_error.c_str());
+    }
+    eis_stage_->add_consumer(
       [this](const FrameLease & lease, int64_t now_ns) {
         const bool subscribers = debug_enabled_ &&
         (image_pub_->get_subscription_count() > 0 ||
         info_pub_->get_subscription_count() > 0);
         tap_->offer(lease, now_ns, subscribers);
+      });
+    pipeline_->add_consumer(
+      "eis",
+      [this](const FrameLease & lease, int64_t now_ns) {
+        if (eis_stage_) {
+          eis_stage_->offer(lease, now_ns);
+        }
       },
-      FramePriority::kLow);
+      FramePriority::kHigh);
+    std::string eis_start_error;
+    if (!eis_stage_->start(eis_start_error)) {
+      RCLCPP_WARN(
+        get_logger(), "EIS stage start failed: %s", eis_start_error.c_str());
+    }
 
     if (capture_enabled_) {
       std::string error;
@@ -235,11 +395,14 @@ public:
     if (capture_thread_.joinable()) {
       capture_thread_.join();
     }
-    if (publish_thread_.joinable()) {
-      publish_thread_.join();
-    }
     if (pipeline_) {
       pipeline_->stop();
+    }
+    if (eis_stage_) {
+      eis_stage_->stop();
+    }
+    if (publish_thread_.joinable()) {
+      publish_thread_.join();
     }
   }
 
@@ -259,6 +422,8 @@ private:
         const auto st = pipeline_->stats();
         const auto ps = pool_->stats();
         const auto ts = tap_->stats();
+        const auto es = eis_stage_->stats();
+        const auto eis_status = eis_stage_->status(now_ns);
         const std::string message =
           "capture: accepted=" + std::to_string(st.accepted) +
           " paced_drop=" + std::to_string(st.paced_dropped) +
@@ -267,6 +432,12 @@ private:
           " leased=" + std::to_string(ps.slots_leased) +
           " quarantined=" + std::to_string(ps.slots_quarantined) +
           " overdue=" + std::to_string(ps.overdue_leases) +
+          " | eis active=" + (eis_status.controller.active ? "true" : "false") +
+          " reason=" + std::string(
+          eis_bypass_reason_name(eis_status.controller.reason)) +
+          " active_frames=" + std::to_string(es.frames_active) +
+          " bypass_frames=" + std::to_string(es.frames_bypass) +
+          " imu_hz=" + fps_to_string(eis_status.imu.rate_hz) +
           " | tap published=" + std::to_string(ts.published) +
           " copied_bytes=" + std::to_string(ts.rgb_bytes_copied);
         RCLCPP_INFO(get_logger(), "%s", message.c_str());
@@ -317,6 +488,17 @@ private:
         info.header.frame_id = meta.ros_frame_id;
         info.width = meta.width;
         info.height = meta.height;
+        if (meta.eis.valid) {
+          const float * ks = meta.eis.k_stab;
+          info.distortion_model = "plumb_bob";
+          info.d.assign(5, 0.0);
+          info.k = {ks[0], ks[1], ks[2], ks[3], ks[4], ks[5], ks[6], ks[7], ks[8]};
+          info.p = {
+            ks[0], ks[1], ks[2], 0.0,
+            ks[3], ks[4], ks[5], 0.0,
+            ks[6], ks[7], ks[8], 0.0};
+          info.r = {1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0};
+        }
         info_pub_->publish(info);
       }
       tap_->note_publish(ok);
@@ -330,7 +512,14 @@ private:
     const auto ps = pool_->stats();
     const auto hs = pool_->consumer_health();
     const auto ts = tap_->stats();
-    const FrameMeta meta = pipeline_->last_meta();
+    const EisStageStatus eis_status = eis_stage_ ? eis_stage_->status(now_ns) : EisStageStatus{};
+    const EisStageStats eis_stats = eis_stage_ ? eis_stage_->stats() : EisStageStats{};
+    const FramePoolStats eis_pool =
+      eis_stage_ ? eis_stage_->output_pool_stats() : FramePoolStats{};
+    FrameMeta meta = pipeline_->last_meta();
+    if (eis_status.last_meta.frame_id != 0) {
+      meta = eis_status.last_meta;
+    }
     const double elapsed_s =
       static_cast<double>(std::max<int64_t>(1, now_ns - diag_start_ns_)) / 1'000'000'000.0;
     const double capture_fps = static_cast<double>(st.accepted) / elapsed_s;
@@ -355,6 +544,13 @@ private:
       } else {
         status.level = diagnostic_msgs::msg::DiagnosticStatus::OK;
       }
+    }
+    if (capture_ok_ && eis_status.controller.requested &&
+      !eis_status.controller.active)
+    {
+      status.level = diagnostic_msgs::msg::DiagnosticStatus::WARN;
+      status.message = "capture running; EIS bypassed: " +
+        std::string(eis_bypass_reason_name(eis_status.controller.reason));
     }
 
     auto add = [&status](const std::string & key, const std::string & value) {
@@ -414,6 +610,12 @@ private:
     add("debug.published", std::to_string(ts.published));
     add("debug.publish_failed", std::to_string(ts.publish_failed));
     add("debug.rgb_bytes_copied", std::to_string(ts.rgb_bytes_copied));
+
+    for (const auto & field : eis_diagnostics_fields(
+        eis_status, eis_stats, eis_pool, eis_imu_device_))
+    {
+      add(field.key, field.value);
+    }
     if (meta.frame_id != 0) {
       add("frame.frame_id", std::to_string(meta.frame_id));
       add("frame.sequence", std::to_string(meta.sequence));
@@ -434,6 +636,9 @@ private:
         std::to_string(meta.crop.x) + "," + std::to_string(meta.crop.y) + "," +
         std::to_string(meta.crop.width) + "," + std::to_string(meta.crop.height));
       add("frame.eis_valid", meta.eis.valid ? "true" : "false");
+      for (const auto & field : eis_frame_diagnostics_fields(meta)) {
+        add(field.key, field.value);
+      }
     }
     diagnostic_msgs::msg::DiagnosticArray array;
     array.header.stamp = now();
@@ -461,6 +666,8 @@ private:
   std::unique_ptr<ClockOffsetEstimator> clock_;
   std::unique_ptr<CapturePipeline> pipeline_;
   std::unique_ptr<DebugTap> tap_;
+  std::unique_ptr<EisStage> eis_stage_;
+  std::string eis_imu_device_;
   std::thread capture_thread_;
   std::thread publish_thread_;
 };

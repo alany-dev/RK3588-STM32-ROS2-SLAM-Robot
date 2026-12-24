@@ -30,7 +30,7 @@ namespace
 constexpr size_t kMaxDepth = 8;
 // Nested objects on the control wire are single level (an ICE server, the
 // auth token pair); anything larger is dropped instead of being copied.
-constexpr size_t kMaxRawObjectSize = 4096;
+constexpr size_t kMaxRawObjectSize = 65536;
 
 struct Cursor
 {
