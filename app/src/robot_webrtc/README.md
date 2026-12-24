@@ -112,8 +112,8 @@ Data 节点在同一个 Data PeerConnection 上向已认证会话推送两条遥
 
 `av/perception/` 实现 ROS-free 的 `PerceptionStage`：EIS 稳定帧消费者 `offer()` 非阻塞保留一个最新帧到 inbox；
 dispatcher 按 `frame_id` + 自适应 stride（默认 30 fps 输入、10 fps 目标 → stride=3）选中候选帧，把 NV12 像素复制到 AI 自己拥有的
-有界共享帧环（默认 4 槽），再同时投给 seg/depth 两个独立 WorkerPool；每个模型 worker 独占一个 RKNN context（`dup_context` 共享权重、
-各有独立 IO mem），`prepareInput()` 做 RGA letterbox（seg 640，灰边 114）或 stretch（depth 768）直写 RKNN 输入 mem，
+有界共享帧环（默认 4 槽），再同时投给 seg/depth 两个独立 WorkerPool；每个模型 worker 独占一个 RKNN context、各自独立 IO mem
+（`dup_context` 默认 **false**：WP0 实测 RKNN 2.3.2 的 `rknn_dup_context` 与零拷贝 native 输出组合下 dup context 不写 native 输出，启用前需逐模型验证契约），`prepareInput()` 做 RGA letterbox（seg 640，灰边 114）或 stretch（depth 768）直写 RKNN 输入 mem，
 `run()` 阻塞推理并把 `RKNN_QUERY_NATIVE_NHWC_OUTPUT_ATTR` 紧凑输出（FP16/INT8）复制为 `RawTensor`；join 线程按 `frame_id` 顺序等
 同帧两模型完成（超时/单模型失败也可发布 partial），超过 TTL 的结果丢弃计数，通过 `set_result_sink` 交给票 20 的后处理与
 `av-perception` 发布。降级梯级为 10 Hz → 5 Hz → 关深度 → 停 AI（持续压力窗口 + 稳定恢复窗口的迟滞），RGA 并发有界（默认 2）。
@@ -137,8 +137,15 @@ dispatcher 按 `frame_id` + 自适应 stride（默认 30 fps 输入、10 fps 目
   `test_perception_stage`（同帧 strided join、window 满丢最新、depth 失败 seg-only、seg 失败仍 join、join 超时+迟到丢弃、TTL、
   RGA 并发上限、降级梯级完整路径、stop/restart、诊断字段、核心掩码/letterbox 变换）。
 - **板端真实冒烟**（`tools/npu/yolo26/perception_board_smoke.cpp`，结果 `tools/npu/yolo26/results/ablation/perception_stage_smoke.md`）：
-  RK3588 上 n-seg+n-depth FP16 2+2 AUTO 50/50 帧完成、契约正确；`model_max` p95 ≈169–173 ms、depth 单帧 p50 ≈138 ms，
-  说明当前 FP16 组合不满足 SOF→发布 p95 ≤100 ms，需 INT8/rect/nearest/剪枝蒸馏候选。
+  - n-seg FP16 640 + n-depth INT8 640×480 rect（NYU32 校准，SHA 5b12e541…），10 Hz、30 fps 源、2+2 AUTO window4：
+    60/60 帧 `seg_ok`+`depth_ok`、0 丢帧/超时/过期；stage 内 `system_ms`（offer→join，不含采集 DQ/EIS）p50 62.9 / p95 76.1 ms，
+    1+1 分核（seg core2 / depth core0）p95 66.2 ms，1+2 p95 73.5 ms；seg run p50 59–61 ms、depth run p50 37–40 ms。
+  - n-seg FP16 + n-depth FP16 768 基线同口径 p95 ≈174 ms；n-seg FP16 + n-depth INT8 768 p95 ≈107 ms。
+  - **RGA letterbox 灰边不再用 `imfill`**：当前板端 librga 2.2.0 对 dma-buf fd 的 RGB888 `imfill` 返回 EINVAL（`RGA_COLORFILL fail`，
+    `rga_letterbox_test` 也复现 border 未填）；`rknn_model.cpp` 在源几何变化时用 CPU 把 RKNN 输入 mem 整块填 114 并 `rknn_mem_sync(TO_DEVICE)`，
+    之后每帧只让 RGA `improcess` 写内矩形。
+  - **结论**：模型段/阶段延迟已进入 100 ms 边缘，但 seg 参考 CPU 后处理（WP0：NYU 大框 44 ms p50）与采集/EIS（≈19 ms）、
+    3D/跟踪/发布开销尚未计入；完整 `av-perception` 发布 gate 归票 20 系统联调，当前未满足、不关闭票 19。
 
 ## 构建与测试
 

@@ -1,0 +1,40 @@
+{
+  "images": 24,
+  "model": "/home/cat/work/npu-bench/models/yolo26n-seg-rk3588.rknn",
+  "native_vs_python_native": {
+    "images": 24,
+    "py_dets": 4746,
+    "cpp_dets": 4749,
+    "matched": 4704,
+    "unmatched_py": 42,
+    "unmatched_cpp": 45,
+    "masks_compared": 4704,
+    "mask_rect_mismatch": 0,
+    "mask_diff_pairs": 0,
+    "mask_pixel_diff_total": 0,
+    "mask_pixels_compared": 38509640,
+    "max_score_absdiff": 5.000000413701855e-10,
+    "max_box_absdiff": 1.4210854715202004e-14,
+    "mask_pixel_diff_max": 0,
+    "mask_iou_min": 1.0,
+    "mask_iou_mean": 1.0
+  },
+  "cpp_native_vs_python_standard": {
+    "images": 24,
+    "py_dets": 4746,
+    "cpp_dets": 4749,
+    "matched": 4704,
+    "unmatched_py": 42,
+    "unmatched_cpp": 45,
+    "masks_compared": 4704,
+    "mask_rect_mismatch": 0,
+    "mask_diff_pairs": 0,
+    "mask_pixel_diff_total": 0,
+    "mask_pixels_compared": 38509640,
+    "max_score_absdiff": 5.000000413701855e-10,
+    "max_box_absdiff": 1.4210854715202004e-14,
+    "mask_pixel_diff_max": 0,
+    "mask_iou_min": 1.0,
+    "mask_iou_mean": 1.0
+  }
+}

@@ -59,7 +59,11 @@ struct PerceptionStageConfig
   size_t seg_workers = 2;
   size_t depth_workers = 2;
   bool depth_enabled = true;
-  bool dup_context = true;
+  // rknn_dup_context + zero-copy native outputs is broken on RKNN 2.3.2
+  // (duplicate contexts do not write native outputs; WP0 evidence), so each
+  // worker loads its own context by default.  Re-enable only after verifying
+  // the dup contract for the target model.
+  bool dup_context = false;
   std::vector<std::vector<int32_t>> seg_expected_output_dims;
   std::vector<std::vector<int32_t>> depth_expected_output_dims;
 

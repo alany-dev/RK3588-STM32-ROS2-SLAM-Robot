@@ -176,17 +176,33 @@ public:
       static_cast<int>(transform.resized_height)};
     im_rect prect{0, 0, 0, 0};
     rga_buffer_t pattern{};
-    if (spec_.input_mode == InputMode::kLetterbox) {
-      const uint32_t value = spec_.letterbox_value;
-      const int color = static_cast<int>((value << 16) | (value << 8) | value);
-      const im_rect full{
-        0, 0, static_cast<int>(spec_.input_width),
-        static_cast<int>(spec_.input_height)};
-      const IM_STATUS fill = imfill(dst, full, color, 1);
-      if (fill != IM_STATUS_SUCCESS) {
-        error = std::string("RGA imfill failed: ") + imStrError_t(fill);
+    if (spec_.input_mode == InputMode::kLetterbox &&
+      (!has_filled_transform_ ||
+      filled_transform_.pad_left != transform.pad_left ||
+      filled_transform_.pad_top != transform.pad_top ||
+      filled_transform_.resized_width != transform.resized_width ||
+      filled_transform_.resized_height != transform.resized_height ||
+      filled_transform_.dst_width != transform.dst_width ||
+      filled_transform_.dst_height != transform.dst_height))
+    {
+      // The letterbox border is static for a given source geometry.  Fill
+      // the whole input buffer once on the CPU and sync it to the NPU
+      // instead of calling RGA imfill per frame: imfill on a dma-buf fd
+      // returns EINVAL on the deployed librga 2.2.0 (RGA_COLORFILL fail).
+      if (in_mem_->virt_addr == nullptr) {
+        error = "RKNN input memory is not CPU-mapped";
         return false;
       }
+      std::memset(in_mem_->virt_addr, spec_.letterbox_value, in_mem_->size);
+      const int sync_ret =
+        rknn_mem_sync(ctx_, in_mem_, RKNN_MEMORY_SYNC_TO_DEVICE);
+      if (sync_ret != 0) {
+        error = "rknn_mem_sync(input TO_DEVICE) failed: " +
+          std::to_string(sync_ret);
+        return false;
+      }
+      filled_transform_ = transform;
+      has_filled_transform_ = true;
     }
     const IM_STATUS status = improcess(
       src, dst, pattern, srect, drect, prect, -1, nullptr, nullptr, 0);
@@ -272,34 +288,50 @@ private:
       error = "RKNN_QUERY_NATIVE_INPUT_ATTR failed";
       return false;
     }
-    if (native_input.n_dims != 4 || native_input.fmt != RKNN_TENSOR_NHWC) {
-      error = "only NHWC 4D model inputs are supported";
+    if (native_input.n_dims != 4) {
+      error = "only 4D model inputs are supported";
       return false;
     }
-    const uint32_t dim_a = native_input.dims[1];
-    const uint32_t dim_b = native_input.dims[2];
-    const uint32_t channels = native_input.dims[3];
-    if (channels != 3) {
+    // Native input attributes differ between FP16 and quantized exports
+    // (some report NCHW/NHWC/UNDEFINED fmt); normalise to UINT8 NHWC and
+    // select the spatial axes that match the configured input geometry.
+    uint32_t spatial_a = 0;
+    uint32_t spatial_b = 0;
+    bool channels_last = false;
+    if (native_input.dims[3] == 3) {
+      spatial_a = native_input.dims[1];
+      spatial_b = native_input.dims[2];
+      channels_last = true;
+    } else if (native_input.dims[1] == 3) {
+      spatial_a = native_input.dims[2];
+      spatial_b = native_input.dims[3];
+    } else {
       error = "model input must have 3 channels";
       return false;
     }
-    // RKNN native dims follow the native (NHWC) layout, but older runtime
-    // builds have reported the spatial axes swapped.  Pick the ordering
-    // that matches the configured input geometry and fail loudly otherwise.
+    // Older runtime builds have reported the spatial axes swapped.  Pick the
+    // ordering that matches the configured geometry and fail loudly otherwise.
     uint32_t input_h = 0;
     uint32_t input_w = 0;
-    if (dim_a == spec_.input_height && dim_b == spec_.input_width) {
-      input_h = dim_a;
-      input_w = dim_b;
-    } else if (dim_a == spec_.input_width && dim_b == spec_.input_height) {
-      input_h = dim_b;
-      input_w = dim_a;
+    if (spatial_a == spec_.input_height && spatial_b == spec_.input_width) {
+      input_h = spatial_a;
+      input_w = spatial_b;
+    } else if (spatial_a == spec_.input_width && spatial_b == spec_.input_height) {
+      input_h = spatial_b;
+      input_w = spatial_a;
     } else {
       error = "model input dims [" + std::to_string(native_input.dims[0]) + "," +
-        std::to_string(dim_a) + "," + std::to_string(dim_b) + "," +
-        std::to_string(channels) + "] do not match configured " +
+        std::to_string(native_input.dims[1]) + "," +
+        std::to_string(native_input.dims[2]) + "," +
+        std::to_string(native_input.dims[3]) + "] do not match configured " +
         std::to_string(spec_.input_width) + "x" + std::to_string(spec_.input_height);
       return false;
+    }
+    if (!channels_last) {
+      native_input.dims[0] = 1;
+      native_input.dims[1] = input_h;
+      native_input.dims[2] = input_w;
+      native_input.dims[3] = 3;
     }
     input_w_stride_ = native_input.w_stride != 0 ? native_input.w_stride : input_w;
     if (input_w_stride_ < input_w || ((input_w_stride_ * 3u) % 16u) != 0) {
@@ -378,24 +410,50 @@ private:
         return dims;
       };
     if (spec_.kind == ModelKind::kSeg) {
-      if (out_attrs_.size() != 2) {
-        error = "seg model must expose 2 outputs (detections, prototypes)";
-        return false;
-      }
-      const uint64_t detections = count_elements(dims_of(0));
-      const uint64_t prototypes = count_elements(dims_of(1));
       const uint64_t expected_proto =
         static_cast<uint64_t>(spec_.input_width / 4u) *
         static_cast<uint64_t>(spec_.input_height / 4u) * 32u;
-      if (detections == 0 || detections % 116u != 0 ||
-        prototypes != expected_proto)
-      {
-        error = "seg output contract mismatch: detections=" +
-          std::to_string(detections) + " prototypes=" +
-          std::to_string(prototypes);
-        return false;
+      const uint64_t anchors =
+        static_cast<uint64_t>(spec_.input_width / 8u) *
+        static_cast<uint64_t>(spec_.input_height / 8u) +
+        static_cast<uint64_t>(spec_.input_width / 16u) *
+        static_cast<uint64_t>(spec_.input_height / 16u) +
+        static_cast<uint64_t>(spec_.input_width / 32u) *
+        static_cast<uint64_t>(spec_.input_height / 32u);
+      if (out_attrs_.size() == 2) {
+        // L1 contract: detections [1,4+80+32,anchors] + prototypes
+        // [1,anchors/4,anchors/4,32] (native NHWC).
+        const uint64_t detections = count_elements(dims_of(0));
+        const uint64_t prototypes = count_elements(dims_of(1));
+        if (detections != 116u * anchors || prototypes != expected_proto) {
+          error = "seg output contract mismatch: detections=" +
+            std::to_string(detections) + " prototypes=" +
+            std::to_string(prototypes);
+          return false;
+        }
+        return true;
       }
-      return true;
+      if (out_attrs_.size() == 4) {
+        // L2-style split head: boxes [1,4,anchors], scores [1,80,anchors],
+        // coeffs [1,32,anchors], prototypes [1,32,h/4,w/4] (native NHWC).
+        const uint64_t boxes = count_elements(dims_of(0));
+        const uint64_t scores = count_elements(dims_of(1));
+        const uint64_t coeffs = count_elements(dims_of(2));
+        const uint64_t prototypes = count_elements(dims_of(3));
+        if (boxes != 4u * anchors || scores != 80u * anchors ||
+          coeffs != 32u * anchors || prototypes != expected_proto)
+        {
+          error = "split seg output contract mismatch: boxes=" +
+            std::to_string(boxes) + " scores=" + std::to_string(scores) +
+            " coeffs=" + std::to_string(coeffs) + " prototypes=" +
+            std::to_string(prototypes);
+          return false;
+        }
+        return true;
+      }
+      error = "seg model must expose 2 or 4 outputs (detections/prototypes or "
+        "boxes/scores/coeffs/prototypes); got " + std::to_string(out_attrs_.size());
+      return false;
     }
     if (out_attrs_.size() != 1) {
       error = "depth model must expose 1 output";
@@ -442,6 +500,8 @@ private:
   uint32_t input_w_stride_ = 0;
   int32_t core_mask_ = 0;
   bool loaded_ = false;
+  bool has_filled_transform_ = false;
+  InputTransform filled_transform_;
 };
 
 }  // namespace

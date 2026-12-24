@@ -74,7 +74,22 @@ struct Args
   int adaptive = 0;
   int dup = 1;
   int writer_hz = 30;
+  int seg_input_w = 640;
+  int seg_input_h = 640;
+  int depth_input_w = 768;
+  int depth_input_h = 768;
 };
+
+void parse_dims(const std::string & value, int & width, int & height)
+{
+  const size_t x = value.find('x');
+  if (x == std::string::npos) {
+    std::fprintf(stderr, "bad WxH value: %s\n", value.c_str());
+    std::exit(2);
+  }
+  width = std::atoi(value.substr(0, x).c_str());
+  height = std::atoi(value.substr(x + 1).c_str());
+}
 
 Args parse_args(int argc, char ** argv)
 {
@@ -98,6 +113,8 @@ Args parse_args(int argc, char ** argv)
     else if (key == "--adaptive") {args.adaptive = std::atoi(value.c_str());}
     else if (key == "--dup") {args.dup = std::atoi(value.c_str());}
     else if (key == "--json") {args.json = value;}
+    else if (key == "--seg-input") {parse_dims(value, args.seg_input_w, args.seg_input_h);}
+    else if (key == "--depth-input") {parse_dims(value, args.depth_input_w, args.depth_input_h);}
     else {
       std::fprintf(stderr, "unknown argument %s\n", key.c_str());
       std::exit(2);
@@ -136,6 +153,10 @@ int main(int argc, char ** argv)
   config.enabled = true;
   config.seg_model_path = args.seg_model;
   config.depth_model_path = args.depth_model;
+  config.seg_input_width = static_cast<uint32_t>(args.seg_input_w);
+  config.seg_input_height = static_cast<uint32_t>(args.seg_input_h);
+  config.depth_input_width = static_cast<uint32_t>(args.depth_input_w);
+  config.depth_input_height = static_cast<uint32_t>(args.depth_input_h);
   config.seg_cores = args.seg_cores;
   config.depth_cores = args.depth_cores;
   config.seg_workers = static_cast<size_t>(args.seg_workers);
@@ -154,6 +175,8 @@ int main(int argc, char ** argv)
   int seg_stale = 0;
   std::string seg_contract;
   std::string depth_contract;
+  std::string first_seg_error;
+  std::string first_depth_error;
   PerceptionStage stage(config);
   stage.set_result_sink(
     [&](PerceptionFrameResult && result, int64_t) {
@@ -161,6 +184,12 @@ int main(int argc, char ** argv)
       results++;
       if (result.seg_ok) {seg_ok++;}
       if (result.depth_valid) {depth_ok++;}
+      if (first_seg_error.empty() && !result.seg_error.empty()) {
+        first_seg_error = result.seg_error;
+      }
+      if (first_depth_error.empty() && !result.depth_error.empty()) {
+        first_depth_error = result.depth_error;
+      }
       if (seg_contract.empty() && result.seg_ok) {
         seg_contract = tensor_summary(result.seg);
       }
@@ -233,13 +262,14 @@ int main(int argc, char ** argv)
   }
   PerceptionStageStats stats = stage.stats();
   stage.stop();
-  if (!args.json.empty()) {
-    std::freopen(args.json.c_str(), "w", stdout);
+  if (!args.json.empty() && std::freopen(args.json.c_str(), "w", stdout) == nullptr) {
+    std::fprintf(stderr, "cannot open json output: %s\n", args.json.c_str());
+    return 1;
   }
 
   std::printf(
-    "{\"seg_model\":\"%s\",\"depth_model\":\"%s\",\"seg_cores\":\"%s\","
-    "\"depth_cores\":\"%s\",\"seg_workers\":%d,\"depth_workers\":%d,"
+    "{\"seg_model\":\"%s\",\"depth_model\":\"%s\",\"seg_input\":\"%dx%d\",\"depth_input\":\"%dx%d\","
+    "\"seg_cores\":\"%s\",\"depth_cores\":\"%s\",\"seg_workers\":%d,\"depth_workers\":%d,"
     "\"target_fps\":%d,\"adaptive\":%d,\"max_rga\":%d,\"dup\":%d,"
     "\"frames_offered\":%llu,\"frames_dispatched\":%llu,\"frames_joined\":%llu,"
     "\"frames_published\":%llu,\"seg_ok\":%d,\"depth_ok\":%d,\"acquire_failures\":%d,"
@@ -254,9 +284,11 @@ int main(int argc, char ** argv)
     "\"depth_prepare_ms_p50\":%.3f,\"depth_prepare_ms_p95\":%.3f,"
     "\"seg_run_ms_p50\":%.3f,\"seg_run_ms_p95\":%.3f,\"seg_run_ms_max\":%.3f,"
     "\"depth_run_ms_p50\":%.3f,\"depth_run_ms_p95\":%.3f,\"depth_run_ms_max\":%.3f,"
-    "\"seg_contract\":\"%s\",\"depth_contract\":\"%s\"}",
-    args.seg_model.c_str(), args.depth_model.c_str(), args.seg_cores.c_str(),
-    args.depth_cores.c_str(), args.seg_workers, args.depth_workers,
+    "\"seg_contract\":\"%s\",\"depth_contract\":\"%s\","
+    "\"seg_error\":\"%s\",\"depth_error\":\"%s\"}",
+    args.seg_model.c_str(), args.depth_model.c_str(),
+    args.seg_input_w, args.seg_input_h, args.depth_input_w, args.depth_input_h,
+    args.seg_cores.c_str(), args.depth_cores.c_str(), args.seg_workers, args.depth_workers,
     args.target_fps, args.adaptive, args.max_rga, args.dup,
     static_cast<unsigned long long>(stats.frames_offered),
     static_cast<unsigned long long>(stats.frames_dispatched),
@@ -283,6 +315,7 @@ int main(int argc, char ** argv)
     stats.depth_prepare_ms_p50, stats.depth_prepare_ms_p95,
     stats.seg_run_ms_p50, stats.seg_run_ms_p95, stats.seg_run_ms_max,
     stats.depth_run_ms_p50, stats.depth_run_ms_p95, stats.depth_run_ms_max,
-    seg_contract.c_str(), depth_contract.c_str());
+    seg_contract.c_str(), depth_contract.c_str(),
+    first_seg_error.c_str(), first_depth_error.c_str());
   return 0;
 }

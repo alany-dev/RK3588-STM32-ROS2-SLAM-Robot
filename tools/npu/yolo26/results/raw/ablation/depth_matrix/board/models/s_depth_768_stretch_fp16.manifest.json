@@ -1,0 +1,51 @@
+{
+  "name": "s_depth_768_stretch_fp16",
+  "mode": "fp16",
+  "imgsz": [
+    768,
+    768
+  ],
+  "resize_variant": "original",
+  "weights": "/home/yang/rknn232/weights/yolo26s-depth.pt",
+  "onnx": "/home/yang/rknn232/t19-depth/models/onnx/s_depth_768_stretch_fp16.onnx",
+  "onnx_sha256": "154221bec01da19dc66c6a3b07e038e332bc1d44a7e203518a214147737d7f4a",
+  "rknn": "/home/yang/rknn232/t19-depth/models/s_depth_768_stretch_fp16.rknn",
+  "rknn_sha256": "ab252bee1efee269e7a3717e82e6658d634732394e651c3f9154e0cb5a889e89",
+  "rknn_bytes": 26766392,
+  "calib_list": "",
+  "calib_images": 0,
+  "calib_sha256": "",
+  "env": {
+    "rknn_toolkit2": "2.3.2",
+    "ultralytics": "8.4.250",
+    "torch": "2.4.0+cpu",
+    "onnx": "1.16.1"
+  },
+  "ckpt_config": {
+    "mean": [
+      [
+        0,
+        0,
+        0
+      ]
+    ],
+    "std": [
+      [
+        255,
+        255,
+        255
+      ]
+    ],
+    "quantized_dtype": "fp16",
+    "quantized_algorithm": "normal",
+    "quantized_method": "channel",
+    "auto_hybrid": false,
+    "optimization_level": 3,
+    "target_platform": "rk3588"
+  },
+  "seconds": {
+    "export": 30.3,
+    "build": 17.3
+  },
+  "weights_sha256": "0ab8fa24504a5efa8dd8dd46870c25146ebd22508c64f5e29656e17c59bc24dd"
+}
