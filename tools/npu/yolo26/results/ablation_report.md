@@ -193,6 +193,17 @@
 - 以上是粗估，**不是实测 system**；仍需票 20 的 `av-perception` 发布/3D/跟踪与真实采集/EIS/相机联调、10 分钟 system 稳定与视频并发验证。
 - 结论：seg 后处理优化后不再是 44 ms 阻塞；**CPU 亲和性是硬约束**（worker 落 A55 时 stage p95 108 ms）。绑 A76 后 10 分钟 stage 长跑 p95 64.7（2+2）/ 64.3（1+1）ms、0 丢帧；剩余风险是尾部（长跑 p99 69.5/64.7、max 71.8/67.2 ms）与真实采集/EIS/3D/跟踪/发布开销叠加后无余量。
 
+### 11.2.1 20 Hz 模型侧实测（2026-12-25，`bench_rknn_opt pool`，post both，A76 taskset，1536×864 输入）
+
+| 配置 | 节拍/上限 | 帧 | 丢弃 | e2e p50/p95 | seg run p50 | depth run p50 | RSS after |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 2+2 AUTO，window 8 | 20 fps 定频 10 s | 200/200 | 0 | **63.6 / 65.7 ms** | 60.2 ms | 41.1 ms | 162 MB |
+| 2+2 AUTO，window 8 | `fps 0` 无上限 8 s | 229/229 | 0 | 287.8 / 294.7 ms（排队）→ **27.7 fps** | 68.4 ms | 43.0 ms | 168 MB |
+| 3+3 AUTO，window 16 | `fps 0` 无上限 8 s | 267/267 | 0 | 475.9 / 568.6 ms（排队）→ **31.9 fps** | 90.2 ms | 63.3 ms | 236 MB |
+
+- **模型侧 2+2 已能支撑 20 Hz 输出节拍**（20 fps 定频 0 丢帧、e2e p95 65.7 ms）；3+3 吞吐更高（31.9 fps）但 RSS 236 MB 接近 256 MB 门槛且多 context 单帧变慢。
+- 这是 **bench pool 口径**（提交→模型+post 完成，无 RGA/join/采集/EIS）；20 Hz **每帧延迟 ≤50 ms** 不成立（固定串行项 ~28 ms，模型+join 需 ≤22 ms，当前 64 ms 级）。20 Hz 低延迟需要模型再快 2.5–3×（INT8/QAT/剪枝蒸馏）并压缩采集 DQ 等固定项。
+
 ### 11.3 生产路径契约/精度门与 cache-sync 缺陷（`prod_path_gate.md`）
 
 - **depth 生产路径 PASS**：654/654 NYU 16:9 模拟帧经生产 `RknnModelExecutor`（RGA stretch 1536×864 NV12 → 零拷贝 input mem → native INT8），median δ1 **0.79839**、AbsRel **14.841%**、RMSE 0.55707（门槛 ≥0.78 / ≤16%）；与同 NV12 cv2+标准 API 参考（0.80343 / 14.697%）差 −0.005 / +0.145pp；prepare p50 2.03 ms、run p50/p95 39.16/39.54 ms；无 R/B 通道交换；3 帧生产序列 vs fresh 逐 bit 一致。

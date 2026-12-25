@@ -555,6 +555,9 @@ seg 参考后处理是当前临界路径。详见 `results/ablation/wp0_bench.md
   2+2 p50/p95/p99/max **63.1/64.7/69.5/71.8 ms**，1+1 **63.4/64.3/64.7/67.2 ms**（stage 级，无采集/EIS/视频并发；
   若板上另有空闲 AV 节点占用 4 个 context，2+2 p95 为 68.6 ms）。
   详见 `results/ablation/perception_stage_smoke.md` §6。
+- **20 Hz 模型侧（2026-12-25，bench pool post both，A76 taskset）**：2+2 在 20 fps 定频 10 s 下 200/200 帧、0 丢弃、e2e p50/p95 **63.6/65.7 ms**；
+  `fps 0` 无上限时 2+2 27.7 fps、3+3 31.9 fps（3+3 RSS 236 MB，接近 256 MB 门槛）。→ 模型侧 2+2 可支撑 20 Hz 节拍，
+  但每帧延迟仍 ~64 ms；20 Hz 低延迟（每帧 ≤50 ms）需模型再快 2.5–3×。详见 `results/ablation_report.md` §11.2.1。
 - **AV 节点**：板端 colcon 构建 `robot_webrtc_av` 通过；`capture_enabled=false perception_enabled=true` 启动成功，
   `PerceptionStage::start()` 加载 4 个 RKNN context（RSS ~143 MB），日志 `rknn=found rga=found`；无相机（`/dev/video11` 缺失）未跑真实帧流。
 - 新增脚本：`prod_gate_*.{py,cpp}`（生产路径门）、`prod_gate_seg_ap_eval.py`、`seg300_crop_16x9.py`、`seg300_crop43_16x9.py`、`seg300_remap_to_crop43.py`（seg AP/16:9 与 4:3 中心裁剪模拟）；
