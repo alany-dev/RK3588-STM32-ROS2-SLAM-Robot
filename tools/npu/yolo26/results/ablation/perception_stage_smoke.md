@@ -69,12 +69,12 @@ WP0（`wp0_bench.md`，同一候选 n-seg FP16 + n-depth INT8 640×480、2+2 AUT
 | pool 无 post（`cand_640x480_2p2_auto_nopost.json`） | e2e p95 75.0 ms | — | — | 与上表 harness 的 76.1 ms 一致 |
 | pool + post both（`cand_640x480_2p2_auto_post.json`） | model_max/e2e p95 **105.4 / 105.5 ms** | p50/p95 44.1 / 44.5 ms | p50/p95 4.6 / 20.6 ms | 100/100，0 丢帧，RSS 增量 134.2 MiB，NPU max 52.7 °C |
 | 1+1 分核 + post both | e2e p95 388.9 ms | p50/p95 44.0 / 44.2 ms | p50/p95 4.5 / 6.7 ms | 单 seg context 的 run+post ≈102–103 ms，10 Hz 排队 |
-| **优化 seg 后处理 + post both（2+2 AUTO）** | e2e p50/p95 **59.7 / 64.0 ms**（另一轮 63.2 / 105.3 ms） | p50/p95 **2.88 / 2.99 ms** | p50/p95 4.54 / 4.57 ms | Model mask、4 线程 A76、SIMD、可分离双线性、reuse；100/100，0 丢帧，RSS 增量 ~140 MiB，NPU max 41 °C（`results/raw/ablation/wp0/post_opt/pool_post_opt/`） |
-| **优化 seg 后处理 + post both（1+1 分核）** | e2e p50/p95 **60.2 / 77.6 ms**（另一轮 64.0 / 68.6 ms） | p50/p95 **2.87 / 2.97 ms** | p50/p95 4.55 / 4.57 ms | 同上；单 seg context 的 run+post ≈60 ms，不再必然排队 |
+| **优化 seg 后处理 + post both（2+2 AUTO，A76 taskset）** | e2e p50/p95 **62.3 / 64.0 ms**（p99 79.3；未绑核轮次 59.7/64.0、尾部 105.3 ms） | p50/p95 **2.88 / 3.05 ms** | p50/p95 4.51 / 4.53 ms | Model mask、4 线程 A76、SIMD、可分离双线性、reuse；100/100，0 丢帧，RSS 增量 ~140 MiB（`results/raw/ablation/wp0/post_opt/pool_post_opt/2p2_a76pin.json`） |
+| **优化 seg 后处理 + post both（1+1 分核，A76 taskset）** | e2e p50/p95 **64.4 / 64.9 ms**（p99 67.8；未绑核轮次 60.2/77.6） | p50/p95 **2.87 / 2.89 ms** | p50/p95 4.51 / 4.53 ms | 同上（`1p1_a76pin.json`）；单 seg context 的 run+post ≈65 ms，不再必然排队 |
 
 结合本表 stage 口径（不含采集 DQ/EIS）：cache-sync 修复后候选的阶段延迟 64.1–64.3 ms；加上采集 DQ 16.4 ms + EIS warp ~2 ms 约 **83–85 ms**，
 再加优化后的 seg 后处理 ~3 ms、depth 后处理 ~4.6 ms、3D/跟踪/发布 ~5 ms，**典型路径约 93–96 ms**，已落在 100 ms 边缘但**没有余量**；
-实测 pool+post 在共享板瞬时干扰下仍出现过 105 ms 的 p95 尾部，1+1 分核的 p99 也到 92–140 ms。
+实测 A76 绑核后 pool+post e2e p95 为 64.0 ms（2+2）/ 64.9 ms（1+1），100 帧样本 p99 79.3 / 67.8 ms（未绑核轮次曾出现 105 ms 尾部，已定位为 worker 落 A55，见 §6）。
 **票 19 的 system p95 ≤100 ms 硬门槛仍未在完整系统上验证满足**：需要票 20 的 `av-perception` 发布联调（含真实 3D/跟踪/发布与 DQ/EIS）
 + 10 分钟稳定性/视频并发验证；当前只能给出“典型值 ~93–96 ms、尾部可能越界”的结论。
 

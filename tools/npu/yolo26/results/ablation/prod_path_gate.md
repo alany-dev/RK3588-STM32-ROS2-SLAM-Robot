@@ -307,7 +307,7 @@ python3 prod_gate_seg_highconf_eval.py --list seg30/list.txt --prod-dir seg30/pr
 | 2+2 AUTO | 60/60 | 0/0/0 | 62.67 / **64.32 ms** | 64.17 | 59.90 / 60.77 ms | 39.92 / 40.33 ms |
 | 1+1 分核（seg core2 / depth core0） | 60/60 | 0/0/0 | 62.90 / **64.14 ms** | 63.96 | 59.54 / 60.21 ms | 38.86 / 39.68 ms |
 
-同晚第一次复测（f3）出现一次全模型同时变慢的瞬时抖动（2+2 p95 105.4 ms、1+1 depth run p50 70.8 ms），重跑后消失，判为共享板瞬时干扰；f3b 为干净重复。
+同晚第一次复测（f3）出现一次全模型同时变慢的瞬时抖动（2+2 p95 105.4 ms、1+1 depth run p50 70.8 ms），重跑后消失；后查明是 **worker 线程落在 A55**（见 `perception_stage_smoke.md` §6；未绑核时同一配置在 39/69 ms 两档间跳）。f3b 与之后的 f8/f10（显式绑 A76）为干净结果；AV 节点默认已 `worker_cpus={4,5,6,7}`/`control_cpus={0,1,2,3}`。
 
 **验证 4：优化 seg 后处理接入 pool 后的端到端**（`bench_rknn_opt pool`，`--post both`，`--seg-mask-mode model --seg-threads 4 --seg-affinity a76 --seg-simd 1 --seg-fast-bilinear 1 --seg-reuse 1`，10 s，window 4，`--dup 0`）：
 

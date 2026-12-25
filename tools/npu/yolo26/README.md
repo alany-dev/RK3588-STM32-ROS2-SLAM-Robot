@@ -537,8 +537,8 @@ seg 参考后处理是当前临界路径。详见 `results/ablation/wp0_bench.md
 - **seg 后处理优化**（`seg_decode` 新增 `SegPostOptions`：`mask_mode`、`threads`、`simd`、`fast_bilinear`、`reuse_output`、`worker_affinity`）：
   NYU 参考 47.52/47.60 ms → **Model mask 2.88/2.99 ms**（4 线程 A76 + SIMD + 可分离双线性；像素加权 IoU 0.99906，mask 像素 17.6%）；
   Image bit-exact **7.52/7.57 ms**（与参考 0 像素差）；Proto 1.88 ms 但 IoU 0.912 不推荐。默认选项行为与参考一致。
-  接入 pool（`--dup 0 --post both`）2+2 AUTO e2e p50/p95 **59.65/64.02 ms**（另一轮 63.23/105.26 ms 受共享板干扰），
-  1+1 分核 **60.16/77.57 ms**；详见 `results/ablation/seg_postprocess_opt.md`。
+  接入 pool（`--dup 0 --post both`，整进程 taskset A76）2+2 AUTO e2e p50/p95 **62.33/64.00 ms**，
+  1+1 分核 **64.39/64.88 ms**（未绑核轮次曾见 59.65/64.02 与尾部 105.26 ms）；详见 `results/ablation/seg_postprocess_opt.md`。
 - **生产路径门**（`results/ablation/prod_path_gate.md`）：depth 654/654 帧生产 `RknnModelExecutor`（RGA stretch→零拷贝→native INT8）**PASS**
   （median δ1 **0.79839**、AbsRel **14.841%**，与同 NV12 cv2 参考差 −0.005/+0.145pp）；seg 单帧 5/5 fixtures 与标准 API 逐 bit 一致，
   30 图高置信 ≥0.25 匹配 158/169（93.5%，mask IoU 0.962）。

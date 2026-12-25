@@ -9,7 +9,7 @@
 1. **业务链路已落地并跑通板端真实后端**（commit `922130c`、`7de3417`）：`av/perception/PerceptionStage` 实现非阻塞 EIS consumer → 有界 inbox → stride dispatcher → AI 自有帧环（NV12 拷贝隔离媒体 lease）→ seg/depth 独立 WorkerPool（每 worker 独立 RKNN context、独立 IO mem、RGA 直写输入 mem）→ 同帧 join（超时/迟到/TTL/单模型失败）→ 结果 sink；10→5 Hz→关深度→停 AI 降级梯级；RGA 并发上限；`perception.*` 诊断；AV 节点参数接入。新增 25 个单测，全套 `colcon test --packages-select robot_webrtc` **827 tests / 0 failures**（144 skipped，与改前一致）。
 2. **当前最佳精度达标候选**：**seg = YOLO26n-seg 640 letterbox FP16**（mask AP50 **57.07**，门槛 ≥56.07；单 context p50/p95 **59.30/64.79 ms**）、**depth = YOLO26n-depth INT8 640×480 rect（NYU32 校准）**（4:3 δ1 **0.7848** / AbsRel **15.91%**；16:9 裁剪拉伸模拟 δ1 **0.8035** / AbsRel **14.71%**，单 context p50/p95 **39.35/39.64 ms**，SHA `5b12e541…`）。
 3. **阶段级实测（真实 RKNN/RGA，10 Hz、30 fps 源、stage 不含采集 DQ/EIS 与 CPU 后处理）**：cache-sync 修复后（commit `1be2529`）2+2 AUTO `system_ms` p50/p95 = **62.7 / 64.3 ms**，1+1 分核（seg core2 / depth core0）**62.9 / 64.1 ms**；修复前为 62.9 / 76.1 ms 与 64.7 / 66.2 ms。60/60 帧全部完成、0 丢帧/超时/过期。
-4. **CPU 后处理已优化，gate 仍在边缘**：WP0 `pool+post` 参考解码 p95 **105.5 ms**（seg post 44.1 ms）；优化后 seg post（Model mask、4 线程 A76、SIMD、可分离双线性）p50/p95 **2.88 / 2.99 ms**，接入 pool 后 e2e p50/p95 **59.7 / 64.0 ms**（2+2 AUTO，干净轮次；另一轮 63.2 / 105.3 ms 受共享板瞬时干扰）与 **60.2 / 77.6 ms**（1+1 分核；另一轮 64.0 / 68.6 ms）。按 stage 64 ms + 采集 DQ 16.4 + EIS 2.3 + post 4.6 + 3D/跟踪/发布 ~5 ms 粗估 **system 典型 ~93–96 ms**，无余量、尾部可能越界，仍未在完整系统上实测；worker 必须绑 A76（落 A55 时 stage p95 108 ms）。
+4. **CPU 后处理已优化，gate 仍在边缘**：WP0 `pool+post` 参考解码 p95 **105.5 ms**（seg post 44.1 ms）；优化后 seg post（Model mask、4 线程 A76、SIMD、可分离双线性）p50/p95 **2.88 / 2.99 ms**，接入 pool 后 A76 taskset 复测 e2e p50/p95 **62.3 / 64.0 ms**（2+2 AUTO）与 **64.4 / 64.9 ms**（1+1 分核）；未绑核轮次曾出现 63.2/105.3（2+2）与 60.2/77.6（1+1）尾部。按 stage 64 ms + 采集 DQ 16.4 + EIS 2.3 + post 4.6 + 3D/跟踪/发布 ~5 ms 粗估 **system 典型 ~93–96 ms**，无余量、尾部可能越界，仍未在完整系统上实测；worker 必须绑 A76（落 A55 时 stage p95 108 ms）。
 5. **纯 PTQ INT8 seg 全线精度不达标**：n 47.26 / s 52.63 / m 53.14 mask AP50（门槛同规模 FP16 −1 点）；校准域/数量、512/480、输出量化模拟均不能挽救；掉点来自内部激活/权重量化。seg 若要 INT8 需 hybrid（敏感内部层）/QAT/重训，或保留 FP16。one2one FP16 head mask AP50 **57.67**、single p95 59.99 ms，精度略高、延迟略低，可作 head 候选（INT8 未做）。
 6. **depth 其它分支**：n-depth INT8 768 精度 0.7729（不过）、p95 72.2 ms（>70 上限）；16:9 近似 rect（736×416/768×448/640×352）精度 0.759–0.761 不过；s-depth INT8 768 过精度但 93.6 ms；m-depth INT8 rect 精度全过但 p95 83–132 ms；nearest Resize 省 ~9 ms 但无精度收益；hybrid 仅做敏感层分析未构建。**640×480 rect 是当前唯一同时过精度与模型段预算的 depth 配置**。
 7. **剪枝+蒸馏候选轨**：GPU 服务器 readiness + smoke 完成（环境、数据同步、Torch-Pruning 保守剪枝：n-seg −9.9% 参数 / n-depth −9.5% 参数，输出契约不变；teacher m-seg→student n-seg 与→剪枝 student 的蒸馏可反传，峰值 1.28 GB、~0.5–0.7 s/step）。完整 DepGraph 在 YOLO26 C3k2/C2PSA attention root 上不可用；COCO train2017 与机器人域帧缺失，GPU 被占满；未做板端精度/延迟/RKNN 导出。
@@ -177,7 +177,7 @@
 
 - **A55 不可用**：参考 202 ms、V5 125 ms、V3 29.3 ms、V2 13.1 ms（单线程）；A55 4 线程 V5 仍 35.6 ms。后处理必须绑 A76（core4–7）。
 - 关键：4 线程必须用持久线程池（每帧新建线程额外 3–6 ms）；`-march=armv8.2-a+fp16` + `simd=true`。conf 0.25 会把 NYU 存活框降到 0，仅作因子参考。
-- **已接入 WP0 pool 实测**（`seg_postprocess_opt.md` §5.1，`--post both --dup 0`）：2+2 AUTO e2e p50/p95 **59.65/64.02 ms**（另一轮 63.23/105.26 ms 受共享板瞬时干扰），1+1 分核 **60.16/77.57 ms**（另一轮 63.95/68.64 ms）；seg post p50/p95 2.88/2.99 ms，depth post 4.54/4.57 ms，0 丢帧，RSS 增量 ~140 MiB（2+2）。与参考解码的 pool+post 105.5 ms 相比节省 ~41 ms。
+- **已接入 WP0 pool 实测**（`seg_postprocess_opt.md` §5.1，`--post both --dup 0`）：2+2 AUTO e2e p50/p95 **62.3/64.0 ms**，1+1 分核 **64.4/64.9 ms**（整进程 taskset A76 复测；未绑核轮次 2+2 曾 59.65/64.02 ms、另一轮尾部 63.23/105.26 ms）；seg post p50/p95 2.88/3.05 ms，depth post 4.51/4.53 ms，0 丢帧，RSS 增量 ~140 MiB（2+2）。与参考解码的 pool+post 105.5 ms 相比节省 ~41 ms。
 - 未做：one2one C++ 解码成本对比、完整生产 app 中的 CPU 争用/10 min 隔离多轮中位数。
 
 ### 11.2 更新后的 100 ms 预算投影（待真实 system 验证）
@@ -186,9 +186,9 @@
 
 | 布局 | stage p95（f10，10 min） | pool+post e2e p95（实测，干净轮） | + 采集 DQ 16.4 + EIS 2.3 + 3D 2.4 + 跟踪 ~1 + 发布 ~2（+24.1 ms） | 粗估 system p95 | 判定 |
 |---|---:|---:|---:|---:|---|
-| 1+1 分核（seg core2 / depth core0） | 64.3 ms | 68.6–77.6 ms | +24.1 | **~93–102 ms** | 边缘，无余量；p99 曾到 88–140 ms |
-| 1+1 + Image mask（逐像素精确，post +4.6 ms） | 64.3 ms | ~73–82 ms | +24.1 | **~97–106 ms** | 边缘偏超 |
-| 2+2 AUTO | 64.7 ms | 64.0 ms（另一轮 105.3 ms，未绑核时可能落 A55） | +24.1 | **~89 ms** | 绑 A76 后可行，但尾部与采集/EIS 叠加后无余量 |
+| 1+1 分核（seg core2 / depth core0） | 64.3 ms | 64.9 ms（A76 绑核复测） | +24.1 | **~89 ms** | 边缘，无余量 |
+| 1+1 + Image mask（逐像素精确，post +4.6 ms） | 64.3 ms | ~70 ms（按 post 4.6 估） | +24.1 | **~94 ms** | 边缘 |
+| 2+2 AUTO | 64.7 ms | 64.0 ms（A76 绑核复测） | +24.1 | **~89 ms** | 绑 A76 后可行，但尾部与采集/EIS 叠加后无余量 |
 
 - 以上是粗估，**不是实测 system**；仍需票 20 的 `av-perception` 发布/3D/跟踪与真实采集/EIS/相机联调、10 分钟 system 稳定与视频并发验证。
 - 结论：seg 后处理优化后不再是 44 ms 阻塞；**CPU 亲和性是硬约束**（worker 落 A55 时 stage p95 108 ms）。绑 A76 后 10 分钟 stage 长跑 p95 64.7（2+2）/ 64.3（1+1）ms、0 丢帧；剩余风险是尾部（长跑 p99 69.5/64.7、max 71.8/67.2 ms）与真实采集/EIS/3D/跟踪/发布开销叠加后无余量。
