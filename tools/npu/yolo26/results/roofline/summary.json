@@ -9,7 +9,7 @@
   "models": [
     {
       "name": "seg FP16 640",
-      "benchmark_ms_p50": 59.0,
+      "benchmark_ms_p50": 59.3,
       "peak_tops": 1.0,
       "total_macs": 4764035150.0,
       "total_gflops": 9.5280703,
@@ -17,21 +17,21 @@
       "ai_flops_per_byte": 146.83682856242504,
       "npu_time_ms": 48.614,
       "cpu_time_ms": 14.136,
-      "achieved_gops_benchmark": 161.49271694915254,
-      "pct_of_compute_roof": 16.149271694915253
+      "achieved_gops_benchmark": 160.67572175379425,
+      "pct_of_compute_roof": 16.067572175379425
     },
     {
-      "name": "m-depth INT8 768",
-      "benchmark_ms_p50": 158.1,
+      "name": "n-depth INT8 640x480",
+      "benchmark_ms_p50": 39.35,
       "peak_tops": 2.0,
-      "total_macs": 65209333900.0,
-      "total_gflops": 130.4186678,
-      "total_gb": 0.152950784,
-      "ai_flops_per_byte": 852.6838790182337,
-      "npu_time_ms": 146.328,
-      "cpu_time_ms": 19.768,
-      "achieved_gops_benchmark": 824.9125098039217,
-      "pct_of_compute_roof": 41.24562549019608
+      "total_macs": 12783026800.0,
+      "total_gflops": 25.5660536,
+      "total_gb": 0.028915712,
+      "ai_flops_per_byte": 884.157844703945,
+      "npu_time_ms": 39.675,
+      "cpu_time_ms": 11.011,
+      "achieved_gops_benchmark": 649.7091130876746,
+      "pct_of_compute_roof": 32.485455654383735
     }
   ]
 }

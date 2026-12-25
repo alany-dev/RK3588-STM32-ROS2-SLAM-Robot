@@ -1,7 +1,7 @@
 # RK3588 NPU Roofline / 10 Hz 预算
 
-生成日期：2026-12-23。数据源：`tools/npu/yolo26/results/raw/layer_profiles/` 的
-`seg_fp16_layers.csv` 与 `mdepth_int8_layers.csv`（RKNN_LOG_LEVEL=4 单次 profile）。
+生成日期：2026-12-25（票 19 finalist 回填）。数据源：`tools/npu/yolo26/results/raw/layer_profiles/` 的
+`seg_fp16_layers.csv`（2026-12-23 采集）与 `n_depth640x480_int8_layers.csv`（2026-12-25 采集，core 0 单次）。
 生成脚本：`tools/npu/yolo26/make_roofline.py`。
 
 ## 假设
@@ -10,30 +10,32 @@
 - DDR 理论 34.1 GB/s；板端实测持续 21.1 GB/s（系统级，2 线程、3×192 MB footprint）。
 - 逐层 MACs 由 `MacUsage(%)` 与单核峰值反推；内存流量用 `RW(KB)`；逐层时间取单次
   profile（带日志开销，适合作落点与相对占比，不作最终延迟验收）。
-- 整模型点用 benchmark p50（seg FP16 59.0 ms、m-depth INT8 158.1 ms）。
+- 整模型点用 benchmark p50（seg FP16 640 **59.3 ms**、n-depth INT8 640×480 **39.35 ms**，
+  均来自票 19 单 context `bench_rknn single`）。
 
 ## 文件
 
 | 文件 | 说明 |
 |---|---|
-| `npu_roofline.png` / `.svg` | 双面板 NPU Roofline：seg FP16 640、m-depth INT8 768；计算/带宽屋顶、逐层点、整模型点 |
-| `perception_budget.png` / `.svg` | 10 Hz 端到端预算（采集 SOF→`av-perception` 发布，100 ms）与 RGA 串行/并行对比 |
+| `npu_roofline.png` / `.svg` | 双面板 NPU Roofline：seg FP16 640、n-depth INT8 640×480；计算/带宽屋顶、逐层点、整模型点 |
+| `perception_budget.png` / `.svg` | 10 Hz 端到端预算（采集 SOF→`av-perception` 发布，100 ms）：2+2 AUTO 与 1+1 分核两种实测布局 |
 | `npu_roofline_layers.csv` | 逐层 AI/achieved/时间/MAC/字节 |
 | `summary.json` | 整模型汇总与假设 |
 
-## 当前结论
+## 当前结论（2026-12-25）
 
-- seg FP16 640：9.53 GFLOPs，AI 146.8 FLOP/B，161.5 GOP/s（单核 FP16 屋顶 16.1%），
+- seg FP16 640：9.53 GFLOPs，AI 146.8 FLOP/B，160.7 GOP/s（单核 FP16 屋顶 16.1%），
   profile NPU 48.6 ms + CPU 14.1 ms。
-- m-depth INT8 768：130.42 GFLOPs，AI 852.7 FLOP/B，824.9 GOP/s（单核 INT8 屋顶 41.2%），
-  profile NPU 146.3 ms + CPU 19.8 ms。
-- 逐层点几乎全部 compute-bound；整模型效率低来自小算子、CPU 边界算子、Resize 与调度开销，
+- n-depth INT8 640×480：25.57 GFLOPs，AI 884.2 FLOP/B，649.7 GOP/s（单核 INT8 屋顶 32.5%），
+  profile NPU 39.7 ms + CPU 11.0 ms。
+- 逐层点仍以 compute-bound 为主；整模型效率低来自小算子、CPU 边界算子、Resize 与调度开销，
   不是带宽。10 Hz 必须按实测 context/core 布局计算，不能用 6 TOPS 标称值外推。
-- 当前 seg 用默认 640×640 letterbox、dep 用默认 768×768 stretch，各自独立 RGA/DMA-BUF；
-  两路 RGA 可并行（目标 max≈2.6 ms，串行≈4.7 ms），统一输入暂缓，优先保 dep 精度。
-- **10 Hz 预算**：采集 DQ 16.40 ms、EIS 1.91 ms（lookahead 关闭）、RGA 串行 4.72 ms
-  或并行 2.58 ms、seg CPU 后处理预留 4 ms、模型并行段设计预算/诊断 60 ms（p95 60–65 ms，上限 70 ms，非独立门槛）、
-  3D 后处理 2.34 ms、ByteTrack 预留 1 ms、join/发布预留 2 ms；总计约 90–92 ms，
-  余量 8–10 ms。详见下方预算图。
+- **10 Hz 预算（实测拼装，非联合 p95）**：采集 DQ 16.40 ms + EIS 1.91 ms + 阶段 offer→join p95
+  （含 RGA + 两模型 + join，2+2 AUTO **64.32 ms** / 1+1 分核 **64.14 ms**，`perception_board_smoke` f3b）
+  + CPU post max(seg 2.99, depth 4.57) = 4.57 ms + 3D 2.34 ms + ByteTrack 预留 1 ms + 发布预留 2 ms
+  → **约 92.5 ms**（2+2）/ **约 92.4 ms**（1+1）。未含共享板上观察到的瞬时抖动（一次 2+2 `pool+post`
+  e2e p95 到 105.3 ms）；**完整 system 联合 p95 仍未实测**（票 20 联调）。
+- 旧版本（2026-12-23）用 m-depth INT8 768 作深度示例（158.1 ms），已替换为票 19 finalist。
 
-完整分析见 `.scratch/robot-webrtc/research/perception-10hz-budget.md`。
+完整分析见 `.scratch/robot-webrtc/research/perception-10hz-budget.md`，
+生产路径与精度门见 `tools/npu/yolo26/results/ablation/prod_path_gate.md`。

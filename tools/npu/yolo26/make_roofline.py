@@ -27,6 +27,10 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent
 PROFILE_DIR = ROOT / "results" / "raw" / "layer_profiles"
 OUT_DIR = ROOT / "results" / "roofline"
+# Models: ticket-19 finalists (n-seg FP16 640 + n-depth INT8 640x480 rect).  The
+# depth layer profile (RKNN_LOG_LEVEL=4, core 0, single run) was captured on
+# 2026-12-25 from models/n_depth_640x480_stretch_int8_c32_nyu.rknn; the seg
+# profile is the 2026-12-23 baseline capture of yolo26n-seg-rk3588.rknn.
 
 PEAK_FP16_TOPS = 1.0  # nominal single-core, not independently microbenchmarked
 PEAK_INT8_TOPS = 2.0  # nominal single-core, not independently microbenchmarked
@@ -38,15 +42,16 @@ MODELS = [
         "name": "seg FP16 640",
         "csv": PROFILE_DIR / "seg_fp16_layers.csv",
         "peak_tops": PEAK_FP16_TOPS,
-        "benchmark_ms": 59.0,
+        "benchmark_ms": 59.3,
         "color": "#1f77b4",
         "marker": "o",
     },
     {
-        "name": "m-depth INT8 768",
-        "csv": PROFILE_DIR / "mdepth_int8_layers.csv",
+        # Ticket-19 finalist depth: YOLO26n-depth INT8 640x480 rect (NYU32).
+        "name": "n-depth INT8 640x480",
+        "csv": PROFILE_DIR / "n_depth640x480_int8_layers.csv",
         "peak_tops": PEAK_INT8_TOPS,
-        "benchmark_ms": 158.1,
+        "benchmark_ms": 39.35,
         "color": "#d95f02",
         "marker": "s",
     },
@@ -211,7 +216,7 @@ def draw_roofline(models, out_png: Path, out_svg: Path):
         ax.legend(loc="lower left", fontsize=6.8, framealpha=0.92)
 
     fig.suptitle(
-        "RK3588 NPU roofline (single core, nominal peaks; per-layer profile 2026-12-23)",
+        "RK3588 NPU roofline (single core, nominal peaks; per-layer profiles 2026-12-23/25)",
         fontsize=12,
     )
     fig.text(
@@ -230,49 +235,62 @@ def draw_roofline(models, out_png: Path, out_svg: Path):
 
 
 def draw_budget(models, out_png: Path, out_svg: Path):
-    # Conservative staged budget for the 10 Hz same-frame pipeline.  The model
-    # segment is a placeholder target until the board measurements land.
-    stages = [
-        ("capture DQ", 16.40, "#8c564b"),
-        ("EIS warp (lookahead off)", 1.91, "#9467bd"),
-        ("RGA seg", 2.14, "#17becf"),
-        ("RGA dep", 2.58, "#2ca02c"),
-        ("seg CPU postprocess (reserve)", 4.00, "#bcbd22"),
-        ("model max(T_seg,T_dep) target", 60.00, "#1f77b4"),
-        ("3D postprocess", 2.34, "#7f7f7f"),
-        ("ByteTrack (reserve)", 1.00, "#e377c2"),
-        ("join / publish (reserve)", 2.00, "#ff7f0e"),
+    # Measured finalist budget (2026-12-25): n-seg FP16 640 + n-depth INT8
+    # 640x480 rect, after the cache-sync fix.  `stage` is the board-measured
+    # perception_board_smoke system_ms p95 (offer -> join; includes RGA and
+    # both models).  CPU post is max(seg, depth) because the two post steps
+    # run on independent workers.  The last two entries are reserves.
+    rows = [
+        (
+            "2+2 AUTO (stage p95)",
+            [
+                ("capture DQ", 16.40, "#8c564b"),
+                ("EIS warp", 1.91, "#9467bd"),
+                ("stage offer->join p95 (RGA+models+join)", 64.32, "#1f77b4"),
+                ("CPU post max(seg 2.99, dep 4.57)", 4.57, "#bcbd22"),
+                ("3D postprocess", 2.34, "#7f7f7f"),
+                ("ByteTrack (reserve)", 1.00, "#e377c2"),
+                ("publish (reserve)", 2.00, "#ff7f0e"),
+            ],
+        ),
+        (
+            "1+1 split (stage p95)",
+            [
+                ("capture DQ", 16.40, "#8c564b"),
+                ("EIS warp", 1.91, "#9467bd"),
+                ("stage offer->join p95 (RGA+models+join)", 64.14, "#1f77b4"),
+                ("CPU post max(seg 2.97, dep 4.57)", 4.57, "#bcbd22"),
+                ("3D postprocess", 2.34, "#7f7f7f"),
+                ("ByteTrack (reserve)", 1.00, "#e377c2"),
+                ("publish (reserve)", 2.00, "#ff7f0e"),
+            ],
+        ),
     ]
-    serial = stages[:]
-    parallel = stages[0:2] + [("RGA parallel", 2.58, "#2ca02c")] + stages[4:]
 
     fig, ax = plt.subplots(figsize=(12, 4.8))
-    for row, (label, items) in enumerate([("RGA serial", serial), ("RGA parallel (target)", parallel)]):
+    for row, (label, items) in enumerate(rows):
         left = 0.0
         for name, value, color in items:
             ax.barh(row, value, left=left, color=color, alpha=0.85, edgecolor="white", height=0.55)
             left += value
         ax.text(left + 1.0, row, f"{left:.1f} ms", va="center", fontsize=8)
-    ax.set_yticks([0, 1], ["RGA serial", "RGA parallel (target)"])
+    ax.set_yticks(range(len(rows)), [label for label, _ in rows])
     ax.axvline(100, color="#c0392b", linestyle="--", linewidth=1.2, label="10 Hz budget = 100 ms")
-    ax.axvline(60, color="#1f77b4", linestyle=":", linewidth=1.0, label="model target = 60 ms")
-    ax.set_xlabel("milliseconds (staged, conservative; RGA may overlap NPU)")
-    ax.set_title("10 Hz perception end-to-end budget: capture SOF -> av-perception publish")
+    ax.set_xlabel("milliseconds (separate p95 values summed; not a joint p95; RGA may overlap NPU)")
+    ax.set_title("10 Hz perception budget: capture SOF -> av-perception publish (measured finalist)")
     ax.set_xlim(0, 105)
     ax.grid(True, axis="x", alpha=0.25)
-    handles = [plt.Rectangle((0, 0), 0.5, 0.5, color=color, alpha=0.85) for _, _, color in serial]
-    labels = [name for name, _, _ in serial]
-    handles += [
-        plt.Line2D([0], [0], color="#c0392b", linestyle="--", linewidth=1.2),
-        plt.Line2D([0], [0], color="#1f77b4", linestyle=":", linewidth=1.0),
-    ]
-    labels += ["10 Hz budget = 100 ms", "model target = 60 ms"]
+    handles = [plt.Rectangle((0, 0), 0.5, 0.5, color=color, alpha=0.85) for _, _, color in rows[0][1]]
+    labels = [name for name, _, _ in rows[0][1]]
+    handles.append(plt.Line2D([0], [0], color="#c0392b", linestyle="--", linewidth=1.2))
+    labels.append("10 Hz budget = 100 ms")
     ax.legend(handles, labels, loc="upper right", fontsize=6.3, ncol=2, framealpha=0.95)
     fig.text(
         0.01,
         0.012,
-        "EIS lookahead off; seg/dep same frame; model segment is the 60 ms p95 target (cap 70 ms). "
-        "Values are measured except the marked reserves. RGA parallel assumes two RGA3 cores.",
+        "Measured: capture DQ 16.40, EIS 1.91, stage p95 64.32/64.14 (perception_board_smoke f3b, "
+        "offer->join incl. RGA), seg post 2.99 (Model mask 4t A76), depth post 4.57; reserves: "
+        "ByteTrack 1, publish 2. Shared-board jitter: one 2+2 pool+post run had a 105.3 ms e2e p95 tail.",
         fontsize=7,
         color="#333333",
     )
@@ -280,6 +298,7 @@ def draw_budget(models, out_png: Path, out_svg: Path):
     fig.savefig(out_png, dpi=200)
     fig.savefig(out_svg)
     plt.close(fig)
+
 
 def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
