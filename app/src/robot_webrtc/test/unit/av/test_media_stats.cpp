@@ -1,0 +1,167 @@
+// Copyright 2026 alany-dev
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+// THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+// THE SOFTWARE.
+#include <gtest/gtest.h>
+
+#include <cstdint>
+
+#include "robot_webrtc/av/webrtc/media_stats.hpp"
+
+namespace
+{
+using robot_webrtc::av::AdaptiveVideoParams;
+using robot_webrtc::av::AiBranchMetrics;
+using robot_webrtc::av::AudioMediaState;
+using robot_webrtc::av::BrowserAudioE2eMetrics;
+using robot_webrtc::av::BrowserE2eMetrics;
+using robot_webrtc::av::MediaKind;
+using robot_webrtc::av::MediaStatsCollector;
+using robot_webrtc::av::RtcpKind;
+
+TEST(MediaStatsTest, AggregatesVideoStageLatencies)
+{
+  MediaStatsCollector collector;
+  const int64_t base = 10'000'000'000LL;
+  collector.observeVideoFrame(
+    base, base + 10'000'000LL, base + 20'000'000LL,
+    base + 50'000'000LL, base + 60'000'000LL, false, 1000);
+  collector.observeVideoFrame(
+    base + 1'000'000'000LL, base + 1'030'000'000LL,
+    base + 1'040'000'000LL, base + 1'060'000'000LL,
+    base + 1'070'000'000LL, true, 2000);
+  const auto snapshot = collector.snapshot(base + 2'000'000'000LL);
+  EXPECT_EQ(snapshot.video.frames, 2u);
+  EXPECT_EQ(snapshot.video.capture_to_eis.count, 2u);
+  EXPECT_NEAR(snapshot.video.capture_to_eis.last_ms, 30.0, 1e-6);
+  EXPECT_NEAR(snapshot.video.capture_to_eis.mean_ms, 20.0, 1e-6);
+  EXPECT_NEAR(snapshot.video.capture_to_eis.p95_ms, 30.0, 1e-6);
+  EXPECT_NEAR(snapshot.video.eis_to_encode.last_ms, 10.0, 1e-6);
+  EXPECT_NEAR(snapshot.video.encode.last_ms, 20.0, 1e-6);
+  EXPECT_NEAR(snapshot.video.encode_to_send.last_ms, 10.0, 1e-6);
+  EXPECT_EQ(snapshot.video.send_queue.count, 0u);
+}
+
+TEST(MediaStatsTest, IgnoresMissingStages)
+{
+  MediaStatsCollector collector;
+  collector.observeVideoFrame(
+    0, 0, 0, 0, 0, false, 0);
+  const auto snapshot = collector.snapshot(1'000'000'000LL);
+  EXPECT_EQ(snapshot.video.frames, 1u);
+  EXPECT_EQ(snapshot.video.capture_to_eis.count, 0u);
+  EXPECT_EQ(snapshot.video.encode.count, 0u);
+  EXPECT_EQ(snapshot.video.encode_to_send.count, 0u);
+}
+
+TEST(MediaStatsTest, CountsRtpRtcpAndAudioObservations)
+{
+  MediaStatsCollector collector;
+  collector.noteRtpSent(MediaKind::kVideo, 1200);
+  collector.noteRtpSent(MediaKind::kVideo, 900);
+  collector.noteRtpReceived(MediaKind::kAudio, 80);
+  collector.noteRtcpSent(MediaKind::kVideo, RtcpKind::kSr);
+  collector.noteRtcpReceived(MediaKind::kVideo, RtcpKind::kNack);
+  collector.noteRtcpReceived(MediaKind::kVideo, RtcpKind::kPli);
+  collector.noteRtcpReceived(MediaKind::kAudio, RtcpKind::kRr);
+  collector.noteRtcpReport(MediaKind::kAudio, 0.125, 3, 12.5);
+  collector.observeAudioPacket(
+    1'000'000'000LL, 1'013'000'000LL, 1'020'000'000LL, 82);
+  collector.observeAudioRemotePacket(75);
+  const auto snapshot = collector.snapshot(2'000'000'000LL);
+  EXPECT_EQ(snapshot.video_rtp.packets_sent, 2u);
+  EXPECT_EQ(snapshot.video_rtp.bytes_sent, 2100u);
+  EXPECT_EQ(snapshot.audio_rtp.packets_received, 1u);
+  EXPECT_EQ(snapshot.audio_rtp.bytes_received, 80u);
+  EXPECT_EQ(snapshot.video_rtcp.sr_sent, 1u);
+  EXPECT_EQ(snapshot.video_rtcp.nack_received, 1u);
+  EXPECT_EQ(snapshot.video_rtcp.pli_received, 1u);
+  EXPECT_EQ(snapshot.audio_rtcp.rr_received, 1u);
+  EXPECT_TRUE(snapshot.audio_rtcp.report_valid);
+  EXPECT_NEAR(snapshot.audio_rtcp.last_fraction_lost, 0.125, 1e-9);
+  EXPECT_EQ(snapshot.audio_rtcp.last_packets_lost, 3u);
+  EXPECT_NEAR(snapshot.audio_rtcp.last_jitter_ms, 12.5, 1e-9);
+  EXPECT_EQ(snapshot.audio.packets_encoded, 1u);
+  EXPECT_EQ(snapshot.audio.packets_sent, 1u);
+  EXPECT_EQ(snapshot.audio.bytes_sent, 82u);
+  EXPECT_EQ(snapshot.audio.packets_received, 1u);
+  EXPECT_NEAR(snapshot.audio.capture_to_encode.last_ms, 13.0, 1e-6);
+  EXPECT_NEAR(snapshot.audio.encode_to_send.last_ms, 7.0, 1e-6);
+}
+
+TEST(MediaStatsTest, TracksBrowserE2eAudioAndClockSections)
+{
+  MediaStatsCollector collector;
+  collector.setClockOffset(123.4, 0.8, 10, 5'000'000'000LL);
+  BrowserE2eMetrics e2e;
+  e2e.session_id = "op-1";
+  e2e.report_count = 3;
+  e2e.jitter_buffer_ms = 10.0;
+  e2e.decode_ms = 5.0;
+  e2e.video_buffer_ms = 20.0;
+  e2e.total_playback_ms = 35.0;
+  e2e.rtt_ms = 30.0;
+  e2e.packet_loss = 0.01;
+  e2e.fps = 29.5;
+  e2e.frames_decoded = 100;
+  e2e.frames_dropped = 2;
+  e2e.frame_drop_delta = 1;
+  BrowserAudioE2eMetrics audio;
+  audio.valid = true;
+  audio.e2e_ms = 185.0;
+  audio.jitter_buffer_ms = 60.0;
+  audio.decode_ms = 12.5;
+  audio.playout_ms = 20.0;
+  audio.fps = 49.5;
+  audio.packets_received = 500;
+  audio.packets_lost = 1;
+  collector.setBrowserE2e(e2e, audio, 6'000'000'000LL);
+
+  collector.setQuality(2, AdaptiveVideoParams{1024, 576, 15, 2'000'000});
+  AudioMediaState state;
+  state.enabled = true;
+  state.available = true;
+  state.ptt_active = true;
+  collector.setAudioMediaState(state);
+  AiBranchMetrics ai;
+  ai.available = true;
+  ai.frames = 7;
+  collector.setAiBranchMetrics(ai);
+
+  const auto snapshot = collector.snapshot(6'500'000'000LL);
+  EXPECT_TRUE(snapshot.browser_e2e.valid);
+  EXPECT_EQ(snapshot.browser_e2e.session_id, "op-1");
+  EXPECT_EQ(snapshot.browser_e2e.age_ms, 500);
+  EXPECT_NEAR(snapshot.browser_e2e.packet_loss, 0.01, 1e-9);
+  EXPECT_EQ(snapshot.browser_e2e.frame_drop_delta, 1u);
+  EXPECT_TRUE(snapshot.audio_browser_e2e.valid);
+  EXPECT_NEAR(snapshot.audio_browser_e2e.e2e_ms, 185.0, 1e-9);
+  EXPECT_EQ(snapshot.audio_browser_e2e.packets_received, 500u);
+  EXPECT_TRUE(snapshot.clock.valid);
+  EXPECT_NEAR(snapshot.clock.offset_ms, 123.4, 1e-9);
+  EXPECT_NEAR(snapshot.clock.uncertainty_ms, 0.8, 1e-9);
+  EXPECT_EQ(snapshot.clock.samples, 10u);
+  EXPECT_EQ(snapshot.clock.age_ms, 1'500);
+  EXPECT_TRUE(snapshot.quality_valid);
+  EXPECT_EQ(snapshot.quality_level, 2);
+  EXPECT_EQ(snapshot.quality_params.width, 1024);
+  EXPECT_TRUE(snapshot.audio_media.available);
+  EXPECT_TRUE(snapshot.ai.available);
+  EXPECT_EQ(snapshot.ai.frames, 7u);
+}
+}  // namespace

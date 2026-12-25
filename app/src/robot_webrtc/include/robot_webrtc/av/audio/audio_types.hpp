@@ -32,6 +32,8 @@ struct EncodedAudioPacket
 {
   std::vector<uint8_t> data;
   int64_t capture_ts_mono_ns = 0;
+  // CLOCK_MONOTONIC time the Opus encode finished (0 when unknown).
+  int64_t encoded_ts_mono_ns = 0;
   uint64_t sequence = 0;
   int sample_rate = 48000;
   int sample_count = 0;
@@ -188,5 +190,16 @@ public:
     const AudioControlRequest & request, std::string & error) = 0;
   // Safety: a disconnected PTT holder must not leave push-to-talk latched.
   virtual void release_ptt() = 0;
+};
+
+// Encoded packet seam between the audio pipeline and the AV WebRTC session:
+// robot -> browser Opus packets are drained with take_encoded_packet, browser
+// -> robot Opus payloads are queued with push_remote_packet.
+class AudioPacketPort
+{
+public:
+  virtual ~AudioPacketPort() = default;
+  virtual bool take_encoded_packet(EncodedAudioPacket & out) = 0;
+  virtual void push_remote_packet(const uint8_t * data, size_t size) = 0;
 };
 }  // namespace robot_webrtc::av

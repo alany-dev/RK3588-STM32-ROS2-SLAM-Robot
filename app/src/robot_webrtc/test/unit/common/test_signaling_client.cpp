@@ -240,6 +240,23 @@ TEST_F(SignalingTest, DeviceRejectionRelayCarriesReasonAndMaxViewers)
   EXPECT_NE(result.find("\"fallback\":\"full_rebuild\""), std::string::npos) << result;
 }
 
+TEST_F(SignalingTest, DeviceInitiatesHelloOnceTheSocketIsOpen)
+{
+  ASSERT_TRUE(client_->connect());
+  EXPECT_TRUE(transport_->sent.empty());
+  client_->poll(now_ns_);
+  ASSERT_EQ(transport_->sent.size(), 1u);
+  EXPECT_NE(last_sent().find("\"type\":\"hello\""), std::string::npos)
+    << last_sent();
+  client_->poll(now_ns_ + 1'000'000);
+  EXPECT_EQ(transport_->sent.size(), 1u);
+  client_->on_transport_message(
+    "{\"type\":\"hello\",\"robot_id\":\"robot\",\"protocol\":1,"
+    "\"challenge\":\"c-123\"}");
+  EXPECT_EQ(client_->state(), "auth_sent");
+  EXPECT_NE(last_sent().find("\"type\":\"auth\""), std::string::npos);
+}
+
 TEST(SignalingParseTest, MalformedPayloadIsRejectedWithAReason)
 {
   const auto bad = parse_signaling_payload("{not json");

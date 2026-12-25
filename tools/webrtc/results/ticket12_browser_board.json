@@ -1,0 +1,533 @@
+{
+  "schema": "ticket12-av-audio-browser-v1",
+  "robot_id": "robot",
+  "pairing_code_present": true,
+  "ready": {
+    "session_id": "db17bd84b61098de4a122ca66de0a871",
+    "robot_id": "robot",
+    "role": "operator",
+    "endpoints": [
+      {
+        "endpoint": "av",
+        "online": true
+      },
+      {
+        "endpoint": "data",
+        "online": false
+      }
+    ],
+    "ice_servers": [
+      {
+        "urls": [
+          "stun:192.168.188.5:3478"
+        ]
+      },
+      {
+        "urls": [
+          "turn:192.168.188.5:3478?transport=udp",
+          "turn:192.168.188.5:3478?transport=tcp",
+          "turns:192.168.188.5:5349?transport=tcp"
+        ],
+        "username": "1798188453:db17bd84b61098de4a122ca66de0a871",
+        "credential": "29kNuG/E3WQKr8fVKSsSFOkHxF4="
+      }
+    ]
+  },
+  "role": "operator",
+  "session_id": "db17bd84b61098de4a122ca66de0a871",
+  "auth_ok": true,
+  "av_endpoint_online": true,
+  "pc_connection_state": "connected",
+  "ice_connection_state": "connected",
+  "data_channel_open": true,
+  "audio_track_received": true,
+  "video_track_received": true,
+  "audio_element": {
+    "ready_state": 4,
+    "paused": false,
+    "current_time": 0,
+    "has_src": true,
+    "error": ""
+  },
+  "audio_inbound": {
+    "packetsReceived": 703,
+    "bytesReceived": 18929,
+    "packetsLost": 0,
+    "jitter": 0.001,
+    "totalSamplesReceived": 0,
+    "concealedSamples": 0,
+    "jitterBufferDelay": 0,
+    "jitterBufferEmittedCount": 0,
+    "audioLevel": 0,
+    "totalAudioEnergy": 0,
+    "lastPacketReceivedTimestamp": 1798184867807.5771
+  },
+  "video_inbound": {},
+  "candidate_pair": {
+    "currentRoundTripTime": 0,
+    "state": "succeeded"
+  },
+  "audio_sync_sources": [],
+  "audio_e2e_estimate": {},
+  "media_state": {
+    "type": "media_state",
+    "encoder": "unavailable",
+    "width": 0,
+    "height": 0,
+    "fps": 30,
+    "bitrate_bps": 0,
+    "gop_frames": 0,
+    "viewers": 1,
+    "max_viewers": 4,
+    "encoding": false,
+    "quality_level": -1,
+    "audio": {
+      "enabled": true,
+      "available": true,
+      "degraded": false,
+      "aec_available": true,
+      "ptt_mode": true,
+      "ptt_active": false,
+      "mic_muted": false,
+      "speaker_muted": false,
+      "volume": 0.4,
+      "device": "hw:0,0",
+      "fallback_active": false,
+      "periods_processed": 82327,
+      "capture_xruns": 0,
+      "playback_xruns": 0,
+      "recoveries": 0,
+      "recover_failures": 0,
+      "reopens": 0,
+      "encoded_packets": 82177,
+      "encoded_bytes": 2127941,
+      "decoded_packets": 0,
+      "remote_dropped": 0,
+      "mic_muted_blocks": 150
+    }
+  },
+  "media_stats_count": 14,
+  "last_media_stats": {
+    "type": "media_stats",
+    "seq": 283,
+    "timestamp_mono_ns": 35229643056822,
+    "window_ms": 1000,
+    "quality": {
+      "valid": false,
+      "level": 0,
+      "width": 1536,
+      "height": 864,
+      "fps": 30,
+      "bitrate_bps": 4000000
+    },
+    "video": {
+      "frames": 0,
+      "stages_ms": {
+        "capture_to_eis": {
+          "count": 0,
+          "last_ms": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0
+        },
+        "eis_to_encode": {
+          "count": 0,
+          "last_ms": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0
+        },
+        "encode": {
+          "count": 0,
+          "last_ms": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0
+        },
+        "encode_to_send": {
+          "count": 0,
+          "last_ms": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0
+        },
+        "send_queue": {
+          "count": 0,
+          "last_ms": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0
+        }
+      }
+    },
+    "audio": {
+      "media": {
+        "enabled": true,
+        "available": true,
+        "degraded": false,
+        "aec_available": true,
+        "ptt_mode": true,
+        "ptt_active": false,
+        "mic_muted": false,
+        "speaker_muted": false,
+        "volume": 0.4,
+        "device": "hw:0,0",
+        "fallback_active": false,
+        "periods_processed": 82326,
+        "capture_xruns": 0,
+        "playback_xruns": 0,
+        "recoveries": 0,
+        "recover_failures": 0,
+        "reopens": 0,
+        "encoded_packets": 82176,
+        "encoded_bytes": 2127915,
+        "decoded_packets": 0,
+        "remote_dropped": 0,
+        "mic_muted_blocks": 150
+      },
+      "packets_encoded": 13777,
+      "packets_sent": 13777,
+      "bytes_sent": 354424,
+      "packets_received": 0,
+      "bytes_received": 0,
+      "stages_ms": {
+        "capture_to_encode": {
+          "count": 13777,
+          "last_ms": 20.0045,
+          "mean_ms": 19.9963,
+          "p50_ms": 19.9902,
+          "p95_ms": 20.1185,
+          "p99_ms": 20.3994
+        },
+        "encode_to_send": {
+          "count": 13777,
+          "last_ms": 1.2398,
+          "mean_ms": 2.6163,
+          "p50_ms": 2.658,
+          "p95_ms": 5.0576,
+          "p99_ms": 5.1755
+        }
+      },
+      "browser_e2e": {
+        "valid": false
+      }
+    },
+    "ai": {
+      "available": false,
+      "frames": 0,
+      "stages_ms": {
+        "seg": {
+          "count": 0,
+          "last_ms": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0
+        },
+        "depth": {
+          "count": 0,
+          "last_ms": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0
+        },
+        "postprocess": {
+          "count": 0,
+          "last_ms": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0
+        },
+        "tracking": {
+          "count": 0,
+          "last_ms": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0
+        },
+        "fusion": {
+          "count": 0,
+          "last_ms": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0
+        },
+        "publish": {
+          "count": 0,
+          "last_ms": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0
+        }
+      }
+    },
+    "rtp": {
+      "video": {
+        "packets_sent": 0,
+        "bytes_sent": 0,
+        "packets_received": 0,
+        "bytes_received": 0
+      },
+      "audio": {
+        "packets_sent": 13777,
+        "bytes_sent": 519748,
+        "packets_received": 0,
+        "bytes_received": 0
+      }
+    },
+    "rtcp": {
+      "video": {
+        "packets_sent": 0,
+        "packets_received": 0,
+        "sr_sent": 0,
+        "sr_received": 0,
+        "rr_sent": 0,
+        "rr_received": 0,
+        "nack_received": 0,
+        "pli_received": 0,
+        "fir_received": 0,
+        "remb_received": 0,
+        "report_valid": false,
+        "fraction_lost": 0,
+        "packets_lost": 0,
+        "jitter_ms": 0
+      },
+      "audio": {
+        "packets_sent": 279,
+        "packets_received": 240,
+        "sr_sent": 279,
+        "sr_received": 0,
+        "rr_sent": 0,
+        "rr_received": 240,
+        "nack_received": 0,
+        "pli_received": 0,
+        "fir_received": 0,
+        "remb_received": 0,
+        "report_valid": true,
+        "fraction_lost": 0,
+        "packets_lost": 0,
+        "jitter_ms": 1.1875
+      }
+    },
+    "browser_e2e": {
+      "valid": true,
+      "session_id": "db17bd84b61098de4a122ca66de0a871",
+      "report_count": 167,
+      "age_ms": 799,
+      "jitter_buffer_ms": 0,
+      "decode_ms": 0,
+      "video_buffer_ms": 0,
+      "total_playback_ms": 0,
+      "rtt_ms": 0,
+      "packet_loss": 0,
+      "packet_loss_percent": 0,
+      "fps": 0,
+      "frames_decoded": 0,
+      "frames_dropped": 0,
+      "frame_drop_delta": 0
+    },
+    "clock": {
+      "valid": true,
+      "offset_ms": 35189008.8275,
+      "uncertainty_ms": 1.6246,
+      "samples": 10,
+      "age_ms": 799
+    }
+  },
+  "quality_levels": [],
+  "audio_control_acks": [
+    {
+      "type": "audio_control_ack",
+      "ok": true,
+      "audio": {
+        "enabled": true,
+        "available": true,
+        "degraded": false,
+        "aec_available": true,
+        "ptt_mode": true,
+        "ptt_active": true,
+        "mic_muted": false,
+        "speaker_muted": false,
+        "volume": 0.4,
+        "device": "hw:0,0",
+        "fallback_active": false,
+        "periods_processed": 81786,
+        "capture_xruns": 0,
+        "playback_xruns": 0,
+        "recoveries": 0,
+        "recover_failures": 0,
+        "reopens": 0,
+        "encoded_packets": 81666,
+        "encoded_bytes": 2114055,
+        "decoded_packets": 0,
+        "remote_dropped": 0,
+        "mic_muted_blocks": 120
+      }
+    },
+    {
+      "type": "audio_control_ack",
+      "ok": true,
+      "audio": {
+        "enabled": true,
+        "available": true,
+        "degraded": false,
+        "aec_available": true,
+        "ptt_mode": true,
+        "ptt_active": false,
+        "mic_muted": false,
+        "speaker_muted": false,
+        "volume": 0.4,
+        "device": "hw:0,0",
+        "fallback_active": false,
+        "periods_processed": 81816,
+        "capture_xruns": 0,
+        "playback_xruns": 0,
+        "recoveries": 0,
+        "recover_failures": 0,
+        "reopens": 0,
+        "encoded_packets": 81696,
+        "encoded_bytes": 2114818,
+        "decoded_packets": 0,
+        "remote_dropped": 0,
+        "mic_muted_blocks": 120
+      }
+    },
+    {
+      "type": "audio_control_ack",
+      "ok": true,
+      "audio": {
+        "enabled": true,
+        "available": true,
+        "degraded": false,
+        "aec_available": true,
+        "ptt_mode": true,
+        "ptt_active": false,
+        "mic_muted": true,
+        "speaker_muted": false,
+        "volume": 0.4,
+        "device": "hw:0,0",
+        "fallback_active": false,
+        "periods_processed": 81846,
+        "capture_xruns": 0,
+        "playback_xruns": 0,
+        "recoveries": 0,
+        "recover_failures": 0,
+        "reopens": 0,
+        "encoded_packets": 81726,
+        "encoded_bytes": 2115609,
+        "decoded_packets": 0,
+        "remote_dropped": 0,
+        "mic_muted_blocks": 120
+      }
+    },
+    {
+      "type": "audio_control_ack",
+      "ok": true,
+      "audio": {
+        "enabled": true,
+        "available": true,
+        "degraded": false,
+        "aec_available": true,
+        "ptt_mode": true,
+        "ptt_active": false,
+        "mic_muted": false,
+        "speaker_muted": false,
+        "volume": 0.4,
+        "device": "hw:0,0",
+        "fallback_active": false,
+        "periods_processed": 81876,
+        "capture_xruns": 0,
+        "playback_xruns": 0,
+        "recoveries": 0,
+        "recover_failures": 0,
+        "reopens": 0,
+        "encoded_packets": 81727,
+        "encoded_bytes": 2115634,
+        "decoded_packets": 0,
+        "remote_dropped": 0,
+        "mic_muted_blocks": 149
+      }
+    },
+    {
+      "type": "audio_control_ack",
+      "ok": true,
+      "audio": {
+        "enabled": true,
+        "available": true,
+        "degraded": false,
+        "aec_available": true,
+        "ptt_mode": true,
+        "ptt_active": false,
+        "mic_muted": false,
+        "speaker_muted": false,
+        "volume": 0.4,
+        "device": "hw:0,0",
+        "fallback_active": false,
+        "periods_processed": 81906,
+        "capture_xruns": 0,
+        "playback_xruns": 0,
+        "recoveries": 0,
+        "recover_failures": 0,
+        "reopens": 0,
+        "encoded_packets": 81756,
+        "encoded_bytes": 2116448,
+        "decoded_packets": 0,
+        "remote_dropped": 0,
+        "mic_muted_blocks": 150
+      }
+    }
+  ],
+  "control_message_types": {
+    "media_state": 17,
+    "pong": 30,
+    "media_stats": 14,
+    "audio_control_ack": 5
+  },
+  "pings_sent": 30,
+  "pongs_received": 30,
+  "e2e_reports_sent": 14,
+  "clock": {
+    "valid": true,
+    "offset_ms": 35189008.821949996,
+    "uncertainty_ms": 1.4126000061623927,
+    "samples": 10,
+    "min_rtt_ms": 2.0000000059590093,
+    "last_rtt_ms": 5.4000000059604645
+  },
+  "errors": [],
+  "logs": [
+    "[2026-12-25T07:47:32.762Z] ready role=operator session=db17bd84b61098de4a122ca66de0a871",
+    "[2026-12-25T07:47:32.763Z] starting peer connection",
+    "[2026-12-25T07:47:32.807Z] offer sent",
+    "[2026-12-25T07:47:32.958Z] pc connection connecting",
+    "[2026-12-25T07:47:33.144Z] ontrack video",
+    "[2026-12-25T07:47:33.145Z] ontrack audio",
+    "[2026-12-25T07:47:33.149Z] answer applied",
+    "[2026-12-25T07:47:33.179Z] pc connection connected",
+    "[2026-12-25T07:47:33.182Z] av-control open"
+  ],
+  "finished": true,
+  "finish_reason": "duration",
+  "started_at": 1798184852439,
+  "web_audio": {
+    "available": true,
+    "state": "running",
+    "sample_rate": 48000,
+    "rms": 0,
+    "peak": 0,
+    "context_time": 0.011
+  },
+  "performance_time_origin": 1798184826355.2,
+  "lastVideoFrames": 0,
+  "finished_at": 1798184867808
+}

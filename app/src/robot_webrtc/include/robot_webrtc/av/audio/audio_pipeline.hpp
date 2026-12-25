@@ -65,7 +65,7 @@ AudioPipelineDependencies board_audio_dependencies();
 // state and must be the only caller while the worker runs: open() before
 // start(), close() after stop(). Tests drive process_period() directly with
 // fake backends instead of the worker thread.
-class AudioPipeline : public AudioControlPort
+class AudioPipeline : public AudioControlPort, public AudioPacketPort
 {
 public:
   explicit AudioPipeline(

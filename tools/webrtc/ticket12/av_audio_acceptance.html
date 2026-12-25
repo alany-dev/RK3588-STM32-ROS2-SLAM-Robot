@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ticket 12 AV audio acceptance</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 24px; background: #0b1117; color: #e6eef5; }
+    pre { background: #121b24; padding: 16px; border-radius: 8px; overflow: auto; }
+    .row { margin: 8px 0; }
+  </style>
+</head>
+<body>
+  <h1>Ticket 12 AV audio acceptance</h1>
+  <div class="row">Pairing code: <span id="code"></span></div>
+  <div class="row">Status: <span id="status">starting</span></div>
+  <audio id="remoteAudio" autoplay></audio>
+  <video id="remoteVideo" autoplay playsinline muted width="320"></video>
+  <pre id="log"></pre>
+  <pre id="result"></pre>
+  <script type="module">
+    import {
+      ClockOffsetFilter,
+      audioCaptureMonoMsFromRtp,
+      e2eMs,
+    } from './media-observation.js';
+
+    const params = new URLSearchParams(window.location.search);
+    const pairingCode = params.get('code') || '';
+    const resultUrl = params.get('result') || '';
+    const durationSeconds = Number(params.get('duration') || 15);
+    const logElement = document.getElementById('log');
+    const resultElement = document.getElementById('result');
+    const statusElement = document.getElementById('status');
+    const audioElement = document.getElementById('remoteAudio');
+    const videoElement = document.getElementById('remoteVideo');
+    document.getElementById('code').textContent = pairingCode ? 'provided' : 'missing';
+
+    const state = {
+      schema: 'ticket12-av-audio-browser-v1',
+      robot_id: params.get('robot') || 'robot',
+      pairing_code_present: Boolean(pairingCode),
+      ready: null,
+      role: '',
+      session_id: '',
+      auth_ok: false,
+      av_endpoint_online: false,
+      pc_connection_state: 'new',
+      ice_connection_state: 'new',
+      data_channel_open: false,
+      audio_track_received: false,
+      video_track_received: false,
+      audio_element: {},
+      audio_inbound: {},
+      video_inbound: {},
+      candidate_pair: {},
+      audio_sync_sources: [],
+      audio_e2e_estimate: {},
+      media_state: null,
+      media_stats_count: 0,
+      last_media_stats: null,
+      quality_levels: [],
+      audio_control_acks: [],
+      control_message_types: {},
+      pings_sent: 0,
+      pongs_received: 0,
+      e2e_reports_sent: 0,
+      clock: { valid: false },
+      errors: [],
+      logs: [],
+      finished: false,
+      finish_reason: '',
+      started_at: Date.now(),
+    };
+    window.__t12State = state;
+    const clockFilter = new ClockOffsetFilter({ maxSamples: 10 });
+    const pings = new Map();
+    let ws = null;
+    let pc = null;
+    let dc = null;
+    let audioTransceiver = null;
+    let statsTimer = null;
+    let finishTimer = null;
+    let hardTimer = null;
+    let lastAudioPackets = 0;
+    let lastStatsAt = 0;
+    let controlStarted = false;
+
+    function log(message) {
+      const line = '[' + new Date().toISOString() + '] ' + message;
+      state.logs.push(line);
+      logElement.textContent += line + '\n';
+      console.log(line);
+    }
+    function recordError(error) {
+      const text = error && error.stack ? error.stack : String(error);
+      state.errors.push(text);
+      log('ERROR ' + text);
+    }
+    window.addEventListener('error', (event) => recordError(event.error || event.message));
+    window.addEventListener('unhandledrejection', (event) => recordError(event.reason));
+    function setStatus(text) {
+      statusElement.textContent = text;
+    }
+    function sendJson(payload) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(payload));
+      }
+    }
+    function sendControl(payload) {
+      if (dc && dc.readyState === 'open') {
+        dc.send(JSON.stringify(payload));
+        return true;
+      }
+      return false;
+    }
+
+    function endpointsOnline(endpoints) {
+      return Array.isArray(endpoints) &&
+        endpoints.some((entry) => entry.endpoint === 'av' && entry.online);
+    }
+
+    function attachTrack(track) {
+      if (track.kind === 'audio') {
+        state.audio_track_received = true;
+        audioElement.srcObject = new MediaStream([track]);
+        audioElement.play().catch((error) => log('audio play rejected: ' + error));
+        startWebAudio(track).catch(recordError);
+      } else if (track.kind === 'video') {
+        state.video_track_received = true;
+        videoElement.srcObject = new MediaStream([track]);
+        videoElement.play().catch((error) => log('video play rejected: ' + error));
+      }
+    }
+
+    let audioContext = null;
+    let audioAnalyser = null;
+    async function startWebAudio(track) {
+      try {
+        const Context = window.AudioContext || window.webkitAudioContext;
+        if (!Context) {
+          state.web_audio = { available: false };
+          return;
+        }
+        audioContext = new Context();
+        await audioContext.resume();
+        const source = audioContext.createMediaStreamSource(
+          new MediaStream([track]));
+        audioAnalyser = audioContext.createAnalyser();
+        audioAnalyser.fftSize = 2048;
+        source.connect(audioAnalyser);
+        audioAnalyser.connect(audioContext.destination);
+        state.web_audio = {
+          available: true,
+          state: audioContext.state,
+          sample_rate: audioContext.sampleRate,
+        };
+        setInterval(() => {
+          if (!audioAnalyser) return;
+          const samples = new Float32Array(audioAnalyser.fftSize);
+          audioAnalyser.getFloatTimeDomainData(samples);
+          let sum = 0;
+          let peak = 0;
+          for (const sample of samples) {
+            sum += sample * sample;
+            peak = Math.max(peak, Math.abs(sample));
+          }
+          state.web_audio.rms = Number(Math.sqrt(sum / samples.length).toFixed(6));
+          state.web_audio.peak = Number(peak.toFixed(6));
+          state.web_audio.context_time = Number(audioContext.currentTime.toFixed(3));
+          state.web_audio.state = audioContext.state;
+        }, 500);
+      } catch (error) {
+        state.web_audio = { available: false, error: String(error) };
+        log('web audio failed: ' + error);
+      }
+    }
+
+    async function startPeer() {
+      if (pc) return;
+      log('starting peer connection');
+      const configuration = { iceServers: state.ready.ice_servers || [] };
+      pc = new RTCPeerConnection(configuration);
+      pc.addTransceiver('video', { direction: 'recvonly' });
+      audioTransceiver = pc.addTransceiver('audio', { direction: 'sendrecv' });
+      pc.ontrack = (event) => {
+        log('ontrack ' + event.track.kind);
+        attachTrack(event.track);
+      };
+      dc = pc.createDataChannel('av-control', { ordered: true });
+      dc.onopen = () => {
+        state.data_channel_open = true;
+        log('av-control open');
+        startControls();
+      };
+      dc.onmessage = (event) => handleControlMessage(JSON.parse(event.data));
+      pc.onicecandidate = (event) => {
+        if (!event.candidate) return;
+        const message = {
+          type: 'candidate',
+          endpoint: 'av',
+          candidate: event.candidate.candidate,
+        };
+        if (event.candidate.sdpMid) message.mid = event.candidate.sdpMid;
+        sendJson(message);
+      };
+      pc.onconnectionstatechange = () => {
+        state.pc_connection_state = pc.connectionState;
+        log('pc connection ' + pc.connectionState);
+      };
+      pc.oniceconnectionstatechange = () => {
+        state.ice_connection_state = pc.iceConnectionState;
+      };
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      sendJson({ type: 'offer', endpoint: 'av', sdp: pc.localDescription.sdp });
+      log('offer sent');
+      finishTimer = setTimeout(() => finish('duration'), durationSeconds * 1000);
+    }
+
+    function handleControlMessage(message) {
+      const type = message.type || 'unknown';
+      state.control_message_types[type] = (state.control_message_types[type] || 0) + 1;
+      if (type === 'pong') {
+        state.pongs_received++;
+        const t3 = performance.now();
+        const sample = clockFilter.add(message.t0, message.t1, t3);
+        pings.delete(message.t0);
+        if (sample) {
+          state.clock = {
+            valid: true,
+            offset_ms: clockFilter.offsetMs(),
+            uncertainty_ms: clockFilter.uncertaintyMs(),
+            samples: clockFilter.samples.length,
+            min_rtt_ms: clockFilter.minRttMs(),
+            last_rtt_ms: sample.rttMs,
+          };
+        }
+        return;
+      }
+      if (type === 'media_state') {
+        state.media_state = message;
+      } else if (type === 'media_stats') {
+        state.media_stats_count++;
+        state.last_media_stats = message;
+      } else if (type === 'quality_level') {
+        state.quality_levels.push(message);
+      } else if (type === 'audio_control_ack') {
+        state.audio_control_acks.push(message);
+      }
+    }
+
+    function sendPing() {
+      const t0 = performance.now();
+      pings.set(t0, t0);
+      if (sendControl({ type: 'ping', t0 })) {
+        state.pings_sent++;
+      }
+    }
+
+    async function collectStats() {
+      if (!pc) return null;
+      const report = await pc.getStats();
+      let audioInbound = null;
+      let videoInbound = null;
+      let candidatePair = null;
+      report.forEach((entry) => {
+        if (entry.type === 'inbound-rtp' && entry.kind === 'audio') {
+          audioInbound = entry;
+        } else if (entry.type === 'inbound-rtp' && entry.kind === 'video') {
+          videoInbound = entry;
+        } else if (entry.type === 'candidate-pair' &&
+          (entry.selected || entry.nominated) && entry.state === 'succeeded') {
+          candidatePair = entry;
+        }
+      });
+      return { audioInbound, videoInbound, candidatePair };
+    }
+
+    function simplifyInbound(entry) {
+      if (!entry) return {};
+      const copy = {};
+      for (const key of [
+        'packetsReceived', 'bytesReceived', 'packetsLost', 'jitter',
+        'totalSamplesReceived', 'concealedSamples', 'jitterBufferDelay',
+        'jitterBufferEmittedCount', 'audioLevel', 'totalAudioEnergy',
+        'framesDecoded', 'framesDropped', 'totalDecodeTime',
+        'fractionLost', 'lastPacketReceivedTimestamp',
+      ]) {
+        if (entry[key] !== undefined) copy[key] = entry[key];
+      }
+      return copy;
+    }
+
+    async function sendE2eReport() {
+      if (!dc || dc.readyState !== 'open') return;
+      const stats = await collectStats();
+      if (!stats) return;
+      const audio = stats.audioInbound || {};
+      const video = stats.videoInbound || {};
+      const pair = stats.candidatePair || {};
+      const now = performance.now();
+      const dtSeconds = lastStatsAt > 0 ? (now - lastStatsAt) / 1000 : 1;
+      const audioPackets = Number(audio.packetsReceived || 0);
+      const audioFps = dtSeconds > 0 ?
+        Math.max(0, (audioPackets - lastAudioPackets) / dtSeconds) : 0;
+      lastAudioPackets = audioPackets;
+      lastStatsAt = now;
+      state.audio_inbound = simplifyInbound(audio);
+      state.video_inbound = simplifyInbound(video);
+      state.candidate_pair = {
+        currentRoundTripTime: pair.currentRoundTripTime,
+        availableOutgoingBitrate: pair.availableOutgoingBitrate,
+        state: pair.state,
+      };
+      state.audio_element = {
+        ready_state: audioElement.readyState,
+        paused: audioElement.paused,
+        current_time: Number(audioElement.currentTime.toFixed(3)),
+        has_src: Boolean(audioElement.srcObject),
+        error: audioElement.error ? audioElement.error.message : '',
+      };
+
+      const jitterBufferMs = audio.jitterBufferDelay &&
+        audio.jitterBufferEmittedCount ?
+        (audio.jitterBufferDelay / audio.jitterBufferEmittedCount) * 1000 : 0;
+      let audioE2e = { valid: false };
+      let sources = [];
+      try {
+        if (audioTransceiver &&
+          typeof audioTransceiver.receiver.getSynchronizationSources === 'function') {
+          sources = audioTransceiver.receiver.getSynchronizationSources() || [];
+        }
+      } catch (error) {
+        recordError(error);
+      }
+      state.audio_sync_sources = sources.map((source) => ({
+        source: source.source,
+        rtpTimestamp: source.rtpTimestamp,
+        timestamp: source.timestamp,
+        audioLevel: source.audioLevel,
+      }));
+      state.performance_time_origin = performance.timeOrigin;
+      if (sources.length > 0 && state.clock.valid) {
+        const source = sources[sources.length - 1];
+        // getSynchronizationSources().timestamp is wall-clock based in
+        // Chromium, so anchor the RTP unwrap on the current browser clock
+        // converted to robot monotonic time (within one audio packet).
+        const nowRobotMonoMs = now + state.clock.offset_ms;
+        const captureMonoMs = audioCaptureMonoMsFromRtp(
+          source.rtpTimestamp, nowRobotMonoMs);
+        const estimateMs = e2eMs(nowRobotMonoMs + jitterBufferMs, captureMonoMs);
+        audioE2e = {
+          valid: true,
+          e2e_ms: Number(estimateMs.toFixed(3)),
+          jitter_buffer_ms: Number(jitterBufferMs.toFixed(3)),
+          decode_ms: 0,
+          playout_ms: 0,
+          fps: Number(audioFps.toFixed(3)),
+          packets_received: audioPackets,
+          packets_lost: Number(audio.packetsLost || 0),
+          capture_mono_ms: Number(captureMonoMs.toFixed(3)),
+          receive_robot_mono_ms: Number(nowRobotMonoMs.toFixed(3)),
+          sync_source_timestamp: source.timestamp,
+        };
+        state.audio_e2e_estimate = audioE2e;
+      }
+
+      const framesDecoded = Number(video.framesDecoded || 0);
+      const decodeMs = framesDecoded > 0 && video.totalDecodeTime ?
+        (video.totalDecodeTime / framesDecoded) * 1000 : 0;
+      const videoJitterMs = video.jitterBufferDelay &&
+        video.jitterBufferEmittedCount ?
+        (video.jitterBufferDelay / video.jitterBufferEmittedCount) * 1000 : 0;
+      const rttMs = pair.currentRoundTripTime ?
+        pair.currentRoundTripTime * 1000 : 0;
+      const lost = Number(audio.packetsLost || 0) + Number(video.packetsLost || 0);
+      const received = Number(audio.packetsReceived || 0) +
+        Number(video.packetsReceived || 0);
+      const packetLoss = received + lost > 0 ? lost / (received + lost) : 0;
+      const report = {
+        type: 'e2e_report',
+        timestamp: new Date().toISOString(),
+        jitterBuffer: Number(videoJitterMs.toFixed(3)),
+        decode: Number(decodeMs.toFixed(3)),
+        videoBuffer: 0,
+        totalPlayback: Number((videoJitterMs + decodeMs).toFixed(3)),
+        rtt: Number(rttMs.toFixed(3)),
+        packetLoss: Number(packetLoss.toFixed(4)),
+        fps: Number((dtSeconds > 0 ?
+          Math.max(0, (framesDecoded - (state.lastVideoFrames || 0)) / dtSeconds) : 0)
+          .toFixed(3)),
+        framesDecoded,
+        framesDropped: Number(video.framesDropped || 0),
+        reportCount: state.e2e_reports_sent + 1,
+      };
+      state.lastVideoFrames = framesDecoded;
+      if (state.clock.valid) {
+        report.clockOffset = state.clock.offset_ms;
+        report.clockOffsetUncertainty = state.clock.uncertainty_ms;
+        report.clockOffsetSamples = state.clock.samples;
+      }
+      if (audioE2e.valid) {
+        report.audio = {
+          e2e: audioE2e.e2e_ms,
+          jitterBuffer: audioE2e.jitter_buffer_ms,
+          decode: audioE2e.decode_ms,
+          playout: audioE2e.playout_ms,
+          fps: audioE2e.fps,
+          packetsReceived: audioE2e.packets_received,
+          packetsLost: audioE2e.packets_lost,
+        };
+      }
+      if (sendControl(report)) {
+        state.e2e_reports_sent++;
+      }
+    }
+
+    function startControls() {
+      if (controlStarted) return;
+      controlStarted = true;
+      sendPing();
+      setInterval(sendPing, 500);
+      setInterval(() => {
+        sendE2eReport().catch(recordError);
+      }, 1000);
+      setTimeout(() => sendControl({ type: 'audio_control', ptt: true }), 3000);
+      setTimeout(() => sendControl({ type: 'audio_control', ptt: false }), 3600);
+      setTimeout(() => sendControl({ type: 'audio_control', mic_muted: true }), 4200);
+      setTimeout(() => sendControl({ type: 'audio_control', mic_muted: false }), 4800);
+      setTimeout(() => sendControl({ type: 'audio_control', volume: 0.4 }), 5400);
+    }
+
+    async function finish(reason) {
+      if (state.finished) return;
+      state.finished = true;
+      state.finish_reason = reason;
+      state.finished_at = Date.now();
+      if (statsTimer) clearInterval(statsTimer);
+      if (finishTimer) clearTimeout(finishTimer);
+      if (hardTimer) clearTimeout(hardTimer);
+      try {
+        const stats = await collectStats();
+        if (stats) {
+          state.audio_inbound = simplifyInbound(stats.audioInbound);
+          state.video_inbound = simplifyInbound(stats.videoInbound);
+          state.candidate_pair = {
+            currentRoundTripTime: stats.candidatePair ?
+              stats.candidatePair.currentRoundTripTime : undefined,
+            state: stats.candidatePair ? stats.candidatePair.state : '',
+          };
+        }
+      } catch (error) {
+        recordError(error);
+      }
+      state.audio_element = {
+        ready_state: audioElement.readyState,
+        paused: audioElement.paused,
+        current_time: Number(audioElement.currentTime.toFixed(3)),
+        has_src: Boolean(audioElement.srcObject),
+        error: audioElement.error ? audioElement.error.message : '',
+      };
+      const payload = JSON.stringify(state);
+      resultElement.textContent = payload;
+      setStatus('finished: ' + reason);
+      if (resultUrl) {
+        try {
+          await fetch(resultUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            body: payload,
+          });
+        } catch (error) {
+          log('result post failed: ' + error);
+        }
+      }
+      window.__t12Result = state;
+      log('finished: ' + reason);
+    }
+
+    function connect() {
+      if (!pairingCode) {
+        recordError('missing pairing code (?code=...)');
+        finish('missing_code');
+        return;
+      }
+      const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
+      ws = new WebSocket(scheme + '://' + window.location.host + '/ws');
+      ws.onopen = () => {
+        sendJson({ type: 'hello' });
+      };
+      ws.onmessage = async (event) => {
+        let message;
+        try {
+          message = JSON.parse(event.data);
+        } catch (error) {
+          recordError(error);
+          return;
+        }
+        if (message.type === 'hello') {
+          sendJson({ type: 'auth', pairing_code: pairingCode });
+        } else if (message.type === 'ready') {
+          state.ready = {
+            session_id: message.session_id,
+            robot_id: message.robot_id,
+            role: message.role,
+            endpoints: message.endpoints,
+            ice_servers: message.ice_servers,
+          };
+          state.role = message.role;
+          state.session_id = message.session_id;
+          state.auth_ok = true;
+          log('ready role=' + message.role + ' session=' + message.session_id);
+          state.av_endpoint_online = endpointsOnline(message.endpoints);
+          if (state.av_endpoint_online) {
+            startPeer().catch(recordError);
+          } else {
+            setStatus('waiting for av endpoint');
+          }
+        } else if (message.type === 'endpoint_status') {
+          const online = endpointsOnline(message.endpoints);
+          state.av_endpoint_online = state.av_endpoint_online || online;
+          state.endpoint_status = message.endpoints;
+          if (online) {
+            startPeer().catch(recordError);
+          }
+        } else if (message.type === 'ping') {
+          sendJson({ type: 'pong', ts: message.ts });
+        } else if (message.type === 'answer') {
+          try {
+            await pc.setRemoteDescription({ type: 'answer', sdp: message.sdp });
+            log('answer applied');
+          } catch (error) {
+            recordError(error);
+          }
+        } else if (message.type === 'candidate') {
+          try {
+            await pc.addIceCandidate({
+              candidate: message.candidate,
+              sdpMid: message.mid || undefined,
+            });
+          } catch (error) {
+            recordError(error);
+          }
+        } else if (message.type === 'error') {
+          recordError('signal error: ' + message.error +
+            (message.message ? ' ' + message.message : ''));
+          if (message.error !== 'endpoint_offline') {
+            finish('signal_error:' + message.error);
+          }
+        } else if (message.type === 'bye') {
+          log('bye: ' + (message.reason || ''));
+          state.bye = message;
+          if (message.reason === 'busy') finish('busy');
+        } else if (message.type === 'ice_restart_result') {
+          state.ice_restart_result = message;
+        }
+      };
+      ws.onerror = () => recordError('websocket error');
+      ws.onclose = (event) => log('websocket closed code=' + event.code);
+    }
+
+    hardTimer = setTimeout(() => finish('hard_timeout'), 45000);
+    connect();
+  </script>
+</body>
+</html>

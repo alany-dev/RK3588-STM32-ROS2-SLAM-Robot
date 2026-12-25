@@ -23,21 +23,13 @@
 #include <cstdlib>
 #include <utility>
 
+#include "robot_webrtc/av/webrtc/rtp_sync.hpp"
+
 namespace robot_webrtc::av
 {
 uint32_t rtp_timestamp_from_capture_mono_ns(int64_t capture_ts_mono_ns)
 {
-  if (capture_ts_mono_ns <= 0) {
-    return 0;
-  }
-  const uint64_t ns = static_cast<uint64_t>(capture_ts_mono_ns);
-  // Split seconds/remainder to avoid 64-bit overflow on long uptimes.
-  const uint64_t seconds = ns / 1'000'000'000ULL;
-  const uint64_t remainder = ns % 1'000'000'000ULL;
-  const uint64_t ticks =
-    seconds * kRtpVideoClockRate +
-    (remainder * kRtpVideoClockRate) / 1'000'000'000ULL;
-  return static_cast<uint32_t>(ticks & 0xFFFFFFFFULL);
+  return video_rtp_timestamp_from_capture_mono_ns(capture_ts_mono_ns);
 }
 
 FrameMetaRecord make_frame_meta_record(

@@ -58,6 +58,11 @@ struct AvWebRtcRuntimeValidation
 AvWebRtcRuntimeValidation validate_av_webrtc_runtime_config(
   const AvWebRtcRuntimeConfig & raw);
 
+// Extracts active_controller_id from the Data node's
+// /robot_webrtc/control_state JSON; returns an empty string when absent or
+// malformed. Used to select the primary operator viewer's AV connection.
+std::string active_controller_from_control_state_json(const std::string & payload);
+
 struct AvWebRtcLogSink
 {
   std::function<void(const std::string &)> info;
@@ -91,6 +96,10 @@ public:
   void set_log_sink(AvWebRtcLogSink sink);
   void set_pose_lookup(PoseLookup lookup);
   void set_audio_port(AudioControlPort * port);
+  void set_audio_packet_port(AudioPacketPort * port);
+  void set_active_controller(const std::string & session_id);
+  void set_ai_branch_metrics(const AiBranchMetrics & metrics);
+  MediaStatsSnapshot media_stats() const;
   void start();
   void stop();
   // Must be called from one owner thread (the AV publish loop).

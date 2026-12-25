@@ -1,0 +1,232 @@
+// Copyright 2026 alany-dev
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+// THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+// THE SOFTWARE.
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <string>
+
+#include "robot_webrtc/av/audio/audio_types.hpp"
+#include "robot_webrtc/av/webrtc/adaptive_quality.hpp"
+
+namespace robot_webrtc::av
+{
+// Rolling latency summary (milliseconds) over the collector's bounded window.
+struct StageLatencySummary
+{
+  uint64_t count = 0;
+  double last_ms = 0.0;
+  double mean_ms = 0.0;
+  double p50_ms = 0.0;
+  double p95_ms = 0.0;
+  double p99_ms = 0.0;
+};
+
+struct VideoLatencyStats
+{
+  StageLatencySummary capture_to_eis;
+  StageLatencySummary eis_to_encode;
+  StageLatencySummary encode;
+  StageLatencySummary encode_to_send;
+  StageLatencySummary send_queue;
+  uint64_t frames = 0;
+};
+
+struct AudioLatencyStats
+{
+  StageLatencySummary capture_to_encode;
+  StageLatencySummary encode_to_send;
+  uint64_t packets_encoded = 0;
+  uint64_t packets_sent = 0;
+  uint64_t bytes_sent = 0;
+  uint64_t packets_received = 0;
+  uint64_t bytes_received = 0;
+};
+
+// AI branch segment timings. available=false keeps the keys present with zero
+// values until the perception stage (tickets 19/20/21) reports them.
+struct AiBranchMetrics
+{
+  bool available = false;
+  uint64_t frames = 0;
+  StageLatencySummary seg;
+  StageLatencySummary depth;
+  StageLatencySummary postprocess;
+  StageLatencySummary tracking;
+  StageLatencySummary fusion;
+  StageLatencySummary publish;
+};
+
+struct RtpCounters
+{
+  uint64_t packets_sent = 0;
+  uint64_t bytes_sent = 0;
+  uint64_t packets_received = 0;
+  uint64_t bytes_received = 0;
+};
+
+struct RtcpCounters
+{
+  uint64_t packets_sent = 0;
+  uint64_t packets_received = 0;
+  uint64_t sr_sent = 0;
+  uint64_t sr_received = 0;
+  uint64_t rr_sent = 0;
+  uint64_t rr_received = 0;
+  uint64_t nack_received = 0;
+  uint64_t pli_received = 0;
+  uint64_t fir_received = 0;
+  uint64_t remb_received = 0;
+  bool report_valid = false;
+  double last_fraction_lost = 0.0;
+  uint32_t last_packets_lost = 0;
+  double last_jitter_ms = 0.0;
+};
+
+// Latest browser e2e_report (video statistics from RTCPeerConnection.getStats
+// plus optional browser-side audio e2e fields).
+struct BrowserE2eMetrics
+{
+  bool valid = false;
+  std::string session_id;
+  uint64_t report_count = 0;
+  int64_t age_ms = 0;
+  double jitter_buffer_ms = 0.0;
+  double decode_ms = 0.0;
+  double video_buffer_ms = 0.0;
+  double total_playback_ms = 0.0;
+  double rtt_ms = 0.0;
+  double packet_loss = 0.0;
+  double fps = 0.0;
+  uint64_t frames_decoded = 0;
+  uint64_t frames_dropped = 0;
+  uint64_t frame_drop_delta = 0;
+};
+
+// Browser-reported audio playback observations (optional "audio" object on
+// e2e_report): robot mic/capture -> browser playout.
+struct BrowserAudioE2eMetrics
+{
+  bool valid = false;
+  double e2e_ms = 0.0;
+  double jitter_buffer_ms = 0.0;
+  double decode_ms = 0.0;
+  double playout_ms = 0.0;
+  double fps = 0.0;
+  uint64_t packets_received = 0;
+  uint64_t packets_lost = 0;
+};
+
+// Browser clock offset estimate (robot_mono - browser_perf). Computed by the
+// browser from av-control ping/pong and reported back in e2e_report.
+struct ClockOffsetMetrics
+{
+  bool valid = false;
+  double offset_ms = 0.0;
+  double uncertainty_ms = 0.0;
+  uint64_t samples = 0;
+  int64_t age_ms = 0;
+};
+
+struct MediaStatsSnapshot
+{
+  int64_t now_mono_ns = 0;
+  int64_t window_ms = 1000;
+  bool quality_valid = false;
+  int quality_level = 0;
+  AdaptiveVideoParams quality_params;
+  VideoLatencyStats video;
+  AudioLatencyStats audio;
+  AudioMediaState audio_media;
+  AiBranchMetrics ai;
+  RtpCounters video_rtp;
+  RtpCounters audio_rtp;
+  RtcpCounters video_rtcp;
+  RtcpCounters audio_rtcp;
+  BrowserE2eMetrics browser_e2e;
+  BrowserAudioE2eMetrics audio_browser_e2e;
+  ClockOffsetMetrics clock;
+  uint64_t audio_packets_sent = 0;
+  uint64_t audio_bytes_sent = 0;
+  uint64_t audio_packets_received = 0;
+  uint64_t audio_bytes_received = 0;
+};
+
+enum class MediaKind
+{
+  kVideo,
+  kAudio,
+};
+
+enum class RtcpKind
+{
+  kSr,
+  kRr,
+  kNack,
+  kPli,
+  kFir,
+  kRemb,
+  kOther,
+};
+
+// Thread-safe, ROS-free aggregator for media observability. The session and
+// bridge feed observations from their own threads; snapshots are safe to take
+// from the bridge poll loop.
+class MediaStatsCollector
+{
+public:
+  MediaStatsCollector();
+  ~MediaStatsCollector();
+  MediaStatsCollector(const MediaStatsCollector &) = delete;
+  MediaStatsCollector & operator=(const MediaStatsCollector &) = delete;
+
+  // Frame timestamps are CLOCK_MONOTONIC nanoseconds; 0 means "stage not
+  // reached" and is ignored rather than producing a bogus latency.
+  void observeVideoFrame(
+    int64_t capture_ns, int64_t eis_done_ns, int64_t encode_submit_ns,
+    int64_t encode_done_ns, int64_t send_ns, bool keyframe, size_t bytes);
+  void observeAudioPacket(
+    int64_t capture_ns, int64_t encoded_ns, int64_t sent_ns, size_t bytes);
+  void observeAudioRemotePacket(size_t bytes);
+
+  void noteRtpSent(MediaKind kind, size_t bytes);
+  void noteRtpReceived(MediaKind kind, size_t bytes);
+  void noteRtcpSent(MediaKind kind, RtcpKind rtcp_kind);
+  void noteRtcpReceived(MediaKind kind, RtcpKind rtcp_kind);
+  void noteRtcpReport(
+    MediaKind kind, double fraction_lost, uint32_t packets_lost,
+    double jitter_ms);
+
+  void setBrowserE2e(
+    const BrowserE2eMetrics & metrics, const BrowserAudioE2eMetrics & audio,
+    int64_t now_ns);
+  void setClockOffset(
+    double offset_ms, double uncertainty_ms, uint64_t samples, int64_t now_ns);
+  void setQuality(int level, const AdaptiveVideoParams & params);
+  void setAudioMediaState(const AudioMediaState & state);
+  void setAiBranchMetrics(const AiBranchMetrics & metrics);
+
+  MediaStatsSnapshot snapshot(int64_t now_ns) const;
+
+private:
+  class Impl;
+  std::unique_ptr<Impl> impl_;
+};
+}  // namespace robot_webrtc::av

@@ -102,6 +102,52 @@ std::vector<AvWebRtcDiagnosticField> av_webrtc_diagnostics_fields(
     fields, "webrtc.e2e_reports_received",
     std::to_string(status.bridge.e2e_reports_received));
   add(
+    fields, "webrtc.e2e_reports_primary",
+    std::to_string(status.bridge.e2e_reports_primary));
+  add(
+    fields, "webrtc.primary_changes",
+    std::to_string(status.bridge.primary_changes));
+  add(
+    fields, "webrtc.primary_session_id", status.bridge.primary_session_id);
+  add(
+    fields, "webrtc.active_controller_id",
+    status.bridge.active_controller_id);
+  add(
+    fields, "webrtc.quality_controller_enabled",
+    status.bridge.quality_controller_enabled ? "true" : "false");
+  add(
+    fields, "webrtc.quality_level",
+    std::to_string(status.bridge.quality_level));
+  add(
+    fields, "webrtc.quality_events",
+    std::to_string(status.bridge.quality_events));
+  add(
+    fields, "webrtc.media_stats_messages_sent",
+    std::to_string(status.bridge.media_stats_messages_sent));
+  add(
+    fields, "webrtc.scaler_available",
+    status.bridge.scaler_available ? "true" : "false");
+  add(fields, "webrtc.scaler_name", status.bridge.scaler_name);
+  add(
+    fields, "webrtc.audio_tracks_open",
+    std::to_string(session.audio_tracks_open));
+  add(
+    fields, "webrtc.audio_packets_sent",
+    std::to_string(status.bridge.audio_packets_sent));
+  add(
+    fields, "webrtc.audio_bytes_sent",
+    std::to_string(status.bridge.audio_bytes_sent));
+  add(
+    fields, "webrtc.audio_packets_received",
+    std::to_string(status.bridge.audio_packets_received));
+  add(
+    fields, "webrtc.audio_bytes_received",
+    std::to_string(status.bridge.audio_bytes_received));
+  add(fields, "webrtc.ping_requests", std::to_string(session.ping_requests));
+  add(fields, "webrtc.pongs_sent", std::to_string(session.pongs_sent));
+  add(
+    fields, "webrtc.pong_failures", std::to_string(session.pong_failures));
+  add(
     fields, "webrtc.audio_controls_accepted",
     std::to_string(status.bridge.audio_controls_accepted));
   add(
@@ -140,10 +186,26 @@ std::vector<AvWebRtcDiagnosticField> av_webrtc_diagnostics_fields(
   for (const AvViewerStatus & viewer : session.viewer_list) {
     const std::string prefix = "webrtc.viewer." + viewer.session_id + ".";
     add(fields, prefix + "role", viewer.role);
+    add(fields, prefix + "join_order", std::to_string(viewer.join_order));
     add(fields, prefix + "track_open", viewer.track_open ? "true" : "false");
     add(
       fields, prefix + "control_open",
       viewer.control_open ? "true" : "false");
+    add(
+      fields, prefix + "audio_track_open",
+      viewer.audio_track_open ? "true" : "false");
+    add(
+      fields, prefix + "audio_packets_sent",
+      std::to_string(viewer.audio_packets_sent));
+    add(
+      fields, prefix + "audio_bytes_sent",
+      std::to_string(viewer.audio_bytes_sent));
+    add(
+      fields, prefix + "audio_packets_received",
+      std::to_string(viewer.audio_packets_received));
+    add(
+      fields, prefix + "audio_bytes_received",
+      std::to_string(viewer.audio_bytes_received));
     add(fields, prefix + "frames_sent", std::to_string(viewer.frames_sent));
     add(
       fields, prefix + "keyframes_sent",

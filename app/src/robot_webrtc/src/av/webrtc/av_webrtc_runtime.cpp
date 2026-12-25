@@ -27,6 +27,7 @@
 #include <utility>
 #include <vector>
 
+#include "robot_webrtc/common/json/json_object.hpp"
 #include "robot_webrtc/common/transport/signaling_client.hpp"
 #include "robot_webrtc/common/transport/webrtc_config.hpp"
 
@@ -82,6 +83,7 @@ public:
     if (!config_.now_fn) {
       config_.now_fn = common::monotonic_now_ns;
     }
+    config_.bridge.now_fn = config_.now_fn;
     std::vector<std::string> uris;
     if (split_urls(config_.ice_servers, uris)) {
       for (const std::string & uri : uris) {
@@ -132,6 +134,26 @@ public:
   void set_audio_port(AudioControlPort * port)
   {
     bridge_->set_audio_port(port);
+  }
+
+  void set_audio_packet_port(AudioPacketPort * port)
+  {
+    bridge_->set_audio_packet_port(port);
+  }
+
+  void set_active_controller(const std::string & session_id)
+  {
+    bridge_->set_active_controller(session_id);
+  }
+
+  void set_ai_branch_metrics(const AiBranchMetrics & metrics)
+  {
+    bridge_->set_ai_branch_metrics(metrics);
+  }
+
+  MediaStatsSnapshot media_stats() const
+  {
+    return bridge_->media_stats();
   }
 
   void enqueue_raw(RawEvent event)
@@ -427,6 +449,21 @@ public:
   bool started_ = false;
 };
 
+std::string active_controller_from_control_state_json(
+  const std::string & payload)
+{
+  common::JsonObject object;
+  std::string error;
+  if (!object.parse(payload.data(), payload.size(), error)) {
+    return std::string();
+  }
+  common::JsonValue value;
+  if (!object.get("active_controller_id", value) || !value.is_string()) {
+    return std::string();
+  }
+  return value.text;
+}
+
 AvWebRtcRuntimeValidation validate_av_webrtc_runtime_config(
   const AvWebRtcRuntimeConfig & raw)
 {
@@ -497,6 +534,26 @@ void AvWebRtcRuntime::set_pose_lookup(PoseLookup lookup)
 void AvWebRtcRuntime::set_audio_port(AudioControlPort * port)
 {
   impl_->set_audio_port(port);
+}
+
+void AvWebRtcRuntime::set_audio_packet_port(AudioPacketPort * port)
+{
+  impl_->set_audio_packet_port(port);
+}
+
+void AvWebRtcRuntime::set_active_controller(const std::string & session_id)
+{
+  impl_->set_active_controller(session_id);
+}
+
+void AvWebRtcRuntime::set_ai_branch_metrics(const AiBranchMetrics & metrics)
+{
+  impl_->set_ai_branch_metrics(metrics);
+}
+
+MediaStatsSnapshot AvWebRtcRuntime::media_stats() const
+{
+  return impl_->media_stats();
 }
 
 void AvWebRtcRuntime::start()

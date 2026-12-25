@@ -207,6 +207,7 @@ private:
   std::vector<IceServerSpec> ice_servers_;
   std::string state_ = "idle";
   std::string challenge_;
+  bool hello_sent_ = false;
   int64_t next_reconnect_ns_ = 0;
 };
 }  // namespace robot_webrtc::common

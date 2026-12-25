@@ -46,7 +46,7 @@ else()
   set(ROBOT_WEBRTC_HAVE_MPP 0)
 endif()
 
-find_path(RGA_INCLUDE_DIR im2d.h)
+find_path(RGA_INCLUDE_DIR im2d.h HINTS /usr/include/rga /usr/include)
 find_library(RGA_LIBRARY rga)
 if(RGA_INCLUDE_DIR AND RGA_LIBRARY)
   set(ROBOT_WEBRTC_HAVE_RGA 1)
@@ -233,6 +233,7 @@ add_library(robot_webrtc_av_core STATIC
   src/av/encode/encode_diagnostics.cpp
   src/av/encode/encode_stage.cpp
   src/av/encode/mpp_video_encoder.cpp
+  src/av/encode/video_scaler.cpp
   src/av/eis/imu.cpp
   src/av/eis/imu_reader.cpp
 )
@@ -266,6 +267,10 @@ if(ROBOT_WEBRTC_HAVE_MPP)
   target_include_directories(robot_webrtc_av_core PRIVATE ${MPP_INCLUDE_DIR})
   target_link_libraries(robot_webrtc_av_core PRIVATE ${MPP_LIBRARY})
 endif()
+if(ROBOT_WEBRTC_HAVE_RGA)
+  target_include_directories(robot_webrtc_av_core PRIVATE ${RGA_INCLUDE_DIR})
+  target_link_libraries(robot_webrtc_av_core PRIVATE ${RGA_LIBRARY})
+endif()
 
 # Motion authority, control protocol and the browser transport.  These sources
 # are ROS-free so the safety rules are unit tested without a simulator.
@@ -274,6 +279,9 @@ endif()
 # stack can still build/test capture/EIS/encoding logic.
 add_library(robot_webrtc_av_webrtc STATIC
   src/av/webrtc/frame_meta.cpp
+  src/av/webrtc/rtp_sync.cpp
+  src/av/webrtc/media_stats.cpp
+  src/av/webrtc/adaptive_quality.cpp
   src/av/webrtc/av_control_protocol.cpp
   src/av/webrtc/av_webrtc_session.cpp
   src/av/webrtc/av_webrtc_bridge.cpp
@@ -428,6 +436,18 @@ if(BUILD_TESTING)
     robot_webrtc_add_gtest(
       test_av_control_protocol test/unit/av/test_av_control_protocol.cpp
       robot_webrtc_av_webrtc)
+    robot_webrtc_add_gtest(
+      test_adaptive_quality test/unit/av/test_adaptive_quality.cpp
+      robot_webrtc_av_webrtc)
+    robot_webrtc_add_gtest(
+      test_media_stats test/unit/av/test_media_stats.cpp
+      robot_webrtc_av_webrtc)
+    robot_webrtc_add_gtest(
+      test_rtp_sync test/unit/av/test_rtp_sync.cpp
+      robot_webrtc_av_webrtc)
+    robot_webrtc_add_gtest(
+      test_video_scaler test/unit/av/test_video_scaler.cpp
+      robot_webrtc_av_core)
     robot_webrtc_add_gtest(
       test_av_webrtc_runtime test/unit/av/test_av_webrtc_runtime.cpp
       robot_webrtc_av_webrtc)

@@ -29,8 +29,6 @@
 
 namespace robot_webrtc::av
 {
-constexpr uint32_t kRtpVideoClockRate = 90'000;
-
 // RTP timestamp derived from the capture SOF on CLOCK_MONOTONIC: the 90 kHz
 // clock is the monotonic clock scaled to 90 kHz and truncated to 32 bits, so
 // the browser can map rVFC rtpTimestamp back to the capture timestamp carried

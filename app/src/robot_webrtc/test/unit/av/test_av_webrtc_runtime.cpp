@@ -37,6 +37,7 @@ using robot_webrtc::av::AvWebRtcRuntimeConfig;
 using robot_webrtc::av::AvWebRtcRuntimeStatus;
 using robot_webrtc::av::AvWebRtcRuntimeValidation;
 using robot_webrtc::av::av_webrtc_diagnostics_fields;
+using robot_webrtc::av::active_controller_from_control_state_json;
 using robot_webrtc::av::validate_av_webrtc_runtime_config;
 
 std::string field_value(
@@ -75,6 +76,28 @@ TEST(AvWebRtcRuntimeTest, InvalidTuningValuesWarnAndFallBackToDefaults)
   EXPECT_TRUE(accepted.warnings.empty());
   EXPECT_EQ(accepted.config.bridge.max_viewers, 2u);
   EXPECT_EQ(accepted.config.bridge.frame_meta_window_ns, 2'000'000'000LL);
+}
+
+TEST(AvWebRtcRuntimeTest, ExtractsActiveControllerFromControlStateJson)
+{
+  EXPECT_EQ(
+    active_controller_from_control_state_json(
+      "{\"active_controller_id\":\"session-a\",\"authority_mode\":\"remote\"}"),
+    "session-a");
+  EXPECT_EQ(
+    active_controller_from_control_state_json(
+      "{\"active_controller_id\":\"\"}"),
+    "");
+  EXPECT_EQ(
+    active_controller_from_control_state_json(
+      "{\"authority_mode\":\"auto\"}"),
+    "");
+  EXPECT_EQ(active_controller_from_control_state_json("not json"), "");
+  EXPECT_EQ(active_controller_from_control_state_json(""), "");
+  EXPECT_EQ(
+    active_controller_from_control_state_json(
+      "{\"active_controller_id\":42}"),
+    "");
 }
 
 TEST(AvWebRtcRuntimeTest, DisabledRuntimeReportsDisabledStatus)

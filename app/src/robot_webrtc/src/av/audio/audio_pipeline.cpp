@@ -648,6 +648,7 @@ void AudioPipeline::process_period()
       EncodedAudioPacket packet;
       packet.data = encode_packet_;
       packet.capture_ts_mono_ns = period_start_ns;
+      packet.encoded_ts_mono_ns = deps_.now_fn();
       packet.sequence = tx_sequence_++;
       packet.sample_rate = config_.sample_rate;
       packet.sample_count = frames;

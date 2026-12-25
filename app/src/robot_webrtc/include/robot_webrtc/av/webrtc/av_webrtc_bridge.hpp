@@ -22,6 +22,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -29,7 +30,10 @@
 
 #include "robot_webrtc/av/audio/audio_types.hpp"
 #include "robot_webrtc/av/encode/encode_stage.hpp"
+#include "robot_webrtc/av/webrtc/adaptive_quality.hpp"
 #include "robot_webrtc/av/webrtc/av_webrtc_session.hpp"
+#include "robot_webrtc/av/webrtc/media_stats.hpp"
+#include "robot_webrtc/common/time/clock.hpp"
 
 namespace robot_webrtc::av
 {
@@ -39,6 +43,10 @@ struct AvWebRtcBridgeConfig
   size_t max_queue_bytes = 4 * 1024 * 1024;
   size_t max_track_buffer_bytes = 4 * 1024 * 1024;
   int64_t frame_meta_window_ns = 1'500'000'000LL;
+  bool audio_enabled = true;
+  AdaptiveQualityConfig adaptive_quality;
+  int64_t media_stats_period_ns = 1'000'000'000LL;
+  common::NowFn now_fn = common::monotonic_now_ns;
 };
 
 struct AvWebRtcBridgeStatus
@@ -48,6 +56,20 @@ struct AvWebRtcBridgeStatus
   uint64_t frame_meta_records = 0;
   uint64_t frame_meta_broadcasts = 0;
   uint64_t e2e_reports_received = 0;
+  uint64_t e2e_reports_primary = 0;
+  uint64_t media_stats_messages_sent = 0;
+  uint64_t primary_changes = 0;
+  int quality_level = -1;
+  uint64_t quality_events = 0;
+  std::string primary_session_id;
+  std::string active_controller_id;
+  bool quality_controller_enabled = false;
+  bool scaler_available = false;
+  std::string scaler_name;
+  uint64_t audio_packets_sent = 0;
+  uint64_t audio_bytes_sent = 0;
+  uint64_t audio_packets_received = 0;
+  uint64_t audio_bytes_received = 0;
   uint64_t audio_controls_accepted = 0;
   uint64_t audio_controls_rejected = 0;
   uint64_t media_configs_accepted = 0;
@@ -87,6 +109,13 @@ public:
   void set_pose_lookup(PoseLookup lookup);
   // Audio state/control seam; nullptr reports unavailable audio.
   void set_audio_port(AudioControlPort * port);
+  // Encoded packet seam for the Opus track; nullptr drops audio packets.
+  void set_audio_packet_port(AudioPacketPort * port);
+  // Session id currently holding motion authority from /robot_webrtc/control_state
+  // (Data node). Empty when no controller is active.
+  void set_active_controller(const std::string & session_id);
+  void set_ai_branch_metrics(const AiBranchMetrics & metrics);
+  MediaStatsSnapshot media_stats(int64_t now_ns = 0) const;
   void set_ice_servers(const std::vector<common::IceServerEntry> & servers);
   AvOfferOutcome handle_offer(
     const std::string & session_id, const std::string & sdp,
@@ -120,9 +149,24 @@ private:
     std::string initial_error;
   };
 
+  struct ViewerE2eState
+  {
+    bool has_last_dropped = false;
+    uint64_t last_frames_dropped = 0;
+    uint64_t reports = 0;
+  };
+
   AvMediaState current_media_state() const;
   void update_media_state(int64_t now_ns = 0);
   void process_pending_media_configs();
+  void refresh_primary(int64_t now_ns);
+  void ensure_quality_controller();
+  void handle_remote_audio(
+    const std::string & session_id, const std::string & role,
+    const uint8_t * data, size_t size);
+  void broadcast_quality_if_changed();
+  void broadcast_media_stats_if_due(int64_t now_ns);
+  int64_t now_ns_or_default(int64_t now_ns) const;
 
   AvWebRtcBridgeConfig config_;
   EncodeStage * encode_stage_ = nullptr;
@@ -130,7 +174,25 @@ private:
   FrameMetaRingBuffer ring_;
   PoseLookup pose_lookup_;
   AudioControlPort * audio_port_ = nullptr;
+  AudioPacketPort * audio_packet_port_ = nullptr;
   std::string ptt_session_id_;
+  std::string primary_session_id_;
+  std::string active_controller_id_;
+  std::map<std::string, ViewerE2eState> viewer_e2e_;
+  std::unique_ptr<AdaptiveQualityController> quality_controller_;
+  VideoEncoderConfig quality_base_config_;
+  bool quality_controller_initialized_ = false;
+  bool primary_refresh_pending_ = false;
+  bool has_last_quality_level_ = false;
+  int last_quality_level_ = 0;
+  uint64_t quality_events_ = 0;
+  uint64_t primary_report_sequence_ = 0;
+  uint64_t e2e_reports_primary_ = 0;
+  uint64_t primary_changes_ = 0;
+  uint64_t media_stats_sequence_ = 0;
+  uint64_t media_stats_messages_sent_ = 0;
+  int64_t last_media_stats_ns_ = 0;
+  MediaStatsCollector media_stats_;
   AvMediaState last_media_state_;
   bool has_last_media_state_ = false;
   int64_t last_media_state_ns_ = 0;

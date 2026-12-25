@@ -220,6 +220,9 @@ public:
       static_cast<int>(webrtc_defaults.bridge.frame_meta_window_ns / 1'000'000LL));
     const bool pose_enabled =
       declare_parameter<bool>("pose_enabled", webrtc_defaults.pose_enabled);
+    const AdaptiveQualityConfig adaptive_quality_defaults;
+    const bool adaptive_quality_enabled = declare_parameter<bool>(
+      "adaptive_quality_enabled", adaptive_quality_defaults.enabled);
     const AudioConfig audio_defaults;
     const bool audio_enabled =
       declare_parameter<bool>("audio_enabled", audio_defaults.enabled);
@@ -397,6 +400,7 @@ public:
       static_cast<size_t>(webrtc_max_track_buffer_bytes);
     webrtc_config_.bridge.frame_meta_window_ns =
       static_cast<int64_t>(frame_meta_buffer_ms) * 1'000'000LL;
+    webrtc_config_.bridge.adaptive_quality.enabled = adaptive_quality_enabled;
     const AvWebRtcRuntimeValidation webrtc_validated =
       validate_av_webrtc_runtime_config(webrtc_config_);
     for (const std::string & warning : webrtc_validated.warnings) {
@@ -530,8 +534,19 @@ public:
         static_cast<size_t>(safe_encode_max_queue);
       std::string factory_error;
       auto encoder = make_h264_video_encoder(factory_error);
+      VideoScalerConfig scaler_config;
+      scaler_config.prefer_hardware = true;
+      scaler_config.dma_heap = dma_heap;
+      scaler_config.now_fn = &monotonic_now_ns;
+      std::string scaler_error;
+      auto scaler = make_nv12_video_scaler(scaler_config, scaler_error);
       encode_stage_ = std::make_unique<EncodeStage>(
-        encode_config, std::move(encoder), &monotonic_now_ns);
+        encode_config, std::move(encoder), &monotonic_now_ns,
+        std::move(scaler));
+      if (!scaler_error.empty()) {
+        RCLCPP_WARN(
+          get_logger(), "video scaler init: %s", scaler_error.c_str());
+      }
       std::string start_error;
       if (encode_stage_->start(start_error)) {
         encode_ok_ = true;
@@ -621,6 +636,17 @@ public:
     }
     webrtc_ = std::make_unique<AvWebRtcRuntime>(webrtc_config_, encode_stage_.get());
     webrtc_->set_audio_port(audio_.get());
+    webrtc_->set_audio_packet_port(audio_.get());
+    control_state_subscription_ =
+      create_subscription<std_msgs::msg::String>(
+      "/robot_webrtc/control_state", rclcpp::QoS(1).transient_local(),
+      [this](std_msgs::msg::String::SharedPtr message) {
+        if (!webrtc_ || !message) {
+          return;
+        }
+        webrtc_->set_active_controller(
+          active_controller_from_control_state_json(message->data));
+      });
     AvWebRtcLogSink log_sink;
     log_sink.info = [this](const std::string & message) {
         RCLCPP_INFO(get_logger(), "%s", message.c_str());
@@ -1105,6 +1131,7 @@ private:
   std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
   rclcpp::Subscription<tf2_msgs::msg::TFMessage>::SharedPtr tf_subscription_;
   rclcpp::Subscription<tf2_msgs::msg::TFMessage>::SharedPtr tf_static_subscription_;
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr control_state_subscription_;
   std::thread capture_thread_;
   std::thread publish_thread_;
 };
