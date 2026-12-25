@@ -531,3 +531,23 @@ python3 seg_decode_check.py real --cpp ./seg_decode_test \
 model_max p95 105.4 ms、e2e p95 105.5 ms、seg post p50/p95 44.1/44.5 ms、RSS 增量 134.2 MiB；
 1+1 分核 / 1+2 因单 seg context 的 run+post ≈102 ms > 100 ms 在 10 Hz 下排队（p95 389 / 292 ms），
 seg 参考后处理是当前临界路径。详见 `results/ablation/wp0_bench.md`。
+
+## 生产路径门、cache-sync 修复与 seg 后处理优化（票 19，2026-12-25）
+
+- **seg 后处理优化**（`seg_decode` 新增 `SegPostOptions`：`mask_mode`、`threads`、`simd`、`fast_bilinear`、`reuse_output`、`worker_affinity`）：
+  NYU 参考 47.52/47.60 ms → **Model mask 2.88/2.99 ms**（4 线程 A76 + SIMD + 可分离双线性；像素加权 IoU 0.99906，mask 像素 17.6%）；
+  Image bit-exact **7.52/7.57 ms**（与参考 0 像素差）；Proto 1.88 ms 但 IoU 0.912 不推荐。默认选项行为与参考一致。
+  接入 pool（`--dup 0 --post both`）2+2 AUTO e2e p50/p95 **59.65/64.02 ms**（另一轮 63.23/105.26 ms 受共享板干扰），
+  1+1 分核 **60.16/77.57 ms**；详见 `results/ablation/seg_postprocess_opt.md`。
+- **生产路径门**（`results/ablation/prod_path_gate.md`）：depth 654/654 帧生产 `RknnModelExecutor`（RGA stretch→零拷贝→native INT8）**PASS**
+  （median δ1 **0.79839**、AbsRel **14.841%**，与同 NV12 cv2 参考差 −0.005/+0.145pp）；seg 单帧 5/5 fixtures 与标准 API 逐 bit 一致，
+  30 图高置信 ≥0.25 匹配 158/169（93.5%，mask IoU 0.962）。
+- **cache-sync 缺陷与修复**（`1be2529`）：RGA 写 input mem 后缺 `rknn_mem_sync` 导致第 2 帧起间歇读到旧 cache
+  （core0 8/15、core7 6/10 clean）；修复为 RGA 后 `BIDIRECTIONAL`、读 output 前 `FROM_DEVICE`，修复后 core0/core7 各 15/15 逐 bit 干净。
+- **seg 生产 COCO AP（300 图）**：16:9 拉伸协议生产 RGA mask AP50 **50.46** vs cv2 **50.84**；
+  16:9 中心裁剪模拟生产 RGA **54.04** vs cv2 **55.58**（均低于 56.07 门槛）；4:3 letterbox 协议 57.07 不能外推到 16:9 部署帧。
+  真实机器人 16:9 帧精度待验证。
+- **AV 节点**：板端 colcon 构建 `robot_webrtc_av` 通过；`capture_enabled=false perception_enabled=true` 启动成功，
+  `PerceptionStage::start()` 加载 4 个 RKNN context（RSS ~143 MB），日志 `rknn=found rga=found`；无相机（`/dev/video11` 缺失）未跑真实帧流。
+- 新增脚本：`prod_gate_*.{py,cpp}`（生产路径门）、`prod_gate_seg_ap_eval.py`、`seg300_crop_16x9.py`（seg AP/16:9 模拟）；
+  原始结果在 `results/raw/ablation/prod_gate/` 与 `results/raw/ablation/wp0/post_opt/pool_post_opt/`。
