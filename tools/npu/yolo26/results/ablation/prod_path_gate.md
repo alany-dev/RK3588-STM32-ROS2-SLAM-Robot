@@ -16,7 +16,8 @@
    - 另：`rknn_api.h` 明确要求 CPU 读 `output_mem->virt_addr` 前调用 `rknn_mem_sync(..., FROM_DEVICE)`；生产 `run()` 原直接拷贝 output mem，修复时一并补上（本次实测中，仅补 output sync 不能修复；决定性的是 RGA 之后的 input sync）。
    - **修复落地（commit `1be2529`）**：`prepareInput()` 在 RGA `improcess` 后调用 `rknn_mem_sync(ctx_, in_mem_, RKNN_MEMORY_SYNC_BIDIRECTIONAL)`；`run()` 在 CPU 读每个 output mem 前调用 `rknn_mem_sync(ctx_, mem, RKNN_MEMORY_SYNC_FROM_DEVICE)`。板端用修复后源码重编 `prod_gate_seg` / `prod_gate_depth` 与 smoke，验证见 §3.5。
 3. **RGA vs cv2 预处理的模型侧差异**：并非所有输出都“小差异”。seg 的 class score 与 prototype 很接近（score mean abs≈1e-5；proto rel_l2≤0.074、corr≥0.997），但 **box 回归对 RGA 的插值相位/色彩转换极敏感**：单帧干净路径下 raw box channel mean abs=1.74 px、rel_l2 最高 0.573、corr 最低 0.774；解码后高置信（≥0.25）检测 31/34 匹配、最大框差 7.5 px、mask IoU 均值 0.849；低置信（0.001–0.05）检测与框差异大。此前 seg 精度（57.07/47.26）是用 cv2 预处理测的，**不能直接假设生产 RGA 输入的 AP 与之相同**；建议修复 sync 后用 RGA 输入真实重跑一次 COCO seg AP（本次未做，见 §5）。
-4. **修复后复测（2026-12-24 23:37–23:42）**：depth 654/654 帧生产 gate 重跑仍 **PASS**（median δ1 0.79839、AbsRel 14.841%，与修复前完全一致）；seg 连续多帧 **core0 15/15、core7 15/15 逐 bit 干净**（修复前 8/15 与 6/10）；`perception_board_smoke` 2+2 AUTO / 1+1 分核均 60/60、0 丢帧/超时/过期，system p95 64.3 / 64.1 ms。详见 §3.5。
+4. **生产 RGA 路径 seg COCO AP（300 图子集，16:9 拉伸协议，2026-12-25）**：mask AP50 **50.46** vs 同 NV12 cv2+标准 API **50.84**（Δ −0.38）；mask AP 31.81 vs 32.35（Δ −0.54）；bbox AP50 52.39 vs 53.15（Δ −0.76）。RGA 预处理本身的精度损失很小；两者都显著低于 4:3 letterbox 协议的 57.07（mask AP50），差额来自输入几何（4:3 拉伸到 16:9 后内区 640×360，而 4:3 letterbox 内区 640×480），**不是 RGA 造成**。真实 16:9 帧/机器人域帧的精度仍未验证（见 §3.6）。
+5. **修复后复测（2026-12-24 23:37–23:42）**：depth 654/654 帧生产 gate 重跑仍 **PASS**（median δ1 0.79839、AbsRel 14.841%，与修复前完全一致）；seg 连续多帧 **core0 15/15、core7 15/15 逐 bit 干净**（修复前 8/15 与 6/10）；`perception_board_smoke` 2+2 AUTO / 1+1 分核均 60/60、0 丢帧/超时/过期，system p95 64.3 / 64.1 ms。详见 §3.5。
 
 > 生产代码已按上述修复落地（commit `1be2529`）；本报告前段保留发现时的原始证据，修复后的验证见 §3.5。
 
@@ -312,7 +313,33 @@ python3 prod_gate_seg_highconf_eval.py --list seg30/list.txt --prod-dir seg30/pr
 | 2+2 AUTO（轮 1 / 轮 2） | 59.65 / 64.02 ms（轮 2 63.23 / 105.26 ms） | 2.88 / 2.99 ms | 4.54 / 4.57 ms | 0 / 0 |
 | 1+1 分核（轮 1 / 轮 2） | 60.16 / 77.57 ms（轮 2 63.95 / 68.64 ms） | 2.87 / 2.97 ms | 4.55 / 4.57 ms | 0 / 0 |
 
-**仍未做**：用真实 RGA 输入重跑 COCO GT seg AP（§5）；在完整 AV 节点中联调（板端相机 `/dev/video11` 当前缺失，见票 19 收口状态）。
+**仍未做**：真实 16:9 裁剪协议的 AP（板端在解码阶段失联，见 §3.6）；在完整 AV 节点中跑真实帧流（板端相机 `/dev/video11` 当前缺失，见票 19 收口状态；节点本身已构建并以 `capture_enabled=false` 启动验证，见 §3.7）。
+
+### 3.6 生产 RGA 路径 seg COCO AP（300 图子集，16:9 拉伸协议）
+
+为量化 RGA 生产路径相对评测口径的精度差，用 COCO val2017 子集 300 图（`instances_val2017_subset300.json`，2148 标注）按与 §2/§3 相同的 16:9 拉伸 NV12 协议（4:3 原图 `cv2.resize` 到 1536×864 → NV12 → 生产 `prod_gate_seg` 或 cv2+标准 API 参考），解码用 `eval_seg_board.postprocess`（conf 0.001、class-aware NMS 0.7、max_det 300、mask>0），坐标直接映射回原图（原图→1536×864→640×360 与 640×360→原图的组合等价于 `lb=(640,360,0,140)`）。COCOeval 用 `seg_matrix_coco_eval.py`（venv `rknn232-venv`）。
+
+| 路径 | dets | mask AP50 | mask AP | mask AP75 | bbox AP50 | bbox AP | bbox AP75 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 生产 RGA（1536×864 NV12 → RGA letterbox → RKNN 零拷贝） | 48,933 | **50.46** | 31.81 | 34.00 | 52.39 | 36.66 | 39.29 |
+| cv2 + 标准 API（同一 NV12，cv2 letterbox 到 640×640） | 49,339 | **50.84** | 32.35 | 34.91 | 53.15 | 37.49 | 40.83 |
+| Δ（生产 − 参考） | −406 | **−0.38** | −0.54 | −0.91 | −0.76 | −0.83 | −1.54 |
+| 4:3 letterbox 协议（seg_matrix FP16 基线，输入几何不同） | — | 57.07 | 36.77 | 40.21 | 60.06 | 42.95 | 46.92 |
+
+（4:3 协议列引自 `seg_matrix.md` 的 n-seg FP16 基线，仅用于说明输入几何差异。）
+
+- **RGA vs cv2 同输入**：mask AP50 仅差 **−0.38**（AP −0.54、AP75 −0.91），bbox AP50 −0.76；生产 RGA 预处理不是精度瓶颈。
+- **输入几何影响远大于 RGA**：16:9 拉伸协议（内区 640×360）比 4:3 letterbox 协议（内区 640×480）低约 **6.6 mask AP50**；4:3 原图被拉伸成 16:9 会压缩物体 25%，该数字不能直接当作真实 16:9 相机帧的 AP。
+- **真实 16:9 帧的公平模拟（16:9 中心裁剪、保持物体像素尺度）**：已生成裁剪 GT（1983 标注）与 300 张 NV12、并在板端跑完生产/参考输出；解码阶段板端失联，AP 尚未得到（`seg300_crop_16x9.py` 可复现；产物在板端 `prod_gate/seg300crop/`）。
+- **对票 19 精度门槛的含义**：57.07 是 4:3 letterbox 协议下的数值，生产 16:9 帧上的 AP 仍未直接验证；当前只能确认 RGA 路径相对 cv2 的损失很小（≈0.4 AP50），不能确认真实 16:9 帧仍 ≥56.07。
+
+结果文件：`results/raw/ablation/prod_gate/seg300/{prod_rga_metrics.json,ref_cv2_metrics.json}`；脚本 `prod_gate_seg_ap_eval.py`、`seg300_crop_16x9.py`。
+
+### 3.7 AV 节点板端构建与启动（2026-12-25）
+
+- 工作树 `app/src/robot_webrtc` 同步到板端 `/home/cat/work/robot-webrtc-t09-app`，`colcon build --packages-select robot_webrtc --cmake-target robot_webrtc_av`（RKNN 2.3.2 `/home/cat/.local`、RGA `/usr/include/rga`、libdatachannel 0.24）编译通过；`cmake --install` 更新安装。
+- `robot_webrtc_av --ros-args -p capture_enabled:=false -p perception_enabled:=true -p perception_seg_model:=… -p perception_depth_model:=… -p perception_depth_input_width:=640 -p perception_depth_input_height:=480 -p perception_seg_workers:=2 -p perception_depth_workers:=2` 启动成功：日志 `perception: seg=… depth=… target_fps=10.0 stride=3 workers=2+2 ring=4 window=4`、`optional dependencies: rknn=found mpp=found rga=found …`；`PerceptionStage::start()` 加载 4 个 RKNN context（RSS ~143 MB、25 线程），无崩溃。
+- 因 `/dev/video11` 缺失（仅 `video-dec0`/`video-enc0`，rkaiq_3A 未运行）未跑真实帧流；诊断主题 `/diagnostics` 的 `perception.*` 键未逐项抓取（节点无帧时诊断已发布但本次未保存）。
 
 ## 4. 产物与文件索引
 
@@ -344,12 +371,14 @@ python3 prod_gate_seg_highconf_eval.py --list seg30/list.txt --prod-dir seg30/pr
 | [seg/debug_0139.json](../raw/ablation/prod_gate/seg/debug_0139.json) | 输入预处理候选假设对照（RGB/BGR/无 pad/stretch/layout） |
 | [seg/logs/](../raw/ablation/prod_gate/seg/logs/) | 生产/参考/对比/fill/sync 诊断日志 |
 | [seg_fixed/closure.json](../raw/ablation/prod_gate/seg_fixed/closure.json) | 修复后 core0 / core7 各 15/15 帧逐 bit 干净（det/proto exact_frac 1.0） |
+| [seg300/prod_rga_metrics.json](../raw/ablation/prod_gate/seg300/prod_rga_metrics.json) | 300 图 16:9 拉伸协议生产 RGA 路径 COCO AP（mask AP50 50.46） |
+| [seg300/ref_cv2_metrics.json](../raw/ablation/prod_gate/seg300/ref_cv2_metrics.json) | 同 NV12 cv2+标准 API 参考 COCO AP（mask AP50 50.84） |
 
-脚本（均在 `tools/npu/yolo26/`）：`prod_gate_nv12.py`、`prod_gate_depth_prepare.py`、`prod_gate_depth.cpp`、`prod_gate_depth_eval.py`、`prod_gate_depth_ref.py`、`prod_gate_depth_compare.py`、`prod_gate_depth_single_check.py`、`prod_gate_depth_channel_check.py`、`prod_gate_seg_prepare.py`、`prod_gate_seg.cpp`、`prod_gate_seg_ref.py`、`prod_gate_seg_eval.py`、`prod_gate_seg_prod_single_check.py`、`prod_gate_seg_single_verify.py`、`prod_gate_seg_highconf_eval.py`、`prod_gate_seq_dump.cpp`、`prod_gate_fill_mode.cpp`、`prod_gate_seg_debug.py`、`prod_gate_seg_sync_repeat.py`、`prod_gate_seg_core_repeat.py`、`prod_gate_seg_src_check.py`、`prod_gate_seg_sleep_check.py`、`prod_gate_seg_sync_mode_check.py`、`prod_gate_make_figures.py`。
+脚本（均在 `tools/npu/yolo26/`）：`prod_gate_seg_ap_eval.py`、`seg300_crop_16x9.py`、`prod_gate_nv12.py`、`prod_gate_depth_prepare.py`、`prod_gate_depth.cpp`、`prod_gate_depth_eval.py`、`prod_gate_depth_ref.py`、`prod_gate_depth_compare.py`、`prod_gate_depth_single_check.py`、`prod_gate_depth_channel_check.py`、`prod_gate_seg_prepare.py`、`prod_gate_seg.cpp`、`prod_gate_seg_ref.py`、`prod_gate_seg_eval.py`、`prod_gate_seg_prod_single_check.py`、`prod_gate_seg_single_verify.py`、`prod_gate_seg_highconf_eval.py`、`prod_gate_seq_dump.cpp`、`prod_gate_fill_mode.cpp`、`prod_gate_seg_debug.py`、`prod_gate_seg_sync_repeat.py`、`prod_gate_seg_core_repeat.py`、`prod_gate_seg_src_check.py`、`prod_gate_seg_sleep_check.py`、`prod_gate_seg_sync_mode_check.py`、`prod_gate_make_figures.py`。
 
 ## 5. 限制与后续
 
-- seg 一致性覆盖 5 图多帧 as-run + 30 图高阈值（后者使用已补 input `FROM_DEVICE` sync 的修复路径复刻）+ 修复后 `seg_fixed` 逐 bit 复测；**没有**重跑 COCO GT mAP/AP（30 图只做高分框/掩码匹配，不是 AP），因此不能从本报告推出修复后的生产 seg AP 数值。
+- seg 一致性覆盖 5 图多帧 as-run + 30 图高阈值 + 修复后 `seg_fixed` 逐 bit 复测；**已补 300 图 COCO AP**（§3.6，16:9 拉伸协议）：生产 RGA mask AP50 50.46 vs 同输入 cv2 参考 50.84（Δ −0.38），bbox AP50 52.39 vs 53.15；但该协议与 4:3 letterbox（57.07）输入几何不同，真实 16:9 帧的公平模拟（16:9 中心裁剪）在解码阶段因板端失联未完成。
 - 修复已落地（commit `1be2529`）：`prepareInput()` 在 `improcess` 后补 input `rknn_mem_sync(..., BIDIRECTIONAL)`；`run()` 在 CPU 读 output mem 前补 `rknn_mem_sync(..., FROM_DEVICE)`。修复后已重跑 `perception_board_smoke`（f3b）、seg 多帧 closure 与 depth 654 gate（§3.5）。
 - depth 654 gate 修复后复测通过且指标与修复前逐位相同；但 depth 的多帧 vs 单帧逐 bit 抽检未在修复后重跑（修复前 3 帧一致），如需更强证据可补跑 `prod_gate_depth_single_check.py`。
 - 修复后尚未用真实 RGA 输入重跑 COCO GT seg AP；这是 seg 侧最大的剩余精度风险。
