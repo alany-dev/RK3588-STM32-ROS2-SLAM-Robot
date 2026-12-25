@@ -548,6 +548,12 @@ seg 参考后处理是当前临界路径。详见 `results/ablation/wp0_bench.md
   16:9 中心裁剪模拟生产 RGA **54.04** vs cv2 **55.58**（均低于 56.07 门槛）；4:3 letterbox 协议 57.07 不能外推到 16:9 部署帧。
   16:9→4:3 中心裁剪缓解方案（内区 640×480，丢左右各 12.5% 视场）：生产 RGA **55.50** / cv2 **56.80**（裁剪 GT 1781 标注），
   同 GT bbox AP50 比 16:9 直接 letterbox 高 **+3.0**（生产 56.17→59.28）。真实机器人 16:9 帧精度待验证。
+- **CPU 亲和性（2026-12-25）**：RKNN `rknn_run()` 内的 CPU 算子（depth 3 个 CPU Resize、seg CPU 阶段）与输出拷贝都在 worker 线程执行。
+  整进程 taskset 对照：A76（4-7）2+2 stage p95 **65.2 ms**（seg run 60.6 / depth 40.1），A55（0-3）**108.1 ms**（seg 100.1 / depth 69.8）。
+  worker 未绑定时内核随机落核，同一配置 depth run p50 在 39/69 ms 间跳。AV 节点默认改为 `worker_cpus={4,5,6,7}`（A76）、
+  `control_cpus={0,1,2,3}`（A55）；smoke 新增 `--worker-cpus/--control-cpus`。绑核后 10 分钟长跑（600 s、6000/6000 帧、0 丢帧/超时/过期）：
+  2+2 p50/p95/p99/max **61.6/68.6/70.3/70.7 ms**，1+1 **61.9/64.5/70.0/71.6 ms**（stage 级，无采集/EIS/视频并发）。
+  详见 `results/ablation/perception_stage_smoke.md` §6。
 - **AV 节点**：板端 colcon 构建 `robot_webrtc_av` 通过；`capture_enabled=false perception_enabled=true` 启动成功，
   `PerceptionStage::start()` 加载 4 个 RKNN context（RSS ~143 MB），日志 `rknn=found rga=found`；无相机（`/dev/video11` 缺失）未跑真实帧流。
 - 新增脚本：`prod_gate_*.{py,cpp}`（生产路径门）、`prod_gate_seg_ap_eval.py`、`seg300_crop_16x9.py`、`seg300_crop43_16x9.py`、`seg300_remap_to_crop43.py`（seg AP/16:9 与 4:3 中心裁剪模拟）；

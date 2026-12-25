@@ -65,6 +65,8 @@ struct Args
   std::string depth_model = "/home/cat/work/npu-bench/models/yolo26n-depth-rk3588.rknn";
   std::string seg_cores = "auto,auto";
   std::string depth_cores = "auto,auto";
+  std::string worker_cpus;
+  std::string control_cpus;
   std::string json;
   int seg_workers = 2;
   int depth_workers = 2;
@@ -112,6 +114,8 @@ Args parse_args(int argc, char ** argv)
     else if (key == "--max-rga") {args.max_rga = std::atoi(value.c_str());}
     else if (key == "--adaptive") {args.adaptive = std::atoi(value.c_str());}
     else if (key == "--dup") {args.dup = std::atoi(value.c_str());}
+    else if (key == "--worker-cpus") {args.worker_cpus = value;}
+    else if (key == "--control-cpus") {args.control_cpus = value;}
     else if (key == "--json") {args.json = value;}
     else if (key == "--seg-input") {parse_dims(value, args.seg_input_w, args.seg_input_h);}
     else if (key == "--depth-input") {parse_dims(value, args.depth_input_w, args.depth_input_h);}
@@ -162,6 +166,17 @@ int main(int argc, char ** argv)
   config.seg_workers = static_cast<size_t>(args.seg_workers);
   config.depth_workers = static_cast<size_t>(args.depth_workers);
   config.dup_context = args.dup != 0;
+  if (!args.worker_cpus.empty() || !args.control_cpus.empty()) {
+    std::string cpu_error;
+    if (!robot_webrtc::av::parse_cpu_list(
+        args.worker_cpus, config.worker_cpus, cpu_error) ||
+      !robot_webrtc::av::parse_cpu_list(
+        args.control_cpus, config.control_cpus, cpu_error))
+    {
+      std::fprintf(stderr, "bad cpu affinity: %s\n", cpu_error.c_str());
+      return 2;
+    }
+  }
   config.adaptive_enabled = args.adaptive != 0;
   config.ladder.target_fps = static_cast<uint32_t>(args.target_fps);
   config.ladder.input_fps = static_cast<uint32_t>(args.writer_hz);

@@ -31,6 +31,9 @@ g++ -O2 -std=c++17 -Iinclude -Igen -I/home/cat/.local/include -I/usr/include/rga
 
 ## 2. 结果（原始 JSON：`results/raw/ablation/perception_smoke/`）
 
+> f2/f3b 运行在加入显式 CPU 绑核之前，worker 线程位置由内核决定；只有落在 A76 时才是下面的数字（见 §6）。AV 节点自 2026-12-25 起默认
+> `worker_cpus = 4,5,6,7`、`control_cpus = 0,1,2,3`；smoke 用 `--worker-cpus/--control-cpus` 复现。
+
 | 运行 | 模型组合（seg / depth） | 布局（workers / cores） | 完成帧 | 失败/丢帧/超时/过期 | system p50 | system p95 | system p99 | model_max p95 | seg run p50/p95 | depth run p50/p95 | RGA seg/depth p50 |
 |---|---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|
 | `smoke_n_fp16_2p2_auto.json`（5 s） | n-seg FP16 640 / n-depth FP16 768 | 2+2 AUTO | 50/50 | 0/0/0/0 | 141.485 | 173.381 | 177.607 | 173.235 | 65.788 / 105.934 | 138.741 / 170.517 | 3.270 / 2.082 |
@@ -51,7 +54,8 @@ g++ -O2 -std=c++17 -Iinclude -Igen -I/home/cat/.local/include -I/usr/include/rga
   但 1+1 的一次 system 尾到 140 ms（p99），单点长尾需系统联调复核。
 - **cache-sync 修复后复测（f3b，2026-12-24 23:41，commit `1be2529`）**：二进制按修复后的 `rknn_model.cpp` 重编，两个候选配置均为 60/60、0 丢帧/超时/过期；
   2+2 AUTO system p50/p95 62.7/64.3 ms，1+1 分核 62.9/64.1 ms（p99 66.7–77.0 ms）。同晚第一次复测（f3）出现一次全模型同时变慢的
-  瞬时抖动（2+2 p95 105.4 ms、1+1 depth run p50 70.8 ms），重跑后消失，判断为共享板瞬时干扰而非修复引入；f3b 为干净重复。
+  瞬时抖动（2+2 p95 105.4 ms、1+1 depth run p50 70.8 ms），重跑后消失；**复查（2026-12-25）确认那不是板端干扰，而是 worker 线程被调度到 A55 所致**（见 §6），
+  f2/f3b 都是 worker 恰好在 A76 的结果。
 - 模型契约（由 `rknn_model.cpp` 校验并复制）：seg 2 输出 `[1,116,8400]` + `[1,160,160,32]` FP16（1,948,800 / 1,638,400 B）；
   depth 640×480 rect INT8 `[1,480,640,1]`（307,200 B，scale 0.074919，zp −128）；768 INT8 `[1,768,768,1]`（589,824 B）；
   depth FP16 `[1,768,768,1]`（1,179,648 B）。
@@ -92,3 +96,52 @@ WP0（`wp0_bench.md`，同一候选 n-seg FP16 + n-depth INT8 640×480、2+2 AUT
    但 100 ms 硬门槛还差 **seg 参考后处理（44 ms → 需 3–5 ms）** 与采集/EIS/3D/跟踪/发布开销；10 分钟稳定、视频并发、30 Hz 探索未做。
 3. n-depth INT8 768（精度 0.7729 不过、72.2 ms）与 FP16 基线（173 ms）均不作为交付候选；32 对齐的 16:9 rect（736×416/768×448/640×352）
    精度不过；**640×480 rect 是当前唯一同时过精度（4:3：0.7848/15.91%；16:9 模拟：0.8035/14.71%）与模型段预算的 depth 候选**。
+4. **CPU 亲和性是硬约束**：workers 若落在 A55，system p95 108.1 ms（A76 上 65.2 ms）；AV 节点已默认把 workers 绑到 A76（4-7）、control 绑到 A55（0-3），见 §6。
+
+## 6. CPU 亲和性：worker 必须落在 A76（2026-12-25）
+
+背景：RKNN 在 `rknn_run()` 内会执行 CPU 算子（n-depth 640×480 有 3 个 CPU Resize，profile CPU 11.0 ms；seg profile CPU 14.1 ms），加上 native 输出
+拷贝（seg 3.59 MB / depth 0.31 MB），都发生在发起 `run()` 的 worker 线程上。此前 `worker_cpus` 默认空，由内核调度决定位置；2026-12-25 在
+板端观察到同一候选配置的 stage 结果在两次运行间随机落在两档（depth run p50 39 ms vs 68–70 ms），排查确认是 worker 线程落在 A55 还是 A76。
+
+**整进程 taskset 对照**（`perception_board_smoke`，2+2 AUTO，5 s，其余参数一致）：
+
+| CPU 位置 | frames | system p50 / p95 | seg run p50 / p95 | depth run p50 / p95 | 判定 |
+|---|---:|---:|---:|---:|---|
+| A76（cpus 4-7） | 50/50 | 63.9 / **65.2 ms** | 60.6 / 61.1 ms | 40.1 / 40.4 ms | 正常 |
+| A55（cpus 0-3） | 50/50 | 105.0 / **108.1 ms** | 100.1 / 102.4 ms | 69.8 / 72.9 ms | **超出 100 ms** |
+
+单 context `bench_rknn single` 在 NPU core 0/1/2/auto/7 上 depth p50 都是 39.1–40.0 ms（与 CPU 位置无关），说明是 CPU 侧的 RKNN 算子/拷贝，不是 NPU 核差异。
+
+**未绑定的长跑（f4）**：2+2 AUTO、600 s、6000/6000 帧完成、0 丢帧/超时/过期、degrade 0；但 worker 落在 A55，system p50/p95 = 73.1/76.5 ms、
+seg run p50 56.8 ms（CPU 随机会话差异）、depth run p50 68.8 ms。对照短跑 f2/f3b（同一代码，落在 A76）system p95 64.3 ms。即：**功能稳定性没问题，
+延迟对 CPU 位置敏感**；这也是 23:41 f3 那次“全模型同时变慢”的原因（不是板端干扰）。
+
+**per-thread 绑定验证**（smoke 新增 `--worker-cpus/--control-cpus`，stage 的 `apply_affinity` 把每个 worker 绑到一个 CPU）：
+
+| 配置（pin） | frames | system p50 / p95 | seg run p50 | depth run p50 | 丢帧/超时/过期 |
+|---|---:|---:|---:|---:|---|
+| 2+2 AUTO，workers 4,5,6,7 / control 0,1,2,3（轮 1） | 80/80 | 62.05 / **63.04 ms** | 58.7 ms | 38.8 ms | 0/0/0 |
+| 2+2 AUTO，同上（轮 2） | 80/80 | 62.86 / **63.98 ms** | 59.4 ms | 39.8 ms | 0/0/0 |
+| 1+1（seg core2 / depth core0），workers 4,6 / control 0,1 | 80/80 | 63.56 / **64.26 ms** | 59.3 ms | 38.5 ms | 0/0/0 |
+
+**绑核后的 10 分钟长跑**（`perception_board_smoke.pin`，10 Hz、30 fps 源、600 s、`--adaptive 0`）：
+
+| 配置（pin） | frames | 丢帧/超时/过期 | degrade | system p50 / p95 / p99 / max | seg run p50 / p95 | depth run p50 / p95 |
+|---|---:|---|---:|---:|---:|---:|
+| 2+2 AUTO，workers 4,5,6,7 / control 0,1,2,3 | 6000/6000 | 0/0/0 | 0 | 61.6 / **68.6** / 70.3 / 70.7 ms | 57.7 / 64.7 ms | 38.2 / 39.7 ms |
+| 1+1（seg core2 / depth core0），workers 4,6 / control 0,1 | 6000/6000 | 0/0/0 | 0 | 61.9 / **64.5** / 70.0 / 71.6 ms | 58.9 / 61.1 ms | 38.1 / 39.4 ms |
+
+- 100/100 短跑与 6000 帧长跑一致：`seg_ok == depth_ok == frames_published`，`window_full_drops = ring_full_drops = join_timeouts = stale_results = 0`，
+  `ring_peak_in_use` ≤ 2，`degrade_level = 0`（合成源无真实采集/视频并发）。2+2 长跑比 6 s 短跑 p95 高约 4 ms（seg run p95 64.7 vs 61 ms），尾部仍在 100 ms 预算内。
+- 这仍是 **stage 级**（offer→join，不含采集 DQ/EIS/3D/跟踪/发布/视频并发）的稳定性；完整 system 的 10 分钟与视频并发验收未做（无相机）。
+
+**落地**：`av_node.cpp` 里 AV 节点的 `PerceptionStageConfig` 默认值改为 `worker_cpus = {4,5,6,7}`、`control_cpus = {0,1,2,3}`
+（对应 `perception_worker_cpus` / `perception_control_cpus` 参数默认值），并在注释中记录原因；ticket 20 的 CPU 后处理（seg decode 等）也应放 A76
+（`seg_postprocess_opt.md` 已要求 4 线程 A76）。
+
+> 与票面设计假设的差异：票 19 §3.4 原写“AI 线程初始落 A55，后处理可 A76（与视频/ROS 争用需实测）”。实测表明当前 RKNN 模型/运行时的 CPU
+> 部分在 A55 上慢 1.7–2.5×，会直接击穿 100 ms；故 worker 固定在 A76、control（dispatcher/joiner，轻量）在 A55。若后续要避免与视频/ROS 争用 A76，
+> 需要先把 RKNN 的 CPU Resize 迁到 NPU（nearest，精度略降）或改为 A76 上错峰，不能简单把 worker 丢到 A55。
+
+原始 JSON：`results/raw/ablation/perception_smoke/pinning/`（`f4_2p2_600s.json`、`f5_*`、`f6_*`、`f7_a76.json`、`f7_a55.json`、`f8_*`）。

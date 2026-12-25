@@ -296,7 +296,18 @@ public:
     const int safe_encode_max_queue = validated_int(
       "encode_max_queue_bytes", encode_max_queue_bytes, 64 * 1024, 64 * 1024 * 1024,
       static_cast<int>(encode_defaults.max_queue_bytes));
-    const PerceptionStageConfig perception_defaults;
+    // RK3588 has four A76 cores (CPUs 4-7) and four A55 cores (0-3).  RKNN
+    // runs part of both models on the calling thread (depth has three CPU
+    // Resize layers, seg has CPU stages too), and the native output copy is
+    // also on that thread: an AI worker that lands on an A55 core measured
+    // seg 100 ms / depth 70 ms instead of 59 / 39 ms, which breaks the 100 ms
+    // budget.  Pin the model workers to the A76 cores and keep the
+    // dispatcher/joiner (light frame copy + join) on the A55 cores.  Ticket 20
+    // post-processing should also run on A76 (see perception_board_smoke
+    // f7/f8 results in tools/npu/yolo26/results/ablation/perception_stage_smoke.md).
+    PerceptionStageConfig perception_defaults;
+    perception_defaults.worker_cpus = {4, 5, 6, 7};
+    perception_defaults.control_cpus = {0, 1, 2, 3};
     const bool perception_enabled = declare_parameter<bool>(
       "perception_enabled", perception_defaults.enabled);
     const std::string perception_seg_model = declare_parameter<std::string>(
