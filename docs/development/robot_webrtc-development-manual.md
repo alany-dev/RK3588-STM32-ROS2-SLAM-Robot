@@ -57,16 +57,32 @@ app/src/robot_webrtc/
 │   │   │   ├── image_convert.hpp
 │   │   │   └── debug_tap.hpp
 │   │   ├── eis/                        # 后续：陀螺、平滑、warp
-│   │   ├── encode/                     # 后续：MPP、软件兜底
+│   │   ├── encode/                     # MPP、软件兜底、NV12 缩放（票 09/12）
+│   │   │   ├── encode_stage.hpp
+│   │   │   ├── encoded_frame_queue.hpp
+│   │   │   ├── video_encoder.hpp
+│   │   │   └── video_scaler.hpp
 │   │   ├── perception/                 # 后续：RKNN、seg/dep、后处理、跟踪、融合
-│   │   ├── audio/                      # 后续：ALSA、Opus、AEC
+│   │   ├── audio/                      # ALSA、Opus、AEC、PTT/半双工（票 10）
+│   │   │   ├── audio_config.hpp
+│   │   │   ├── audio_policy.hpp
+│   │   │   ├── audio_types.hpp
+│   │   │   ├── audio_diagnostics.hpp
+│   │   │   ├── audio_codec.hpp
+│   │   │   ├── echo_canceller.hpp
+│   │   │   ├── audio_io.hpp
+│   │   │   └── audio_pipeline.hpp
 │   │   ├── webrtc/                     # AV PeerConnection、观众管理、av-control、frame_meta
 │   │   │   ├── av_webrtc_session.hpp
 │   │   │   ├── av_webrtc_bridge.hpp
 │   │   │   ├── av_webrtc_runtime.hpp
 │   │   │   ├── av_webrtc_diagnostics.hpp
 │   │   │   ├── av_control_protocol.hpp
+│   │   │   ├── adaptive_quality.hpp
+│   │   │   ├── media_stats.hpp
+│   │   │   ├── rtp_sync.hpp
 │   │   │   └── frame_meta.hpp
+│   │   │   # 私有实现头（仅 .cpp 使用）：av_media_handlers.hpp（RTCP SR/计数）
 │   │   └── node/
 │   │       ├── av_node.hpp
 │   │       ├── capture_runtime.hpp
@@ -113,7 +129,7 @@ app/src/robot_webrtc/
     └── launch/
 ```
 
-`perception/`、`audio/` 是后续预留路径，**现在不创建空目录**；对应票实现时直接按此路径落文件。`av/webrtc/` 已随票 11 创建（`av_webrtc_session`/`av_webrtc_bridge`/`av_webrtc_runtime`/`av_webrtc_diagnostics`/`av_control_protocol`/`frame_meta`），libdatachannel 类型只出现在 `.cpp` 中，公共头通过 pimpl/forward declaration 隔离；WebSocket/DataChannel 回调只入队，信令/会话/编码器交互都在 `poll()/pump()` 的 owner 线程发生。新增未列出的模块前，先确认属于哪一层，并在本文补一行归属。
+`perception/` 是后续预留路径，**现在不创建空目录**；对应票实现时直接按此路径落文件。`av/audio/` 已随票 10 创建（`audio_config`/`audio_policy`/`audio_types`/`audio_diagnostics`/`audio_codec`/`echo_canceller`/`audio_io`/`audio_pipeline`），ALSA/Opus/WebRTC APM 头只出现在 `.cpp`，公共头不暴露第三方类型；`AudioPipeline` 自持音频线程，AV 节点只做参数/启停/诊断与 `/robot_webrtc/audio_state` 发布。`av/webrtc/` 已随票 11 创建（`av_webrtc_session`/`av_webrtc_bridge`/`av_webrtc_runtime`/`av_webrtc_diagnostics`/`av_control_protocol`/`frame_meta`），libdatachannel 类型只出现在 `.cpp` 与私有实现头（`av_media_handlers.hpp`，不安装、不进入公共 API）中，公共头通过 pimpl/forward declaration 隔离；WebSocket/DataChannel 回调只入队，信令/会话/编码器交互都在 `poll()/pump()` 的 owner 线程发生。票 12 在 `av/webrtc/` 新增 `adaptive_quality`（五档弱网控制器）、`media_stats`（媒体统计聚合）、`rtp_sync`（RTP/NTP 换算）与私有 `av_media_handlers.hpp`（注入时钟的 RTCP SR reporter 与 RTP/RTCP 计数），在 `av/encode/` 新增 `video_scaler`（RGA/CPU NV12 缩放）；时间函数经 `NowFn` 注入，不在核心逻辑里直接取真实时钟。新增未列出的模块前，先确认属于哪一层，并在本文补一行归属。
 
 ## 3. 现有文件迁移表
 
@@ -178,7 +194,7 @@ app/src/robot_webrtc/
 - `av/node/capture_runtime`：capture 线程循环、`pipeline_->poll`、watchdog、周期统计日志（当前都在 `AvNode::capture_loop`）。
 - `av/node/debug_publisher`：`DebugTap::take`、NV12→RGB8、`image_raw` / `camera_info` 发布、限速。
 - `av/node/diagnostics_publisher`：`/diagnostics` 键值构造与发布（当前占 `AvNode` 一大段）。
-- 后续 `eis`、`encode`、`perception`、`audio`、`transport` 各归 `av/` 下；对应 ROS 适配器放 `av/node/`，核心算法库放 `av/` 对应模块。
+- 后续 `eis`、`encode`、`perception`、`audio`、`transport` 各归 `av/` 下；对应 ROS 适配器放 `av/node/`，核心算法库放 `av/` 对应模块。`av/audio/` 已落地票 10：ALSA 采集/播放/mixer、Opus、WebRTC APM、PTT/静音/音量与半双工策略、诊断/状态 JSON 都在 ROS-free 核心；节点仅声明 `AudioConfig` 默认值参数、管理启停、发布 `/diagnostics` 的 `audio.*` 与 `/robot_webrtc/audio_state`，并通过 `AudioControlPort` 把 `av-control` 的 `audio_control` 接到管线。
 
 ### Data/控制节点（`robot_webrtc_data`）
 
@@ -294,3 +310,7 @@ app/src/robot_webrtc/
 - 2026-12-24（票 19 后续）：WP0 发现 `rknn_dup_context` 与零拷贝 native 输出组合下 dup context 不写 native 输出，`PerceptionStageConfig::dup_context` 默认改为 false（每 worker 独立 load）；板端 librga 2.2.0 的 RGB888 fd `imfill` 返回 EINVAL，letterbox 灰边改为源几何变化时 CPU 预填输入 mem + `rknn_mem_sync(TO_DEVICE)`，RGA 只写内矩形。
 - 2026-12-24：票 19 在 `av/perception/` 落地 `PerceptionStage`（inbox → stride dispatcher → AI 自有有界帧环 → 每模型独立 WorkerPool/RKNN context（RGA letterbox/stretch 直写输入 mem）→ 同帧 join → TTL/sink）与 10→5→关深度→停 AI 降级梯级、RGA 并发门、核心掩码解析、`perception.*` 诊断；新增 `test_frame_ring`、`test_degradation_ladder`、`test_perception_stage`。为隔离 AI 背压，AI 的帧环拷贝 NV12（不长期持有 EIS/capture lease），AV 节点采集池默认 4→8、EIS 输出池 3→6（上限 16）；公共头不暴露 RKNN/RGA 类型，`rknn_model.cpp` 仅在 RKNN+RGA 可用时编译真实后端。`av-perception` 发布、后处理与融合仍归票 20。
 - 2026-12-24：票 14 在 `control/telemetry/` 落地 `telemetry_state`（10 Hz JSON、seq、1 Hz health、≤16 KB 截断）、`board_health`（/proc、/sys 采样）与 `map_snapshot`（PNG/raw_u8、32 KB 分块、版本重组与缓存清理），`control/node/telemetry_publisher` 汇总 ROS 输入；Data 节点新增 `telemetry-state`/`telemetry-map` DataChannel、TF map 位姿与地图/健康订阅；默认值集中在 `TelemetryPublisherConfig`，兼容聚合 YAML 未新增参数。
+- 2026-12-24：票 15 在 `control/nav2/nav_goal_tracker` 落地 Web/RViz Nav2 目标跟踪与强制退役策略（纯状态、ROS-free），`control/node/nav_goal_service` 负责两个 Nav2 action client 的目标派发/反馈/取消与当前索引回显，`control/protocol` 增加 `nav_goal_request`/`nav_cancel_request` 解析与结果配对，`control/session` 增加角色/状态/忙碌门控与延迟配对；默认值集中在 `NavGoalServiceConfig`，兼容聚合 YAML 未新增参数。
+- 2026-12-25：票 12 在 `av/webrtc/` 落地 `adaptive_quality`（五档弱网控制器）、`media_stats`（线程安全媒体统计聚合）、`rtp_sync`（90/48 kHz RTP 与 NTP 换算）及私有 `av_media_handlers.hpp`（自定义 RTCP SR reporter 与 RTP/RTCP 计数），`av_control_protocol` 增加 ping/pong、e2e_report 全字段、media_stats 与 quality_level JSON；`av/encode/video_scaler` 增加 RGA/CPU NV12 缩放并接入 `EncodeStage`；`AvWebRtcSession` 增加同一 AV PeerConnection 的 Opus 音频轨（双向）、`AudioPacketPort` 接入与 1 Hz 媒体统计广播；`AvWebRtcBridge` 增加主操作员（`/robot_webrtc/control_state` active_controller 或最早 operator）驱动、手动配置重置基线、缩放重配与媒体统计/诊断；`web/media-observation.js` 增加时钟偏移/音频 e2e 辅助；AV 节点新增 `adaptive_quality_enabled` 参数与 control_state 订阅；修复 `SignalingClient` 在 WebSocket 打开后未发 `hello` 的问题。
+- 2026-12-24：票 10 在 `av/audio/` 落地 ALSA 双向 48 kHz（hw:0,0 → plughw:0,0 回退、20/80 ms、预填充、xrun recover/reopen）、Opus 20 ms 32 kbps、WebRTC APM AEC/NS/AGC、PTT/半双工/静音/音量、`/robot_webrtc/audio_state` 与 `audio.*` 诊断；新增 `robot_webrtc_av_core` 可选依赖探测 `OPUS`/`WEBRTC_APM` 与 `ROBOT_WEBRTC_AUDIO_DEPS_DIR`；`av_webrtc` 的 `av-control` 增加 `audio_control` 与 `media_state.audio`（仅 operator/admin）；兼容聚合 YAML 未新增参数。
+

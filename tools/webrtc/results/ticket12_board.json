@@ -1,0 +1,176 @@
+{
+  "ticket": 12,
+  "date": "2026-12-25",
+  "board": "LubanCat-5 RK3588 (kernel 6.1.172 aarch64, Ubuntu 24.04.5, ROS 2 Jazzy)",
+  "host_verification": {
+    "command": "colcon build --base-paths app/src --packages-select robot_webrtc --cmake-args -DBUILD_TESTING=ON -DROBOT_WEBRTC_DEPS_DIR=<deps/libdatachannel/x86_64> -DROBOT_WEBRTC_AUDIO_DEPS_DIR=<deps/audio/x86_64>",
+    "expected": "full ctest suite",
+    "web_command": "node --test web/media-observation.test.mjs web/frame-meta-buffer.test.mjs",
+    "result": "colcon test 52/52; 44 gtest executables / 271 cases / 0 failures; node web 7/7"
+  },
+  "board_build": {
+    "command": "colcon build --base-paths src --packages-select robot_webrtc --cmake-args -DBUILD_TESTING=ON -DROBOT_WEBRTC_AUDIO_DEPS_DIR=/home/cat/work/robot-webrtc-t10/audio-deps",
+    "features": {
+      "MPP": 1,
+      "RGA": 1,
+      "LIBDATACHANNEL": 1,
+      "ALSA": 1,
+      "OPUS": 1,
+      "WEBRTC_APM": 1
+    },
+    "new_tests_passed": [
+      "test_adaptive_quality",
+      "test_media_stats",
+      "test_rtp_sync",
+      "test_video_scaler (software + RGA DMA-BUF path)",
+      "test_encode_stage",
+      "test_av_control_protocol",
+      "test_av_webrtc_runtime",
+      "test_av_webrtc_loopback",
+      "test_audio_policy",
+      "test_audio_pipeline",
+      "test_audio_backends",
+      "test_signaling_client",
+      "test_av_node_audio (after stopping the live AV node)"
+    ],
+    "notes": "test_eis_calibration fails on the isolated board workspace because its source-path assumption (app/src/robot_webrtc) does not match the board sync path; pre-existing and unrelated. Some ROS tests need /opt/ros/jazzy/lib in LD_LIBRARY_PATH on this board.",
+    "review_fix_rerun": {
+      "build": "colcon build --base-paths src --packages-select robot_webrtc --cmake-args -DBUILD_TESTING=ON -DROBOT_WEBRTC_AUDIO_DEPS_DIR=/home/cat/work/robot-webrtc-t10/audio-deps (28.2s)",
+      "tests_passed": [
+        "test_signaling_client",
+        "test_encode_stage",
+        "test_av_control_protocol",
+        "test_adaptive_quality",
+        "test_media_stats",
+        "test_rtp_sync",
+        "test_video_scaler (RGA DMA-BUF)",
+        "test_av_webrtc_runtime",
+        "test_av_webrtc_loopback"
+      ],
+      "notes": "9/9 passed after review fixes: injected clocks in AvRtcpReporter, snake_case new APIs, 5 s rolling media_stats window, browser reportCount dedupe, cooldown window restart, deterministic loopback waits."
+    }
+  },
+  "board_browser": {
+    "browser": "Chromium 151.0.7922.169 headless",
+    "path": "VPS FastAPI signaling on VM (ws://localhost:18000 via ssh -R) -> board robot_webrtc_av (capture_enabled=false, encode_enabled=false, audio_enabled=true) -> Chromium",
+    "page": "tools/webrtc/ticket12/av_audio_acceptance.html",
+    "result_file": "tools/webrtc/results/ticket12_browser_board.json",
+    "summary": {
+      "role": "operator",
+      "auth_ok": true,
+      "pc_connection_state": "connected",
+      "data_channel_open": true,
+      "audio_track_received": true,
+      "video_track_received": true,
+      "audio_inbound": {
+        "packetsReceived": 703,
+        "bytesReceived": 18929,
+        "packetsLost": 0,
+        "jitter": 0.001,
+        "totalSamplesReceived": 0,
+        "concealedSamples": 0,
+        "jitterBufferDelay": 0,
+        "jitterBufferEmittedCount": 0,
+        "audioLevel": 0,
+        "totalAudioEnergy": 0,
+        "lastPacketReceivedTimestamp": 1798184867807.5771
+      },
+      "audio_element": {
+        "ready_state": 4,
+        "paused": false,
+        "current_time": 0,
+        "has_src": true,
+        "error": ""
+      },
+      "web_audio": {
+        "available": true,
+        "state": "running",
+        "sample_rate": 48000,
+        "rms": 0,
+        "peak": 0,
+        "context_time": 0.011
+      },
+      "clock": {
+        "valid": true,
+        "offset_ms": 35189008.821949996,
+        "uncertainty_ms": 1.4126000061623927,
+        "samples": 10,
+        "min_rtt_ms": 2.0000000059590093,
+        "last_rtt_ms": 5.4000000059604645
+      },
+      "media_stats_count": 14,
+      "pings_sent": 30,
+      "pongs_received": 30,
+      "e2e_reports_sent": 14,
+      "control_message_types": {
+        "media_state": 17,
+        "pong": 30,
+        "media_stats": 14,
+        "audio_control_ack": 5
+      },
+      "audio_control_acks": [
+        [
+          true,
+          true,
+          false,
+          0.4
+        ],
+        [
+          true,
+          false,
+          false,
+          0.4
+        ],
+        [
+          true,
+          false,
+          true,
+          0.4
+        ],
+        [
+          true,
+          false,
+          false,
+          0.4
+        ],
+        [
+          true,
+          false,
+          false,
+          0.4
+        ]
+      ],
+      "audio_stages_in_media_stats": {
+        "capture_to_encode": {
+          "count": 13777,
+          "last_ms": 20.0045,
+          "mean_ms": 19.9963,
+          "p50_ms": 19.9902,
+          "p95_ms": 20.1185,
+          "p99_ms": 20.3994
+        },
+        "encode_to_send": {
+          "count": 13777,
+          "last_ms": 1.2398,
+          "mean_ms": 2.6163,
+          "p50_ms": 2.658,
+          "p95_ms": 5.0576,
+          "p99_ms": 5.1755
+        }
+      },
+      "audio_rtp_in_media_stats": {
+        "packets_sent": 13777,
+        "bytes_sent": 519748,
+        "packets_received": 0,
+        "bytes_received": 0
+      }
+    },
+    "boundaries": [
+      "No camera / MPP encode path was exercised on the board in this run (capture_enabled=false, encode_enabled=false); video track negotiated but no video frames were expected.",
+      "The board speaker connector is broken and headless Chromium has no audio output sink: the browser received/decoded no playout samples (audio element currentTime stayed 0, totalSamplesReceived 0), so audible playback and browser-side audio e2e remain unverified; the audio track was received over the AV PeerConnection (703 RTP packets, 0 lost) and all audio_control acks/media_state values were observed. Ticket 16 + working audio hardware must complete audible playback and browser audio e2e.",
+      "The adaptive quality ladder was exercised deterministically in host/board loopback tests (primary operator only, five levels, manual reset, no-feedback L2 cap); with encode disabled in the board browser run the controller could not initialize (quality_level -1).",
+      "RGA scaling was validated on the board with a DMA-BUF source and uncached DMA heap output; production path uses DMA-BUF capture/EIS frames and DMA-BUF destination."
+    ],
+    "notes_after_review": "Browser run predates the review fixes; the av-control wire format is unchanged except media_stats.window_ms (now 5000) and duplicate reportCount is now ignored, both covered by loopback tests."
+  }
+}

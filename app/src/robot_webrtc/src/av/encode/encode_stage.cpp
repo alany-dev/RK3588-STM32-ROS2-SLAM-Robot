@@ -33,9 +33,10 @@ constexpr int64_t kGeometryDrainTimeoutNs = 50'000'000LL;
 
 EncodeStage::EncodeStage(
   EncodeStageConfig config, std::unique_ptr<VideoEncoder> encoder,
-  common::NowFn now_fn)
+  common::NowFn now_fn, std::unique_ptr<VideoScaler> scaler)
 : config_(std::move(config)),
   encoder_(std::move(encoder)),
+  scaler_(std::move(scaler)),
   now_fn_(std::move(now_fn)),
   latency_stats_(512)
 {
@@ -267,9 +268,12 @@ void EncodeStage::loop()
       }
     }
 
+    uint32_t target_width = 0;
+    uint32_t target_height = 0;
+    target_geometry(frame.lease, target_width, target_height);
     if (!pending_submits_.empty() && has_submitted_geometry_ &&
-      (frame.lease.meta().width != submitted_width_ ||
-      frame.lease.meta().height != submitted_height_))
+      (target_width != submitted_width_ ||
+      target_height != submitted_height_))
     {
       // Geometry changed while frames of the old size are in flight (for
       // example EIS bypass -> active).  Drain them before reconfiguring.
@@ -344,6 +348,22 @@ bool EncodeStage::applyPendingReconfigure()
   return true;
 }
 
+void EncodeStage::target_geometry(
+  const FrameLease & lease, uint32_t & width, uint32_t & height) const
+{
+  width = lease.meta().width;
+  height = lease.meta().height;
+  VideoEncoderConfig config;
+  {
+    std::lock_guard<std::mutex> lock(stats_mutex_);
+    config = active_config_;
+  }
+  if (config.width > 0 && config.height > 0) {
+    width = static_cast<uint32_t>(config.width);
+    height = static_cast<uint32_t>(config.height);
+  }
+}
+
 void EncodeStage::submitFrame(PendingFrame frame)
 {
   if (!encoder_) {
@@ -354,8 +374,48 @@ void EncodeStage::submitFrame(PendingFrame frame)
     std::lock_guard<std::mutex> lock(stats_mutex_);
     stats_.idr_requests_applied++;
   }
+  FrameLease submit_lease = frame.lease;
+  uint32_t target_width = 0;
+  uint32_t target_height = 0;
+  target_geometry(submit_lease, target_width, target_height);
+  if (submit_lease.meta().width != target_width ||
+    submit_lease.meta().height != target_height)
+  {
+    if (scaler_ == nullptr) {
+      {
+        std::lock_guard<std::mutex> lock(error_mutex_);
+        last_error_ = "frame geometry does not match configured encoder size";
+      }
+      {
+        std::lock_guard<std::mutex> lock(stats_mutex_);
+        stats_.put_failures++;
+        stats_.keyframe_requests++;
+      }
+      keyframe_request_pending_.store(true);
+      return;
+    }
+    FrameLease scaled;
+    std::string scale_error;
+    if (!scaler_->scale(
+        submit_lease, target_width, target_height, scaled, scale_error))
+    {
+      {
+        std::lock_guard<std::mutex> lock(error_mutex_);
+        last_error_ = scale_error.empty() ? "video scaler failed" : scale_error;
+      }
+      {
+        std::lock_guard<std::mutex> lock(stats_mutex_);
+        stats_.scale_failures++;
+        stats_.keyframe_requests++;
+      }
+      keyframe_request_pending_.store(true);
+      return;
+    }
+    submit_lease = std::move(scaled);
+  }
   std::string error;
-  if (!encoder_->putFrame(frame.lease, error)) {
+  const int64_t submit_now_ns = now_fn_();
+  if (!encoder_->putFrame(submit_lease, error)) {
     {
       std::lock_guard<std::mutex> lock(error_mutex_);
       last_error_ = error.empty() ? "video encoder putFrame failed" : error;
@@ -373,13 +433,15 @@ void EncodeStage::submitFrame(PendingFrame frame)
     stats_.frames_submitted++;
   }
   PendingSubmit pending;
-  pending.frame_id = frame.lease.meta().frame_id;
+  pending.frame_id = submit_lease.meta().frame_id;
   pending.offer_ts_mono_ns = frame.offer_ts_mono_ns;
-  pending.meta = frame.lease.meta();
+  pending.submit_ts_mono_ns = submit_now_ns;
+  pending.meta = submit_lease.meta();
+  pending.meta.encode_submit_ts_mono_ns = submit_now_ns;
   pending_submits_.push_back(std::move(pending));
   pending_submit_depth_.store(pending_submits_.size());
-  submitted_width_ = frame.lease.meta().width;
-  submitted_height_ = frame.lease.meta().height;
+  submitted_width_ = target_width;
+  submitted_height_ = target_height;
   has_submitted_geometry_ = true;
 }
 
@@ -392,15 +454,19 @@ void EncodeStage::drainEncoder()
   while (encoder_->pollAccessUnit(unit)) {
     const int64_t done_ns = now_fn_();
     int64_t submit_ns = done_ns;
+    int64_t offer_ns = done_ns;
     if (!pending_submits_.empty()) {
       PendingSubmit submit = pending_submits_.front();
       pending_submits_.pop_front();
       pending_submit_depth_.store(pending_submits_.size());
-      submit_ns = submit.offer_ts_mono_ns;
+      offer_ns = submit.offer_ts_mono_ns;
+      submit_ns = submit.submit_ts_mono_ns != 0 ?
+        submit.submit_ts_mono_ns : submit.offer_ts_mono_ns;
       if (unit.frame_id == 0) {
         unit.frame_id = submit.frame_id;
       }
       unit.meta = std::move(submit.meta);
+      unit.meta.encode_done_ts_mono_ns = done_ns;
       if (unit.meta.frame_id != 0) {
         // The sidecar is authoritative for identity/timing so the RTP
         // timestamp is always derived from the capture SOF, regardless of
@@ -416,7 +482,7 @@ void EncodeStage::drainEncoder()
     unit.submit_ts_mono_ns = submit_ns;
     unit.done_ts_mono_ns = done_ns;
     const double latency_ms = static_cast<double>(
-      std::max<int64_t>(0, done_ns - submit_ns)) / 1e6;
+      std::max<int64_t>(0, done_ns - offer_ns)) / 1e6;
     {
       std::lock_guard<std::mutex> lock(stats_mutex_);
       stats_.frames_encoded++;
@@ -505,6 +571,8 @@ EncodeStageStatus EncodeStage::status() const
   EncodeStageStatus status;
   status.enabled = config_.enabled;
   status.running = running_.load();
+  status.scaler_available = scaler_ != nullptr;
+  status.scaler_name = scaler_ != nullptr ? scaler_->name() : "";
   if (encoder_) {
     status.encoder_name = encoder_->name();
     status.available = encoder_->is_open();

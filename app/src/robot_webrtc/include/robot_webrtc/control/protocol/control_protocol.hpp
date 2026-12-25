@@ -23,6 +23,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 // Wire types for the reliable/ordered `control` DataChannel defined by
 // `.scratch/robot-webrtc/issues/13-control-protocol.md` §3.  Everything here
@@ -41,6 +42,8 @@ enum class ControlEventType
   kRearm,
   kForceRelease,
   kStatus,
+  kNavGoal,
+  kNavCancel,
   kUnknown,
 };
 
@@ -54,6 +57,21 @@ constexpr const char * kErrInvalidState = "invalid_state";
 constexpr const char * kErrTimeout = "timeout";
 constexpr const char * kErrStale = "stale";
 constexpr const char * kErrInvalidMessage = "invalid_message";
+
+// Web target/cruise navigation contract: request_id/session_id common fields,
+// frame_id "map", and 1..64 poses.  A single pose maps to NavigateToPose, an
+// ordered route maps to NavigateThroughPoses.
+constexpr size_t kNavGoalRequestMaxBytes = 4096;
+constexpr size_t kNavMinWaypoints = 1;
+constexpr size_t kNavMaxWaypoints = 64;
+constexpr const char * kNavFrameId = "map";
+
+struct NavPose
+{
+  double x = 0.0;
+  double y = 0.0;
+  double yaw = 0.0;
+};
 
 // `control` messages the Data node emits without being asked (the acceptance
 // criterion ③ path: a deadman release or an E-stop has to reach the browser
@@ -71,6 +89,9 @@ struct ControlEvent
   std::string target;
   // `takeover` only: whether an admin takes authority away from a live lease.
   bool force = false;
+  // `nav_goal_request` only: the validated frame and ordered waypoints.
+  std::string frame_id;
+  std::vector<NavPose> poses;
 };
 
 struct ControlParseResult
@@ -113,6 +134,11 @@ struct Reply
   uint32_t control_token = 0;
   int64_t lease_ms = 0;
   std::string detail;
+  // `nav_goal_result` / `nav_cancel_result` only.
+  bool nav_fields = false;
+  std::string nav_state;
+  std::string active_goal_id;
+  int waypoint_count = 0;
 
   std::string to_json() const;
 };

@@ -31,6 +31,7 @@ const std::vector<FeatureStatus> & feature_statuses()
     {"rga", ROBOT_WEBRTC_HAVE_RGA != 0},
     {"alsa", ROBOT_WEBRTC_HAVE_ALSA != 0},
     {"opus", ROBOT_WEBRTC_HAVE_OPUS != 0},
+    {"webrtc_apm", ROBOT_WEBRTC_HAVE_WEBRTC_APM != 0},
     {"libdatachannel", ROBOT_WEBRTC_HAVE_LIBDATACHANNEL != 0},
     {"opencv", ROBOT_WEBRTC_HAVE_OPENCV != 0},
     {"ffmpeg", ROBOT_WEBRTC_HAVE_FFMPEG != 0},

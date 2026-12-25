@@ -24,10 +24,12 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <deque>
 #include <map>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -35,6 +37,9 @@
 #include <vector>
 
 #include <rtc/rtc.hpp>
+
+#include "av_media_handlers.hpp"
+#include "robot_webrtc/av/webrtc/rtp_sync.hpp"
 
 namespace robot_webrtc::av
 {
@@ -127,6 +132,83 @@ bool parse_video_offer(
   }
   return true;
 }
+
+std::string find_audio_mid(const std::string & sdp)
+{
+  std::istringstream iss(sdp);
+  std::string line;
+  bool in_audio = false;
+  std::string current_mid;
+  while (std::getline(iss, line)) {
+    if (!line.empty() && line.back() == '\r') {
+      line.pop_back();
+    }
+    if (line.rfind("m=", 0) == 0) {
+      if (in_audio && !current_mid.empty()) {
+        return current_mid;
+      }
+      in_audio = line.rfind("m=audio", 0) == 0;
+      current_mid.clear();
+    } else if (in_audio && line.rfind("a=mid:", 0) == 0) {
+      current_mid = line.substr(6);
+    }
+  }
+  return (in_audio && !current_mid.empty()) ? current_mid : std::string();
+}
+
+int pick_opus_payload_type(const std::string & sdp)
+{
+  std::istringstream iss(sdp);
+  std::string line;
+  while (std::getline(iss, line)) {
+    if (!line.empty() && line.back() == '\r') {
+      line.pop_back();
+    }
+    if (line.rfind("a=rtpmap:", 0) != 0) {
+      continue;
+    }
+    const size_t space = line.find(' ');
+    if (space == std::string::npos) {
+      continue;
+    }
+    if (line.find(" opus/48000", space) == std::string::npos) {
+      continue;
+    }
+    return std::atoi(line.substr(9, space - 9).c_str());
+  }
+  return -1;
+}
+
+// Direction of the browser's audio m-line. SDP defaults to sendrecv.
+std::string find_audio_direction(const std::string & sdp)
+{
+  std::istringstream iss(sdp);
+  std::string line;
+  bool in_audio = false;
+  std::string direction;
+  while (std::getline(iss, line)) {
+    if (!line.empty() && line.back() == '\r') {
+      line.pop_back();
+    }
+    if (line.rfind("m=", 0) == 0) {
+      if (in_audio && !direction.empty()) {
+        return direction;
+      }
+      in_audio = line.rfind("m=audio", 0) == 0;
+      direction.clear();
+    } else if (in_audio) {
+      if (line == "a=sendrecv" || line == "a=sendonly" ||
+        line == "a=recvonly" || line == "a=inactive")
+      {
+        direction = line.substr(2);
+      }
+    }
+  }
+  if (in_audio && !direction.empty()) {
+    return direction;
+  }
+  return "sendrecv";
+}
 }  // namespace
 
 class AvWebRtcSession::Impl
@@ -136,9 +218,16 @@ public:
   {
     std::string session_id;
     std::string role;
+    uint64_t join_order = 0;
     std::shared_ptr<rtc::PeerConnection> pc;
     std::shared_ptr<rtc::Track> track;
+    std::shared_ptr<AvRtcpReporter> video_reporter;
     std::shared_ptr<rtc::DataChannel> control;
+    std::shared_ptr<rtc::Track> audio_track;
+    std::shared_ptr<AvRtcpReporter> audio_reporter;
+    bool audio_open = false;
+    bool audio_send = false;
+    bool audio_recv = false;
     uint64_t output_id = 0;
     std::shared_ptr<EncodedFrameQueue> queue;
     bool track_open = false;
@@ -150,11 +239,16 @@ public:
     uint64_t bytes_sent = 0;
     uint64_t pli_count = 0;
     uint64_t reconnects = 0;
+    uint64_t audio_packets_sent = 0;
+    uint64_t audio_bytes_sent = 0;
+    uint64_t audio_packets_received = 0;
+    uint64_t audio_bytes_received = 0;
   };
 
   struct Retired
   {
     std::shared_ptr<rtc::DataChannel> control;
+    std::shared_ptr<rtc::Track> audio_track;
     std::shared_ptr<rtc::Track> track;
     std::shared_ptr<rtc::PeerConnection> pc;
   };
@@ -179,12 +273,17 @@ public:
       kControlOpen,
       kControlClosed,
       kControlMessage,
+      kAudioOpen,
+      kAudioClosed,
+      kRemoteAudio,
     };
     Type type = Type::kControlMessage;
     std::string session_id;
     std::shared_ptr<rtc::PeerConnection> pc;
     std::shared_ptr<rtc::DataChannel> channel;
+    std::shared_ptr<rtc::Track> track;
     std::string text;
+    std::vector<uint8_t> binary;
   };
 
   Impl(AvWebRtcSessionConfig config, AvWebRtcSink sink)
@@ -193,6 +292,12 @@ public:
     config_.max_viewers = std::max<size_t>(config_.max_viewers, 1);
     config_.max_queue_bytes = std::max<size_t>(config_.max_queue_bytes, 1);
     config_.max_track_buffer_bytes = std::max<size_t>(config_.max_track_buffer_bytes, 1);
+    if (!config_.now_fn) {
+      config_.now_fn = common::monotonic_now_ns;
+    }
+    if (!config_.realtime_fn) {
+      config_.realtime_fn = common::realtime_now_ns;
+    }
     media_state_.max_viewers = config_.max_viewers;
   }
 
@@ -212,6 +317,17 @@ public:
   {
     std::lock_guard<std::mutex> lock(mutex_);
     control_handler_ = std::move(handler);
+  }
+
+  void set_audio_source(AvWebRtcAudioSource source)
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    audio_source_ = std::move(source);
+  }
+
+  void set_media_stats(MediaStatsCollector * stats)
+  {
+    media_stats_.store(stats);
   }
 
   rtc::Configuration make_configuration(const std::vector<common::IceServerEntry> & servers)
@@ -253,13 +369,15 @@ public:
   void retire(
     std::shared_ptr<rtc::PeerConnection> pc,
     std::shared_ptr<rtc::Track> track,
-    std::shared_ptr<rtc::DataChannel> control)
+    std::shared_ptr<rtc::DataChannel> control,
+    std::shared_ptr<rtc::Track> audio_track = nullptr)
   {
     Retired item;
     item.control = std::move(control);
+    item.audio_track = std::move(audio_track);
     item.track = std::move(track);
     item.pc = std::move(pc);
-    if (!item.control && !item.track && !item.pc) {
+    if (!item.control && !item.audio_track && !item.track && !item.pc) {
       return;
     }
     std::lock_guard<std::mutex> lock(mutex_);
@@ -277,6 +395,12 @@ public:
       try {
         if (item.control) {
           item.control->close();
+        }
+      } catch (const std::exception &) {
+      }
+      try {
+        if (item.audio_track) {
+          item.audio_track->close();
         }
       } catch (const std::exception &) {
       }
@@ -312,6 +436,7 @@ public:
   {
     std::shared_ptr<rtc::PeerConnection> pc;
     std::shared_ptr<rtc::Track> track;
+    std::shared_ptr<rtc::Track> audio_track;
     std::shared_ptr<rtc::DataChannel> control;
     uint64_t output_id = 0;
     {
@@ -326,15 +451,21 @@ public:
       viewer->queue.reset();
       pc = std::move(viewer->pc);
       track = std::move(viewer->track);
+      audio_track = std::move(viewer->audio_track);
       control = std::move(viewer->control);
       viewer->track_open = false;
       viewer->control_open = false;
+      viewer->audio_open = false;
+      viewer->audio_reporter.reset();
+      viewer->video_reporter.reset();
       closed_.push_back(ClosedEvent{session_id, reason});
     }
     if (output_id != 0 && sink_.remove_output) {
       sink_.remove_output(output_id);
     }
-    retire(std::move(pc), std::move(track), std::move(control));
+    retire(
+      std::move(pc), std::move(track), std::move(control),
+      std::move(audio_track));
   }
 
   AvOfferOutcome apply_offer(
@@ -372,11 +503,24 @@ public:
       stats_.offers_rejected_invalid++;
       return AvOfferOutcome::kInvalid;
     }
+    std::string audio_mid;
+    int audio_payload_type = -1;
+    std::string audio_direction = "sendrecv";
+    bool has_audio = false;
+    if (config_.audio_enabled) {
+      audio_mid = find_audio_mid(sdp);
+      if (!audio_mid.empty()) {
+        audio_payload_type = pick_opus_payload_type(sdp);
+        audio_direction = find_audio_direction(sdp);
+        has_audio = audio_payload_type >= 0 && audio_direction != "inactive";
+      }
+    }
 
     std::shared_ptr<Viewer> viewer;
     bool new_viewer = false;
     std::shared_ptr<rtc::PeerConnection> old_pc;
     std::shared_ptr<rtc::Track> old_track;
+    std::shared_ptr<rtc::Track> old_audio_track;
     std::shared_ptr<rtc::DataChannel> old_control;
     {
       std::lock_guard<std::mutex> lock(mutex_);
@@ -388,12 +532,18 @@ public:
         }
         old_pc = std::move(viewer->pc);
         old_track = std::move(viewer->track);
+        old_audio_track = std::move(viewer->audio_track);
         old_control = std::move(viewer->control);
         if (viewer->queue) {
           viewer->queue->clear();
         }
         viewer->track_open = false;
         viewer->control_open = false;
+        viewer->audio_open = false;
+        viewer->audio_send = false;
+        viewer->audio_recv = false;
+        viewer->audio_reporter.reset();
+        viewer->video_reporter.reset();
         viewer->waiting_first_keyframe = true;
         viewer->remote_candidates = 0;
         viewer->reconnects++;
@@ -406,11 +556,14 @@ public:
         viewer = std::make_shared<Viewer>();
         viewer->session_id = session_id;
         viewer->role = role;
+        viewer->join_order = next_join_order_.fetch_add(1);
         new_viewer = true;
       }
     }
-    if (old_pc || old_track || old_control) {
-      retire(std::move(old_pc), std::move(old_track), std::move(old_control));
+    if (old_pc || old_track || old_control || old_audio_track) {
+      retire(
+        std::move(old_pc), std::move(old_track), std::move(old_control),
+        std::move(old_audio_track));
     }
 
     if (new_viewer && sink_.add_output) {
@@ -427,6 +580,11 @@ public:
     }
     std::shared_ptr<rtc::PeerConnection> pc;
     std::shared_ptr<rtc::Track> track;
+    std::shared_ptr<rtc::Track> audio_track;
+    std::shared_ptr<AvRtcpReporter> video_reporter;
+    std::shared_ptr<AvRtcpReporter> audio_reporter;
+    bool audio_send = false;
+    bool audio_recv = false;
     try {
       const uint32_t ssrc = next_ssrc_.fetch_add(1);
       const std::string cname = "robot_av_" + std::to_string(ssrc);
@@ -444,7 +602,10 @@ public:
         rtc::H264RtpPacketizer::ClockRate);
       auto packetizer = std::make_shared<rtc::H264RtpPacketizer>(
         rtc::NalUnit::Separator::StartSequence, rtp_config);
-      packetizer->addToChain(std::make_shared<rtc::RtcpSrReporter>(rtp_config));
+      video_reporter = std::make_shared<AvRtcpReporter>(
+        rtp_config, MediaKind::kVideo, media_stats_.load(),
+        config_.now_fn, config_.realtime_fn);
+      packetizer->addToChain(video_reporter);
       packetizer->addToChain(std::make_shared<rtc::RtcpNackResponder>());
       std::weak_ptr<rtc::PeerConnection> weak_pc = pc;
       packetizer->addToChain(
@@ -460,7 +621,113 @@ public:
             event.pc = current;
             enqueue_event(std::move(event));
           }));
+      packetizer->addToChain(
+        std::make_shared<AvMediaStatsHandler>(
+          MediaKind::kVideo, kRtpVideoClockRate, media_stats_.load()));
       track->setMediaHandler(packetizer);
+      if (has_audio) {
+        audio_send = audio_direction == "sendrecv" ||
+          audio_direction == "recvonly";
+        audio_recv = audio_direction == "sendrecv" ||
+          audio_direction == "sendonly";
+        rtc::Description::Direction local_direction =
+          rtc::Description::Direction::SendRecv;
+        if (audio_send && !audio_recv) {
+          local_direction = rtc::Description::Direction::SendOnly;
+        } else if (!audio_send && audio_recv) {
+          local_direction = rtc::Description::Direction::RecvOnly;
+        }
+        const uint32_t audio_ssrc = next_ssrc_.fetch_add(1);
+        const std::string audio_cname =
+          "robot_audio_" + std::to_string(audio_ssrc);
+        const std::string audio_msid = "audio_" + session_id;
+        rtc::Description::Audio audio_media(audio_mid, local_direction);
+        audio_media.addOpusCodec(audio_payload_type);
+        if (audio_send) {
+          audio_media.addSSRC(
+            audio_ssrc, audio_cname, audio_msid, audio_cname);
+        }
+        audio_track = pc->addTrack(audio_media);
+        std::shared_ptr<rtc::MediaHandler> audio_chain;
+        if (audio_send) {
+          auto audio_rtp_config =
+            std::make_shared<rtc::RtpPacketizationConfig>(
+            audio_ssrc, audio_cname,
+            static_cast<uint8_t>(audio_payload_type), kRtpAudioClockRate);
+          auto opus_packetizer =
+            std::make_shared<rtc::OpusRtpPacketizer>(audio_rtp_config);
+          audio_reporter = std::make_shared<AvRtcpReporter>(
+            audio_rtp_config, MediaKind::kAudio, media_stats_.load(),
+            config_.now_fn, config_.realtime_fn);
+          opus_packetizer->addToChain(audio_reporter);
+          audio_chain = opus_packetizer;
+        }
+        if (audio_recv) {
+          auto depacketizer =
+            std::make_shared<rtc::OpusRtpDepacketizer>(kRtpAudioClockRate);
+          auto receiving =
+            std::make_shared<rtc::RtcpReceivingSession>();
+          if (audio_chain) {
+            audio_chain->addToChain(depacketizer);
+          } else {
+            audio_chain = depacketizer;
+          }
+          depacketizer->addToChain(receiving);
+        }
+        auto audio_stats = std::make_shared<AvMediaStatsHandler>(
+          MediaKind::kAudio, kRtpAudioClockRate, media_stats_.load());
+        audio_chain->addToChain(audio_stats);
+        audio_track->setMediaHandler(audio_chain);
+        std::weak_ptr<rtc::Track> weak_audio = audio_track;
+        audio_track->onOpen(
+          [this, session_id, weak_pc, weak_audio]() {
+            const auto current = weak_pc.lock();
+            const auto audio = weak_audio.lock();
+            if (!current || !audio) {
+              return;
+            }
+            PendingEvent event;
+            event.type = PendingEvent::Type::kAudioOpen;
+            event.session_id = session_id;
+            event.pc = current;
+            event.track = audio;
+            enqueue_event(std::move(event));
+          });
+        audio_track->onClosed(
+          [this, session_id, weak_pc, weak_audio]() {
+            const auto current = weak_pc.lock();
+            const auto audio = weak_audio.lock();
+            if (!current || !audio) {
+              return;
+            }
+            PendingEvent event;
+            event.type = PendingEvent::Type::kAudioClosed;
+            event.session_id = session_id;
+            event.pc = current;
+            event.track = audio;
+            enqueue_event(std::move(event));
+          });
+        if (audio_recv) {
+          audio_track->onFrame(
+            [this, session_id, weak_pc](
+              rtc::binary data, rtc::FrameInfo) {
+              const auto current = weak_pc.lock();
+              if (!current) {
+                return;
+              }
+              PendingEvent event;
+              event.type = PendingEvent::Type::kRemoteAudio;
+              event.session_id = session_id;
+              event.pc = current;
+              event.binary.resize(data.size());
+              if (!data.empty()) {
+                std::memcpy(
+                  event.binary.data(), data.data(), data.size());
+              }
+              enqueue_event(std::move(event));
+            });
+        }
+      }
 
       pc->onLocalDescription(
         [this, session_id, weak_pc](rtc::Description description) {
@@ -574,6 +841,12 @@ public:
         std::lock_guard<std::mutex> lock(mutex_);
         viewer->pc = pc;
         viewer->track = track;
+        viewer->video_reporter = video_reporter;
+        viewer->audio_track = audio_track;
+        viewer->audio_reporter = audio_reporter;
+        viewer->audio_send = audio_send;
+        viewer->audio_recv = audio_recv;
+        viewer->audio_open = false;
         viewer->control.reset();
         viewer->track_open = false;
         viewer->control_open = false;
@@ -793,6 +1066,62 @@ public:
             }
             break;
           }
+        case PendingEvent::Type::kAudioOpen: {
+            std::lock_guard<std::mutex> lock(mutex_);
+            const auto it = viewers_.find(event.session_id);
+            if (it != viewers_.end() && it->second->pc == event.pc &&
+              it->second->audio_track == event.track)
+            {
+              it->second->audio_open = true;
+            }
+            break;
+          }
+        case PendingEvent::Type::kAudioClosed: {
+            std::lock_guard<std::mutex> lock(mutex_);
+            const auto it = viewers_.find(event.session_id);
+            if (it != viewers_.end() && it->second->pc == event.pc &&
+              it->second->audio_track == event.track)
+            {
+              it->second->audio_open = false;
+            }
+            break;
+          }
+        case PendingEvent::Type::kRemoteAudio: {
+            std::string role;
+            bool active = false;
+            {
+              std::lock_guard<std::mutex> lock(mutex_);
+              const auto it = viewers_.find(event.session_id);
+              if (it != viewers_.end() && it->second->pc == event.pc &&
+                it->second->audio_recv)
+              {
+                role = it->second->role;
+                it->second->audio_packets_received++;
+                it->second->audio_bytes_received += event.binary.size();
+                stats_.audio_packets_received++;
+                stats_.audio_bytes_received += event.binary.size();
+                active = true;
+              }
+            }
+            std::function<void(
+                const std::string &, const std::string &,
+                const uint8_t *, size_t)> remote;
+            {
+              std::lock_guard<std::mutex> lock(mutex_);
+              remote = audio_source_.remote_packet;
+            }
+            if (active) {
+              if (MediaStatsCollector * stats = media_stats_.load()) {
+                stats->observe_audio_remote_packet(event.binary.size());
+              }
+              if (remote) {
+                remote(
+                  event.session_id, role, event.binary.data(),
+                  event.binary.size());
+              }
+            }
+            break;
+          }
       }
     }
   }
@@ -820,6 +1149,23 @@ public:
       } else {
         send_control(
           session_id, keyframe_ack_json(false, "encode_unavailable"));
+      }
+      return;
+    }
+    if (command.type == AvControlCommandType::kPing) {
+      {
+        std::lock_guard<std::mutex> lock(mutex_);
+        stats_.ping_requests++;
+      }
+      const double t1_ms =
+        static_cast<double>(config_.now_fn()) / 1'000'000.0;
+      const bool sent =
+        send_control(session_id, pong_json(command.ping_t0_ms, t1_ms));
+      std::lock_guard<std::mutex> lock(mutex_);
+      if (sent) {
+        stats_.pongs_sent++;
+      } else {
+        stats_.pong_failures++;
       }
       return;
     }
@@ -876,7 +1222,9 @@ public:
         resolved.gop_frames != media_state_.gop_frames ||
         resolved.viewers != media_state_.viewers ||
         resolved.max_viewers != media_state_.max_viewers ||
-        resolved.encoding != media_state_.encoding;
+        resolved.encoding != media_state_.encoding ||
+        resolved.quality_level != media_state_.quality_level ||
+        resolved.audio != media_state_.audio;
       if (!changed) {
         return;
       }
@@ -920,6 +1268,28 @@ public:
         if (channel->isOpen() && channel->send(payload)) {
           std::lock_guard<std::mutex> lock(mutex_);
           stats_.frame_meta_messages_sent++;
+        }
+      } catch (const std::exception &) {
+      }
+    }
+  }
+
+  void broadcast_control(const std::string & payload)
+  {
+    std::vector<std::shared_ptr<rtc::DataChannel>> channels;
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      for (const auto & entry : viewers_) {
+        if (entry.second->control && entry.second->control_open) {
+          channels.push_back(entry.second->control);
+        }
+      }
+    }
+    for (const auto & channel : channels) {
+      try {
+        if (channel->isOpen() && channel->send(payload)) {
+          std::lock_guard<std::mutex> lock(mutex_);
+          stats_.control_messages_sent++;
         }
       } catch (const std::exception &) {
       }
@@ -1014,10 +1384,100 @@ public:
     reap_retired();
   }
 
+  void pump_audio()
+  {
+    AvWebRtcAudioSource source;
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      source = audio_source_;
+    }
+    if (!source.take_packet) {
+      return;
+    }
+    MediaStatsCollector * stats = media_stats_.load();
+    for (int index = 0; index < 32; ++index) {
+      EncodedAudioPacket packet;
+      if (!source.take_packet(packet)) {
+        break;
+      }
+      if (packet.data.empty()) {
+        continue;
+      }
+      std::vector<std::shared_ptr<Viewer>> targets;
+      {
+        std::lock_guard<std::mutex> lock(mutex_);
+        for (const auto & entry : viewers_) {
+          const std::shared_ptr<Viewer> & viewer = entry.second;
+          if (viewer->audio_open && viewer->audio_track &&
+            viewer->audio_send)
+          {
+            targets.push_back(viewer);
+          }
+        }
+      }
+      if (targets.empty()) {
+        continue;
+      }
+      const uint32_t rtp_timestamp =
+        audio_rtp_timestamp_from_capture_mono_ns(
+        packet.capture_ts_mono_ns);
+      int sent_count = 0;
+      for (const auto & viewer : targets) {
+        std::shared_ptr<rtc::Track> track;
+        std::shared_ptr<AvRtcpReporter> reporter;
+        {
+          std::lock_guard<std::mutex> lock(mutex_);
+          const auto it = viewers_.find(viewer->session_id);
+          if (it == viewers_.end() || it->second != viewer ||
+            !viewer->audio_open || !viewer->audio_track)
+          {
+            continue;
+          }
+          track = viewer->audio_track;
+          reporter = viewer->audio_reporter;
+        }
+        if (!track) {
+          continue;
+        }
+        if (reporter) {
+          reporter->set_clock_reference(
+            rtp_timestamp, packet.capture_ts_mono_ns);
+        }
+        bool sent = false;
+        try {
+          track->sendFrame(
+            reinterpret_cast<const std::byte *>(packet.data.data()),
+            packet.data.size(), rtc::FrameInfo(rtp_timestamp));
+          sent = true;
+        } catch (const std::exception &) {
+          sent = false;
+        }
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (sent) {
+          sent_count++;
+          viewer->audio_packets_sent++;
+          viewer->audio_bytes_sent += packet.data.size();
+          stats_.audio_packets_sent++;
+          stats_.audio_bytes_sent += packet.data.size();
+        } else {
+          stats_.send_failures++;
+        }
+      }
+      if (sent_count > 0 && stats != nullptr &&
+        packet.encoded_ts_mono_ns != 0)
+      {
+        stats->observe_audio_packet(
+          packet.capture_ts_mono_ns, packet.encoded_ts_mono_ns,
+          config_.now_fn(), packet.data.size());
+      }
+    }
+  }
+
   void pump()
   {
     reap_retired();
     process_events();
+    pump_audio();
     std::vector<std::shared_ptr<Viewer>> snapshot;
     {
       std::lock_guard<std::mutex> lock(mutex_);
@@ -1028,6 +1488,7 @@ public:
     }
     for (const auto & viewer : snapshot) {
       std::shared_ptr<rtc::Track> track;
+      std::shared_ptr<AvRtcpReporter> reporter;
       std::shared_ptr<EncodedFrameQueue> queue;
       bool waiting = false;
       const std::string session_id = viewer->session_id;
@@ -1040,6 +1501,7 @@ public:
           continue;
         }
         track = viewer->track;
+        reporter = viewer->video_reporter;
         queue = viewer->queue;
         waiting = viewer->waiting_first_keyframe;
       }
@@ -1078,8 +1540,14 @@ public:
           }
           continue;
         }
+        const int64_t capture_ts_ns = unit->meta.capture_ts_mono_ns != 0 ?
+          unit->meta.capture_ts_mono_ns : unit->capture_ts_mono_ns;
         const uint32_t rtp_timestamp =
-          rtp_timestamp_from_capture_mono_ns(unit->capture_ts_mono_ns);
+          rtp_timestamp_from_capture_mono_ns(capture_ts_ns);
+        if (reporter) {
+          reporter->set_clock_reference(rtp_timestamp, capture_ts_ns);
+        }
+        const int64_t send_ns = config_.now_fn();
         bool sent = false;
         try {
           track->sendFrame(
@@ -1089,6 +1557,7 @@ public:
         } catch (const std::exception &) {
           sent = false;
         }
+        bool observe = false;
         {
           std::lock_guard<std::mutex> lock(mutex_);
           if (sent) {
@@ -1102,8 +1571,31 @@ public:
             if (unit->keyframe) {
               stats_.keyframes_sent++;
             }
+            const uint64_t frame_key = unit->frame_id != 0 ?
+              unit->frame_id : unit->meta.frame_id;
+            if (frame_key != 0 &&
+              observed_video_frames_.insert(frame_key).second)
+            {
+              observe = true;
+              if (observed_video_frames_.size() > 4096) {
+                observed_video_frames_.erase(
+                  observed_video_frames_.begin());
+              }
+            }
           } else {
             stats_.send_failures++;
+          }
+        }
+        if (observe) {
+          if (MediaStatsCollector * stats = media_stats_.load()) {
+            const int64_t encode_done_ns =
+              unit->meta.encode_done_ts_mono_ns != 0 ?
+              unit->meta.encode_done_ts_mono_ns :
+              unit->done_ts_mono_ns;
+            stats->observe_video_frame(
+              capture_ts_ns, unit->meta.eis_done_ts_mono_ns,
+              unit->meta.encode_submit_ts_mono_ns, encode_done_ns,
+              send_ns, unit->keyframe, unit->data.size());
           }
         }
         if (!sent) {
@@ -1158,26 +1650,41 @@ public:
     out.viewers = viewers_.size();
     out.max_viewers = config_.max_viewers;
     out.viewer_list.clear();
+    size_t audio_tracks_open = 0;
     for (const auto & entry : viewers_) {
       const Viewer & viewer = *entry.second;
       AvViewerStatus info;
       info.session_id = viewer.session_id;
       info.role = viewer.role;
+      info.join_order = viewer.join_order;
       info.track_open = viewer.track_open;
       info.control_open = viewer.control_open;
+      info.audio_track_open = viewer.audio_open;
       info.frames_sent = viewer.frames_sent;
       info.keyframes_sent = viewer.keyframes_sent;
       info.bytes_sent = viewer.bytes_sent;
       info.pli_count = viewer.pli_count;
       info.reconnects = viewer.reconnects;
+      info.audio_packets_sent = viewer.audio_packets_sent;
+      info.audio_bytes_sent = viewer.audio_bytes_sent;
+      info.audio_packets_received = viewer.audio_packets_received;
+      info.audio_bytes_received = viewer.audio_bytes_received;
+      if (viewer.audio_open) {
+        audio_tracks_open++;
+      }
       out.viewer_list.push_back(std::move(info));
     }
+    out.audio_tracks_open = audio_tracks_open;
     return out;
   }
 
   AvWebRtcSessionConfig config_;
   AvWebRtcSink sink_;
   AvControlHandler control_handler_;
+  AvWebRtcAudioSource audio_source_;
+  std::atomic<MediaStatsCollector *> media_stats_{nullptr};
+  std::atomic<uint64_t> next_join_order_{1};
+  std::set<uint64_t> observed_video_frames_;
   std::vector<common::IceServerEntry> ice_servers_;
   mutable std::mutex mutex_;
   std::map<std::string, std::shared_ptr<Viewer>> viewers_;
@@ -1208,6 +1715,16 @@ void AvWebRtcSession::set_ice_servers(
 void AvWebRtcSession::set_control_handler(AvControlHandler handler)
 {
   impl_->set_control_handler(std::move(handler));
+}
+
+void AvWebRtcSession::set_audio_source(AvWebRtcAudioSource source)
+{
+  impl_->set_audio_source(std::move(source));
+}
+
+void AvWebRtcSession::set_media_stats(MediaStatsCollector * stats)
+{
+  impl_->set_media_stats(stats);
 }
 
 AvOfferOutcome AvWebRtcSession::apply_offer(
@@ -1243,6 +1760,11 @@ void AvWebRtcSession::set_media_state(const AvMediaState & state)
 void AvWebRtcSession::broadcast_frame_meta(const FrameMetaRecord & record)
 {
   impl_->broadcast_frame_meta(record);
+}
+
+void AvWebRtcSession::broadcast_control(const std::string & payload)
+{
+  impl_->broadcast_control(payload);
 }
 
 bool AvWebRtcSession::send_control(

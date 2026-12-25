@@ -224,8 +224,10 @@ bool SignalingClient::connect()
   if (!transport_) {
     return false;
   }
-  // The server sends `hello` with a challenge before we may authenticate.
+  // The device initiates with `hello`; the server answers with the
+  // challenge we must sign before auth.
   state_ = "hello_wait";
+  hello_sent_ = false;
   if (!transport_->connect()) {
     state_ = "disconnected";
     if (monotonic_ns_) {
@@ -239,6 +241,10 @@ bool SignalingClient::connect()
 void SignalingClient::poll(int64_t now_ns)
 {
   if (transport_ && transport_->open()) {
+    if (state_ == "hello_wait" && !hello_sent_) {
+      hello_sent_ = true;
+      send_json("{\"type\":\"hello\"}");
+    }
     return;
   }
   if (state_ == "ready") {
@@ -424,6 +430,7 @@ void SignalingClient::on_transport_closed()
 {
   const bool was_ready = state_ == "ready";
   state_ = "disconnected";
+  hello_sent_ = false;
   if (was_ready && connection_handler_) {
     connection_handler_(false);
   }

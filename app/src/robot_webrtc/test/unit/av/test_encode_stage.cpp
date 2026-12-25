@@ -30,6 +30,7 @@
 #include "encode_test_support.hpp"
 #include "robot_webrtc/av/encode/encode_diagnostics.hpp"
 #include "robot_webrtc/av/encode/encode_stage.hpp"
+#include "robot_webrtc/av/encode/video_scaler.hpp"
 
 namespace
 {
@@ -528,5 +529,73 @@ TEST(EncodeStage, TenMinuteSoakNoLeaseOrQueueLeak)
     fixture.source.pool().stats().leases_created);
   fixture.stage->stop();
   EXPECT_EQ(fixture.stage->stats().frames_dropped_on_stop, 0u);
+}
+
+TEST(EncodeStage, ScalesFramesWhenReconfiguredToTargetGeometry)
+{
+  FakeClock clock;
+  TestFrameSource source{16};
+  auto fake_owner = std::make_unique<FakeVideoEncoder>();
+  FakeVideoEncoder * fake = fake_owner.get();
+  EncodeStageConfig config = baseConfig();
+  robot_webrtc::av::VideoScalerConfig scaler_config;
+  scaler_config.prefer_hardware = false;
+  scaler_config.now_fn = [&clock]() {return clock.tick();};
+  std::string error;
+  auto scaler =
+    robot_webrtc::av::make_nv12_video_scaler(scaler_config, error);
+  ASSERT_TRUE(scaler) << error;
+  EncodeStage stage(
+    config, std::move(fake_owner),
+    [&clock]() {return clock.tick();}, std::move(scaler));
+  ASSERT_TRUE(stage.start(error)) << error;
+  EncodeOutput output = stage.addOutput("viewer");
+
+  FrameLease frame0 = source.acquire(clock.stamp());
+  stage.offer(frame0, clock.tick());
+  frame0 = FrameLease();
+  VideoAccessUnitPtr first;
+  ASSERT_TRUE(
+    waitUntil(
+      [&]() {
+        if (!first) {
+          first = output.queue->pop();
+        }
+        return first != nullptr;
+      }));
+  EXPECT_EQ(first->width, TestFrameSource::kWidth);
+  EXPECT_EQ(first->height, TestFrameSource::kHeight);
+
+  VideoEncoderConfig next = config.encoder;
+  next.width = 32;
+  next.height = 24;
+  next.fps = 15;
+  next.bitrate_bps = 1'000'000;
+  stage.requestReconfigure(next);
+  FrameLease frame1 = source.acquire(clock.stamp());
+  stage.offer(frame1, clock.tick());
+  frame1 = FrameLease();
+  VideoAccessUnitPtr second;
+  ASSERT_TRUE(
+    waitUntil(
+      [&]() {
+        if (!second) {
+          second = output.queue->pop();
+        }
+        return second != nullptr;
+      }));
+  EXPECT_EQ(second->width, 32u);
+  EXPECT_EQ(second->height, 24u);
+  EXPECT_EQ(second->meta.width, 32u);
+  EXPECT_EQ(second->meta.height, 24u);
+  EXPECT_EQ(fake->config().width, 32);
+  EXPECT_EQ(fake->config().height, 24);
+  EXPECT_EQ(stage.stats().scale_failures, 0u);
+  EXPECT_GT(second->meta.encode_submit_ts_mono_ns, 0);
+  EXPECT_GT(second->meta.encode_done_ts_mono_ns, 0);
+  EXPECT_GE(
+    second->meta.encode_done_ts_mono_ns,
+    second->meta.encode_submit_ts_mono_ns);
+  stage.stop();
 }
 }  // namespace

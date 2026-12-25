@@ -195,4 +195,34 @@ TEST(DataNodeTopics, DeclaresTelemetryParametersAndInputSubscriptions)
   rclcpp::shutdown();
   node.reset();
 }
+
+TEST(DataNodeTopics, DeclaresTheNavigationGoalParametersAndActionStatusStreams)
+{
+  rclcpp::init(0, nullptr);
+  rclcpp::NodeOptions options;
+  options.parameter_overrides(
+    {
+      rclcpp::Parameter("streaming", false),
+      rclcpp::Parameter("telemetry_board_health_enabled", false)});
+  auto node = std::make_shared<robot_webrtc::control::ControlNode>(options);
+
+  // Ticket 15: defaults live in NavGoalServiceConfig and are declared with the
+  // node's single source of default values.
+  EXPECT_EQ(node->get_parameter("nav_goal_frame_id").as_string(), "map");
+  EXPECT_DOUBLE_EQ(node->get_parameter("nav_goal_response_timeout_s").as_double(), 5.0);
+  EXPECT_DOUBLE_EQ(node->get_parameter("nav_goal_retire_repeat_s").as_double(), 0.25);
+  EXPECT_DOUBLE_EQ(node->get_parameter("nav_goal_pending_grace_s").as_double(), 2.0);
+
+  // The two Nav2 action status streams are subscribed while actions are on;
+  // `/goal_pose` is the RViz input tracked by the same arbitration.
+  EXPECT_GE(
+    node->get_subscriptions_info_by_topic("navigate_to_pose/_action/status").size(), 1u);
+  EXPECT_GE(
+    node->get_subscriptions_info_by_topic("navigate_through_poses/_action/status").size(),
+    1u);
+  EXPECT_GE(node->get_subscriptions_info_by_topic("/goal_pose").size(), 1u);
+
+  rclcpp::shutdown();
+  node.reset();
+}
 }  // namespace

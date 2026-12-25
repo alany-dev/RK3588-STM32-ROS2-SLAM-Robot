@@ -57,6 +57,87 @@ bool read_integer_field(
   return true;
 }
 
+bool read_bool_field(
+  const JsonObject & object, const char * key, bool & has, bool & value,
+  std::string & error)
+{
+  JsonValue field;
+  if (!object.get(key, field)) {
+    return true;
+  }
+  if (!field.is_bool()) {
+    error = std::string(key) + " must be a boolean";
+    return false;
+  }
+  has = true;
+  value = field.boolean;
+  return true;
+}
+
+bool read_number_field(
+  const JsonObject & object, const char * key, bool & has, double & value,
+  std::string & error)
+{
+  JsonValue field;
+  if (!object.get(key, field)) {
+    return true;
+  }
+  if (!field.is_number() || !std::isfinite(field.number)) {
+    error = std::string(key) + " must be a number";
+    return false;
+  }
+  has = true;
+  value = field.number;
+  return true;
+}
+
+bool read_u64_field(
+  const JsonObject & object, const char * key, uint64_t & value,
+  std::string & error)
+{
+  JsonValue field;
+  if (!object.get(key, field)) {
+    return true;
+  }
+  if (!field.is_number() || !std::isfinite(field.number) ||
+    field.number < 0.0 ||
+    field.number > 9.0e15 || std::floor(field.number) != field.number)
+  {
+    error = std::string(key) + " must be a non-negative integer";
+    return false;
+  }
+  value = static_cast<uint64_t>(field.number);
+  return true;
+}
+
+std::string audio_media_json(const AudioMediaState & state)
+{
+  JsonBuilder builder;
+  builder.boolean("enabled", state.enabled);
+  builder.boolean("available", state.available);
+  builder.boolean("degraded", state.degraded);
+  builder.boolean("aec_available", state.aec_available);
+  builder.boolean("ptt_mode", state.ptt_mode);
+  builder.boolean("ptt_active", state.ptt_active);
+  builder.boolean("mic_muted", state.mic_muted);
+  builder.boolean("speaker_muted", state.speaker_muted);
+  builder.number("volume", state.volume);
+  builder.string("device", state.device);
+  builder.boolean("fallback_active", state.fallback_active);
+  builder.integer("periods_processed", static_cast<int64_t>(state.periods_processed));
+  builder.integer("capture_xruns", static_cast<int64_t>(state.capture_xruns));
+  builder.integer("playback_xruns", static_cast<int64_t>(state.playback_xruns));
+  builder.integer("recoveries", static_cast<int64_t>(state.recoveries));
+  builder.integer("recover_failures", static_cast<int64_t>(state.recover_failures));
+  builder.integer("reopens", static_cast<int64_t>(state.reopens));
+  builder.integer("encoded_packets", static_cast<int64_t>(state.encoded_packets));
+  builder.integer("encoded_bytes", static_cast<int64_t>(state.encoded_bytes));
+  builder.integer("decoded_packets", static_cast<int64_t>(state.decoded_packets));
+  builder.integer("remote_dropped", static_cast<int64_t>(state.remote_dropped));
+  builder.integer("mic_muted_blocks", static_cast<int64_t>(state.mic_muted_blocks));
+  return builder.str();
+}
+
 std::string format_number(double value)
 {
   if (!std::isfinite(value)) {
@@ -127,6 +208,110 @@ bool parse_av_control_command(
   }
   if (out.raw_type == "e2e_report") {
     out.type = AvControlCommandType::kE2eReport;
+    AvE2eReport & report = out.e2e;
+    JsonValue field;
+    if (object.get("timestamp", field)) {
+      if (!field.is_string()) {
+        error = "timestamp must be a string";
+        return false;
+      }
+      report.has_timestamp = true;
+      report.timestamp = field.text;
+    }
+    auto read_double = [&](const char * key, double & target) -> bool {
+        bool has = false;
+        double value = 0.0;
+        if (!read_number_field(object, key, has, value, error)) {
+          return false;
+        }
+        if (has) {
+          target = value;
+        }
+        return true;
+      };
+    if (!read_double("jitterBuffer", report.jitter_buffer_ms) ||
+      !read_double("decode", report.decode_ms) ||
+      !read_double("videoBuffer", report.video_buffer_ms) ||
+      !read_double("totalPlayback", report.total_playback_ms) ||
+      !read_double("rtt", report.rtt_ms) ||
+      !read_double("packetLoss", report.packet_loss) ||
+      !read_double("fps", report.fps) ||
+      !read_u64_field(object, "framesDecoded", report.frames_decoded, error) ||
+      !read_u64_field(object, "framesDropped", report.frames_dropped, error) ||
+      !read_u64_field(object, "reportCount", report.report_count, error))
+    {
+      return false;
+    }
+    if (object.get("clockOffset", field)) {
+      if (!field.is_number() || !std::isfinite(field.number)) {
+        error = "clockOffset must be a number";
+        return false;
+      }
+      report.has_clock_offset = true;
+      report.clock_offset_ms = field.number;
+    }
+    if (object.get("clockOffsetUncertainty", field)) {
+      if (!field.is_number() || !std::isfinite(field.number) ||
+        field.number < 0.0)
+      {
+        error = "clockOffsetUncertainty must be a non-negative number";
+        return false;
+      }
+      report.has_clock_uncertainty = true;
+      report.clock_offset_uncertainty_ms = field.number;
+    }
+    if (!read_u64_field(
+        object, "clockOffsetSamples", report.clock_offset_samples, error))
+    {
+      return false;
+    }
+    if (object.get("audio", field)) {
+      if (!field.is_object()) {
+        error = "audio must be an object";
+        return false;
+      }
+      JsonObject audio;
+      std::string nested_error;
+      if (!audio.parse(field.text.data(), field.text.size(), nested_error)) {
+        error = "audio: " + nested_error;
+        return false;
+      }
+      auto read_audio_double = [&](const char * key, double & target) -> bool {
+          bool has = false;
+          double value = 0.0;
+          if (!read_number_field(audio, key, has, value, error)) {
+            return false;
+          }
+          if (has) {
+            target = value;
+          }
+          return true;
+        };
+      AvAudioE2eReport & audio_report = report.audio;
+      if (!read_audio_double("e2e", audio_report.e2e_ms) ||
+        !read_audio_double("jitterBuffer", audio_report.jitter_buffer_ms) ||
+        !read_audio_double("decode", audio_report.decode_ms) ||
+        !read_audio_double("playout", audio_report.playout_ms) ||
+        !read_audio_double("fps", audio_report.fps) ||
+        !read_u64_field(audio, "packetsReceived", audio_report.packets_received, error) ||
+        !read_u64_field(audio, "packetsLost", audio_report.packets_lost, error))
+      {
+        return false;
+      }
+      audio_report.valid = true;
+    }
+    return true;
+  }
+  if (out.raw_type == "ping") {
+    out.type = AvControlCommandType::kPing;
+    JsonValue t0;
+    if (!object.get("t0", t0) || !t0.is_number() ||
+      !std::isfinite(t0.number))
+    {
+      error = "ping requires a numeric t0";
+      return false;
+    }
+    out.ping_t0_ms = t0.number;
     return true;
   }
   if (out.raw_type == "media_config") {
@@ -153,6 +338,52 @@ bool parse_av_control_command(
       {
         return false;
       }
+    }
+    return true;
+  }
+  if (out.raw_type == "audio_control") {
+    out.type = AvControlCommandType::kAudioControl;
+    AudioControlRequest & request = out.audio_control;
+    JsonValue field;
+    if (object.get("ptt_active", field)) {
+      if (!field.is_bool()) {
+        error = "ptt_active must be a boolean";
+        return false;
+      }
+      request.has_ptt_active = true;
+      request.ptt_active = field.boolean;
+    } else if (object.get("ptt", field)) {
+      if (!field.is_bool()) {
+        error = "ptt must be a boolean";
+        return false;
+      }
+      request.has_ptt_active = true;
+      request.ptt_active = field.boolean;
+    }
+    if (!read_bool_field(
+        object, "ptt_mode", request.has_ptt_mode, request.ptt_mode, error) ||
+      !read_bool_field(
+        object, "mic_muted", request.has_mic_muted, request.mic_muted, error) ||
+      !read_bool_field(
+        object, "speaker_muted", request.has_speaker_muted,
+        request.speaker_muted, error))
+    {
+      return false;
+    }
+    if (object.get("volume", field)) {
+      if (!field.is_number() || !std::isfinite(field.number)) {
+        error = "volume must be a number";
+        return false;
+      }
+      request.has_volume = true;
+      request.volume = field.number;
+    }
+    if (!request.has_ptt_active && !request.has_ptt_mode &&
+      !request.has_mic_muted && !request.has_speaker_muted &&
+      !request.has_volume)
+    {
+      error = "audio_control requires at least one field";
+      return false;
     }
     return true;
   }
@@ -259,6 +490,8 @@ std::string media_state_json(const AvMediaState & state)
   builder.integer("viewers", static_cast<int64_t>(state.viewers));
   builder.integer("max_viewers", static_cast<int64_t>(state.max_viewers));
   builder.boolean("encoding", state.encoding);
+  builder.integer("quality_level", state.quality_level);
+  builder.raw("audio", audio_media_json(state.audio));
   return builder.str();
 }
 
@@ -278,6 +511,19 @@ std::string media_config_ack_json(
   return builder.str();
 }
 
+std::string audio_control_ack_json(
+  bool ok, const AudioMediaState & state, const std::string & error)
+{
+  JsonBuilder builder;
+  builder.string("type", "audio_control_ack");
+  builder.boolean("ok", ok);
+  builder.raw("audio", audio_media_json(state));
+  if (!error.empty()) {
+    builder.string("error", error);
+  }
+  return builder.str();
+}
+
 std::string keyframe_ack_json(bool ok, const std::string & reason)
 {
   JsonBuilder builder;
@@ -286,6 +532,225 @@ std::string keyframe_ack_json(bool ok, const std::string & reason)
   if (!reason.empty()) {
     builder.string("reason", reason);
   }
+  return builder.str();
+}
+
+std::string pong_json(double t0_ms, double t1_ms)
+{
+  JsonBuilder builder;
+  builder.string("type", "pong");
+  builder.number("t0", t0_ms);
+  builder.number("t1", t1_ms);
+  return builder.str();
+}
+
+std::string quality_level_json(
+  int level, const AdaptiveVideoParams & params, const std::string & reason)
+{
+  JsonBuilder builder;
+  builder.string("type", "quality_level");
+  builder.integer("level", level);
+  builder.integer("width", params.width);
+  builder.integer("height", params.height);
+  builder.integer("fps", params.fps);
+  builder.integer("bitrate_bps", params.bitrate_bps);
+  if (!reason.empty()) {
+    builder.string("reason", reason);
+  }
+  return builder.str();
+}
+
+namespace
+{
+std::string stage_summary_json(const StageLatencySummary & summary)
+{
+  JsonBuilder builder;
+  builder.integer("count", static_cast<int64_t>(summary.count));
+  builder.number("last_ms", summary.last_ms);
+  builder.number("mean_ms", summary.mean_ms);
+  builder.number("p50_ms", summary.p50_ms);
+  builder.number("p95_ms", summary.p95_ms);
+  builder.number("p99_ms", summary.p99_ms);
+  return builder.str();
+}
+
+std::string rtp_counters_json(const RtpCounters & counters)
+{
+  JsonBuilder builder;
+  builder.integer(
+    "packets_sent", static_cast<int64_t>(counters.packets_sent));
+  builder.integer("bytes_sent", static_cast<int64_t>(counters.bytes_sent));
+  builder.integer(
+    "packets_received", static_cast<int64_t>(counters.packets_received));
+  builder.integer(
+    "bytes_received", static_cast<int64_t>(counters.bytes_received));
+  return builder.str();
+}
+
+std::string rtcp_counters_json(const RtcpCounters & counters)
+{
+  JsonBuilder builder;
+  builder.integer(
+    "packets_sent", static_cast<int64_t>(counters.packets_sent));
+  builder.integer(
+    "packets_received", static_cast<int64_t>(counters.packets_received));
+  builder.integer("sr_sent", static_cast<int64_t>(counters.sr_sent));
+  builder.integer("sr_received", static_cast<int64_t>(counters.sr_received));
+  builder.integer("rr_sent", static_cast<int64_t>(counters.rr_sent));
+  builder.integer("rr_received", static_cast<int64_t>(counters.rr_received));
+  builder.integer("nack_received", static_cast<int64_t>(counters.nack_received));
+  builder.integer("pli_received", static_cast<int64_t>(counters.pli_received));
+  builder.integer("fir_received", static_cast<int64_t>(counters.fir_received));
+  builder.integer("remb_received", static_cast<int64_t>(counters.remb_received));
+  builder.boolean("report_valid", counters.report_valid);
+  builder.number("fraction_lost", counters.last_fraction_lost);
+  builder.integer(
+    "packets_lost", static_cast<int64_t>(counters.last_packets_lost));
+  builder.number("jitter_ms", counters.last_jitter_ms);
+  return builder.str();
+}
+
+std::string ai_branch_json(const AiBranchMetrics & ai)
+{
+  JsonBuilder builder;
+  builder.boolean("available", ai.available);
+  builder.integer("frames", static_cast<int64_t>(ai.frames));
+  JsonBuilder stages;
+  stages.raw("seg", stage_summary_json(ai.seg));
+  stages.raw("depth", stage_summary_json(ai.depth));
+  stages.raw("postprocess", stage_summary_json(ai.postprocess));
+  stages.raw("tracking", stage_summary_json(ai.tracking));
+  stages.raw("fusion", stage_summary_json(ai.fusion));
+  stages.raw("publish", stage_summary_json(ai.publish));
+  builder.raw("stages_ms", stages.str());
+  return builder.str();
+}
+
+std::string browser_e2e_json(const BrowserE2eMetrics & e2e)
+{
+  JsonBuilder builder;
+  builder.boolean("valid", e2e.valid);
+  if (e2e.valid) {
+    builder.string("session_id", e2e.session_id);
+    builder.integer("report_count", static_cast<int64_t>(e2e.report_count));
+    builder.integer("age_ms", e2e.age_ms);
+    builder.number("jitter_buffer_ms", e2e.jitter_buffer_ms);
+    builder.number("decode_ms", e2e.decode_ms);
+    builder.number("video_buffer_ms", e2e.video_buffer_ms);
+    builder.number("total_playback_ms", e2e.total_playback_ms);
+    builder.number("rtt_ms", e2e.rtt_ms);
+    builder.number("packet_loss", e2e.packet_loss);
+    builder.number("packet_loss_percent", e2e.packet_loss * 100.0);
+    builder.number("fps", e2e.fps);
+    builder.integer(
+      "frames_decoded", static_cast<int64_t>(e2e.frames_decoded));
+    builder.integer(
+      "frames_dropped", static_cast<int64_t>(e2e.frames_dropped));
+    builder.integer(
+      "frame_drop_delta", static_cast<int64_t>(e2e.frame_drop_delta));
+  }
+  return builder.str();
+}
+
+std::string browser_audio_e2e_json(const BrowserAudioE2eMetrics & audio)
+{
+  JsonBuilder builder;
+  builder.boolean("valid", audio.valid);
+  if (audio.valid) {
+    builder.number("e2e_ms", audio.e2e_ms);
+    builder.number("jitter_buffer_ms", audio.jitter_buffer_ms);
+    builder.number("decode_ms", audio.decode_ms);
+    builder.number("playout_ms", audio.playout_ms);
+    builder.number("fps", audio.fps);
+    builder.integer(
+      "packets_received", static_cast<int64_t>(audio.packets_received));
+    builder.integer(
+      "packets_lost", static_cast<int64_t>(audio.packets_lost));
+  }
+  return builder.str();
+}
+
+std::string clock_offset_json(const ClockOffsetMetrics & clock)
+{
+  JsonBuilder builder;
+  builder.boolean("valid", clock.valid);
+  if (clock.valid) {
+    builder.number("offset_ms", clock.offset_ms);
+    builder.number("uncertainty_ms", clock.uncertainty_ms);
+    builder.integer("samples", static_cast<int64_t>(clock.samples));
+    builder.integer("age_ms", clock.age_ms);
+  }
+  return builder.str();
+}
+}  // namespace
+
+std::string media_stats_json(
+  const MediaStatsSnapshot & snapshot, uint64_t sequence)
+{
+  JsonBuilder builder;
+  builder.string("type", "media_stats");
+  builder.integer("seq", static_cast<int64_t>(sequence));
+  builder.integer("timestamp_mono_ns", snapshot.now_mono_ns);
+  builder.integer("window_ms", snapshot.window_ms);
+  {
+    JsonBuilder quality;
+    quality.boolean("valid", snapshot.quality_valid);
+    quality.integer("level", snapshot.quality_level);
+    quality.integer("width", snapshot.quality_params.width);
+    quality.integer("height", snapshot.quality_params.height);
+    quality.integer("fps", snapshot.quality_params.fps);
+    quality.integer("bitrate_bps", snapshot.quality_params.bitrate_bps);
+    builder.raw("quality", quality.str());
+  }
+  {
+    JsonBuilder video;
+    video.integer("frames", static_cast<int64_t>(snapshot.video.frames));
+    JsonBuilder stages;
+    stages.raw("capture_to_eis", stage_summary_json(snapshot.video.capture_to_eis));
+    stages.raw("eis_to_encode", stage_summary_json(snapshot.video.eis_to_encode));
+    stages.raw("encode", stage_summary_json(snapshot.video.encode));
+    stages.raw("encode_to_send", stage_summary_json(snapshot.video.encode_to_send));
+    stages.raw("send_queue", stage_summary_json(snapshot.video.send_queue));
+    video.raw("stages_ms", stages.str());
+    builder.raw("video", video.str());
+  }
+  {
+    JsonBuilder audio;
+    audio.raw("media", audio_media_json(snapshot.audio_media));
+    audio.integer(
+      "packets_encoded", static_cast<int64_t>(snapshot.audio.packets_encoded));
+    audio.integer(
+      "packets_sent", static_cast<int64_t>(snapshot.audio.packets_sent));
+    audio.integer("bytes_sent", static_cast<int64_t>(snapshot.audio.bytes_sent));
+    audio.integer(
+      "packets_received", static_cast<int64_t>(snapshot.audio.packets_received));
+    audio.integer(
+      "bytes_received", static_cast<int64_t>(snapshot.audio.bytes_received));
+    JsonBuilder stages;
+    stages.raw(
+      "capture_to_encode", stage_summary_json(snapshot.audio.capture_to_encode));
+    stages.raw(
+      "encode_to_send", stage_summary_json(snapshot.audio.encode_to_send));
+    audio.raw("stages_ms", stages.str());
+    audio.raw(
+      "browser_e2e", browser_audio_e2e_json(snapshot.audio_browser_e2e));
+    builder.raw("audio", audio.str());
+  }
+  builder.raw("ai", ai_branch_json(snapshot.ai));
+  {
+    JsonBuilder rtp;
+    rtp.raw("video", rtp_counters_json(snapshot.video_rtp));
+    rtp.raw("audio", rtp_counters_json(snapshot.audio_rtp));
+    builder.raw("rtp", rtp.str());
+  }
+  {
+    JsonBuilder rtcp;
+    rtcp.raw("video", rtcp_counters_json(snapshot.video_rtcp));
+    rtcp.raw("audio", rtcp_counters_json(snapshot.audio_rtcp));
+    builder.raw("rtcp", rtcp.str());
+  }
+  builder.raw("browser_e2e", browser_e2e_json(snapshot.browser_e2e));
+  builder.raw("clock", clock_offset_json(snapshot.clock));
   return builder.str();
 }
 

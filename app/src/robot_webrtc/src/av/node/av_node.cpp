@@ -39,10 +39,14 @@
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/camera_info.hpp>
 #include <sensor_msgs/msg/image.hpp>
+#include <std_msgs/msg/string.hpp>
 #include <tf2_msgs/msg/tf_message.hpp>
 #include <tf2_ros/buffer.hpp>
 
 #include "robot_webrtc/common/capabilities/capabilities.hpp"
+#include "robot_webrtc/av/audio/audio_config.hpp"
+#include "robot_webrtc/av/audio/audio_diagnostics.hpp"
+#include "robot_webrtc/av/audio/audio_pipeline.hpp"
 #include "robot_webrtc/av/webrtc/av_webrtc_diagnostics.hpp"
 #include "robot_webrtc/av/webrtc/av_webrtc_runtime.hpp"
 #include "robot_webrtc/av/capture/capture_pipeline.hpp"
@@ -219,6 +223,73 @@ public:
       static_cast<int>(webrtc_defaults.bridge.frame_meta_window_ns / 1'000'000LL));
     const bool pose_enabled =
       declare_parameter<bool>("pose_enabled", webrtc_defaults.pose_enabled);
+    const AdaptiveQualityConfig adaptive_quality_defaults;
+    const bool adaptive_quality_enabled = declare_parameter<bool>(
+      "adaptive_quality_enabled", adaptive_quality_defaults.enabled);
+    const AudioConfig audio_defaults;
+    const bool audio_enabled =
+      declare_parameter<bool>("audio_enabled", audio_defaults.enabled);
+    const std::string audio_device =
+      declare_parameter<std::string>("audio_device", audio_defaults.device);
+    const std::string audio_fallback_device = declare_parameter<std::string>(
+      "audio_fallback_device", audio_defaults.fallback_device);
+    const std::string audio_mixer_device = declare_parameter<std::string>(
+      "audio_mixer_device", audio_defaults.mixer_device);
+    const int audio_period_frames = declare_parameter<int>(
+      "audio_period_frames", audio_defaults.period_frames);
+    const int audio_periods = declare_parameter<int>(
+      "audio_periods", audio_defaults.periods);
+    const int audio_prefill_periods = declare_parameter<int>(
+      "audio_prefill_periods", audio_defaults.prefill_periods);
+
+    const int audio_volume_percent = declare_parameter<int>(
+      "audio_volume_percent", audio_defaults.volume_percent);
+    const int audio_capture_gain_raw = declare_parameter<int>(
+      "audio_capture_gain_raw", audio_defaults.capture_gain_raw);
+    const bool audio_aec_enabled =
+      declare_parameter<bool>("audio_aec_enabled", audio_defaults.aec_enabled);
+    const int audio_aec_delay_ms = declare_parameter<int>(
+      "audio_aec_delay_ms", audio_defaults.aec_delay_ms);
+
+    const int audio_opus_bitrate_bps = declare_parameter<int>(
+      "audio_opus_bitrate_bps", audio_defaults.opus_bitrate_bps);
+    const int audio_opus_complexity = declare_parameter<int>(
+      "audio_opus_complexity", audio_defaults.opus_complexity);
+    const bool audio_opus_fec =
+      declare_parameter<bool>("audio_opus_fec", audio_defaults.opus_fec);
+    const bool audio_opus_dtx =
+      declare_parameter<bool>("audio_opus_dtx", audio_defaults.opus_dtx);
+    const bool audio_ptt_mode =
+      declare_parameter<bool>("audio_ptt_mode", audio_defaults.ptt_mode);
+
+    const std::string audio_state_topic = declare_parameter<std::string>(
+      "audio_state_topic", audio_defaults.state_topic);
+    AudioConfig audio_config;
+    audio_config.enabled = audio_enabled;
+    audio_config.device = audio_device;
+    audio_config.fallback_device = audio_fallback_device;
+    audio_config.mixer_device = audio_mixer_device;
+    audio_config.period_frames = audio_period_frames;
+    audio_config.periods = audio_periods;
+    audio_config.prefill_periods = audio_prefill_periods;
+
+    audio_config.volume_percent = audio_volume_percent;
+    audio_config.capture_gain_raw = audio_capture_gain_raw;
+    audio_config.aec_enabled = audio_aec_enabled;
+    audio_config.aec_delay_ms = audio_aec_delay_ms;
+    audio_config.opus_bitrate_bps = audio_opus_bitrate_bps;
+    audio_config.opus_complexity = audio_opus_complexity;
+    audio_config.opus_fec = audio_opus_fec;
+    audio_config.opus_dtx = audio_opus_dtx;
+    audio_config.ptt_mode = audio_ptt_mode;
+
+    audio_config.state_topic = audio_state_topic;
+    const AudioConfigValidation audio_validated =
+      validate_audio_config(audio_config);
+    for (const std::string & warning : audio_validated.warnings) {
+      RCLCPP_WARN(get_logger(), "%s", warning.c_str());
+    }
+    audio_config_ = audio_validated.config;
 
     auto validated_int = [this](
       const char * name, int value, int minimum, int maximum, int fallback) {
@@ -505,6 +576,7 @@ public:
       static_cast<size_t>(webrtc_max_track_buffer_bytes);
     webrtc_config_.bridge.frame_meta_window_ns =
       static_cast<int64_t>(frame_meta_buffer_ms) * 1'000'000LL;
+    webrtc_config_.bridge.adaptive_quality.enabled = adaptive_quality_enabled;
     const AvWebRtcRuntimeValidation webrtc_validated =
       validate_av_webrtc_runtime_config(webrtc_config_);
     for (const std::string & warning : webrtc_validated.warnings) {
@@ -526,6 +598,8 @@ public:
       camera_info_topic, rclcpp::QoS(rclcpp::KeepLast(1)));
     diag_pub_ = create_publisher<diagnostic_msgs::msg::DiagnosticArray>(
       "/diagnostics", rclcpp::QoS(10));
+    audio_state_pub_ = create_publisher<std_msgs::msg::String>(
+      audio_config_.state_topic, rclcpp::QoS(10));
 
     camera_info_template_.width = static_cast<uint32_t>(std::max(1, width));
     camera_info_template_.height = static_cast<uint32_t>(std::max(1, height));
@@ -636,8 +710,19 @@ public:
         static_cast<size_t>(safe_encode_max_queue);
       std::string factory_error;
       auto encoder = make_h264_video_encoder(factory_error);
+      VideoScalerConfig scaler_config;
+      scaler_config.prefer_hardware = true;
+      scaler_config.dma_heap = dma_heap;
+      scaler_config.now_fn = &monotonic_now_ns;
+      std::string scaler_error;
+      auto scaler = make_nv12_video_scaler(scaler_config, scaler_error);
       encode_stage_ = std::make_unique<EncodeStage>(
-        encode_config, std::move(encoder), &monotonic_now_ns);
+        encode_config, std::move(encoder), &monotonic_now_ns,
+        std::move(scaler));
+      if (!scaler_error.empty()) {
+        RCLCPP_WARN(
+          get_logger(), "video scaler init: %s", scaler_error.c_str());
+      }
       std::string start_error;
       if (encode_stage_->start(start_error)) {
         encode_ok_ = true;
@@ -743,7 +828,43 @@ public:
           }
         });
     }
+    audio_ = std::make_unique<AudioPipeline>(audio_config_);
+    if (audio_config_.enabled) {
+      std::string audio_open_error;
+      const bool audio_opened = audio_->open(audio_open_error);
+      if (audio_opened) {
+        const AudioStatus audio_status = audio_->status();
+        RCLCPP_INFO(
+          get_logger(),
+          "audio: device=%s fallback=%s aec=%s ptt_mode=%s volume=%d%%",
+          audio_status.device.c_str(),
+          audio_status.fallback_active ? "active" : "off",
+          audio_status.aec_available ? "active" : "half-duplex",
+          audio_status.ptt_mode ? "ptt" : "full-duplex",
+          audio_config_.volume_percent);
+      } else {
+        RCLCPP_WARN(
+          get_logger(), "audio open failed (retrying in background): %s",
+          audio_open_error.c_str());
+      }
+      // start() also keeps retrying when the device was not available yet.
+      audio_->start();
+    } else {
+      RCLCPP_WARN(get_logger(), "audio disabled by audio_enabled=false");
+    }
     webrtc_ = std::make_unique<AvWebRtcRuntime>(webrtc_config_, encode_stage_.get());
+    webrtc_->set_audio_port(audio_.get());
+    webrtc_->set_audio_packet_port(audio_.get());
+    control_state_subscription_ =
+      create_subscription<std_msgs::msg::String>(
+      "/robot_webrtc/control_state", rclcpp::QoS(1).transient_local(),
+      [this](std_msgs::msg::String::SharedPtr message) {
+        if (!webrtc_ || !message) {
+          return;
+        }
+        webrtc_->set_active_controller(
+          active_controller_from_control_state_json(message->data));
+      });
     AvWebRtcLogSink log_sink;
     log_sink.info = [this](const std::string & message) {
         RCLCPP_INFO(get_logger(), "%s", message.c_str());
@@ -834,6 +955,10 @@ public:
     }
     if (encode_stage_) {
       encode_stage_->stop();
+    }
+    if (audio_) {
+      audio_->close();
+      audio_.reset();
     }
   }
 
@@ -1090,6 +1215,21 @@ private:
       status.message += degrade_level_name(
         static_cast<PerceptionDegradeLevel>(perception_status.stats.degrade_level));
     }
+    const AudioStatus audio_status = audio_ ? audio_->status() : AudioStatus{};
+    if (audio_config_.enabled && !audio_status.available) {
+      if (status.level == diagnostic_msgs::msg::DiagnosticStatus::OK) {
+        status.level = diagnostic_msgs::msg::DiagnosticStatus::WARN;
+      }
+      status.message += "; audio unavailable";
+      if (!audio_status.last_error.empty()) {
+        status.message += ": " + audio_status.last_error;
+      }
+    } else if (audio_config_.enabled && audio_status.degraded) {
+      if (status.level == diagnostic_msgs::msg::DiagnosticStatus::OK) {
+        status.level = diagnostic_msgs::msg::DiagnosticStatus::WARN;
+      }
+      status.message += "; audio degraded: half-duplex";
+    }
 
     auto add = [&status](const std::string & key, const std::string & value) {
         diagnostic_msgs::msg::KeyValue kv;
@@ -1165,6 +1305,9 @@ private:
     {
       add(field.key, field.value);
     }
+    for (const AudioDiagnosticField & field : audio_diagnostics_fields(audio_status)) {
+      add(field.key, field.value);
+    }
     if (meta.frame_id != 0) {
       add("frame.frame_id", std::to_string(meta.frame_id));
       add("frame.sequence", std::to_string(meta.sequence));
@@ -1193,6 +1336,9 @@ private:
     array.header.stamp = now();
     array.status.push_back(std::move(status));
     diag_pub_->publish(array);
+    std_msgs::msg::String audio_state;
+    audio_state.data = audio_state_json(audio_status);
+    audio_state_pub_->publish(audio_state);
   }
 
   std::string robot_id_;
@@ -1225,11 +1371,15 @@ private:
   bool perception_enabled_ = false;
   bool perception_ok_ = false;
   std::string perception_error_;
+  AudioConfig audio_config_;
+  std::unique_ptr<AudioPipeline> audio_;
+  rclcpp::Publisher<std_msgs::msg::String>::SharedPtr audio_state_pub_;
   std::string eis_imu_device_;
   std::unique_ptr<AvWebRtcRuntime> webrtc_;
   std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
   rclcpp::Subscription<tf2_msgs::msg::TFMessage>::SharedPtr tf_subscription_;
   rclcpp::Subscription<tf2_msgs::msg::TFMessage>::SharedPtr tf_static_subscription_;
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr control_state_subscription_;
   std::thread capture_thread_;
   std::thread publish_thread_;
 };

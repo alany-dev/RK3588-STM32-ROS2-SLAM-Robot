@@ -32,6 +32,7 @@
 
 #include "robot_webrtc/av/encode/encoded_frame_queue.hpp"
 #include "robot_webrtc/av/encode/video_encoder.hpp"
+#include "robot_webrtc/av/encode/video_scaler.hpp"
 #include "robot_webrtc/av/frame/frame_pool.hpp"
 #include "robot_webrtc/common/metrics/latency_stats.hpp"
 #include "robot_webrtc/common/time/clock.hpp"
@@ -72,6 +73,7 @@ struct EncodeStageStats
   uint64_t keyframe_requests = 0;
   uint64_t idr_requests_applied = 0;
   uint64_t reconfigures = 0;
+  uint64_t scale_failures = 0;
   uint64_t input_queue_depth = 0;
   uint64_t input_queue_max_depth = 0;
   uint64_t pending_submit_depth = 0;
@@ -91,6 +93,8 @@ struct EncodeStageStatus
   bool enabled = false;
   bool running = false;
   bool available = false;
+  bool scaler_available = false;
+  std::string scaler_name;
   std::string encoder_name;
   std::string error;
   VideoEncoderConfig config;
@@ -116,7 +120,8 @@ class EncodeStage
 public:
   EncodeStage(
     EncodeStageConfig config, std::unique_ptr<VideoEncoder> encoder,
-    common::NowFn now_fn = common::monotonic_now_ns);
+    common::NowFn now_fn = common::monotonic_now_ns,
+    std::unique_ptr<VideoScaler> scaler = nullptr);
   ~EncodeStage();
   EncodeStage(const EncodeStage &) = delete;
   EncodeStage & operator=(const EncodeStage &) = delete;
@@ -155,6 +160,7 @@ private:
   {
     uint64_t frame_id = 0;
     int64_t offer_ts_mono_ns = 0;
+    int64_t submit_ts_mono_ns = 0;
     FrameMeta meta;
   };
 
@@ -172,9 +178,12 @@ private:
   bool applyPendingReconfigure();
   void submitFrame(PendingFrame frame);
   void dispatchAccessUnit(VideoAccessUnit unit);
+  void target_geometry(
+    const FrameLease & lease, uint32_t & width, uint32_t & height) const;
 
   EncodeStageConfig config_;
   std::unique_ptr<VideoEncoder> encoder_;
+  std::unique_ptr<VideoScaler> scaler_;
   common::NowFn now_fn_;
 
   std::atomic<bool> running_{false};

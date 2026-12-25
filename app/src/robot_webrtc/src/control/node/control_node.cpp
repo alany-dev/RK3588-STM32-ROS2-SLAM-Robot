@@ -95,6 +95,31 @@ ControlNode::ControlNode(const rclcpp::NodeOptions & options)
   session_config.allow_unverified_sessions = allow_unverified_sessions_;
   // The takeover gate owns the cancel handshake; the manager only starts it.
   session_config.start_nav_cancel = [this](int64_t now_ns) {begin_nav_cancel(now_ns);};
+  // Ticket 15 hooks.  They stay closures over `nav_goals_`, which the action
+  // clients create a few lines below; nothing calls them before the node spins.
+  session_config.nav_goal_busy = [this]() {
+      return nav_goals_ != nullptr && nav_goals_->busy();
+    };
+  session_config.start_nav_goal =
+    [this](const NavGoalRequestInfo & request, uint64_t token) {
+      NavGoalOutcome outcome;
+      outcome.waypoint_count = static_cast<int>(request.poses.size());
+      if (!nav_goals_) {
+        outcome.reason = "invalid_state";
+        outcome.detail = "Nav2 goal dispatch is not available on this robot";
+        return outcome;
+      }
+      return nav_goals_->dispatch(request, token, monotonic_ns());
+    };
+  session_config.cancel_nav_goal = [this]() {
+      if (!nav_goals_) {
+        NavCancelOutcome outcome;
+        outcome.reason = "invalid_state";
+        outcome.detail = "Nav2 goal cancellation is not available on this robot";
+        return outcome;
+      }
+      return nav_goals_->cancel_now(monotonic_ns());
+    };
   sessions_ = std::make_unique<ControlSessionManager>(
     arbiter_, session_config, [this]() {return wall_ns();});
 
@@ -249,6 +274,14 @@ void ControlNode::declare_parameters()
   declare_parameter<bool>("nav2_actions_enabled", nav2_actions_enabled_);
   declare_parameter<std::string>("nav_to_pose_action", nav_to_pose_action_);
   declare_parameter<std::string>("nav_through_poses_action", nav_through_poses_action_);
+  const NavGoalServiceConfig nav_goal_defaults;
+  declare_parameter<std::string>("nav_goal_frame_id", nav_goal_defaults.frame_id);
+  declare_parameter<double>(
+    "nav_goal_response_timeout_s", nav_goal_defaults.action_response_timeout_s);
+  declare_parameter<double>(
+    "nav_goal_retire_repeat_s", nav_goal_defaults.retire_repeat_s);
+  declare_parameter<double>(
+    "nav_goal_pending_grace_s", nav_goal_defaults.pending_grace_s);
   // Telemetry DataChannel (ticket 14): defaults live in TelemetryPublisherConfig;
   // the compatibility YAML does not repeat them.
   const TelemetryPublisherConfig telemetry_defaults;
@@ -317,6 +350,10 @@ void ControlNode::load_parameters()
   get_parameter("nav2_actions_enabled", nav2_actions_enabled_);
   get_parameter("nav_to_pose_action", nav_to_pose_action_);
   get_parameter("nav_through_poses_action", nav_through_poses_action_);
+  get_parameter("nav_goal_frame_id", nav_goal_frame_id_);
+  get_parameter("nav_goal_response_timeout_s", nav_goal_response_timeout_s_);
+  get_parameter("nav_goal_retire_repeat_s", nav_goal_retire_repeat_s_);
+  get_parameter("nav_goal_pending_grace_s", nav_goal_pending_grace_s_);
   const TelemetryPublisherConfig telemetry_defaults;
   double telemetry_state_period_s =
     static_cast<double>(telemetry_defaults.state_period_ns) / 1e9;
@@ -590,6 +627,53 @@ void ControlNode::create_nav_cancel_clients()
     [this](action_msgs::msg::GoalStatusArray::ConstSharedPtr message) {
       observe_nav_status(NavCancelTracker::Action::kNavigateThroughPoses, *message);
     });
+  create_nav_goal_service();
+}
+
+void ControlNode::create_nav_goal_service()
+{
+  NavGoalServiceConfig config;
+  config.frame_id = nav_goal_frame_id_;
+  config.action_response_timeout_s = nav_goal_response_timeout_s_;
+  config.retire_repeat_s = nav_goal_retire_repeat_s_;
+  config.pending_grace_s = nav_goal_pending_grace_s_;
+  nav_goals_ = std::make_unique<NavGoalService>(
+    *this, config, navigate_client_, navigate_through_client_);
+  // The paired `nav_goal_result` leaves through the session manager, so it is
+  // delivered to the browser that asked and nowhere else.
+  nav_goals_->set_hooks(
+    [this](uint64_t token, const NavGoalOutcome & outcome) {
+      if (sessions_) {
+        sessions_->complete_nav_goal(token, outcome);
+      }
+    },
+    [this](
+      const std::vector<TelemetryPoint> & waypoints, const std::string & goal_id) {
+      if (telemetry_) {
+        telemetry_->set_nav_goal(waypoints, "web", goal_id);
+      }
+    },
+    [this](int waypoint_index) {
+      if (telemetry_) {
+        telemetry_->set_nav_current_index(waypoint_index);
+      }
+    });
+  RCLCPP_INFO(
+    get_logger(),
+    "Nav2 goal dispatch enabled: frame %s, action response deadline %.1f s",
+    nav_goal_frame_id_.c_str(), nav_goal_response_timeout_s_);
+}
+
+void ControlNode::on_nav_goal_tick(int64_t now_ns)
+{
+  if (!nav_goals_) {
+    return;
+  }
+  nav_goals_->tick(now_ns, arbiter_.state());
+  if (telemetry_ && nav_goals_->nav_state() != last_nav_goal_state_) {
+    last_nav_goal_state_ = nav_goals_->nav_state();
+    telemetry_->set_nav_state(last_nav_goal_state_);
+  }
 }
 
 void ControlNode::begin_nav_cancel(int64_t now_ns)
@@ -659,6 +743,9 @@ void ControlNode::observe_nav_status(
 {
   if (telemetry_) {
     telemetry_->update_nav_status(message);
+  }
+  if (nav_goals_) {
+    nav_goals_->observe_status(action, message);
   }
   if (!nav_cancel_tracker_.active()) {
     return;
@@ -783,6 +870,9 @@ void ControlNode::on_tick()
 
   // 3. Advance the state machine, then publish what it allows.
   sessions_->tick(now_ns);
+  // The goal gate reads the authority the tick above just settled: a goal that
+  // appeared while Nav2 does not hold it is retired here.
+  on_nav_goal_tick(now_ns);
   publish_selected(now_ns);
   publish_auxiliary(now_ns);
   publish_startup_zero(now_ns);
@@ -1062,6 +1152,11 @@ void ControlNode::on_goal_pose(const geometry_msgs::msg::PoseStamped & pose)
 {
   if (telemetry_) {
     telemetry_->update_goal_pose(pose);
+  }
+  if (nav_goals_) {
+    // RViz goals enter Nav2 directly; tracking them here is what lets the
+    // arbiter cancel them outside AUTO and report them as source=rviz.
+    nav_goals_->note_goal_pose(monotonic_ns());
   }
 }
 
