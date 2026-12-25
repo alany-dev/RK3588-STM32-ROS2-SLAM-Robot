@@ -1,0 +1,412 @@
+{
+  "schema": "ticket16-console-acceptance-v1",
+  "started_at": "2026-12-25T13:29:26.070897Z",
+  "base": "https://192.168.188.5:18443",
+  "steps": {
+    "admin": {
+      "pairing_codes_created": true,
+      "operator_code": "REDACTED",
+      "viewer_code": "REDACTED",
+      "admin_panel_visible": true,
+      "role_badge": "admin 管理员"
+    },
+    "operator_media": {
+      "pc_states": {
+        "av": "connected",
+        "data": "connected"
+      },
+      "channels": {
+        "control": "open",
+        "motion": "open",
+        "telemetry-state": "open",
+        "telemetry-map": "open"
+      },
+      "video_track": true,
+      "audio_track": true,
+      "media_state": {
+        "encoder": "unavailable",
+        "width": 0,
+        "height": 0,
+        "fps": 30,
+        "audio_enabled": true,
+        "audio_available": true
+      },
+      "audio_packets_received": 101,
+      "osd_nonempty_pixels": 30888,
+      "osd_drawn": true,
+      "video_element_tracks": 1,
+      "audio_element_tracks": 1,
+      "media_state_text": "unavailable 0x0@30 — L-1 viewers=2/4 encoding=false",
+      "audio_state_text": "enabled=true degraded=false ptt_mode=true ptt_active=false mic_muted=false speaker_muted=false volume=1.00"
+    },
+    "operator_role_gating": {
+      "takeoverDisabled": false,
+      "takeoverReason": "",
+      "adminPanelHidden": true,
+      "forceReleaseHidden": true,
+      "viewerNoteHidden": true,
+      "caps": {
+        "role": "operator",
+        "canControl": true,
+        "canAdmin": false,
+        "ownsControl": false,
+        "mode": "AUTO",
+        "estopLatched": false,
+        "motionArmed": true,
+        "canTakeover": true,
+        "takeoverReason": "",
+        "canRelease": false,
+        "releaseReason": "当前不在 REMOTE",
+        "canSendMotion": false,
+        "motionReason": "需先接管进入 REMOTE",
+        "canEstop": true,
+        "estopReason": "",
+        "canRearm": true,
+        "rearmReason": "",
+        "canRecover": false,
+        "recoverReason": "仅在 SAFE_STOP 可恢复",
+        "canForceRelease": false,
+        "forceReleaseReason": "仅 admin 可强制释放",
+        "canNavCommand": true,
+        "navReason": "",
+        "canAudioControl": true,
+        "audioReason": ""
+      }
+    },
+    "safe_stop_after_blur": {
+      "bannerText": "SAFE_STOP — 运动输出已停止，需显式恢复",
+      "bannerClass": "banner stop",
+      "authorityText": "SAFE_STOP",
+      "recoverAutoDisabled": false,
+      "recoverRemoteDisabled": false,
+      "takeoverDisabled": true,
+      "motionReason": "需先接管进入 REMOTE",
+      "frames_sent_at_stop": 270,
+      "frames_sent_after_wait": 270,
+      "frames_stopped": true
+    },
+    "operator_release": {
+      "ok": true
+    },
+    "operator_audio": {
+      "audio_before": {
+        "ptt_active": false,
+        "ptt_mode": true,
+        "speaker_muted": false
+      },
+      "ptt_active_ack": true,
+      "speaker_mute_toggle": true
+    },
+    "admin_force_release": {
+      "authority_mode": "SAFE_STOP",
+      "banner_text": "SAFE_STOP — 运动输出已停止，需显式恢复",
+      "log_tail": [
+        "[21:30:08] 控制状态: REMOTE estop=OK armed=是 (takeover_complete)",
+        "[21:30:08] 控制状态: AUTO estop=OK armed=是 (release_requested)",
+        "[21:30:21] 接管 请求…",
+        "[21:30:21] 接管 已接受",
+        "[21:30:21] 强制释放 请求…",
+        "[21:30:21] 强制释放 已接受"
+      ]
+    },
+    "viewer_gating": {
+      "role": "viewer",
+      "viewerNoteHidden": false,
+      "takeoverVisible": false,
+      "pttVisible": false,
+      "adminPanelHidden": true,
+      "forceReleaseVisible": false,
+      "motionReason": "当前角色只读",
+      "caps": {
+        "role": "viewer",
+        "canControl": false,
+        "canAdmin": false,
+        "ownsControl": false,
+        "mode": "SAFE_STOP",
+        "estopLatched": false,
+        "motionArmed": true,
+        "canTakeover": false,
+        "takeoverReason": "当前角色只读",
+        "canRelease": false,
+        "releaseReason": "当前角色只读",
+        "canSendMotion": false,
+        "motionReason": "当前角色只读",
+        "canEstop": false,
+        "estopReason": "当前角色只读",
+        "canRearm": false,
+        "rearmReason": "当前角色只读",
+        "canRecover": false,
+        "recoverReason": "当前角色只读",
+        "canForceRelease": false,
+        "forceReleaseReason": "仅 admin 可强制释放",
+        "canNavCommand": false,
+        "navReason": "当前角色只读",
+        "canAudioControl": false,
+        "audioReason": "当前角色只读"
+      },
+      "videoTrack": true,
+      "audioTrack": true,
+      "authReason": ""
+    },
+    "server_rejects_viewer": {
+      "takeover": {
+        "type": "takeover_result",
+        "accepted": false,
+        "reason": "forbidden"
+      },
+      "estop": {
+        "type": "estop_result",
+        "accepted": false,
+        "reason": "forbidden"
+      }
+    },
+    "admin_kick": {
+      "kicked": true,
+      "viewer_login_status": "当前角色无权限 (kicked by admin)"
+    },
+    "operator_estop": {
+      "bannerText": "E-STOP 已锁存 — 需本地/网关解除后重新武装",
+      "bannerClass": "banner estop",
+      "estopText": "锁存",
+      "takeoverDisabled": true,
+      "takeoverTitle": "E-stop 已锁存，需先解除",
+      "rearmDisabled": true,
+      "rearmTitle": "E-stop 已锁存，需先解除",
+      "recoverAutoDisabled": true
+    }
+  },
+  "measurements": {
+    "operator_drive": {
+      "hold_ms": 12000,
+      "frames_sent_before_hold": 4,
+      "frames_sent_after_hold": 250,
+      "frames_sent_after_release": 270,
+      "frames_during_hold": 246,
+      "input_during_hold": "linear 0.86 steering 0.00",
+      "input_after_release": "linear 0.00 steering 0.00",
+      "still_remote_after_key_release": true,
+      "telemetry_control_latency_p95_ms": 16.506,
+      "telemetry_arbiter_latency_p95_ms": 0.1645,
+      "telemetry_lease_remaining_ms": 229,
+      "motion_frames_are_20hz": true,
+      "frames_remote_total": 270
+    },
+    "control_state_after_blur": [
+      {
+        "time": 1798205393056402371,
+        "json": {
+          "authority_mode": "REMOTE",
+          "active_controller_id": "ab682aa110e7d75ba305e2bc476a5b9c",
+          "estop_latched": false,
+          "motion_armed": true,
+          "nav_goal_state": "idle",
+          "lease_remaining_ms": 0,
+          "last_reject_reason": "",
+          "last_transition_reason": "takeover_complete",
+          "speed_limit": 0.2,
+          "steer_limit": 0.436,
+          "last_command_age_ms": 0,
+          "local_override_active": false,
+          "control_latency_ms_p95": 0.0,
+          "arbiter_latency_ms_p95": 0.0,
+          "signaling_state": "ready",
+          "data_sessions": 2,
+          "control_sessions_verified": true
+        }
+      },
+      {
+        "time": 1798205406656511935,
+        "json": {
+          "authority_mode": "SAFE_STOP",
+          "active_controller_id": "",
+          "estop_latched": false,
+          "motion_armed": true,
+          "nav_goal_state": "idle",
+          "lease_remaining_ms": 0,
+          "last_reject_reason": "",
+          "last_transition_reason": "deadman_released",
+          "speed_limit": 0.2,
+          "steer_limit": 0.436,
+          "last_command_age_ms": 0,
+          "local_override_active": false,
+          "control_latency_ms_p95": 16.506,
+          "arbiter_latency_ms_p95": 0.1671,
+          "signaling_state": "ready",
+          "data_sessions": 2,
+          "control_sessions_verified": true
+        }
+      }
+    ],
+    "control_state_all": [
+      {
+        "time": 1798205393056402371,
+        "json": {
+          "authority_mode": "REMOTE",
+          "active_controller_id": "ab682aa110e7d75ba305e2bc476a5b9c",
+          "estop_latched": false,
+          "motion_armed": true,
+          "nav_goal_state": "idle",
+          "lease_remaining_ms": 0,
+          "last_reject_reason": "",
+          "last_transition_reason": "takeover_complete",
+          "speed_limit": 0.2,
+          "steer_limit": 0.436,
+          "last_command_age_ms": 0,
+          "local_override_active": false,
+          "control_latency_ms_p95": 0.0,
+          "arbiter_latency_ms_p95": 0.0,
+          "signaling_state": "ready",
+          "data_sessions": 2,
+          "control_sessions_verified": true
+        }
+      },
+      {
+        "time": 1798205406656511935,
+        "json": {
+          "authority_mode": "SAFE_STOP",
+          "active_controller_id": "",
+          "estop_latched": false,
+          "motion_armed": true,
+          "nav_goal_state": "idle",
+          "lease_remaining_ms": 0,
+          "last_reject_reason": "",
+          "last_transition_reason": "deadman_released",
+          "speed_limit": 0.2,
+          "steer_limit": 0.436,
+          "last_command_age_ms": 0,
+          "local_override_active": false,
+          "control_latency_ms_p95": 16.506,
+          "arbiter_latency_ms_p95": 0.1671,
+          "signaling_state": "ready",
+          "data_sessions": 2,
+          "control_sessions_verified": true
+        }
+      },
+      {
+        "time": 1798205408258525476,
+        "json": {
+          "authority_mode": "AUTO",
+          "active_controller_id": "",
+          "estop_latched": false,
+          "motion_armed": true,
+          "nav_goal_state": "idle",
+          "lease_remaining_ms": 0,
+          "last_reject_reason": "",
+          "last_transition_reason": "recover_auto",
+          "speed_limit": 0.2,
+          "steer_limit": 0.436,
+          "last_command_age_ms": 0,
+          "local_override_active": false,
+          "control_latency_ms_p95": 16.506,
+          "arbiter_latency_ms_p95": 0.1671,
+          "signaling_state": "ready",
+          "data_sessions": 2,
+          "control_sessions_verified": true
+        }
+      },
+      {
+        "time": 1798205408656227777,
+        "json": {
+          "authority_mode": "AUTO",
+          "active_controller_id": "",
+          "estop_latched": false,
+          "motion_armed": true,
+          "nav_goal_state": "idle",
+          "lease_remaining_ms": 0,
+          "last_reject_reason": "",
+          "last_transition_reason": "release_requested",
+          "speed_limit": 0.2,
+          "steer_limit": 0.436,
+          "last_command_age_ms": 0,
+          "local_override_active": false,
+          "control_latency_ms_p95": 16.506,
+          "arbiter_latency_ms_p95": 0.1671,
+          "signaling_state": "ready",
+          "data_sessions": 2,
+          "control_sessions_verified": true
+        }
+      },
+      {
+        "time": 1798205421455579634,
+        "json": {
+          "authority_mode": "REMOTE",
+          "active_controller_id": "75c31d4b9294cb50c87888e077aac5bb",
+          "estop_latched": false,
+          "motion_armed": true,
+          "nav_goal_state": "idle",
+          "lease_remaining_ms": 189,
+          "last_reject_reason": "",
+          "last_transition_reason": "takeover_complete",
+          "speed_limit": 0.2,
+          "steer_limit": 0.436,
+          "last_command_age_ms": 60,
+          "local_override_active": false,
+          "control_latency_ms_p95": 16.506,
+          "arbiter_latency_ms_p95": 0.1671,
+          "signaling_state": "ready",
+          "data_sessions": 2,
+          "control_sessions_verified": true
+        }
+      },
+      {
+        "time": 1798205421657956644,
+        "json": {
+          "authority_mode": "SAFE_STOP",
+          "active_controller_id": "",
+          "estop_latched": false,
+          "motion_armed": true,
+          "nav_goal_state": "idle",
+          "lease_remaining_ms": 0,
+          "last_reject_reason": "",
+          "last_transition_reason": "admin_force_release",
+          "speed_limit": 0.2,
+          "steer_limit": 0.436,
+          "last_command_age_ms": 0,
+          "local_override_active": false,
+          "control_latency_ms_p95": 16.7793,
+          "arbiter_latency_ms_p95": 0.1671,
+          "signaling_state": "ready",
+          "data_sessions": 2,
+          "control_sessions_verified": true
+        }
+      },
+      {
+        "time": 1798205435458160568,
+        "json": {
+          "authority_mode": "AUTO",
+          "active_controller_id": "",
+          "estop_latched": true,
+          "motion_armed": false,
+          "nav_goal_state": "idle",
+          "lease_remaining_ms": 0,
+          "last_reject_reason": "",
+          "last_transition_reason": "web_console_estop",
+          "speed_limit": 0.2,
+          "steer_limit": 0.436,
+          "last_command_age_ms": 0,
+          "local_override_active": false,
+          "control_latency_ms_p95": 16.7793,
+          "arbiter_latency_ms_p95": 0.1671,
+          "signaling_state": "ready",
+          "data_sessions": 2,
+          "control_sessions_verified": true
+        }
+      }
+    ]
+  },
+  "console_errors": {
+    "admin": [],
+    "operator": [],
+    "viewer": []
+  },
+  "environment": {
+    "board": "Embedfire LubanCat-5",
+    "kernel": "6.1.172",
+    "browser": "Chrome/151.0.7922.169",
+    "control_state_log": "/tmp/t16_control_state.log"
+  },
+  "browser": "Chrome/151.0.7922.169",
+  "console_errors_total": 0,
+  "finished_at": "2026-12-25T13:30:35.704296Z",
+  "ok": true
+}

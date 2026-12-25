@@ -4,40 +4,166 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Robot WebRTC 控制台</title>
-  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./console-app.js"></script>
 </head>
 <body>
-  <main>
-    <header>
+  <section id="login" class="login-overlay">
+    <form id="login-form" class="login-card">
       <p class="eyebrow">robot_webrtc</p>
-      <h1>控制台地基已就绪</h1>
-      <p class="lede">这个页面由 VPS 信令服务同源提供。完整的配对、视频、音频、遥测与地图控制台将在后续票中接入。</p>
+      <h1>机器人 WebRTC 控制台</h1>
+      <p class="muted">输入一次性配对码建立会话。viewer 只读；operator 可接管、直接运动控制与 E-stop；admin 还可管理会话。</p>
+      <label for="pairing-code">配对码</label>
+      <input id="pairing-code" name="pairing_code" autocomplete="one-time-code" placeholder="ABCD-EFGH" spellcheck="false">
+      <button id="login-submit" class="primary" type="submit">连接</button>
+      <p id="login-status" class="status-line" role="status"></p>
+      <p id="web-health" class="muted small">检查信令服务…</p>
+    </form>
+  </section>
+
+  <div id="console" hidden>
+    <header class="topbar">
+      <div class="brand"><span class="eyebrow">robot_webrtc</span><strong>控制台</strong></div>
+      <div class="badges">
+        <span class="badge">robot <span id="robot-id">—</span></span>
+        <span id="role-badge" class="badge role-none">未连接</span>
+        <span id="signaling-badge" class="badge">信令: disconnected</span>
+        <span id="av-badge" class="badge">AV: new</span>
+        <span id="data-badge" class="badge">Data: new</span>
+      </div>
     </header>
-    <section aria-labelledby="status-title">
-      <h2 id="status-title">服务状态</h2>
-      <dl>
-        <div><dt>静态资源</dt><dd id="web-status">加载中…</dd></div>
-        <div><dt>信令服务</dt><dd id="health-status">检查中…</dd></div>
-        <div><dt>当前页面</dt><dd id="origin-status">—</dd></div>
-      </dl>
-    </section>
-    <section aria-labelledby="next-title">
-      <h2 id="next-title">后续接入</h2>
-      <p>配对与角色、AV/Data 双 PeerConnection、遥测和地图面板会复用本页面的同源 HTTPS 入口。凭据由信令在会话建立后签发，页面不保存任何静态密钥。</p>
-    </section>
-  </main>
-  <script>
-    const webStatus = document.querySelector('#web-status');
-    const healthStatus = document.querySelector('#health-status');
-    const originStatus = document.querySelector('#origin-status');
-    webStatus.textContent = '已由同源加载';
-    originStatus.textContent = window.location.origin;
-    fetch('/healthz')
-      .then((response) => response.ok ? response.json() : Promise.reject(response.status))
-      .then((payload) => {
-        healthStatus.textContent = payload.status === 'ok' ? `正常（robot_id: ${payload.robot_id}）` : '异常';
-      })
-      .catch(() => { healthStatus.textContent = '不可达'; });
-  </script>
+
+    <div id="estop-banner" class="banner idle">控制状态未知</div>
+
+    <main class="grid">
+      <section class="panel video-panel" aria-labelledby="video-title">
+        <div class="panel-head">
+          <h2 id="video-title">实时视频 / OSD / 音频</h2>
+          <div class="actions"><button id="keyframe-btn" class="mini" type="button">请求关键帧</button></div>
+        </div>
+        <div class="video-wrap">
+          <video id="remote-video" autoplay playsinline muted></video>
+          <canvas id="video-osd" aria-hidden="true"></canvas>
+          <div id="video-placeholder" class="video-placeholder">等待视频轨道…</div>
+        </div>
+        <audio id="remote-audio" autoplay></audio>
+        <div class="row audio-row">
+          <button id="audio-unlock-btn" class="mini" type="button" hidden>点击开启声音</button>
+          <button id="local-mute-btn" class="mini" type="button" data-muted="false">本机声音: 开启</button>
+          <label class="inline">本机音量 <input id="local-volume" type="range" min="0" max="100" value="100"></label>
+          <span id="audio-state" class="muted small">等待媒体状态…</span>
+        </div>
+        <div class="kv">
+          <div><span class="k">链路</span><span id="link-stats" class="v mono">—</span></div>
+          <div><span class="k">e2e</span><span id="e2e-info" class="v mono">—</span></div>
+          <div><span class="k">时钟</span><span id="clock-info" class="v mono">—</span></div>
+        </div>
+      </section>
+
+      <section class="panel status-panel" aria-labelledby="status-title">
+        <h2 id="status-title">连接 / 角色 / 控制权 / E-stop</h2>
+        <dl class="kv">
+          <div><dt>控制权</dt><dd id="status-authority">—</dd></div>
+          <div><dt>角色</dt><dd id="status-role">—</dd></div>
+          <div><dt>E-stop</dt><dd id="status-estop">—</dd></div>
+          <div><dt>运动武装</dt><dd id="status-armed">—</dd></div>
+          <div><dt>控制租约</dt><dd id="status-lease" class="mono">—</dd></div>
+          <div><dt>信令</dt><dd id="status-signaling" class="mono">—</dd></div>
+          <div><dt>端点</dt><dd id="status-endpoints" class="mono">—</dd></div>
+          <div><dt>通道</dt><dd id="status-channels" class="mono">—</dd></div>
+          <div><dt>Nav2</dt><dd id="status-nav" class="mono">—</dd></div>
+          <div><dt>位姿</dt><dd id="status-pose" class="mono">—</dd></div>
+          <div><dt>车辆</dt><dd id="status-speed" class="mono">—</dd></div>
+          <div><dt>电池</dt><dd id="status-battery" class="mono">—</dd></div>
+          <div><dt>控制时延</dt><dd id="status-latency" class="mono">—</dd></div>
+          <div><dt>板端健康</dt><dd id="status-health" class="mono">—</dd></div>
+          <div><dt>最近拒绝</dt><dd id="status-reject" class="mono">—</dd></div>
+          <div><dt>最近迁移</dt><dd id="status-transition" class="mono">—</dd></div>
+        </dl>
+      </section>
+
+      <section class="panel control-panel" id="direct-control-panel" aria-labelledby="control-title">
+        <h2 id="control-title">直接运动控制（WebRTC motion/control，REMOTE）</h2>
+        <p id="viewer-readonly-note" class="muted">当前角色为 viewer，只读：不能接管、E-stop、PTT 或发送运动。</p>
+        <p id="motion-reason" class="reason" role="status"></p>
+        <div class="button-row" data-roles="operator admin">
+          <button id="takeover-btn" type="button">接管</button>
+          <button id="release-btn" type="button">释放</button>
+          <button id="recover-auto-btn" type="button">恢复 AUTO</button>
+          <button id="recover-remote-btn" type="button">恢复 REMOTE</button>
+          <button id="rearm-btn" type="button">重新武装</button>
+          <button id="stop-btn" class="danger" type="button">安全停止</button>
+          <button id="estop-btn" class="danger solid" type="button">E-STOP</button>
+          <button id="force-release-btn" class="danger" data-roles="admin" type="button">强制释放</button>
+        </div>
+        <div class="control-body" data-roles="operator admin">
+          <div class="joystick-wrap">
+            <div id="joystick-base" class="joystick-base" aria-label="虚拟摇杆"><div id="joystick-handle" class="joystick-handle"></div></div>
+            <div class="joystick-legend muted small">左/右 = steering<br>上/下 = linear</div>
+          </div>
+          <div class="control-side">
+            <p class="muted small">键盘：W/S 或 ↑/↓ 前后，A/D 或 ←/→ 转向；松键只发零速，保持 REMOTE。失焦/隐藏立即 deadman=false。</p>
+            <div id="motion-values" class="mono">linear 0.00 steering 0.00</div>
+          </div>
+        </div>
+        <div id="audio-uplink" class="audio-uplink" data-roles="operator admin">
+          <h3>语音上行 / 机器人音频</h3>
+          <div class="button-row">
+            <button id="ptt-btn" class="ptt" type="button">按住说话 (PTT)</button>
+            <label class="inline"><input id="full-duplex" type="checkbox"> 全双工</label>
+            <button id="mic-mute-btn" type="button">机器人麦克风: 开启</button>
+            <button id="speaker-mute-btn" type="button">机器人扬声器: 开启</button>
+            <label class="inline">机器人音量 <input id="robot-volume" type="range" min="0" max="100" step="1" value="80"> <span id="robot-volume-value">80%</span></label>
+          </div>
+          <p id="audio-reason" class="muted small"></p>
+        </div>
+      </section>
+
+      <section class="panel nav-panel" aria-labelledby="nav-title">
+        <h2 id="nav-title">目标点 / 巡航点（Nav2，AUTO）</h2>
+        <p class="muted small">与直接运动控制分区：目标点/巡航点只在 AUTO 下经 control 的 nav_goal_request 下发；地图选点、巡航编辑与取消交互由票 17/18 接入。</p>
+        <p id="nav-reason" class="reason"></p>
+        <dl class="kv">
+          <div><dt>Nav2 状态</dt><dd id="nav-state">—</dd></div>
+          <div><dt>当前目标</dt><dd id="nav-goal" class="mono">—</dd></div>
+          <div><dt>路线</dt><dd id="nav-route" class="mono">—</dd></div>
+        </dl>
+        <div class="button-row" data-roles="operator admin">
+          <button id="nav-send-placeholder" type="button" disabled>发送目标点/巡航（待地图接入）</button>
+          <button id="nav-cancel-placeholder" type="button" disabled>取消导航（待接入）</button>
+        </div>
+      </section>
+
+      <section class="panel media-panel" aria-labelledby="media-title">
+        <h2 id="media-title">媒体 / 时延观测（AV）</h2>
+        <dl class="kv">
+          <div><dt>媒体状态</dt><dd id="media-state" class="mono">—</dd></div>
+          <div><dt>媒体统计</dt><dd id="media-stats" class="mono">—</dd></div>
+        </dl>
+      </section>
+
+      <section class="panel admin-panel" id="admin-panel" data-roles="admin" aria-labelledby="admin-title">
+        <div class="panel-head">
+          <h2 id="admin-title">会话管理（admin）</h2>
+          <button id="admin-refresh" class="mini" type="button">刷新</button>
+        </div>
+        <p id="admin-status" class="muted small"></p>
+        <h3>活动会话</h3>
+        <div id="admin-sessions"></div>
+        <h3>配对码</h3>
+        <div class="button-row">
+          <button id="create-operator-code" class="mini" type="button">生成 operator 码</button>
+          <button id="create-viewer-code" class="mini" type="button">生成 viewer 码</button>
+        </div>
+        <div id="admin-codes"></div>
+      </section>
+
+      <section class="panel log-panel" aria-labelledby="log-title">
+        <h2 id="log-title">事件日志</h2>
+        <pre id="log-list" class="log"></pre>
+      </section>
+    </main>
+  </div>
 </body>
 </html>
