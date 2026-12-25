@@ -97,7 +97,7 @@ class QualityLadder
 public:
   static constexpr int kLevelCount = 5;
   static AdaptiveVideoParams level(int level);
-  static int clampLevel(int level);
+  static int clamp_level(int level);
 };
 
 class AdaptiveQualityController
@@ -123,28 +123,28 @@ public:
   // Feeds one e2e report (already filtered to the primary operator viewer).
   // The latest snapshot is kept; tick() counts each new report_count once so
   // callers may push reports at any rate.
-  void onReport(const AdaptiveE2eReport & report, int64_t now_ms);
+  void on_report(const AdaptiveE2eReport & report, int64_t now_ms);
   // Periodic decision tick (the bridge calls it from its poll loop).
   void tick(int64_t now_ms);
   // Manual media config: becomes the new L0 baseline, resets to level 0 and
   // enters a cooldown observation period.
-  void onManualConfig(const AdaptiveVideoParams & baseline, int64_t now_ms);
+  void on_manual_config(const AdaptiveVideoParams & baseline, int64_t now_ms);
   // The primary operator viewer changed or disconnected: forget the last
   // report so a new viewer's report_count can never be mistaken for stale
   // feedback. The current level is kept; feedback timeout reapplies.
-  void resetFeedback(int64_t now_ms);
+  void reset_feedback(int64_t now_ms);
 
-  int currentLevel() const;
-  AdaptiveVideoParams currentParams() const;
-  AdaptiveVideoParams paramsForLevel(int level) const;
+  int current_level() const;
+  AdaptiveVideoParams current_params() const;
+  AdaptiveVideoParams params_for_level(int level) const;
   AdaptiveVideoParams baseline() const;
   std::vector<Event> events() const;
 
 private:
-  void resetWindowLocked(int64_t now_ms);
-  bool reportIsBadLocked(const AdaptiveE2eReport & report) const;
-  AdaptiveVideoParams paramsForLevelLocked(int level) const;
-  void applyLevelLocked(
+  void reset_window_locked(int64_t now_ms);
+  bool report_is_bad_locked(const AdaptiveE2eReport & report) const;
+  AdaptiveVideoParams params_for_level_locked(int level) const;
+  void apply_level_locked(
     int from_level, int to_level, int64_t now_ms, const std::string & kind,
     int bad_percent, int samples);
 

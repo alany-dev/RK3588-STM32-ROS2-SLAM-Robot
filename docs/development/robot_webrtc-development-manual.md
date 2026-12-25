@@ -57,7 +57,11 @@ app/src/robot_webrtc/
 │   │   │   ├── image_convert.hpp
 │   │   │   └── debug_tap.hpp
 │   │   ├── eis/                        # 后续：陀螺、平滑、warp
-│   │   ├── encode/                     # 后续：MPP、软件兜底
+│   │   ├── encode/                     # MPP、软件兜底、NV12 缩放（票 09/12）
+│   │   │   ├── encode_stage.hpp
+│   │   │   ├── encoded_frame_queue.hpp
+│   │   │   ├── video_encoder.hpp
+│   │   │   └── video_scaler.hpp
 │   │   ├── perception/                 # 后续：RKNN、seg/dep、后处理、跟踪、融合
 │   │   ├── audio/                      # ALSA、Opus、AEC、PTT/半双工（票 10）
 │   │   │   ├── audio_config.hpp
@@ -74,7 +78,11 @@ app/src/robot_webrtc/
 │   │   │   ├── av_webrtc_runtime.hpp
 │   │   │   ├── av_webrtc_diagnostics.hpp
 │   │   │   ├── av_control_protocol.hpp
+│   │   │   ├── adaptive_quality.hpp
+│   │   │   ├── media_stats.hpp
+│   │   │   ├── rtp_sync.hpp
 │   │   │   └── frame_meta.hpp
+│   │   │   # 私有实现头（仅 .cpp 使用）：av_media_handlers.hpp（RTCP SR/计数）
 │   │   └── node/
 │   │       ├── av_node.hpp
 │   │       ├── capture_runtime.hpp
@@ -121,7 +129,7 @@ app/src/robot_webrtc/
     └── launch/
 ```
 
-`perception/` 是后续预留路径，**现在不创建空目录**；对应票实现时直接按此路径落文件。`av/audio/` 已随票 10 创建（`audio_config`/`audio_policy`/`audio_types`/`audio_diagnostics`/`audio_codec`/`echo_canceller`/`audio_io`/`audio_pipeline`），ALSA/Opus/WebRTC APM 头只出现在 `.cpp`，公共头不暴露第三方类型；`AudioPipeline` 自持音频线程，AV 节点只做参数/启停/诊断与 `/robot_webrtc/audio_state` 发布。`av/webrtc/` 已随票 11 创建（`av_webrtc_session`/`av_webrtc_bridge`/`av_webrtc_runtime`/`av_webrtc_diagnostics`/`av_control_protocol`/`frame_meta`），libdatachannel 类型只出现在 `.cpp` 中，公共头通过 pimpl/forward declaration 隔离；WebSocket/DataChannel 回调只入队，信令/会话/编码器交互都在 `poll()/pump()` 的 owner 线程发生。新增未列出的模块前，先确认属于哪一层，并在本文补一行归属。
+`perception/` 是后续预留路径，**现在不创建空目录**；对应票实现时直接按此路径落文件。`av/audio/` 已随票 10 创建（`audio_config`/`audio_policy`/`audio_types`/`audio_diagnostics`/`audio_codec`/`echo_canceller`/`audio_io`/`audio_pipeline`），ALSA/Opus/WebRTC APM 头只出现在 `.cpp`，公共头不暴露第三方类型；`AudioPipeline` 自持音频线程，AV 节点只做参数/启停/诊断与 `/robot_webrtc/audio_state` 发布。`av/webrtc/` 已随票 11 创建（`av_webrtc_session`/`av_webrtc_bridge`/`av_webrtc_runtime`/`av_webrtc_diagnostics`/`av_control_protocol`/`frame_meta`），libdatachannel 类型只出现在 `.cpp` 与私有实现头（`av_media_handlers.hpp`，不安装、不进入公共 API）中，公共头通过 pimpl/forward declaration 隔离；WebSocket/DataChannel 回调只入队，信令/会话/编码器交互都在 `poll()/pump()` 的 owner 线程发生。票 12 在 `av/webrtc/` 新增 `adaptive_quality`（五档弱网控制器）、`media_stats`（媒体统计聚合）、`rtp_sync`（RTP/NTP 换算）与私有 `av_media_handlers.hpp`（注入时钟的 RTCP SR reporter 与 RTP/RTCP 计数），在 `av/encode/` 新增 `video_scaler`（RGA/CPU NV12 缩放）；时间函数经 `NowFn` 注入，不在核心逻辑里直接取真实时钟。新增未列出的模块前，先确认属于哪一层，并在本文补一行归属。
 
 ## 3. 现有文件迁移表
 

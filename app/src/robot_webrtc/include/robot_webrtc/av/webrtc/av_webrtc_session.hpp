@@ -60,6 +60,7 @@ struct AvWebRtcSessionConfig
   size_t max_track_buffer_bytes = 4 * 1024 * 1024;
   bool audio_enabled = true;
   common::NowFn now_fn = common::monotonic_now_ns;
+  common::NowFn realtime_fn = common::realtime_now_ns;
 };
 
 // Audio seam between the session and the audio pipeline/bridge. take_packet

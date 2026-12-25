@@ -435,7 +435,7 @@ TEST(AvControlProtocolTest, MediaStatsJsonCarriesAllSections)
 {
   MediaStatsSnapshot snapshot;
   snapshot.now_mono_ns = 9'000'000'000LL;
-  snapshot.window_ms = 1000;
+  snapshot.window_ms = 5000;
   snapshot.quality_valid = true;
   snapshot.quality_level = 2;
   snapshot.quality_params = {1024, 576, 15, 2'000'000};
@@ -483,7 +483,7 @@ TEST(AvControlProtocolTest, MediaStatsJsonCarriesAllSections)
   ASSERT_TRUE(root.get("seq", value));
   EXPECT_DOUBLE_EQ(value.number, 7.0);
   ASSERT_TRUE(root.get("window_ms", value));
-  EXPECT_DOUBLE_EQ(value.number, 1000.0);
+  EXPECT_DOUBLE_EQ(value.number, 5000.0);
   ASSERT_TRUE(root.get("quality", value));
   EXPECT_NE(value.text.find("\"level\":2"), std::string::npos);
   ASSERT_TRUE(root.get("video", value));

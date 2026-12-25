@@ -45,8 +45,11 @@ struct VideoLatencyStats
   StageLatencySummary eis_to_encode;
   StageLatencySummary encode;
   StageLatencySummary encode_to_send;
+  // Reserved for per-viewer queue telemetry (ticket 21); zero until then.
   StageLatencySummary send_queue;
   uint64_t frames = 0;
+  uint64_t keyframes = 0;
+  uint64_t bytes = 0;
 };
 
 struct AudioLatencyStats
@@ -148,7 +151,8 @@ struct ClockOffsetMetrics
 struct MediaStatsSnapshot
 {
   int64_t now_mono_ns = 0;
-  int64_t window_ms = 1000;
+  // Rolling window used by every stage summary (milliseconds).
+  int64_t window_ms = 5000;
   bool quality_valid = false;
   int quality_level = 0;
   AdaptiveVideoParams quality_params;
@@ -199,29 +203,29 @@ public:
 
   // Frame timestamps are CLOCK_MONOTONIC nanoseconds; 0 means "stage not
   // reached" and is ignored rather than producing a bogus latency.
-  void observeVideoFrame(
+  void observe_video_frame(
     int64_t capture_ns, int64_t eis_done_ns, int64_t encode_submit_ns,
     int64_t encode_done_ns, int64_t send_ns, bool keyframe, size_t bytes);
-  void observeAudioPacket(
+  void observe_audio_packet(
     int64_t capture_ns, int64_t encoded_ns, int64_t sent_ns, size_t bytes);
-  void observeAudioRemotePacket(size_t bytes);
+  void observe_audio_remote_packet(size_t bytes);
 
-  void noteRtpSent(MediaKind kind, size_t bytes);
-  void noteRtpReceived(MediaKind kind, size_t bytes);
-  void noteRtcpSent(MediaKind kind, RtcpKind rtcp_kind);
-  void noteRtcpReceived(MediaKind kind, RtcpKind rtcp_kind);
-  void noteRtcpReport(
+  void note_rtp_sent(MediaKind kind, size_t bytes);
+  void note_rtp_received(MediaKind kind, size_t bytes);
+  void note_rtcp_sent(MediaKind kind, RtcpKind rtcp_kind);
+  void note_rtcp_received(MediaKind kind, RtcpKind rtcp_kind);
+  void note_rtcp_report(
     MediaKind kind, double fraction_lost, uint32_t packets_lost,
     double jitter_ms);
 
-  void setBrowserE2e(
+  void set_browser_e2e(
     const BrowserE2eMetrics & metrics, const BrowserAudioE2eMetrics & audio,
     int64_t now_ns);
-  void setClockOffset(
+  void set_clock_offset(
     double offset_ms, double uncertainty_ms, uint64_t samples, int64_t now_ns);
-  void setQuality(int level, const AdaptiveVideoParams & params);
-  void setAudioMediaState(const AudioMediaState & state);
-  void setAiBranchMetrics(const AiBranchMetrics & metrics);
+  void set_quality(int level, const AdaptiveVideoParams & params);
+  void set_audio_media_state(const AudioMediaState & state);
+  void set_ai_branch_metrics(const AiBranchMetrics & metrics);
 
   MediaStatsSnapshot snapshot(int64_t now_ns) const;
 

@@ -42,15 +42,29 @@ namespace robot_webrtc::av
 class AvRtcpReporter : public rtc::MediaHandler
 {
 public:
+  // Time sources are injected (manual §5): monotonic_ns drives the 1 s
+  // sender-report throttle and realtime_ns gives the monotonic -> wall offset
+  // used for the SR NTP timestamp.
   AvRtcpReporter(
     std::shared_ptr<rtc::RtpPacketizationConfig> config, MediaKind kind,
-    MediaStatsCollector * stats = nullptr)
-  : config_(std::move(config)), kind_(kind), stats_(stats)
+    MediaStatsCollector * stats, common::NowFn monotonic_ns,
+    common::NowFn realtime_ns)
+  : config_(std::move(config)),
+    kind_(kind),
+    stats_(stats),
+    monotonic_ns_(std::move(monotonic_ns)),
+    realtime_ns_(std::move(realtime_ns))
   {
-    wall_offset_ns_ = common::realtime_now_ns() - common::monotonic_now_ns();
+    if (!monotonic_ns_) {
+      monotonic_ns_ = common::monotonic_now_ns;
+    }
+    if (!realtime_ns_) {
+      realtime_ns_ = common::realtime_now_ns;
+    }
+    wall_offset_ns_ = realtime_ns_() - monotonic_ns_();
   }
 
-  void setClockReference(uint32_t rtp_timestamp, int64_t capture_mono_ns)
+  void set_clock_reference(uint32_t rtp_timestamp, int64_t capture_mono_ns)
   {
     std::lock_guard<std::mutex> lock(mutex_);
     reference_rtp_ = rtp_timestamp;
@@ -79,7 +93,7 @@ public:
         message->size() - header->getSize());
       have_rtp_ = true;
     }
-    const int64_t now_ns = common::monotonic_now_ns();
+    const int64_t now_ns = monotonic_ns_();
     if (!have_rtp_ || !have_reference_) {
       return;
     }
@@ -87,13 +101,18 @@ public:
       return;
     }
     last_report_ns_ = now_ns;
-    const int64_t capture_mono = monotonic_ns_from_rtp_timestamp(
-      last_rtp_timestamp_, reference_rtp_, reference_mono_ns_,
-      config_->clockRate);
-    const uint64_t ntp = ntp64_from_monotonic_ns(capture_mono, wall_offset_ns_);
-    send(build_sender_report(ntp));
-    if (stats_ != nullptr) {
-      stats_->noteRtcpSent(kind_, RtcpKind::kSr);
+    try {
+      const int64_t capture_mono = monotonic_ns_from_rtp_timestamp(
+        last_rtp_timestamp_, reference_rtp_, reference_mono_ns_,
+        config_->clockRate);
+      const uint64_t ntp = ntp64_from_monotonic_ns(
+        capture_mono, wall_offset_ns_);
+      send(build_sender_report(ntp));
+      if (stats_ != nullptr) {
+        stats_->note_rtcp_sent(kind_, RtcpKind::kSr);
+      }
+    } catch (const std::exception &) {
+      // A failed report must never propagate out of a libdatachannel callback.
     }
   }
 
@@ -126,6 +145,8 @@ private:
   std::shared_ptr<rtc::RtpPacketizationConfig> config_;
   MediaKind kind_;
   MediaStatsCollector * stats_ = nullptr;
+  common::NowFn monotonic_ns_;
+  common::NowFn realtime_ns_;
   std::mutex mutex_;
   int64_t wall_offset_ns_ = 0;
   bool have_reference_ = false;
@@ -167,7 +188,7 @@ public:
       const auto * header =
         reinterpret_cast<const rtc::RtpHeader *>(message->data());
       if (header->version() == 2) {
-        stats_->noteRtpSent(kind_, message->size());
+        stats_->note_rtp_sent(kind_, message->size());
       }
     }
   }
@@ -191,7 +212,7 @@ public:
         const auto * header =
           reinterpret_cast<const rtc::RtpHeader *>(message->data());
         if (header->version() == 2) {
-          stats_->noteRtpReceived(kind_, message->size());
+          stats_->note_rtp_received(kind_, message->size());
         }
       }
     }
@@ -228,7 +249,7 @@ private:
       } else if (payload_type == 196) {
         kind = RtcpKind::kFir;
       }
-      stats_->noteRtcpReceived(kind_, kind);
+      stats_->note_rtcp_received(kind_, kind);
       const bool is_sr =
         payload_type == 200 && packet_size >= rtc::RtcpSr::Size(0);
       const bool is_rr = payload_type == 201 &&
@@ -266,7 +287,7 @@ private:
       const double jitter_ms = clock_rate_ > 0 ?
         static_cast<double>(block->jitter()) * 1000.0 /
         static_cast<double>(clock_rate_) : 0.0;
-      stats_->noteRtcpReport(
+      stats_->note_rtcp_report(
         kind_, fraction_lost, packets_lost, jitter_ms);
       break;
     }

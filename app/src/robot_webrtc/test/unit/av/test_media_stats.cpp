@@ -38,15 +38,18 @@ TEST(MediaStatsTest, AggregatesVideoStageLatencies)
 {
   MediaStatsCollector collector;
   const int64_t base = 10'000'000'000LL;
-  collector.observeVideoFrame(
+  collector.observe_video_frame(
     base, base + 10'000'000LL, base + 20'000'000LL,
     base + 50'000'000LL, base + 60'000'000LL, false, 1000);
-  collector.observeVideoFrame(
+  collector.observe_video_frame(
     base + 1'000'000'000LL, base + 1'030'000'000LL,
     base + 1'040'000'000LL, base + 1'060'000'000LL,
     base + 1'070'000'000LL, true, 2000);
   const auto snapshot = collector.snapshot(base + 2'000'000'000LL);
+  EXPECT_EQ(snapshot.window_ms, 5000);
   EXPECT_EQ(snapshot.video.frames, 2u);
+  EXPECT_EQ(snapshot.video.keyframes, 1u);
+  EXPECT_EQ(snapshot.video.bytes, 3000u);
   EXPECT_EQ(snapshot.video.capture_to_eis.count, 2u);
   EXPECT_NEAR(snapshot.video.capture_to_eis.last_ms, 30.0, 1e-6);
   EXPECT_NEAR(snapshot.video.capture_to_eis.mean_ms, 20.0, 1e-6);
@@ -57,10 +60,35 @@ TEST(MediaStatsTest, AggregatesVideoStageLatencies)
   EXPECT_EQ(snapshot.video.send_queue.count, 0u);
 }
 
+TEST(MediaStatsTest, RollingWindowDropsSamplesOlderThanFiveSeconds)
+{
+  MediaStatsCollector collector;
+  const int64_t base = 10'000'000'000LL;
+  collector.observe_video_frame(
+    base, base + 10'000'000LL, base + 20'000'000LL,
+    base + 40'000'000LL, base + 50'000'000LL, true, 500);
+  // 6 s later the old sample has left the 5 s window.
+  const auto expired = collector.snapshot(base + 6'000'000'000LL);
+  EXPECT_EQ(expired.video.frames, 1u);
+  EXPECT_EQ(expired.video.capture_to_eis.count, 0u);
+  EXPECT_EQ(expired.video.encode.count, 0u);
+  EXPECT_DOUBLE_EQ(expired.video.encode.mean_ms, 0.0);
+  // A fresh sample brings the stage back.
+  collector.observe_video_frame(
+    base + 6'000'000'000LL, base + 6'010'000'000LL,
+    base + 6'020'000'000LL, base + 6'060'000'000LL,
+    base + 6'070'000'000LL, false, 700);
+  const auto fresh = collector.snapshot(base + 6'500'000'000LL);
+  EXPECT_EQ(fresh.video.frames, 2u);
+  EXPECT_EQ(fresh.video.capture_to_eis.count, 1u);
+  EXPECT_NEAR(fresh.video.encode.last_ms, 40.0, 1e-6);
+  EXPECT_NEAR(fresh.video.encode.mean_ms, 40.0, 1e-6);
+}
+
 TEST(MediaStatsTest, IgnoresMissingStages)
 {
   MediaStatsCollector collector;
-  collector.observeVideoFrame(
+  collector.observe_video_frame(
     0, 0, 0, 0, 0, false, 0);
   const auto snapshot = collector.snapshot(1'000'000'000LL);
   EXPECT_EQ(snapshot.video.frames, 1u);
@@ -72,17 +100,17 @@ TEST(MediaStatsTest, IgnoresMissingStages)
 TEST(MediaStatsTest, CountsRtpRtcpAndAudioObservations)
 {
   MediaStatsCollector collector;
-  collector.noteRtpSent(MediaKind::kVideo, 1200);
-  collector.noteRtpSent(MediaKind::kVideo, 900);
-  collector.noteRtpReceived(MediaKind::kAudio, 80);
-  collector.noteRtcpSent(MediaKind::kVideo, RtcpKind::kSr);
-  collector.noteRtcpReceived(MediaKind::kVideo, RtcpKind::kNack);
-  collector.noteRtcpReceived(MediaKind::kVideo, RtcpKind::kPli);
-  collector.noteRtcpReceived(MediaKind::kAudio, RtcpKind::kRr);
-  collector.noteRtcpReport(MediaKind::kAudio, 0.125, 3, 12.5);
-  collector.observeAudioPacket(
+  collector.note_rtp_sent(MediaKind::kVideo, 1200);
+  collector.note_rtp_sent(MediaKind::kVideo, 900);
+  collector.note_rtp_received(MediaKind::kAudio, 80);
+  collector.note_rtcp_sent(MediaKind::kVideo, RtcpKind::kSr);
+  collector.note_rtcp_received(MediaKind::kVideo, RtcpKind::kNack);
+  collector.note_rtcp_received(MediaKind::kVideo, RtcpKind::kPli);
+  collector.note_rtcp_received(MediaKind::kAudio, RtcpKind::kRr);
+  collector.note_rtcp_report(MediaKind::kAudio, 0.125, 3, 12.5);
+  collector.observe_audio_packet(
     1'000'000'000LL, 1'013'000'000LL, 1'020'000'000LL, 82);
-  collector.observeAudioRemotePacket(75);
+  collector.observe_audio_remote_packet(75);
   const auto snapshot = collector.snapshot(2'000'000'000LL);
   EXPECT_EQ(snapshot.video_rtp.packets_sent, 2u);
   EXPECT_EQ(snapshot.video_rtp.bytes_sent, 2100u);
@@ -107,7 +135,7 @@ TEST(MediaStatsTest, CountsRtpRtcpAndAudioObservations)
 TEST(MediaStatsTest, TracksBrowserE2eAudioAndClockSections)
 {
   MediaStatsCollector collector;
-  collector.setClockOffset(123.4, 0.8, 10, 5'000'000'000LL);
+  collector.set_clock_offset(123.4, 0.8, 10, 5'000'000'000LL);
   BrowserE2eMetrics e2e;
   e2e.session_id = "op-1";
   e2e.report_count = 3;
@@ -130,18 +158,18 @@ TEST(MediaStatsTest, TracksBrowserE2eAudioAndClockSections)
   audio.fps = 49.5;
   audio.packets_received = 500;
   audio.packets_lost = 1;
-  collector.setBrowserE2e(e2e, audio, 6'000'000'000LL);
+  collector.set_browser_e2e(e2e, audio, 6'000'000'000LL);
 
-  collector.setQuality(2, AdaptiveVideoParams{1024, 576, 15, 2'000'000});
+  collector.set_quality(2, AdaptiveVideoParams{1024, 576, 15, 2'000'000});
   AudioMediaState state;
   state.enabled = true;
   state.available = true;
   state.ptt_active = true;
-  collector.setAudioMediaState(state);
+  collector.set_audio_media_state(state);
   AiBranchMetrics ai;
   ai.available = true;
   ai.frames = 7;
-  collector.setAiBranchMetrics(ai);
+  collector.set_ai_branch_metrics(ai);
 
   const auto snapshot = collector.snapshot(6'500'000'000LL);
   EXPECT_TRUE(snapshot.browser_e2e.valid);

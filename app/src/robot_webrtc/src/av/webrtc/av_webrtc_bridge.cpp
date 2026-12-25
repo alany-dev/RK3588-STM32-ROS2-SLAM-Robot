@@ -36,6 +36,7 @@ AvWebRtcSessionConfig session_config(const AvWebRtcBridgeConfig & config)
   out.max_track_buffer_bytes = config.max_track_buffer_bytes;
   out.audio_enabled = config.audio_enabled;
   out.now_fn = config.now_fn;
+  out.realtime_fn = config.realtime_fn;
   return out;
 }
 }  // namespace
@@ -53,6 +54,9 @@ AvWebRtcBridge::AvWebRtcBridge(
     config_.media_stats_period_ns, 100'000'000LL);
   if (!config_.now_fn) {
     config_.now_fn = common::monotonic_now_ns;
+  }
+  if (!config_.realtime_fn) {
+    config_.realtime_fn = common::realtime_now_ns;
   }
   AvWebRtcSink sink;
   sink.add_output =
@@ -174,7 +178,7 @@ void AvWebRtcBridge::set_active_controller(const std::string & session_id)
 
 void AvWebRtcBridge::set_ai_branch_metrics(const AiBranchMetrics & metrics)
 {
-  media_stats_.setAiBranchMetrics(metrics);
+  media_stats_.set_ai_branch_metrics(metrics);
 }
 
 int64_t AvWebRtcBridge::now_ns_or_default(int64_t now_ns) const
@@ -203,6 +207,10 @@ AvOfferOutcome AvWebRtcBridge::handle_offer(
   const AvOfferOutcome outcome =
     session_->apply_offer(session_id, sdp, role, ice_restart);
   if (outcome == AvOfferOutcome::kAccepted) {
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      viewer_e2e_.erase(session_id);
+    }
     refresh_primary(now_ns_or_default(0));
   }
   return outcome;
@@ -246,7 +254,7 @@ void AvWebRtcBridge::close_all()
     audio_port_->release_ptt();
   }
   if (quality_controller_) {
-    quality_controller_->resetFeedback(now_ns_or_default(0) / 1'000'000LL);
+    quality_controller_->reset_feedback(now_ns_or_default(0) / 1'000'000LL);
   }
   refresh_primary(now_ns_or_default(0));
 }
@@ -273,7 +281,7 @@ AvMediaState AvWebRtcBridge::current_media_state() const
     state.audio = audio_port_->audio_media_state();
   }
   if (quality_controller_) {
-    state.quality_level = quality_controller_->currentLevel();
+    state.quality_level = quality_controller_->current_level();
   }
   if (encode_stage_ == nullptr) {
     return state;
@@ -438,22 +446,17 @@ void AvWebRtcBridge::refresh_primary(int64_t now_ns)
       }
     }
   }
-  std::string previous;
   bool changed = false;
   {
     std::lock_guard<std::mutex> lock(mutex_);
-    previous = primary_session_id_;
     if (next_primary != primary_session_id_) {
       primary_session_id_ = next_primary;
       primary_changes_++;
       changed = true;
     }
   }
-  if (changed) {
-    if (quality_controller_) {
-      quality_controller_->resetFeedback(now_ns / 1'000'000LL);
-    }
-    (void)previous;
+  if (changed && quality_controller_) {
+    quality_controller_->reset_feedback(now_ns / 1'000'000LL);
   }
 }
 
@@ -500,7 +503,7 @@ void AvWebRtcBridge::ensure_quality_controller()
     has_last_quality_level_ = true;
     last_quality_level_ = 0;
   }
-  media_stats_.setQuality(0, baseline);
+  media_stats_.set_quality(0, baseline);
 }
 
 void AvWebRtcBridge::handle_remote_audio(
@@ -532,9 +535,9 @@ void AvWebRtcBridge::broadcast_quality_if_changed()
   if (!quality_controller_) {
     return;
   }
-  const int level = quality_controller_->currentLevel();
-  const AdaptiveVideoParams params = quality_controller_->currentParams();
-  media_stats_.setQuality(level, params);
+  const int level = quality_controller_->current_level();
+  const AdaptiveVideoParams params = quality_controller_->current_params();
+  media_stats_.set_quality(level, params);
   bool changed = false;
   {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -570,7 +573,7 @@ void AvWebRtcBridge::broadcast_media_stats_if_due(int64_t now_ns)
   }
   last_media_stats_ns_ = now_ns;
   if (audio_port_ != nullptr) {
-    media_stats_.setAudioMediaState(audio_port_->audio_media_state());
+    media_stats_.set_audio_media_state(audio_port_->audio_media_state());
   }
   const MediaStatsSnapshot snapshot = media_stats_.snapshot(now_ns);
   media_stats_sequence_++;
@@ -647,10 +650,20 @@ std::string AvWebRtcBridge::handle_control(
     AdaptiveE2eReport adaptive_report;
     BrowserE2eMetrics browser_metrics;
     BrowserAudioE2eMetrics audio_metrics;
+    uint64_t report_count = 0;
     {
       std::lock_guard<std::mutex> lock(mutex_);
       e2e_reports_received_++;
       ViewerE2eState & state = viewer_e2e_[session_id];
+      if (report.report_count > 0 && state.has_last_report_count &&
+        report.report_count <= state.last_report_count)
+      {
+        return std::string();
+      }
+      if (report.report_count > 0) {
+        state.has_last_report_count = true;
+        state.last_report_count = report.report_count;
+      }
       uint64_t drop_delta = 0;
       if (state.has_last_dropped &&
         report.frames_dropped >= state.last_frames_dropped)
@@ -660,11 +673,12 @@ std::string AvWebRtcBridge::handle_control(
       state.last_frames_dropped = report.frames_dropped;
       state.has_last_dropped = true;
       state.reports++;
+      report_count = report.report_count > 0 ?
+        report.report_count : state.reports;
       is_primary = !primary_session_id_.empty() &&
         session_id == primary_session_id_;
       if (is_primary) {
         e2e_reports_primary_++;
-        primary_report_sequence_++;
         feed = quality_controller_ != nullptr;
         adaptive_report.loss_percent = report.packet_loss * 100.0;
         adaptive_report.rtt_ms = report.rtt_ms;
@@ -676,10 +690,10 @@ std::string AvWebRtcBridge::handle_control(
         adaptive_report.frames_decoded = report.frames_decoded;
         adaptive_report.frames_dropped = report.frames_dropped;
         adaptive_report.frame_drop_delta = drop_delta;
-        adaptive_report.report_count = primary_report_sequence_;
+        adaptive_report.report_count = report_count;
         browser_metrics.valid = true;
         browser_metrics.session_id = session_id;
-        browser_metrics.report_count = primary_report_sequence_;
+        browser_metrics.report_count = report_count;
         browser_metrics.jitter_buffer_ms = report.jitter_buffer_ms;
         browser_metrics.decode_ms = report.decode_ms;
         browser_metrics.video_buffer_ms = report.video_buffer_ms;
@@ -703,16 +717,16 @@ std::string AvWebRtcBridge::handle_control(
       }
     }
     if (is_primary) {
-      media_stats_.setBrowserE2e(browser_metrics, audio_metrics, now_ns);
+      media_stats_.set_browser_e2e(browser_metrics, audio_metrics, now_ns);
       if (report.has_clock_offset) {
-        media_stats_.setClockOffset(
+        media_stats_.set_clock_offset(
           report.clock_offset_ms,
           report.has_clock_uncertainty ?
           report.clock_offset_uncertainty_ms : 0.0,
           report.clock_offset_samples, now_ns);
       }
       if (feed && quality_controller_) {
-        quality_controller_->onReport(
+        quality_controller_->on_report(
           adaptive_report, now_ns / 1'000'000LL);
       }
     }
@@ -839,7 +853,7 @@ std::string AvWebRtcBridge::handle_control(
     baseline.height = resolved.height;
     baseline.fps = resolved.fps;
     baseline.bitrate_bps = resolved.bitrate_bps;
-    quality_controller_->onManualConfig(
+    quality_controller_->on_manual_config(
       baseline, now_ns_or_default(0) / 1'000'000LL);
   } else {
     VideoEncoderConfig config = status.config;
@@ -870,7 +884,7 @@ AvWebRtcBridgeStatus AvWebRtcBridge::status() const
     out.media_stats_messages_sent = media_stats_messages_sent_;
     out.primary_changes = primary_changes_;
     out.quality_level = quality_controller_ ?
-      quality_controller_->currentLevel() : -1;
+      quality_controller_->current_level() : -1;
     out.quality_events = quality_events_;
     out.primary_session_id = primary_session_id_;
     out.active_controller_id = active_controller_id_;

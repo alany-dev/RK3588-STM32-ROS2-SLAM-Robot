@@ -827,7 +827,7 @@ protected:
     for (int64_t elapsed = 0; elapsed < total_ms; elapsed += step_ms) {
       fake_now_ns_.fetch_add(step_ms * 1'000'000LL);
       pump();
-      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+      std::this_thread::yield();
     }
   }
 
@@ -1158,14 +1158,10 @@ TEST_F(AvLoopbackTest, AudioTrackRoundTripsAndPttGatesBrowserMicrophone)
   EXPECT_GE(bridge_->status().audio_packets_sent, 2u);
   EXPECT_GE(bridge_->status().audio_bytes_sent, 8u);
 
-  // Browser microphone audio is dropped until the operator holds PTT.
+  // Browser microphone audio sent before PTT is held is dropped; the next
+  // packet after PTT is accepted, which also proves the earlier one was not
+  // merely delayed (RTP arrives in order on the same track).
   send_audio_frame(operator_browser, 6'000'000'000LL, {9, 9});
-  for (int i = 0; i < 30; ++i) {
-    pump();
-    std::this_thread::sleep_for(std::chrono::milliseconds(2));
-  }
-  EXPECT_EQ(audio_port_.remote_count(), 0u);
-
   send_control(operator_browser, "{\"type\":\"audio_control\",\"ptt\":true}");
   ASSERT_TRUE(
     wait_for(
@@ -1179,7 +1175,7 @@ TEST_F(AvLoopbackTest, AudioTrackRoundTripsAndPttGatesBrowserMicrophone)
         return audio_port_.remote_count() >= 1;
       }));
   const auto remote = audio_port_.remote_packets_copy();
-  ASSERT_FALSE(remote.empty());
+  ASSERT_EQ(remote.size(), 1u);
   EXPECT_EQ(remote.front(), std::vector<uint8_t>({9, 8}));
   EXPECT_GE(bridge_->status().audio_packets_received, 1u);
 
@@ -1201,10 +1197,15 @@ TEST_F(AvLoopbackTest, AudioTrackRoundTripsAndPttGatesBrowserMicrophone)
         return false;
       }));
   send_audio_frame(operator_browser, 6'040'000'000LL, {7, 7});
-  for (int i = 0; i < 30; ++i) {
-    pump();
-    std::this_thread::sleep_for(std::chrono::milliseconds(2));
-  }
+  // Wait for a positive control-channel round trip as a barrier, then check
+  // that the released-PTT audio did not reach the robot.
+  const size_t pongs_before = bridge_->status().session.pongs_sent;
+  send_control(operator_browser, "{\"type\":\"ping\",\"t0\":1.0}");
+  ASSERT_TRUE(
+    wait_for(
+      [&]() {
+        return bridge_->status().session.pongs_sent > pongs_before;
+      }));
   EXPECT_EQ(audio_port_.remote_count(), 1u);
 }
 
@@ -1269,6 +1270,18 @@ TEST_F(AvLoopbackTest, MediaStatsBroadcastsAllSectionsAtOneHz)
       [&]() {
         return bridge_->status().e2e_reports_primary >= 1;
       }));
+  // A duplicate reportCount is ignored (same count as the first report).
+  const size_t pongs_before_duplicate = bridge_->status().session.pongs_sent;
+  send_control(
+    browser,
+    "{\"type\":\"e2e_report\",\"rtt\":999,\"reportCount\":7}");
+  send_control(browser, "{\"type\":\"ping\",\"t0\":2.0}");
+  ASSERT_TRUE(
+    wait_for(
+      [&]() {
+        return bridge_->status().session.pongs_sent > pongs_before_duplicate;
+      }));
+  EXPECT_EQ(bridge_->status().e2e_reports_primary, 1u);
 
   const int64_t now = fake_now_ns();
   audio_port_.queue_tx_packet(now - 20'000'000LL, now - 5'000'000LL, {1, 2, 3});
@@ -1299,7 +1312,7 @@ TEST_F(AvLoopbackTest, MediaStatsBroadcastsAllSectionsAtOneHz)
   std::string error;
   ASSERT_TRUE(root.parse(stats_message.data(), stats_message.size(), error))
     << error << " " << stats_message;
-  EXPECT_EQ(number_field(root, "window_ms"), 1000.0);
+  EXPECT_EQ(number_field(root, "window_ms"), 5000.0);
   EXPECT_GE(number_field(root, "seq"), 1.0);
 
   JsonObject quality;
@@ -1371,6 +1384,7 @@ TEST_F(AvLoopbackTest, MediaStatsBroadcastsAllSectionsAtOneHz)
   bool e2e_valid = false;
   ASSERT_TRUE(bool_field(browser_e2e, "valid", e2e_valid));
   EXPECT_TRUE(e2e_valid);
+  EXPECT_EQ(number_field(browser_e2e, "report_count"), 7.0);
   EXPECT_DOUBLE_EQ(number_field(browser_e2e, "rtt_ms"), 30.0);
   EXPECT_DOUBLE_EQ(number_field(browser_e2e, "packet_loss"), 0.01);
 
@@ -1386,11 +1400,18 @@ TEST_F(AvLoopbackTest, MediaStatsBroadcastsAllSectionsAtOneHz)
 
 TEST_F(AvLoopbackTest, PrimaryOperatorDrivesLadderAndManualConfigResetsFull)
 {
-  const std::string bad_report =
-    "{\"type\":\"e2e_report\",\"packetLoss\":0.08,\"rtt\":600,"
-    "\"jitterBuffer\":10,\"videoBuffer\":20,\"totalPlayback\":35,"
-    "\"decode\":5,\"fps\":8,\"framesDecoded\":10,"
-    "\"framesDropped\":5,\"reportCount\":1}";
+  auto report = [](int count, bool bad) {
+      std::string json = bad ?
+        "{\"type\":\"e2e_report\",\"packetLoss\":0.08,\"rtt\":600,"
+        "\"jitterBuffer\":10,\"videoBuffer\":20,\"totalPlayback\":35,"
+        "\"decode\":5,\"fps\":8,\"framesDecoded\":10,"
+        "\"framesDropped\":5,\"reportCount\":" :
+        "{\"type\":\"e2e_report\",\"packetLoss\":0.0,\"rtt\":30,"
+        "\"jitterBuffer\":10,\"videoBuffer\":20,\"totalPlayback\":35,"
+        "\"decode\":5,\"fps\":30,\"framesDecoded\":20,"
+        "\"framesDropped\":5,\"reportCount\":";
+      return json + std::to_string(count) + "}";
+    };
   auto viewer = create_browser("view-1", "viewer");
   ASSERT_TRUE(connect(viewer));
   auto operator_a = create_browser("op-a", "operator");
@@ -1405,22 +1426,16 @@ TEST_F(AvLoopbackTest, PrimaryOperatorDrivesLadderAndManualConfigResetsFull)
       }));
   EXPECT_EQ(bridge_->status().primary_session_id, "op-a");
 
-  const std::string good_report =
-    "{\"type\":\"e2e_report\",\"packetLoss\":0.0,\"rtt\":30,"
-    "\"jitterBuffer\":10,\"videoBuffer\":20,\"totalPlayback\":35,"
-    "\"decode\":5,\"fps\":30,\"framesDecoded\":20,"
-    "\"framesDropped\":5,\"reportCount\":2}";
-
   // A viewer's bad report does not drive the controller; the primary's good
   // report keeps the level at full.
-  send_control(viewer, bad_report);
+  send_control(viewer, report(1, true));
   ASSERT_TRUE(
     wait_for(
       [&]() {
         return bridge_->status().e2e_reports_received >= 1;
       }));
   EXPECT_EQ(bridge_->status().e2e_reports_primary, 0u);
-  send_control(operator_a, good_report);
+  send_control(operator_a, report(1, false));
   ASSERT_TRUE(
     wait_for(
       [&]() {
@@ -1433,14 +1448,14 @@ TEST_F(AvLoopbackTest, PrimaryOperatorDrivesLadderAndManualConfigResetsFull)
   auto operator_b = create_browser("op-b", "operator");
   ASSERT_TRUE(connect(operator_b));
   EXPECT_EQ(bridge_->status().primary_session_id, "op-a");
-  send_control(operator_b, bad_report);
+  send_control(operator_b, report(1, true));
   ASSERT_TRUE(
     wait_for(
       [&]() {
         return bridge_->status().e2e_reports_received >= 2;
       }));
   EXPECT_EQ(bridge_->status().e2e_reports_primary, 1u);
-  send_control(operator_a, good_report);
+  send_control(operator_a, report(2, false));
   ASSERT_TRUE(
     wait_for(
       [&]() {
@@ -1450,7 +1465,7 @@ TEST_F(AvLoopbackTest, PrimaryOperatorDrivesLadderAndManualConfigResetsFull)
   EXPECT_EQ(bridge_->status().quality_level, 0);
 
   // The primary operator's bad report downgrades one level after a window.
-  send_control(operator_a, bad_report);
+  send_control(operator_a, report(3, true));
   ASSERT_TRUE(
     wait_for(
       [&]() {
@@ -1500,7 +1515,7 @@ TEST_F(AvLoopbackTest, PrimaryOperatorDrivesLadderAndManualConfigResetsFull)
 
   // Cooldown observation: a bad report right after the manual reset does
   // not downgrade until the cooldown has passed.
-  send_control(operator_a, bad_report);
+  send_control(operator_a, report(4, true));
   ASSERT_TRUE(
     wait_for(
       [&]() {

@@ -295,6 +295,9 @@ public:
     if (!config_.now_fn) {
       config_.now_fn = common::monotonic_now_ns;
     }
+    if (!config_.realtime_fn) {
+      config_.realtime_fn = common::realtime_now_ns;
+    }
     media_state_.max_viewers = config_.max_viewers;
   }
 
@@ -600,7 +603,8 @@ public:
       auto packetizer = std::make_shared<rtc::H264RtpPacketizer>(
         rtc::NalUnit::Separator::StartSequence, rtp_config);
       video_reporter = std::make_shared<AvRtcpReporter>(
-        rtp_config, MediaKind::kVideo, media_stats_.load());
+        rtp_config, MediaKind::kVideo, media_stats_.load(),
+        config_.now_fn, config_.realtime_fn);
       packetizer->addToChain(video_reporter);
       packetizer->addToChain(std::make_shared<rtc::RtcpNackResponder>());
       std::weak_ptr<rtc::PeerConnection> weak_pc = pc;
@@ -653,7 +657,8 @@ public:
           auto opus_packetizer =
             std::make_shared<rtc::OpusRtpPacketizer>(audio_rtp_config);
           audio_reporter = std::make_shared<AvRtcpReporter>(
-            audio_rtp_config, MediaKind::kAudio, media_stats_.load());
+            audio_rtp_config, MediaKind::kAudio, media_stats_.load(),
+            config_.now_fn, config_.realtime_fn);
           opus_packetizer->addToChain(audio_reporter);
           audio_chain = opus_packetizer;
         }
@@ -1107,7 +1112,7 @@ public:
             }
             if (active) {
               if (MediaStatsCollector * stats = media_stats_.load()) {
-                stats->observeAudioRemotePacket(event.binary.size());
+                stats->observe_audio_remote_packet(event.binary.size());
               }
               if (remote) {
                 remote(
@@ -1435,7 +1440,7 @@ public:
           continue;
         }
         if (reporter) {
-          reporter->setClockReference(
+          reporter->set_clock_reference(
             rtp_timestamp, packet.capture_ts_mono_ns);
         }
         bool sent = false;
@@ -1461,7 +1466,7 @@ public:
       if (sent_count > 0 && stats != nullptr &&
         packet.encoded_ts_mono_ns != 0)
       {
-        stats->observeAudioPacket(
+        stats->observe_audio_packet(
           packet.capture_ts_mono_ns, packet.encoded_ts_mono_ns,
           config_.now_fn(), packet.data.size());
       }
@@ -1540,7 +1545,7 @@ public:
         const uint32_t rtp_timestamp =
           rtp_timestamp_from_capture_mono_ns(capture_ts_ns);
         if (reporter) {
-          reporter->setClockReference(rtp_timestamp, capture_ts_ns);
+          reporter->set_clock_reference(rtp_timestamp, capture_ts_ns);
         }
         const int64_t send_ns = config_.now_fn();
         bool sent = false;
@@ -1587,7 +1592,7 @@ public:
               unit->meta.encode_done_ts_mono_ns != 0 ?
               unit->meta.encode_done_ts_mono_ns :
               unit->done_ts_mono_ns;
-            stats->observeVideoFrame(
+            stats->observe_video_frame(
               capture_ts_ns, unit->meta.eis_done_ts_mono_ns,
               unit->meta.encode_submit_ts_mono_ns, encode_done_ns,
               send_ns, unit->keyframe, unit->data.size());

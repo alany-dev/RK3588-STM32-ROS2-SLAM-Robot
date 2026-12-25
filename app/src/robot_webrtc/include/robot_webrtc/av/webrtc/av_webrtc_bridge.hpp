@@ -47,6 +47,7 @@ struct AvWebRtcBridgeConfig
   AdaptiveQualityConfig adaptive_quality;
   int64_t media_stats_period_ns = 1'000'000'000LL;
   common::NowFn now_fn = common::monotonic_now_ns;
+  common::NowFn realtime_fn = common::realtime_now_ns;
 };
 
 struct AvWebRtcBridgeStatus
@@ -153,6 +154,8 @@ private:
   {
     bool has_last_dropped = false;
     uint64_t last_frames_dropped = 0;
+    bool has_last_report_count = false;
+    uint64_t last_report_count = 0;
     uint64_t reports = 0;
   };
 
@@ -186,7 +189,6 @@ private:
   bool has_last_quality_level_ = false;
   int last_quality_level_ = 0;
   uint64_t quality_events_ = 0;
-  uint64_t primary_report_sequence_ = 0;
   uint64_t e2e_reports_primary_ = 0;
   uint64_t primary_changes_ = 0;
   uint64_t media_stats_sequence_ = 0;

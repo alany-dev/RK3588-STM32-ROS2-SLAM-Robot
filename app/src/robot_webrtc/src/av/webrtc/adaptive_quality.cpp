@@ -36,10 +36,10 @@ constexpr AdaptiveVideoParams kLadder[QualityLadder::kLevelCount] = {
 
 AdaptiveVideoParams QualityLadder::level(int level)
 {
-  return kLadder[clampLevel(level)];
+  return kLadder[clamp_level(level)];
 }
 
-int QualityLadder::clampLevel(int level)
+int QualityLadder::clamp_level(int level)
 {
   return std::max(0, std::min(kLevelCount - 1, level));
 }
@@ -69,14 +69,14 @@ AdaptiveQualityController::AdaptiveQualityController(
   config_.bad_frame_drop_delta = std::max(0, config_.bad_frame_drop_delta);
 }
 
-void AdaptiveQualityController::resetWindowLocked(int64_t now_ms)
+void AdaptiveQualityController::reset_window_locked(int64_t now_ms)
 {
   window_start_ms_ = now_ms;
   window_samples_ = 0;
   window_high_ = 0;
 }
 
-bool AdaptiveQualityController::reportIsBadLocked(
+bool AdaptiveQualityController::report_is_bad_locked(
   const AdaptiveE2eReport & report) const
 {
   if (report.loss_percent >= config_.bad_loss_percent) {
@@ -94,7 +94,7 @@ bool AdaptiveQualityController::reportIsBadLocked(
   if (report.total_playback_ms >= config_.bad_total_playback_ms) {
     return true;
   }
-  const int expected_fps = paramsForLevelLocked(level_).fps;
+  const int expected_fps = params_for_level_locked(level_).fps;
   if (report.fps > 0.0 && expected_fps > 0 &&
     report.fps * 100.0 <
     static_cast<double>(expected_fps) * config_.min_fps_ratio_percent)
@@ -109,7 +109,7 @@ bool AdaptiveQualityController::reportIsBadLocked(
   return false;
 }
 
-AdaptiveVideoParams AdaptiveQualityController::paramsForLevelLocked(
+AdaptiveVideoParams AdaptiveQualityController::params_for_level_locked(
   int level) const
 {
   if (level <= 0) {
@@ -118,7 +118,7 @@ AdaptiveVideoParams AdaptiveQualityController::paramsForLevelLocked(
   return QualityLadder::level(level);
 }
 
-void AdaptiveQualityController::onReport(
+void AdaptiveQualityController::on_report(
   const AdaptiveE2eReport & report, int64_t now_ms)
 {
   std::lock_guard<std::mutex> lock(mutex_);
@@ -137,7 +137,7 @@ void AdaptiveQualityController::tick(int64_t now_ms)
     return;
   }
   if (window_start_ms_ < 0) {
-    resetWindowLocked(now_ms);
+    reset_window_locked(now_ms);
   }
 
   // Startup / cooldown observation: do not sample or decide, and do not
@@ -145,10 +145,15 @@ void AdaptiveQualityController::tick(int64_t now_ms)
   if (now_ms < suppress_until_ms_) {
     return;
   }
+  if (window_start_ms_ < suppress_until_ms_) {
+    // The cooldown ended: start a fresh decision window at the first tick
+    // after it instead of judging an already-expired window with one sample.
+    reset_window_locked(now_ms);
+  }
 
   const bool fresh_now = have_report_ &&
     (now_ms - last_report_ms_) <= config_.feedback_timeout_ms;
-  const bool current_bad = fresh_now && reportIsBadLocked(latest_);
+  const bool current_bad = fresh_now && report_is_bad_locked(latest_);
   const bool has_new_report =
     have_report_ && latest_.report_count > last_seen_report_count_;
   if (has_new_report) {
@@ -171,7 +176,7 @@ void AdaptiveQualityController::tick(int64_t now_ms)
     (!fresh_now && config_.no_feedback_as_bad &&
     level_ < config_.no_feedback_max_level) ||
     (samples > 0 && bad_percent >= config_.bad_window_percent);
-  resetWindowLocked(now_ms);
+  reset_window_locked(now_ms);
 
   const int old_level = level_;
   if (bad) {
@@ -194,13 +199,13 @@ void AdaptiveQualityController::tick(int64_t now_ms)
   }
 
   if (level_ != old_level) {
-    applyLevelLocked(
+    apply_level_locked(
       old_level, level_, now_ms, bad ? "bad_window" : "level",
       bad_percent, samples);
   }
 }
 
-void AdaptiveQualityController::onManualConfig(
+void AdaptiveQualityController::on_manual_config(
   const AdaptiveVideoParams & baseline, int64_t now_ms)
 {
   std::lock_guard<std::mutex> lock(mutex_);
@@ -211,14 +216,14 @@ void AdaptiveQualityController::onManualConfig(
   have_report_ = false;
   latest_ = AdaptiveE2eReport{};
   last_seen_report_count_ = 0;
-  resetWindowLocked(now_ms);
+  reset_window_locked(now_ms);
   // Manual config resets to the full baseline and enters an observation
   // period during which reports are ignored for decisions.
   suppress_until_ms_ = now_ms + config_.cooldown_ms;
-  applyLevelLocked(old_level, 0, now_ms, "manual", 0, 0);
+  apply_level_locked(old_level, 0, now_ms, "manual", 0, 0);
 }
 
-void AdaptiveQualityController::resetFeedback(int64_t now_ms)
+void AdaptiveQualityController::reset_feedback(int64_t now_ms)
 {
   std::lock_guard<std::mutex> lock(mutex_);
   have_report_ = false;
@@ -226,18 +231,18 @@ void AdaptiveQualityController::resetFeedback(int64_t now_ms)
   last_seen_report_count_ = 0;
   last_report_ms_ = -1;
   good_windows_ = 0;
-  resetWindowLocked(now_ms);
+  reset_window_locked(now_ms);
 }
 
-void AdaptiveQualityController::applyLevelLocked(
+void AdaptiveQualityController::apply_level_locked(
   int from_level, int to_level, int64_t now_ms, const std::string & kind,
   int bad_percent, int samples)
 {
-  const AdaptiveVideoParams params = paramsForLevelLocked(to_level);
+  const AdaptiveVideoParams params = params_for_level_locked(to_level);
   last_applied_ = params;
   last_change_ms_ = now_ms;
   suppress_until_ms_ = now_ms + config_.cooldown_ms;
-  resetWindowLocked(now_ms);
+  reset_window_locked(now_ms);
   good_windows_ = 0;
   if (on_apply_) {
     on_apply_(to_level, params);
@@ -246,22 +251,22 @@ void AdaptiveQualityController::applyLevelLocked(
     {now_ms, kind, from_level, to_level, bad_percent, samples, params});
 }
 
-int AdaptiveQualityController::currentLevel() const
+int AdaptiveQualityController::current_level() const
 {
   std::lock_guard<std::mutex> lock(mutex_);
   return level_;
 }
 
-AdaptiveVideoParams AdaptiveQualityController::currentParams() const
+AdaptiveVideoParams AdaptiveQualityController::current_params() const
 {
   std::lock_guard<std::mutex> lock(mutex_);
   return last_applied_;
 }
 
-AdaptiveVideoParams AdaptiveQualityController::paramsForLevel(int level) const
+AdaptiveVideoParams AdaptiveQualityController::params_for_level(int level) const
 {
   std::lock_guard<std::mutex> lock(mutex_);
-  return paramsForLevelLocked(level);
+  return params_for_level_locked(level);
 }
 
 AdaptiveVideoParams AdaptiveQualityController::baseline() const

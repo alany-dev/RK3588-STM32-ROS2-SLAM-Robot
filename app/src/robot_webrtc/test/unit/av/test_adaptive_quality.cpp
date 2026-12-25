@@ -71,7 +71,7 @@ void window(
   AdaptiveQualityController & controller, const AdaptiveE2eReport & report,
   int64_t & time_ms)
 {
-  controller.onReport(report, time_ms);
+  controller.on_report(report, time_ms);
   advance(controller, time_ms, 2000);
 }
 
@@ -90,8 +90,8 @@ TEST(AdaptiveQualityTest, LadderTableMatchesTicket04)
     EXPECT_EQ(params.width % 16, 0);
     EXPECT_EQ(params.height % 16, 0);
   }
-  EXPECT_EQ(QualityLadder::clampLevel(-3), 0);
-  EXPECT_EQ(QualityLadder::clampLevel(99), 4);
+  EXPECT_EQ(QualityLadder::clamp_level(-3), 0);
+  EXPECT_EQ(QualityLadder::clamp_level(99), 4);
 }
 
 TEST(AdaptiveQualityTest, DowngradesOneLevelPerBadWindowToL4)
@@ -105,19 +105,19 @@ TEST(AdaptiveQualityTest, DowngradesOneLevelPerBadWindowToL4)
   int64_t time_ms = 0;
   controller.tick(time_ms);
   window(controller, badReport(1), time_ms);
-  EXPECT_EQ(controller.currentLevel(), 1);
+  EXPECT_EQ(controller.current_level(), 1);
   advance(controller, time_ms, 5200);
   window(controller, badReport(2), time_ms);
-  EXPECT_EQ(controller.currentLevel(), 2);
+  EXPECT_EQ(controller.current_level(), 2);
   advance(controller, time_ms, 5200);
   window(controller, badReport(3), time_ms);
-  EXPECT_EQ(controller.currentLevel(), 3);
+  EXPECT_EQ(controller.current_level(), 3);
   advance(controller, time_ms, 5200);
   window(controller, badReport(4), time_ms);
-  EXPECT_EQ(controller.currentLevel(), 4);
+  EXPECT_EQ(controller.current_level(), 4);
   advance(controller, time_ms, 5200);
   window(controller, badReport(5), time_ms);
-  EXPECT_EQ(controller.currentLevel(), 4);
+  EXPECT_EQ(controller.current_level(), 4);
   ASSERT_EQ(applied.size(), 4u);
   EXPECT_EQ(applied[0], 1);
   EXPECT_EQ(applied[3], 4);
@@ -133,19 +133,19 @@ TEST(AdaptiveQualityTest, RecoversAfterThreeGoodWindowsAndCooldown)
   window(controller, badReport(1), time_ms);
   advance(controller, time_ms, 5200);
   window(controller, badReport(2), time_ms);
-  EXPECT_EQ(controller.currentLevel(), 2);
+  EXPECT_EQ(controller.current_level(), 2);
   advance(controller, time_ms, 5200);
   window(controller, goodReport(3), time_ms);
-  EXPECT_EQ(controller.currentLevel(), 2);
+  EXPECT_EQ(controller.current_level(), 2);
   window(controller, goodReport(4), time_ms);
-  EXPECT_EQ(controller.currentLevel(), 2);
+  EXPECT_EQ(controller.current_level(), 2);
   window(controller, goodReport(5), time_ms);
-  EXPECT_EQ(controller.currentLevel(), 1);
+  EXPECT_EQ(controller.current_level(), 1);
   advance(controller, time_ms, 5200);
   window(controller, goodReport(6), time_ms);
   window(controller, goodReport(7), time_ms);
   window(controller, goodReport(8), time_ms);
-  EXPECT_EQ(controller.currentLevel(), 0);
+  EXPECT_EQ(controller.current_level(), 0);
 }
 
 TEST(AdaptiveQualityTest, NoFeedbackCapsAtL2)
@@ -156,10 +156,10 @@ TEST(AdaptiveQualityTest, NoFeedbackCapsAtL2)
   int64_t time_ms = 0;
   controller.tick(time_ms);
   advance(controller, time_ms, 30000);
-  EXPECT_EQ(controller.currentLevel(), 2);
+  EXPECT_EQ(controller.current_level(), 2);
   window(controller, goodReport(1), time_ms);
   advance(controller, time_ms, 30000);
-  EXPECT_EQ(controller.currentLevel(), 2);
+  EXPECT_EQ(controller.current_level(), 2);
 }
 
 TEST(AdaptiveQualityTest, NoFeedbackReturnsToL2FromDeeperLevel)
@@ -173,9 +173,9 @@ TEST(AdaptiveQualityTest, NoFeedbackReturnsToL2FromDeeperLevel)
     window(controller, badReport(i), time_ms);
     advance(controller, time_ms, 5200);
   }
-  EXPECT_EQ(controller.currentLevel(), 4);
+  EXPECT_EQ(controller.current_level(), 4);
   advance(controller, time_ms, 30000);
-  EXPECT_EQ(controller.currentLevel(), 2);
+  EXPECT_EQ(controller.current_level(), 2);
 }
 
 TEST(AdaptiveQualityTest, ManualConfigResetsToFullBaseline)
@@ -191,22 +191,46 @@ TEST(AdaptiveQualityTest, ManualConfigResetsToFullBaseline)
   window(controller, badReport(1), time_ms);
   advance(controller, time_ms, 5200);
   window(controller, badReport(2), time_ms);
-  EXPECT_EQ(controller.currentLevel(), 2);
+  EXPECT_EQ(controller.current_level(), 2);
 
   AdaptiveVideoParams manual;
   manual.width = 1280;
   manual.height = 720;
   manual.fps = 24;
   manual.bitrate_bps = 2'500'000;
-  controller.onManualConfig(manual, time_ms);
-  EXPECT_EQ(controller.currentLevel(), 0);
-  EXPECT_EQ(controller.currentParams(), manual);
+  controller.on_manual_config(manual, time_ms);
+  EXPECT_EQ(controller.current_level(), 0);
+  EXPECT_EQ(controller.current_params(), manual);
   ASSERT_FALSE(applied.empty());
   EXPECT_EQ(applied.back(), manual);
   // Observation period: a bad report right after the reset does not
   // downgrade until the cooldown has passed.
   window(controller, badReport(10), time_ms);
-  EXPECT_EQ(controller.currentLevel(), 0);
+  EXPECT_EQ(controller.current_level(), 0);
+}
+
+TEST(AdaptiveQualityTest, CooldownRestartsTheDecisionWindowBeforeJudging)
+{
+  AdaptiveQualityController controller(
+    AdaptiveQualityConfig{}, AdaptiveVideoParams{},
+    [](int, const AdaptiveVideoParams &) {});
+  int64_t time_ms = 0;
+  controller.tick(time_ms);
+  controller.on_report(badReport(1), time_ms);
+  for (time_ms = 200; time_ms <= 2000; time_ms += 200) {
+    controller.tick(time_ms);
+  }
+  ASSERT_EQ(controller.current_level(), 1);
+  // Cooldown runs until 7000 ms. A new bad report arrives just before it
+  // ends; the first tick after cooldown must open a fresh 2 s window rather
+  // than immediately judge an expired window with that single sample.
+  controller.on_report(badReport(2), 6990);
+  controller.tick(7000);
+  EXPECT_EQ(controller.current_level(), 1);
+  for (time_ms = 7200; time_ms <= 9000; time_ms += 200) {
+    controller.tick(time_ms);
+  }
+  EXPECT_EQ(controller.current_level(), 2);
 }
 
 TEST(AdaptiveQualityTest, DuplicateReportsAreCountedOnce)
@@ -217,12 +241,12 @@ TEST(AdaptiveQualityTest, DuplicateReportsAreCountedOnce)
   int64_t time_ms = 0;
   controller.tick(time_ms);
   for (int i = 0; i < 10; ++i) {
-    controller.onReport(badReport(1), time_ms + i * 200);
+    controller.on_report(badReport(1), time_ms + i * 200);
     controller.tick(time_ms + i * 200);
   }
   time_ms = 2000;
   controller.tick(time_ms);
-  EXPECT_EQ(controller.currentLevel(), 1);
+  EXPECT_EQ(controller.current_level(), 1);
 }
 
 TEST(AdaptiveQualityTest, FpsRatioIsMeasuredAgainstCurrentLevel)
@@ -235,7 +259,7 @@ TEST(AdaptiveQualityTest, FpsRatioIsMeasuredAgainstCurrentLevel)
   AdaptiveE2eReport report = goodReport(1);
   report.fps = 20;  // < 30 * 0.7
   window(controller, report, time_ms);
-  EXPECT_EQ(controller.currentLevel(), 1);
+  EXPECT_EQ(controller.current_level(), 1);
 }
 
 TEST(AdaptiveQualityTest, OneBadReportInFourIsNotABadWindow)
@@ -245,15 +269,15 @@ TEST(AdaptiveQualityTest, OneBadReportInFourIsNotABadWindow)
     [](int, const AdaptiveVideoParams &) {});
   int64_t time_ms = 0;
   controller.tick(time_ms);
-  controller.onReport(badReport(1), time_ms);
+  controller.on_report(badReport(1), time_ms);
   advance(controller, time_ms, 500);
-  controller.onReport(goodReport(2), time_ms);
+  controller.on_report(goodReport(2), time_ms);
   advance(controller, time_ms, 500);
-  controller.onReport(goodReport(3), time_ms);
+  controller.on_report(goodReport(3), time_ms);
   advance(controller, time_ms, 500);
-  controller.onReport(goodReport(4), time_ms);
+  controller.on_report(goodReport(4), time_ms);
   advance(controller, time_ms, 500);
-  EXPECT_EQ(controller.currentLevel(), 0);
+  EXPECT_EQ(controller.current_level(), 0);
 }
 
 TEST(AdaptiveQualityTest, ResetFeedbackLetsANewPrimaryReportCount)
@@ -265,12 +289,12 @@ TEST(AdaptiveQualityTest, ResetFeedbackLetsANewPrimaryReportCount)
   controller.tick(time_ms);
   // The old primary already reported count 5; after switching viewers the
   // new one starts at count 1 and must still be accepted.
-  controller.onReport(goodReport(5), time_ms);
+  controller.on_report(goodReport(5), time_ms);
   advance(controller, time_ms, 1000);
-  controller.resetFeedback(time_ms);
-  controller.onReport(badReport(1), time_ms);
+  controller.reset_feedback(time_ms);
+  controller.on_report(badReport(1), time_ms);
   advance(controller, time_ms, 2000);
-  EXPECT_EQ(controller.currentLevel(), 1);
+  EXPECT_EQ(controller.current_level(), 1);
 }
 
 TEST(AdaptiveQualityTest, DisabledControllerNeverChangesLevel)
@@ -283,6 +307,6 @@ TEST(AdaptiveQualityTest, DisabledControllerNeverChangesLevel)
   controller.tick(time_ms);
   window(controller, badReport(1), time_ms);
   advance(controller, time_ms, 30000);
-  EXPECT_EQ(controller.currentLevel(), 0);
+  EXPECT_EQ(controller.current_level(), 0);
 }
 }  // namespace
