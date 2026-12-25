@@ -876,7 +876,18 @@ public:
         resolved.gop_frames != media_state_.gop_frames ||
         resolved.viewers != media_state_.viewers ||
         resolved.max_viewers != media_state_.max_viewers ||
-        resolved.encoding != media_state_.encoding;
+        resolved.encoding != media_state_.encoding ||
+        resolved.audio.enabled != media_state_.audio.enabled ||
+        resolved.audio.available != media_state_.audio.available ||
+        resolved.audio.degraded != media_state_.audio.degraded ||
+        resolved.audio.aec_available != media_state_.audio.aec_available ||
+        resolved.audio.ptt_mode != media_state_.audio.ptt_mode ||
+        resolved.audio.ptt_active != media_state_.audio.ptt_active ||
+        resolved.audio.mic_muted != media_state_.audio.mic_muted ||
+        resolved.audio.speaker_muted != media_state_.audio.speaker_muted ||
+        resolved.audio.volume != media_state_.audio.volume ||
+        resolved.audio.device != media_state_.audio.device ||
+        resolved.audio.fallback_active != media_state_.audio.fallback_active;
       if (!changed) {
         return;
       }

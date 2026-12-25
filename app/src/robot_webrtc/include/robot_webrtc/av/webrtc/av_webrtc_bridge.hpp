@@ -27,6 +27,7 @@
 #include <string>
 #include <vector>
 
+#include "robot_webrtc/av/audio/audio_types.hpp"
 #include "robot_webrtc/av/encode/encode_stage.hpp"
 #include "robot_webrtc/av/webrtc/av_webrtc_session.hpp"
 
@@ -47,6 +48,8 @@ struct AvWebRtcBridgeStatus
   uint64_t frame_meta_records = 0;
   uint64_t frame_meta_broadcasts = 0;
   uint64_t e2e_reports_received = 0;
+  uint64_t audio_controls_accepted = 0;
+  uint64_t audio_controls_rejected = 0;
   uint64_t media_configs_accepted = 0;
   uint64_t media_configs_rejected = 0;
   uint64_t media_configs_failed = 0;
@@ -82,6 +85,8 @@ public:
   void stop();
 
   void set_pose_lookup(PoseLookup lookup);
+  // Audio state/control seam; nullptr reports unavailable audio.
+  void set_audio_port(AudioControlPort * port);
   void set_ice_servers(const std::vector<common::IceServerEntry> & servers);
   AvOfferOutcome handle_offer(
     const std::string & session_id, const std::string & sdp,
@@ -122,6 +127,7 @@ private:
   std::unique_ptr<AvWebRtcSession> session_;
   FrameMetaRingBuffer ring_;
   PoseLookup pose_lookup_;
+  AudioControlPort * audio_port_ = nullptr;
   mutable std::mutex mutex_;
   uint64_t meta_output_id_ = 0;
   std::shared_ptr<EncodedFrameQueue> meta_queue_;
@@ -129,6 +135,8 @@ private:
   uint64_t frame_meta_records_ = 0;
   uint64_t frame_meta_broadcasts_ = 0;
   uint64_t e2e_reports_received_ = 0;
+  uint64_t audio_controls_accepted_ = 0;
+  uint64_t audio_controls_rejected_ = 0;
   uint64_t media_configs_accepted_ = 0;
   uint64_t media_configs_rejected_ = 0;
   uint64_t media_configs_failed_ = 0;

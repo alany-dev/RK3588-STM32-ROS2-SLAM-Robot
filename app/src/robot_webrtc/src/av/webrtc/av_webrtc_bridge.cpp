@@ -120,11 +120,19 @@ void AvWebRtcBridge::stop()
   if (session_) {
     session_->close_all();
   }
+  if (audio_port_ != nullptr) {
+    audio_port_->release_ptt();
+  }
 }
 
 void AvWebRtcBridge::set_pose_lookup(PoseLookup lookup)
 {
   pose_lookup_ = std::move(lookup);
+}
+
+void AvWebRtcBridge::set_audio_port(AudioControlPort * port)
+{
+  audio_port_ = port;
 }
 
 void AvWebRtcBridge::set_ice_servers(
@@ -151,11 +159,17 @@ void AvWebRtcBridge::close_session(
   const std::string & session_id, const std::string & reason)
 {
   session_->close_session(session_id, reason);
+  if (audio_port_ != nullptr) {
+    audio_port_->release_ptt();
+  }
 }
 
 void AvWebRtcBridge::close_all()
 {
   session_->close_all();
+  if (audio_port_ != nullptr) {
+    audio_port_->release_ptt();
+  }
 }
 
 bool AvWebRtcBridge::poll_relay(std::string & type, common::SignalingRelay & out)
@@ -169,6 +183,9 @@ AvMediaState AvWebRtcBridge::current_media_state() const
   state.encoder = "unavailable";
   state.max_viewers = config_.max_viewers;
   state.viewers = session_->open_sessions();
+  if (audio_port_ != nullptr) {
+    state.audio = audio_port_->audio_media_state();
+  }
   if (encode_stage_ == nullptr) {
     return state;
   }
@@ -237,6 +254,9 @@ void AvWebRtcBridge::poll()
     viewers_closed_ += closed.size();
     last_closed_session_ = closed.back();
     last_closed_reason_ = reasons.empty() ? std::string() : reasons.back();
+    if (audio_port_ != nullptr) {
+      audio_port_->release_ptt();
+    }
   }
 }
 
@@ -295,6 +315,42 @@ std::string AvWebRtcBridge::handle_control(
     std::lock_guard<std::mutex> lock(mutex_);
     e2e_reports_received_++;
     return std::string();
+  }
+  if (command.type == AvControlCommandType::kAudioControl) {
+    AudioMediaState state_before;
+    if (audio_port_ != nullptr) {
+      state_before = audio_port_->audio_media_state();
+    }
+    if (role != "operator" && role != "admin") {
+      {
+        std::lock_guard<std::mutex> lock(mutex_);
+        audio_controls_rejected_++;
+      }
+      return audio_control_ack_json(false, state_before, "forbidden");
+    }
+    if (audio_port_ == nullptr) {
+      {
+        std::lock_guard<std::mutex> lock(mutex_);
+        audio_controls_rejected_++;
+      }
+      return audio_control_ack_json(false, state_before, "audio_unavailable");
+    }
+    std::string audio_error;
+    if (!audio_port_->apply_audio_control(command.audio_control, audio_error)) {
+      {
+        std::lock_guard<std::mutex> lock(mutex_);
+        audio_controls_rejected_++;
+      }
+      return audio_control_ack_json(
+        false, audio_port_->audio_media_state(),
+        audio_error.empty() ? std::string("audio_unavailable") : audio_error);
+    }
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      audio_controls_accepted_++;
+    }
+    return audio_control_ack_json(
+      true, audio_port_->audio_media_state(), std::string());
   }
   if (command.type != AvControlCommandType::kMediaConfig) {
     return control_error_json("unsupported_type", command.raw_type);
@@ -378,6 +434,8 @@ AvWebRtcBridgeStatus AvWebRtcBridge::status() const
     out.frame_meta_records = frame_meta_records_;
     out.frame_meta_broadcasts = frame_meta_broadcasts_;
     out.e2e_reports_received = e2e_reports_received_;
+    out.audio_controls_accepted = audio_controls_accepted_;
+    out.audio_controls_rejected = audio_controls_rejected_;
     out.media_configs_accepted = media_configs_accepted_;
     out.media_configs_rejected = media_configs_rejected_;
     out.media_configs_failed = media_configs_failed_;

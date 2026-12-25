@@ -52,6 +52,12 @@ else()
   set(ROBOT_WEBRTC_HAVE_RGA 0)
 endif()
 
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
+  set(_robot_webrtc_deps_arch aarch64)
+else()
+  set(_robot_webrtc_deps_arch x86_64)
+endif()
+
 find_package(ALSA QUIET)
 if(ALSA_FOUND)
   set(ROBOT_WEBRTC_HAVE_ALSA 1)
@@ -59,18 +65,52 @@ else()
   set(ROBOT_WEBRTC_HAVE_ALSA 0)
 endif()
 
-find_path(OPUS_INCLUDE_DIR opus/opus.h)
-find_library(OPUS_LIBRARY opus)
+# Audio dev headers (Opus, WebRTC APM) are not part of the board runtime
+# image. Use a project-local prefix (deps/audio/<arch>/usr, unpacked .deb
+# headers and dev symlinks) or an explicit -DROBOT_WEBRTC_AUDIO_DEPS_DIR=...
+set(ROBOT_WEBRTC_AUDIO_DEPS_DIR
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../../deps/audio/${_robot_webrtc_deps_arch}"
+  CACHE PATH "Project-local audio dependency prefix (Opus/WebRTC APM)")
+set(_robot_webrtc_audio_include_hints
+  "${ROBOT_WEBRTC_AUDIO_DEPS_DIR}/usr/include"
+  "/home/cat/work/audio-bench/deps/usr/include"
+  "/home/cat/local/include"
+  "$ENV{HOME}/local/include"
+)
+set(_robot_webrtc_audio_library_hints
+  "${ROBOT_WEBRTC_AUDIO_DEPS_DIR}/usr/lib/${CMAKE_LIBRARY_ARCHITECTURE}"
+  "${ROBOT_WEBRTC_AUDIO_DEPS_DIR}/usr/lib/aarch64-linux-gnu"
+  "${ROBOT_WEBRTC_AUDIO_DEPS_DIR}/usr/lib/x86_64-linux-gnu"
+  "/home/cat/work/audio-bench/deps/usr/lib/aarch64-linux-gnu"
+  "/home/cat/local/lib"
+  "$ENV{HOME}/local/lib"
+)
+
+find_path(OPUS_INCLUDE_DIR opus/opus.h
+  HINTS ${_robot_webrtc_audio_include_hints})
+find_library(OPUS_LIBRARY opus
+  HINTS ${_robot_webrtc_audio_library_hints})
 if(OPUS_INCLUDE_DIR AND OPUS_LIBRARY)
   set(ROBOT_WEBRTC_HAVE_OPUS 1)
 else()
   set(ROBOT_WEBRTC_HAVE_OPUS 0)
 endif()
 
-if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
-  set(_robot_webrtc_deps_arch aarch64)
+# libwebrtc-audio-processing 0.3.1 headers live under
+# include/webrtc_audio_processing/webrtc/... in the Debian dev package.
+find_path(WEBRTC_APM_INCLUDE_DIR
+  webrtc/modules/audio_processing/include/audio_processing.h
+  HINTS
+    "${ROBOT_WEBRTC_AUDIO_DEPS_DIR}/usr/include/webrtc_audio_processing"
+    ${_robot_webrtc_audio_include_hints}
+    "/home/cat/work/audio-bench/deps/usr/include/webrtc_audio_processing"
+)
+find_library(WEBRTC_APM_LIBRARY webrtc_audio_processing
+  HINTS ${_robot_webrtc_audio_library_hints})
+if(WEBRTC_APM_INCLUDE_DIR AND WEBRTC_APM_LIBRARY)
+  set(ROBOT_WEBRTC_HAVE_WEBRTC_APM 1)
 else()
-  set(_robot_webrtc_deps_arch x86_64)
+  set(ROBOT_WEBRTC_HAVE_WEBRTC_APM 0)
 endif()
 set(ROBOT_WEBRTC_DEPS_DIR
   "${CMAKE_CURRENT_SOURCE_DIR}/../../../deps/libdatachannel/${_robot_webrtc_deps_arch}"
@@ -168,6 +208,14 @@ if(ROBOT_WEBRTC_HAVE_LIBDATACHANNEL)
 endif()
 
 add_library(robot_webrtc_av_core STATIC
+  src/av/audio/audio_io.cpp
+  src/av/audio/audio_config.cpp
+  src/av/audio/audio_diagnostics.cpp
+  src/av/audio/audio_factory.cpp
+  src/av/audio/audio_pipeline.cpp
+  src/av/audio/audio_policy.cpp
+  src/av/audio/audio_codec.cpp
+  src/av/audio/echo_canceller.cpp
   src/av/capture/capture_pipeline.cpp
   src/av/capture/v4l2_capture.cpp
   src/av/frame/dma_buffer.cpp
@@ -194,6 +242,21 @@ target_include_directories(robot_webrtc_av_core PUBLIC
   $<INSTALL_INTERFACE:include>
 )
 target_link_libraries(robot_webrtc_av_core PUBLIC robot_webrtc_common)
+if(ROBOT_WEBRTC_HAVE_ALSA)
+  target_include_directories(robot_webrtc_av_core PRIVATE ${ALSA_INCLUDE_DIRS})
+  target_link_libraries(robot_webrtc_av_core PRIVATE ${ALSA_LIBRARIES})
+endif()
+if(ROBOT_WEBRTC_HAVE_OPUS)
+  target_include_directories(robot_webrtc_av_core SYSTEM PRIVATE ${OPUS_INCLUDE_DIR})
+  target_link_libraries(robot_webrtc_av_core PRIVATE ${OPUS_LIBRARY})
+endif()
+if(ROBOT_WEBRTC_HAVE_WEBRTC_APM)
+  target_include_directories(robot_webrtc_av_core SYSTEM PRIVATE
+    ${WEBRTC_APM_INCLUDE_DIR})
+  target_link_libraries(robot_webrtc_av_core PRIVATE ${WEBRTC_APM_LIBRARY})
+  # libwebrtc-audio-processing 0.3.1 headers require the POSIX platform define.
+  target_compile_definitions(robot_webrtc_av_core PRIVATE WEBRTC_POSIX)
+endif()
 if(ROBOT_WEBRTC_HAVE_EIS_GPU)
   target_include_directories(robot_webrtc_av_core PRIVATE
     ${EGL_INCLUDE_DIR} ${GLES3_INCLUDE_DIR} ${GBM_INCLUDE_DIR} ${DRM_INCLUDE_DIR})
@@ -272,7 +335,7 @@ target_link_libraries(robot_webrtc_av
   robot_webrtc_transport
   robot_webrtc_common
 )
-ament_target_dependencies(robot_webrtc_av rclcpp sensor_msgs diagnostic_msgs geometry_msgs tf2_ros tf2_msgs)
+ament_target_dependencies(robot_webrtc_av rclcpp sensor_msgs diagnostic_msgs geometry_msgs std_msgs tf2_ros tf2_msgs)
 target_link_libraries(robot_webrtc_av camera_info_manager::camera_info_manager)
 
 add_executable(robot_webrtc_data src/main/robot_webrtc_data_main.cpp)
@@ -346,6 +409,13 @@ if(BUILD_TESTING)
         test_mpp_encoder test/unit/av/test_mpp_encoder.cpp robot_webrtc_av_core)
       set_tests_properties(test_mpp_encoder PROPERTIES TIMEOUT 1500)
     endif()
+    if(ROBOT_WEBRTC_HAVE_ALSA AND ROBOT_WEBRTC_HAVE_OPUS AND
+      ROBOT_WEBRTC_HAVE_WEBRTC_APM)
+      robot_webrtc_add_gtest(
+        test_audio_board test/unit/av/test_audio_board.cpp
+        robot_webrtc_av_core)
+      set_tests_properties(test_audio_board PROPERTIES TIMEOUT 900)
+    endif()
     robot_webrtc_add_gtest(
       test_frame_meta_buffer test/unit/av/test_frame_meta_buffer.cpp
       robot_webrtc_av_webrtc)
@@ -355,6 +425,15 @@ if(BUILD_TESTING)
     robot_webrtc_add_gtest(
       test_av_webrtc_runtime test/unit/av/test_av_webrtc_runtime.cpp
       robot_webrtc_av_webrtc)
+
+    robot_webrtc_add_gtest(
+      test_audio_policy test/unit/av/test_audio_policy.cpp robot_webrtc_av_core)
+    robot_webrtc_add_gtest(
+      test_audio_pipeline test/unit/av/test_audio_pipeline.cpp robot_webrtc_av_core)
+    set_tests_properties(test_audio_pipeline PROPERTIES TIMEOUT 60)
+    robot_webrtc_add_gtest(
+      test_audio_backends test/unit/av/test_audio_backends.cpp robot_webrtc_av_core)
+    set_tests_properties(test_audio_backends PROPERTIES TIMEOUT 60)
 
     ament_add_gtest(test_control_arbiter test/unit/control/test_control_arbiter.cpp)
     target_link_libraries(test_control_arbiter robot_webrtc_control_core)

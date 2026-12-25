@@ -32,6 +32,17 @@ sudo bash /home/cat/work/robot-can-gateway/rollback_mcp2515_overlay.sh
 
 规则只允许 `systemctl reboot`、移除本项目唯一 overlay 文件，以及三条参数固定的 `can0` down / 500000 bitrate / up 命令；不允许任意 root shell、其他接口配置、发送 CAN 帧或修改 sudoers。其他 root 操作仍需密码。
 
+## 部署 robot_webrtc 到 RK3588
+
+```bash
+# VMware 仓库根目录运行：rsync 到板端隔离工作区 /home/cat/work/robot-webrtc-t10，解包音频开发包，
+# Jazzy 构建并跑音频 gtest；设置 ROBOT_WEBRTC_AUDIO_SOAK_SECONDS=600 追加 10 分钟真实 ALSA 浸泡
+# （板端喇叭接口损坏，只验证播放流与管线稳定，不做发声验证）。
+ROBOT_WEBRTC_AUDIO_SOAK_SECONDS=600 bash tools/sync_build_robot_webrtc.sh
+```
+
+板端工作区用 `.dsh-robot-webrtc-workspace` 标记，拒绝覆盖未标记目录；依赖沿用 `~/.ssh/robot_can_gateway_lubancat_ed25519` 与 `/home/cat/local` 的 libdatachannel。
+
 ## 运行时标定（CAN v6，兼容 v5 标定帧）
 
 固件把舵机中位/限位/每度脉宽、云台角度范围、轮径/减速比/编码器线数/轴距/轮距做成运行时标定表；上位机通过 ROS 参数和 `/calibration/command` 服务读写，MCU 写入 Flash Sector 7 持久化。同步脚本会把网关和 `robot_calibration.py` 一起复制到板端 `/home/cat/work/robot-can-gateway/`。

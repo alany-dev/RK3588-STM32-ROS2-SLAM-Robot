@@ -23,6 +23,7 @@
 #include <cstdint>
 #include <string>
 
+#include "robot_webrtc/av/audio/audio_types.hpp"
 #include "robot_webrtc/av/webrtc/frame_meta.hpp"
 
 namespace robot_webrtc::av
@@ -32,6 +33,7 @@ enum class AvControlCommandType
   kMediaConfig,
   kKeyframeRequest,
   kE2eReport,
+  kAudioControl,
   kUnknown,
 };
 
@@ -52,6 +54,7 @@ struct AvControlCommand
   AvControlCommandType type = AvControlCommandType::kUnknown;
   std::string raw_type;
   AvMediaConfigRequest media_config;
+  AudioControlRequest audio_control;
 };
 
 struct AvMediaConfig
@@ -73,6 +76,7 @@ struct AvMediaState
   size_t viewers = 0;
   size_t max_viewers = 0;
   bool encoding = false;
+  AudioMediaState audio;
 };
 
 // Parses one browser av-control JSON message.  Malformed payloads return false
@@ -92,6 +96,8 @@ std::string frame_meta_json(const FrameMetaRecord & record);
 std::string media_state_json(const AvMediaState & state);
 std::string media_config_ack_json(
   bool ok, const AvMediaState & state, const std::string & error);
+std::string audio_control_ack_json(
+  bool ok, const AudioMediaState & state, const std::string & error = std::string());
 std::string keyframe_ack_json(bool ok, const std::string & reason = std::string());
 std::string control_error_json(
   const std::string & error, const std::string & message = std::string());
