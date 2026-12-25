@@ -1,0 +1,5 @@
+nyu_1536x864	/home/cat/work/npu-bench/nyu_1536x864.nv12
+coco_000000000139	/home/cat/work/npu-bench/t19-av/prod_gate/seg/nv12/coco_000000000139.nv12
+coco_000000001000	/home/cat/work/npu-bench/t19-av/prod_gate/seg/nv12/coco_000000001000.nv12
+coco_000000001761	/home/cat/work/npu-bench/t19-av/prod_gate/seg/nv12/coco_000000001761.nv12
+coco_000000012576	/home/cat/work/npu-bench/t19-av/prod_gate/seg/nv12/coco_000000012576.nv12

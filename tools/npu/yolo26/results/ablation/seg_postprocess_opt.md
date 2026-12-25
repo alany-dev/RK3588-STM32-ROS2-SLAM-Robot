@@ -167,11 +167,30 @@ COCO139 复现 WP0 的 ~15 ms 基线；COCO1000 框面积更大（1.54M vs ~0.86
 3. **收益预期**：NYU 1536×864 大框场景 seg post 从 ~44–48 ms 降到 **~2.9 ms p50（model）/ 7.5 ms p50（image exact）**；即使按 p95 ~4.3/7.6 ms 计，也比原 44.5 ms p95 节省 ~37–40 ms，足以让单 seg context run+post 从 ~102 ms 降到 ~65–70 ms（不再必然拖垮 10 Hz；具体仍取决于 NPU run 与系统其它固定开销）。COCO139 3.3 ms（image exact）/2.8 ms（model）。
 4. **若票 20 对极小目标 mask 要求 min IoU>0.9**：可在 cpp 侧做混合策略（大框用 model、小框 <~1000 px 走 image 精确路径）或改为输出 model/proto logits 由发布端上采样后阈值；这两项本次未实现，属于后续小改。
 
+### 5.1 与 NPU pool 的集成实测（2026-12-24 23:44–23:45，板端 `bench_rknn_opt`）
+
+把优化解码器接进 WP0 的 `pool` 模式（`--dup 0`、每 worker 独立 context、window 4、10 Hz、10 s、1536×864 输入、`--post both`，
+seg 参数 `--seg-mask-mode model --seg-threads 4 --seg-affinity a76 --seg-simd 1 --seg-fast-bilinear 1 --seg-reuse 1`）：
+
+| 配置 | 轮次 | e2e p50 / p95 | seg post p50 / p95 | depth post p50 / p95 | seg run p50 / p95 | depth run p50 / p95 | 丢帧 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 2+2 AUTO | 1 | **59.65 / 64.02 ms** | **2.88 / 2.99 ms** | 4.54 / 4.57 ms | 56.32 / 60.45 ms | 36.38 / 40.20 ms | 0 |
+| 2+2 AUTO | 2 | 63.23 / 105.26 ms | 2.89 / 8.62 ms | 4.52 / 20.03 ms | 59.80 / 95.97 ms | 39.34 / 70.29 ms | 0 |
+| 1+1 分核（seg core2 / depth core0） | 1 | 60.16 / 77.57 ms | 2.87 / 2.97 ms | 4.55 / 4.57 ms | 56.85 / 61.30 ms | 36.11 / 39.85 ms | 0 |
+| 1+1 分核 | 2 | 63.95 / 68.64 ms | 2.87 / 2.90 ms | 4.53 / 4.55 ms | 60.65 / 61.39 ms | 39.70 / 39.84 ms | 0 |
+
+- 与 WP0 基线（2+2 AUTO、post both、参考解码器）**e2e p95 105.5 ms** 相比，优化后干净轮次 **64.0 ms**（−41.5 ms），
+  seg post 从 44.1/44.5 ms 降到 **2.88/2.99 ms**；RSS 增量 ~140 MiB（2+2）/ ~76 MiB（1+1），NPU max 41–42 °C。
+- `seg_mask_pixels_total` 从基线 794,743,500 降到 140,139,100（17.6%），与 §4.2 的 model-space mask 像素占比一致，说明 Model mask 路径确实生效。
+- 轮次 2 的 2+2 出现全模型同时变慢的瞬时尾部（seg/depth run p95 同时升到 96/70 ms），同晚 board smoke 也复现过一次，
+  重跑消失，判断为共享板瞬时干扰；干净轮次的 p50 稳定在 60–64 ms。
+- 1+1 分核单 seg context 的 run+post 从 ~102–103 ms 降到 **~60 ms**，10 Hz 不再必然排队，但 p99 仍有 88–92 ms 的长尾。
+
 ## 6. 失败/限制/未做清单
 
 - **one2one C++ 解码未做**（契约不同，见 §3.5）；模型/原生输出 fixture 已备好。
 - **未做隔离/多轮中位数**：共享板 load 0.45–0.80；多线程 p95 有调度抖动（如 NYU V3 t4 p95 4.25 ms vs p50 2.89；COCO139 t4 all p95 3.34 vs p50 3.29）。数字用于方案对比，最终验收需隔离板复测。
-- **未在 2+2 NPU pool / 生产 app 中并发验证**：本任务只测 CPU decode 单进程；多 seg context 同时 post 时 4 线程池会互相超订 CPU，生产建议 2 个 context 各 2 线程或集中队列，需要集成后测。
+- **已在 bench `pool` 中做 2+2 / 1+1 并发验证（§5.1）**，但**未在完整生产 app（含采集/EIS/3D/跟踪/发布）中验证**；多 seg context 同时 post 时 4 线程池会互相超订 CPU，生产建议 2 个 context 各 2 线程或集中队列，需要票 20 联调复测。
 - **A55 结果仅供参考**：A55 上任务耗时 4–5×，4 线程 A55 仍慢，生产必须绑 A76；若系统其他线程占用 A76，需重新测 affinity/线程数（2t A76 11.9 ms 仍远低于基线）。
 - **conf 0.25 不是精度结论**：只验证了存活框数/成本，NYU 0 框说明会丢召回。
 - **+fp16 flag 对默认标量路径 +1 ms 副作用**：默认参考验证请用 plain 构建；优化生产构建用 +fp16 且 simd=true。
@@ -211,3 +230,23 @@ python3 ../seg_decode_check.py synthetic --cpp bin/seg_decode_test --work check_
 ```
 
 板端工作目录：`/home/cat/work/npu-bench/t19-bench/post_opt/`（`src/`、`bin/`、`nyu_raw/`、`one2one_raw/`、`final/`、`check_all_final/`、`check_synth_final*/`）。工作树原始结果：`tools/npu/yolo26/results/raw/ablation/wp0/post_opt/`（`bench_summary.csv/json` 与 `final/`）。
+
+pool+post 集成复现（板端 `/home/cat/work/npu-bench/t19-bench`，源码从工作树 `tools/npu/yolo26/{bench_rknn,seg_decode}.cpp` 复制到该目录后编译）：
+
+```bash
+g++ -O3 -std=c++17 -pthread -march=armv8.2-a+fp16 bench_rknn.cpp seg_decode.cpp -I. \
+  -I/home/cat/.local/include -L/home/cat/.local/lib -Wl,-rpath,/home/cat/.local/lib -lrknnrt \
+  -o bin/bench_rknn_opt
+flock /tmp/t19_npu.lock -c "./bin/bench_rknn_opt pool \
+  --seg-model /home/cat/work/npu-bench/models/yolo26n-seg-rk3588.rknn \
+  --depth-model /home/cat/work/npu-bench/t19-depth/models/n_depth_640x480_stretch_int8_c32_nyu.rknn \
+  --seg-ctx 2 --depth-ctx 2 --seg-cores auto,auto --depth-cores auto,auto --fps 10 --seconds 10 \
+  --window 4 --dup 0 --post both --seg-mask-mode model --seg-threads 4 --seg-affinity a76 \
+  --seg-simd 1 --seg-fast-bilinear 1 --seg-reuse 1 \
+  --seg-input-file /home/cat/work/npu-bench/seg_in_640.rgb \
+  --depth-input-file /home/cat/work/npu-bench/t19-bench/inputs/depth_in_640x480.rgb \
+  --src-w 1536 --src-h 864 --depth-post-w 1536 --depth-post-h 864 --monitor-hz 1 \
+  --json post_opt/pool_post_opt/2p2_auto_both.json"
+```
+
+结果归档：`tools/npu/yolo26/results/raw/ablation/wp0/post_opt/pool_post_opt/`（`2p2_auto_both{,_r2}.json`、`1p1_split_both{,_r2}.json`）。

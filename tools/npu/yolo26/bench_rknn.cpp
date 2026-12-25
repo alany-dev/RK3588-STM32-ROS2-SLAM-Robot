@@ -360,6 +360,54 @@ Args parse_args(int argc, char** argv, int start) {
   return a;
 }
 
+// Seg postprocess optimization options (defaults reproduce the WP0 reference path).
+yolo26::MaskMode parse_seg_mask_mode(const std::string& s) {
+  if (s.empty() || s == "image") return yolo26::MaskMode::Image;
+  if (s == "model") return yolo26::MaskMode::Model;
+  if (s == "proto") return yolo26::MaskMode::Proto;
+  std::fprintf(stderr, "bad --seg-mask-mode: %s (expected image|model|proto)\n", s.c_str());
+  std::exit(2);
+}
+
+yolo26::AffinityMode parse_seg_affinity(const std::string& s) {
+  if (s.empty() || s == "none") return yolo26::AffinityMode::None;
+  if (s == "a55") return yolo26::AffinityMode::A55;
+  if (s == "a76") return yolo26::AffinityMode::A76;
+  if (s == "all") return yolo26::AffinityMode::All;
+  std::fprintf(stderr, "bad --seg-affinity: %s (expected none|a55|a76|all)\n", s.c_str());
+  std::exit(2);
+}
+
+const char* seg_mask_mode_name(yolo26::MaskMode m) {
+  switch (m) {
+    case yolo26::MaskMode::Model: return "model";
+    case yolo26::MaskMode::Proto: return "proto";
+    default: return "image";
+  }
+}
+
+const char* seg_affinity_name(yolo26::AffinityMode m) {
+  switch (m) {
+    case yolo26::AffinityMode::A55: return "a55";
+    case yolo26::AffinityMode::A76: return "a76";
+    case yolo26::AffinityMode::All: return "all";
+    default: return "none";
+  }
+}
+
+yolo26::SegPostOptions make_seg_post_options(const Args& a, int nc, int n_coeff) {
+  yolo26::SegPostOptions sp;
+  sp.nc = nc;
+  sp.n_coeff = n_coeff;
+  sp.mask_mode = parse_seg_mask_mode(a.get("seg-mask-mode", "image"));
+  sp.threads = a.get_int("seg-threads", 1);
+  sp.simd = a.get_int("seg-simd", 0) != 0;
+  sp.fast_bilinear = a.get_int("seg-fast-bilinear", 0) != 0;
+  sp.reuse_output = a.get_int("seg-reuse", 0) != 0;
+  sp.worker_affinity = parse_seg_affinity(a.get("seg-affinity", "none"));
+  return sp;
+}
+
 // One RKNN context with zero-copy input (UINT8 NHWC) and native NHWC output mems.
 struct RKEngine {
   rknn_context ctx = 0;
@@ -936,9 +984,7 @@ int mode_single(int argc, char** argv) {
       std::fprintf(stderr, "--post seg only supports FP16 native outputs\n");
       return 2;
     }
-    yolo26::SegPostOptions sp;
-    sp.nc = si.nc;
-    sp.n_coeff = si.n_coeff;
+    yolo26::SegPostOptions sp = make_seg_post_options(a, si.nc, si.n_coeff);
     lb = make_letterbox(src_w, src_h, (int)in_w, (int)in_h);
     lb_valid = true;
     seg_runner.reset(new SegPostRunner(si, sp, lb));
@@ -1253,6 +1299,7 @@ int mode_pool(int argc, char** argv) {
   yolo26::Letterbox seg_lb{};
   bool seg_lb_valid = false;
   bool seg_post = false;
+  yolo26::SegPostOptions seg_post_opt;
   std::vector<std::unique_ptr<SegPostRunner>> seg_runners(seg_n);
   if (want_seg_post) {
     if (seg_info.det_idx < 0 || seg_info.proto_idx < 0) {
@@ -1266,9 +1313,8 @@ int mode_pool(int argc, char** argv) {
       std::fprintf(stderr, "--post seg only supports FP16 native outputs\n");
       return 2;
     }
-    yolo26::SegPostOptions sp;
-    sp.nc = seg_info.nc;
-    sp.n_coeff = seg_info.n_coeff;
+    yolo26::SegPostOptions sp = make_seg_post_options(a, seg_info.nc, seg_info.n_coeff);
+    seg_post_opt = sp;
     seg_lb = make_letterbox(src_w, src_h, (int)segs[0]->in_attr.dims[2],
                             (int)segs[0]->in_attr.dims[1]);
     seg_lb_valid = true;
@@ -1541,6 +1587,14 @@ int mode_pool(int argc, char** argv) {
   json += "\"post\":\"" + std::string(post_mode_name(post)) + "\",";
   json += "\"post_seg\":" + std::string(seg_post ? "true" : "false") + ",";
   json += "\"post_depth\":" + std::string(depth_post ? "true" : "false") + ",";
+  json += "\"seg_post_opt\":{\"mask_mode\":\"" +
+          std::string(seg_mask_mode_name(seg_post_opt.mask_mode)) + "\",\"threads\":" +
+          std::to_string(seg_post_opt.threads) + ",\"affinity\":\"" +
+          seg_affinity_name(seg_post_opt.worker_affinity) + "\",\"simd\":" +
+          std::string(seg_post_opt.simd ? "true" : "false") + ",\"fast_bilinear\":" +
+          std::string(seg_post_opt.fast_bilinear ? "true" : "false") +
+          ",\"reuse_output\":" + std::string(seg_post_opt.reuse_output ? "true" : "false") +
+          "},";
   json += "\"src_w\":" + std::to_string(src_w) + ",\"src_h\":" + std::to_string(src_h) + ",";
   if (seg_lb_valid) {
     json += "\"seg_letterbox\":{\"new_w\":" + std::to_string(seg_lb.new_w) +

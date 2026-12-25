@@ -2,18 +2,19 @@
 
 日期：2026-12-24。分支/工作树：`ticket-19-av-perception`（基于 `main` 4d92f63）。
 本报告汇总票 19 目前的业务实现、模型/输入/量化矩阵、调度与 CPU 后处理测量、剪枝+蒸馏候选轨准备度与系统验证缺口；**唯一硬门槛是采集 SOF→`av-perception` 发布 p95 ≤100 ms**，当前仍未证明满足，票不关闭。
-详细子报告：`wp0_bench.md`（测量底座/C++ seg 解码/pool+post）、`seg_matrix.md`、`depth_matrix.md`、`wp5_gpu_readiness.md`、`perception_stage_smoke.md`；原始 JSON 在 `results/raw/ablation/`。
+详细子报告：`wp0_bench.md`（测量底座/C++ seg 解码/pool+post）、`seg_matrix.md`、`depth_matrix.md`、`wp5_gpu_readiness.md`、`perception_stage_smoke.md`、`seg_postprocess_opt.md`、`prod_path_gate.md`；原始 JSON 在 `results/raw/ablation/`。
 
 ## 0. 结论摘要
 
 1. **业务链路已落地并跑通板端真实后端**（commit `922130c`、`7de3417`）：`av/perception/PerceptionStage` 实现非阻塞 EIS consumer → 有界 inbox → stride dispatcher → AI 自有帧环（NV12 拷贝隔离媒体 lease）→ seg/depth 独立 WorkerPool（每 worker 独立 RKNN context、独立 IO mem、RGA 直写输入 mem）→ 同帧 join（超时/迟到/TTL/单模型失败）→ 结果 sink；10→5 Hz→关深度→停 AI 降级梯级；RGA 并发上限；`perception.*` 诊断；AV 节点参数接入。新增 25 个单测，全套 `colcon test --packages-select robot_webrtc` **827 tests / 0 failures**（144 skipped，与改前一致）。
 2. **当前最佳精度达标候选**：**seg = YOLO26n-seg 640 letterbox FP16**（mask AP50 **57.07**，门槛 ≥56.07；单 context p50/p95 **59.30/64.79 ms**）、**depth = YOLO26n-depth INT8 640×480 rect（NYU32 校准）**（4:3 δ1 **0.7848** / AbsRel **15.91%**；16:9 裁剪拉伸模拟 δ1 **0.8035** / AbsRel **14.71%**，单 context p50/p95 **39.35/39.64 ms**，SHA `5b12e541…`）。
-3. **阶段级实测（真实 RKNN/RGA，10 Hz、30 fps 源、stage 不含采集 DQ/EIS 与 CPU 后处理）**：2+2 AUTO 时 `system_ms` p50/p95 = **62.9 / 76.1 ms**；1+1 分核（seg core2 / depth core0）p95 **66.2 ms**；1+2 p95 73.5 ms；60/60 帧全部完成、0 丢帧/超时/过期。
-4. **加上 CPU 后处理后 gate 不满足**：WP0 的 `pool+post`（同一候选、2+2 AUTO、含 C++ seg 参考解码）**model_max/e2e p95 = 105.4 / 105.5 ms**；seg 参考后处理 p50 **44.1 ms**（NYU 1536×864 大框 7.95M mask 像素/帧），depth post p50 4.6 ms。即使不算采集 DQ 16.4 ms + EIS ~2 ms + 3D/跟踪/发布，也已超过 100 ms；参考 seg 后处理远高于票面 3–5 ms 预留，是当前临界路径之一。
+3. **阶段级实测（真实 RKNN/RGA，10 Hz、30 fps 源、stage 不含采集 DQ/EIS 与 CPU 后处理）**：cache-sync 修复后（commit `1be2529`）2+2 AUTO `system_ms` p50/p95 = **62.7 / 64.3 ms**，1+1 分核（seg core2 / depth core0）**62.9 / 64.1 ms**；修复前为 62.9 / 76.1 ms 与 64.7 / 66.2 ms。60/60 帧全部完成、0 丢帧/超时/过期。
+4. **CPU 后处理已优化，gate 仍在边缘**：WP0 `pool+post` 参考解码 p95 **105.5 ms**（seg post 44.1 ms）；优化后 seg post（Model mask、4 线程 A76、SIMD、可分离双线性）p50/p95 **2.88 / 2.99 ms**，接入 pool 后 e2e p50/p95 **59.7 / 64.0 ms**（2+2 AUTO，干净轮次；另一轮 63.2 / 105.3 ms 受共享板瞬时干扰）与 **60.2 / 77.6 ms**（1+1 分核；另一轮 64.0 / 68.6 ms）。按 stage 64 ms + 采集 DQ 16.4 + EIS 2.3 + post 4.6 + 3D/跟踪/发布 ~5 ms 粗估 **system 典型 ~93–96 ms**，无余量、尾部可能越界，仍未在完整系统上实测。
 5. **纯 PTQ INT8 seg 全线精度不达标**：n 47.26 / s 52.63 / m 53.14 mask AP50（门槛同规模 FP16 −1 点）；校准域/数量、512/480、输出量化模拟均不能挽救；掉点来自内部激活/权重量化。seg 若要 INT8 需 hybrid（敏感内部层）/QAT/重训，或保留 FP16。one2one FP16 head mask AP50 **57.67**、single p95 59.99 ms，精度略高、延迟略低，可作 head 候选（INT8 未做）。
 6. **depth 其它分支**：n-depth INT8 768 精度 0.7729（不过）、p95 72.2 ms（>70 上限）；16:9 近似 rect（736×416/768×448/640×352）精度 0.759–0.761 不过；s-depth INT8 768 过精度但 93.6 ms；m-depth INT8 rect 精度全过但 p95 83–132 ms；nearest Resize 省 ~9 ms 但无精度收益；hybrid 仅做敏感层分析未构建。**640×480 rect 是当前唯一同时过精度与模型段预算的 depth 配置**。
 7. **剪枝+蒸馏候选轨**：GPU 服务器 readiness + smoke 完成（环境、数据同步、Torch-Pruning 保守剪枝：n-seg −9.9% 参数 / n-depth −9.5% 参数，输出契约不变；teacher m-seg→student n-seg 与→剪枝 student 的蒸馏可反传，峰值 1.28 GB、~0.5–0.7 s/step）。完整 DepGraph 在 YOLO26 C3k2/C2PSA attention root 上不可用；COCO train2017 与机器人域帧缺失，GPU 被占满；未做板端精度/延迟/RKNN 导出。
-8. **未完成/阻塞**：捕获 DQ+EIS 与真实 `av-perception` 发布联调（票 20）、10 分钟稳定性、AI 满载视频丢帧<1%/编码 p95 +5 ms、EIS 旁路/启用、top-3 系统验证、leave-one-out 归因、30 Hz 探索、500/1000 COCO、真实机器人 16:9 帧、L3 截断、hybrid/QAT/YOLOv8/11 对照、剪枝蒸馏训练与板端评测。**没有任何配置在完整 system 口径下证明过 100 ms 门槛**；按票 19 §7，票保持 blocked/未关闭，不降低验收。
+8. **生产路径契约/精度门（`prod_path_gate.md`）**：depth 生产路径（RGA stretch → 零拷贝 → native INT8）654/654 帧 **PASS**（median δ1 **0.79839**、AbsRel **14.841%**，与同 NV12 cv2 参考仅差 −0.005 / +0.145pp；修复后重跑指标逐位相同）。seg 生产路径单帧与标准 API 逐 bit 一致，高置信 30 图 ≥0.25 匹配 158/169（93.5%）、mask IoU 0.962；发现并修复**生产 cache-sync 缺陷**（RGA 写 input mem 后缺 `rknn_mem_sync`，导致第 2 帧起输出间歇性错误；commit `1be2529`，修复后 core0/core7 各 15/15 逐 bit 干净）。**尚未用真实 RGA 输入重跑 COCO GT seg AP**（现有 57.07/47.26 是 cv2 预处理口径），这是 seg 侧剩余精度风险。
+9. **未完成/阻塞**：捕获 DQ+EIS 与真实 `av-perception` 发布联调（票 20）、10 分钟稳定性、AI 满载视频丢帧<1%/编码 p95 +5 ms、EIS 旁路/启用、top-3 系统验证、leave-one-out 归因、30 Hz 探索、500/1000 COCO、真实机器人 16:9 帧、L3 截断、hybrid/QAT/YOLOv8/11 对照、剪枝蒸馏训练与板端评测。**没有任何配置在完整 system 口径下证明过 100 ms 门槛**；按票 19 §7，票保持 blocked/未关闭，不降低验收。
 
 ## 1. 测量口径与硬门槛
 
@@ -30,7 +31,8 @@
 - 测试：`test_frame_ring`（4）、`test_degradation_ladder`（6）、`test_perception_stage`（11）共 25 个；覆盖同帧 strided join、window 满丢最新、depth 失败 seg-only、seg 失败仍 join、join 超时+迟到丢弃、TTL、RGA 并发上限、降级梯级完整路径与恢复、慢 worker 不持有媒体池 lease、stop/restart、诊断、核心掩码、letterbox 变换。
 - 诊断：`perception.*` 键（strides/drops/timeouts/stale/worker errors、`model_max_ms_*`、`join_ms_*`、`system_ms_*`、seg/depth RGA prepare 与 run 分位、degrade 状态）。
 - 板端发现并修复：(1) `rknn_dup_context` + 零拷贝 native 输出不写 dup context 输出（WP0 §10.1）→ `dup_context` 默认 false；(2) librga 2.2.0 对 dma-buf fd + RGB888 `imfill` 返回 EINVAL → letterbox 灰边改为源几何变化时 CPU 预填输入 mem + `rknn_mem_sync(TO_DEVICE)`，RGA 只写内矩形。
-- 板端冒烟：见 `perception_stage_smoke.md`（n-seg FP16 + n-depth INT8 640×480：2+2 p95 76.1 ms、1+1 66.2 ms、1+2 73.5 ms；FP16 基线 173.8 ms；n INT8 768 组合 107.0 ms）。
+- 板端冒烟：见 `perception_stage_smoke.md`（n-seg FP16 + n-depth INT8 640×480：修复后 2+2 p95 **64.3 ms**、1+1 **64.1 ms**、1+2 73.5 ms；FP16 基线 173.8 ms；n INT8 768 组合 107.0 ms）。
+- 生产路径缺陷修复（commit `1be2529`）：`rknn_model.cpp::prepareInput()` 在 RGA `improcess` 后补 `rknn_mem_sync(BIDIRECTIONAL)`、`run()` 读 output 前补 `rknn_mem_sync(FROM_DEVICE)`；修复后 seg 多帧 core0/core7 各 15/15 逐 bit 干净，depth 654 gate 与 smoke 复测通过（`prod_path_gate.md` §3.5）。
 
 ## 3. 模型矩阵（摘要）
 
@@ -99,10 +101,11 @@
 
 ## 6. 系统验证现状与缺口（Phase 4 / §2）
 
-已验证：10 Hz 节拍（stride=3，30 fps 源，6 s 冒烟 60/60 帧）；RSS 增量 134.2 MiB（候选 2+2 pool+post，≤256 MB）；NPU 温度 47–56 °C；0 丢帧/超时/过期（短时、无相机/无编码/无 WebRTC 并发）。
+已验证：10 Hz 节拍（stride=3，30 fps 源，6 s 冒烟 60/60 帧）；RSS 增量 134.2 MiB（候选 2+2 pool+post，≤256 MB；优化后 2+2 ~140 MiB）；NPU 温度 41–56 °C；0 丢帧/超时/过期（短时、无相机/无编码/无 WebRTC 并发）；生产路径 depth 654 帧精度门 PASS、seg 多帧逐 bit 一致与高置信一致（`prod_path_gate.md`）；优化 seg 后处理 2.9 ms、pool+post e2e p50/p95 59.7/64.0 ms（2+2，干净轮次）。
 
 未验证/未完成：
-- **完整 system p95 ≤100 ms**（`av-perception` 发布联调、采集 DQ + EIS warp + 后处理 + 3D/跟踪/补偿/发布一体；票 20/21）；
+- **完整 system p95 ≤100 ms**（`av-perception` 发布联调、采集 DQ + EIS warp + 后处理 + 3D/跟踪/补偿/发布一体；票 20/21）；按典型值粗估 ~93–96 ms、无余量，且共享板瞬时干扰下尾部曾到 105 ms；
+- **真实 RGA 输入下的 COCO GT seg AP**（现有 seg AP 用 cv2 预处理测得）；板端相机 `/dev/video11` 缺失，真实采集链路未联调；
 - 10 分钟稳定性、RSS/温度/频率长跑、p99 长跑样本；
 - AI 满载下视频丢帧 <1%、编码 p95 增量 ≤5 ms、WebRTC 并发；
 - EIS 旁路/启用（lookahead=0；标定缺失）、RGA 串行/并行对视频 p95 的影响；MPP 单 context 复测；
@@ -124,13 +127,13 @@
 | s-depth INT8 768 / rect | 768 过 0.7865；rect 不过 | 93.6 / 50 ms | 淘汰：慢或精度 |
 | m-depth INT8 rect | 过（0.787–0.811） | p95 84.7–131.6 ms | 淘汰：延迟不达模型段预算 |
 | m-depth FP16/INT8 768 | 过（0.839/0.838） | 393/158 ms | 淘汰：非实时 |
-| seg C++ 参考后处理（WP0） | 与 Python 参考一致 | p50 44 ms（NYU 大框） | 不进交付；**必须优化到 3–5 ms 级** |
+| seg C++ 参考后处理（WP0） | 与 Python 参考一致 | p50 44 ms（NYU 大框） | 不进交付；已优化：Image bit-exact 7.5 ms、**Model mask 2.9 ms**（4t A76；`seg_postprocess_opt.md`） |
 | CORE_0_1_2 全 context mask7 / 3+3 默认 | — | p95 549–615 / 164 ms | 淘汰：多 context 严重退化/内存高 |
 
 ## 8. 建议的下一步（按优先级）
 
-1. 票 20：落地 `av-perception` 发布与融合；同时优化 seg CPU 后处理（bbox-local 已有、还需 top-k/one2one、mask 分辨率/阈值、scratch/多线程/绑核，目标 ≤5 ms），并把 3D/ByteTrack/发布一并计入 system p95。
-2. 在真实 AV 节点上跑候选组合（n-seg FP16 640 + n-depth INT8 640×480 rect，2+2 或 1+1）做 10 Hz 系统 p95、10 分钟稳定、视频/编码并发验证（票 20/21/24）。
+1. 票 20：落地 `av-perception` 发布与融合（seg 解码接已优化的 `SegDecoder`，默认 Model mask/4t A76/SIMD；发布 model-space mask + mask_rect 或混合策略），并把 3D/ByteTrack/发布一并计入 system p95。
+2. 在真实 AV 节点上跑候选组合（n-seg FP16 640 + n-depth INT8 640×480 rect，2+2 或 1+1）做 10 Hz 系统 p95、10 分钟稳定、视频/编码并发验证（票 20/21/24）；补跑真实 RGA 输入的 seg COCO AP；恢复相机后做真实采集/EIS 联调。
 3. 机器人 16:9 真实帧采集与无标注 teacher agreement；若 640×480 rect 在真实帧不成立，则 depth 无 10Hz 可选配置，需要剪枝/蒸馏/更激进量化或回 spec 讨论预算。
 4. 剪枝+蒸馏轨：补 COCO train2017/机器人域数据，解决 DepGraph C3k2 依赖或 width-scaled student，训练后 RKNN INT8 板端评测；QAT 仅条件允许时。
 5. 视余量做：seg one2one INT8、L3 可行性、YOLOv8/11 对照、30 Hz 探索（不设门槛）。
@@ -139,7 +142,7 @@
 
 - 业务代码：`app/src/robot_webrtc/{include,src}/robot_webrtc/av/perception/`；`av_node.cpp`；测试 `test/unit/av/test_{frame_ring,degradation_ladder,perception_stage}.cpp`。
 - 工具/脚本：`tools/npu/yolo26/{bench_rknn.cpp,seg_decode.*,seg_decode_test.cpp,seg_decode_check.py,depth_matrix_*.py,depth_matrix_rss.cpp,seg_matrix_*.py,seg_matrix_*.sh,perception_board_smoke.cpp,perception_board_*.sh}`；训练轨 `tools/npu/yolo26/train/`。
-- 结果：`tools/npu/yolo26/results/ablation_report.md`（本文件）、`results/ablation/{wp0_bench,seg_matrix,depth_matrix,wp5_gpu_readiness,perception_stage_smoke}.md`、`results/raw/ablation/{wp0,seg_matrix,depth_matrix,wp5_gpu_readiness,perception_smoke}/`；模型 SHA 见各子报告与 `manifests/`。
+- 结果：`tools/npu/yolo26/results/ablation_report.md`（本文件）、`results/ablation/{wp0_bench,seg_matrix,depth_matrix,wp5_gpu_readiness,perception_stage_smoke,seg_postprocess_opt,prod_path_gate}.md`、`results/raw/ablation/{wp0,seg_matrix,depth_matrix,wp5_gpu_readiness,perception_smoke,prod_gate}/`；模型 SHA 见各子报告与 `manifests/`。
 - 板端模型不入库：`/home/cat/work/npu-bench/{models,t19-seg/models,t19-depth/models}`；x86 转换目录 `/home/yang/rknn232/t19-*`；GPU 服务器 `/hd_2t/lj/t19`。
 
 ## 10. 代码评审后续（2026-12-24）
@@ -151,7 +154,7 @@
 - 清理过时的候选/debug 脚本（保留 `perception_board_smoke.cpp` 与 `perception_board_candidates.sh`）。
 
 仍未解决/需要后续票处理（评审确认）：
-- **生产路径契约/正确性门未闭合**：精度矩阵用 cv2 预处理 + 标准 API/zero-copy 参考输出；生产是 RGA NV12→RGB888 + zero-copy native（`rknn_model.cpp`）。板端冒烟只验证形状/契约计数，未做 RGA/native 与 ONNX/cv2 参考的数值对比，也未验证 RGA 预处理与评测预处理一致 → 需要在真实/模拟 NV12 帧上补一次生产路径精度复核（含 stride/layout 解码）。
+- ~~**生产路径契约/正确性门未闭合**~~ → 已做（`prod_path_gate.md`）：depth 654 帧生产路径 PASS（δ1 0.79839/14.841%）；seg 单帧逐 bit 一致、30 图高置信 93.5%；发现并修复生产 cache-sync 缺陷（`1be2529`，修复后 15/15 干净）。**剩余**：真实 RGA 输入的 COCO GT seg AP 未重跑（当前 AP 为 cv2 口径）。
 - **业务范围边界**：ByteTrack、2D/3D 融合、位姿补偿、`av-perception` 发布留给票 20；AV 节点当前 sink 为空（推理结果只做统计、未发布），`system_ms` 只到 join，真实 system p95 未测。
 - **矩阵缺口**：seg 512/480 FP16 基线、one2one INT8、L2 生产 decode/L3 可行性、CPU 后处理因子（最大类优先/scratch/多线程/A55&A76/tail ONNX）、finalist 500/1000 COCO、真实机器人 16:9 帧（当前只有 NYU 裁剪拉伸模拟）、s-depth FP16 rect。
 - **系统验证缺口**：Roofline/预算图尚未按 finalist（n-seg FP16 + n-depth INT8 640×480）重新生成；AI 线程默认未绑 A55（可用 `perception_worker_cpus/control_cpus` 设置）；`depth_valid` 目前只表示推理成功（值域/无效深度判断在票 20 后处理）；sink 在 joiner 线程同步执行（票 20 后处理需保持快速或移到独立 worker）；采集/EIS 池默认增大缺视频回归证据。
@@ -173,18 +176,25 @@
 
 - **A55 不可用**：参考 202 ms、V5 125 ms、V3 29.3 ms、V2 13.1 ms（单线程）；A55 4 线程 V5 仍 35.6 ms。后处理必须绑 A76（core4–7）。
 - 关键：4 线程必须用持久线程池（每帧新建线程额外 3–6 ms）；`-march=armv8.2-a+fp16` + `simd=true`。conf 0.25 会把 NYU 存活框降到 0，仅作因子参考。
-- 未做：one2one C++ 解码成本对比、与 NPU pool 并发时的 CPU 争用测量、10 min 隔离多轮中位数。
+- **已接入 WP0 pool 实测**（`seg_postprocess_opt.md` §5.1，`--post both --dup 0`）：2+2 AUTO e2e p50/p95 **59.65/64.02 ms**（另一轮 63.23/105.26 ms 受共享板瞬时干扰），1+1 分核 **60.16/77.57 ms**（另一轮 63.95/68.64 ms）；seg post p50/p95 2.88/2.99 ms，depth post 4.54/4.57 ms，0 丢帧，RSS 增量 ~140 MiB（2+2）。与参考解码的 pool+post 105.5 ms 相比节省 ~41 ms。
+- 未做：one2one C++ 解码成本对比、完整生产 app 中的 CPU 争用/10 min 隔离多轮中位数。
 
 ### 11.2 更新后的 100 ms 预算投影（待真实 system 验证）
 
-用阶段级实测（`perception_stage_smoke.md`，真 RKNN/RGA，10 Hz，30 fps 源，无采集 DQ/EIS、无后处理）+ 优化后后处理估算：
+用 cache-sync 修复后的阶段级实测（`perception_stage_smoke.md` f3b，真 RKNN/RGA，10 Hz，30 fps 源，无采集 DQ/EIS）+ 实测 pool+post（`seg_postprocess_opt.md` §5.1）估算：
 
-| 布局 | stage p95 | + seg/depth post（并行 max，Model mask 4t A76） | + 采集 DQ 16.4 + EIS 2.3 | + 3D 2.4 + 跟踪 ~1 + 发布 ~2 | 粗估 system p95 | 判定 |
-|---|---:|---:|---:|---:|---:|---|
-| 1+1 分核（seg core2 / depth core0） | 66.2 ms | +4.6 → 70.8 ms | 89.5 ms | 94.9 ms | **~95 ms** | 边缘可行（须实测；p99 曾有 140 ms 单点） |
-| 1+1 + Image mask（7.5 ms） | 66.2 ms | +7.5 → 73.7 ms | 92.4 ms | 97.8 ms | ~98 ms | 边缘可行（逐像素精确） |
-| 2+2 AUTO | 76.1 ms | +4.6 → 80.7 ms | 99.4 ms | 104.8 ms | **~105 ms** | 超过 100 ms |
+| 布局 | stage p95（f3b） | pool+post e2e p95（实测，干净轮） | + 采集 DQ 16.4 + EIS 2.3 + 3D 2.4 + 跟踪 ~1 + 发布 ~2（+24.1 ms） | 粗估 system p95 | 判定 |
+|---|---:|---:|---:|---:|---|
+| 1+1 分核（seg core2 / depth core0） | 64.1 ms | 68.6–77.6 ms | +24.1 | **~93–102 ms** | 边缘，无余量；p99 曾到 88–140 ms |
+| 1+1 + Image mask（逐像素精确，post +4.6 ms） | 64.1 ms | ~73–82 ms | +24.1 | **~97–106 ms** | 边缘偏超 |
+| 2+2 AUTO | 64.3 ms | 64.0 ms（干扰轮 105.3 ms） | +24.1 | **~88 ms**（干扰轮 ~129 ms） | 干净轮可行，但共享板尾部风险大 |
 
 - 以上是粗估，**不是实测 system**；仍需票 20 的 `av-perception` 发布/3D/跟踪与真实采集/EIS/相机联调、10 分钟稳定与视频并发验证。
-- 结论：seg 后处理优化后不再是不可逾越的 44 ms 阻塞；剩余风险是 2+2 的队列尾延迟（应选 1+1/1+2 分核）和真实采集/EIS/系统开销，仍需系统验证。
-- 生产路径精度复核（RGA + zero-copy native）正在进行（`prod_path_gate.md` 稍后补充）。
+- 结论：seg 后处理优化后不再是 44 ms 阻塞；剩余风险是共享板/队列尾延迟（干净轮 e2e 60–64 ms，但 1+1 p95 曾到 77.6 ms、2+2 干扰轮 105.3 ms）和真实采集/EIS/系统开销；典型值已落在 100 ms 边缘但没有余量。
+
+### 11.3 生产路径契约/精度门与 cache-sync 缺陷（`prod_path_gate.md`）
+
+- **depth 生产路径 PASS**：654/654 NYU 16:9 模拟帧经生产 `RknnModelExecutor`（RGA stretch 1536×864 NV12 → 零拷贝 input mem → native INT8），median δ1 **0.79839**、AbsRel **14.841%**、RMSE 0.55707（门槛 ≥0.78 / ≤16%）；与同 NV12 cv2+标准 API 参考（0.80343 / 14.697%）差 −0.005 / +0.145pp；prepare p50 2.03 ms、run p50/p95 39.16/39.54 ms；无 R/B 通道交换；3 帧生产序列 vs fresh 逐 bit 一致。
+- **seg 生产路径**：单帧（每帧新进程）生产输出与“同一张 RGA 预处理图”的标准 API 输出 5/5 fixtures 逐 bit 一致（det/proto exact_frac 1.0），契约/layout/顺序正确；30 图高置信 ≥0.25 匹配 158/169（93.5%，框 mean 1.36 px，mask IoU 0.962）、≥0.5 94/96（97.9%，IoU 0.968）。RGA vs cv2 的 box 回归对插值敏感，低阈值差异大。
+- **发现生产 cache-sync 缺陷**：`prepareInput()` 在 RGA `improcess` 写 input mem 后未调用 `rknn_mem_sync`，RKNN 2.3.2 在第 2 帧起间歇读到旧 input cache（core0 8/15、core7 6/10 clean）；`run()` 读 output mem 前也缺 `FROM_DEVICE` sync。**已在 commit `1be2529` 修复**：RGA 后 `BIDIRECTIONAL` sync、读 output 前 `FROM_DEVICE` sync。修复后 core0/core7 各 **15/15 逐 bit 干净**（det/proto exact_frac 1.0）；depth 654 gate 重跑指标逐位相同仍 PASS；smoke 2+2/1+1 均 60/60、p95 64.3/64.1 ms。
+- **剩余风险**：尚未用真实 RGA 输入重跑 COCO GT seg AP（现有 57.07/47.26 是 cv2 预处理口径）；修复后 depth 多帧 vs 单帧逐 bit 抽检未重跑；真实相机 `/dev/video11` 在板端缺失，完整 AV 节点采集/EIS 联调未做。
