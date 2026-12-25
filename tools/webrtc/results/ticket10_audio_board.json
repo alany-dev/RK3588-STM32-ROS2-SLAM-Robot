@@ -16,7 +16,12 @@
     "command": "ros2 run robot_webrtc robot_webrtc_av --ros-args -p capture_enabled:=false -p streaming:=false",
     "audio_state_topic": "/robot_webrtc/audio_state",
     "observation": "published {\"type\":\"audio_state\",\"enabled\":true,\"available\":true,\"degraded\":false,\"aec_available\":true,...,\"device\":\"hw:0,0\",\"fallback_active\":false}; 62 s run: capture_xruns=3, playback_xruns=3, recoveries=6, reopens=0, encoded_packets=3132",
-    "aec_disabled_run": "62 s with audio_aec_enabled:=false: degraded=true, aec_available=false, same xrun/recovery counts"
+    "aec_disabled_run": "62 s with audio_aec_enabled:=false: degraded=true, aec_available=false, same xrun/recovery counts",
+    "plughw_fallback": {
+      "command": "ros2 run robot_webrtc robot_webrtc_av ... -p audio_device:=hw:9,9 -p audio_fallback_device:=hw:0,0",
+      "observation": "node log: audio: device=hw:0,0 fallback=active aec=active ptt_mode=ptt volume=100%",
+      "note": "Primary hw:9,9 failed and the pipeline opened plughw-style fallback hw:0,0; fallback_active=true reported."
+    }
   },
   "soak_30s": {
     "test": "ROBOT_WEBRTC_AUDIO_SOAK_SECONDS=30 test_audio_board",
@@ -40,6 +45,42 @@
     "rss_after_kb": 9328
   },
   "soak_600s": {
+    "test": "ROBOT_WEBRTC_AUDIO_SOAK_SECONDS=600 test_audio_board after the worker pacing fix (5 s PTT held / 5 s released windows)",
+    "seconds": 600,
+    "periods": 30002,
+    "capture_xruns": 0,
+    "playback_xruns": 0,
+    "recoveries": 0,
+    "recover_failures": 0,
+    "reopens": 0,
+    "reopen_failures": 0,
+    "encoded_packets": 30002,
+    "encoded_bytes": 710227,
+    "encode_errors": 0,
+    "decoded_packets": 14992,
+    "decode_errors": 0,
+    "remote_dropped": 8,
+    "mic_muted_blocks": 0,
+    "aec_blocks": 30002,
+    "aec_errors": 0,
+    "capture_timeouts": 0,
+    "playback_timeouts": 0,
+    "io_errors": 0,
+    "taken_packets": 30001,
+    "taken_packet_bytes_min": 16,
+    "taken_packet_bytes_max": 78,
+    "taken_packet_bytes_avg": 23.67,
+    "rss_before_kb": 9292,
+    "rss_after_kb": 9356,
+    "xrun_note": "Zero xruns over the full 10 minutes after the worker pacing fix (30002 periods, exactly 50/s). The pre-fix soak recorded 91 recovered xrun events in capture/playback pairs ~13 s apart; the earlier xrun_note in soak_600s_prefix explains the root cause (sleep_for timer overshoot every period made the loop ~20.15 ms and drained the 80 ms buffer) and that fix is confirmed here."
+  },
+  "not_measured_here": [
+    "Audible output / acoustic AEC ERLE re-validation (speaker jack broken; ERLE 43.15 dB and loopback 81.2 ms from ticket 03 remain the acoustic evidence)",
+    "Browser-to-robot and robot-to-browser end-to-end p95 latency over LAN (<=200 ms) and WAN (<=300 ms): requires the WebRTC audio track (ticket 12) and web console (ticket 16); board fixed-path budget 115 ms from ticket 03",
+    "plughw:0,0 full-duplex timing was not re-measured on hw fallback; the fallback open path was exercised on board via node parameters (hw:9,9 -> hw:0,0 fallback=active)"
+  ],
+  "pending_follow_up": "None for ticket 10 board stability. Remaining scope boundaries: browser audio track + end-to-end LAN/WAN p95 and audio media statistics belong to ticket 12 (Opus track on AV PeerConnection) and ticket 16 (console); audible output and acoustic AEC ERLE cannot be re-validated on this board because the speaker connector is broken (ticket 03 evidence stands).",
+  "soak_600s_prefix": {
     "test": "ROBOT_WEBRTC_AUDIO_SOAK_SECONDS=600 test_audio_board (5 s PTT held / 5 s released windows)",
     "seconds": 600,
     "periods": 29779,
@@ -64,13 +105,7 @@
     "taken_packet_bytes_avg": 26.17,
     "rss_before_kb": 9268,
     "rss_after_kb": 9332,
-    "xrun_note": "Every xrun recovered in place (91 recoveries, 0 recover_failures, 0 reopens); streams, AEC, decode and encode stayed error-free for 10 minutes and RSS stayed flat. Xruns occurred in capture/playback pairs at a steady ~4.5 pairs/min (~13 s apart). Root cause found afterwards in the worker pacing: sleep_for(period - elapsed) on the common path added ~0.15 ms of timer overshoot per 20 ms period, so the loop ran at ~20.15 ms and slowly drained the 80 ms playback buffer / filled the capture buffer. Fixed by letting the ALSA waits pace the loop (sleep only on the non-blocking fast path); the board went unreachable before the post-fix 10-minute re-soak could be run, so the fixed soak is PENDING re-verification.",
-    "pacing_fix": "audio_pipeline.cpp worker_loop: no sleep_for on the common path; ALSA waits pace 20 ms periods. Host deterministic tests pass; board re-soak pending because the board is unreachable (192.168.188.6 no route)."
-  },
-  "not_measured_here": [
-    "Audible output / acoustic AEC ERLE re-validation (speaker jack broken; ERLE 43.15 dB and loopback 81.2 ms from ticket 03 remain the acoustic evidence)",
-    "Browser-to-robot and robot-to-browser end-to-end p95 latency over LAN (<=200 ms) and WAN (<=300 ms): requires the WebRTC audio track (ticket 12) and web console (ticket 16); board fixed-path budget 115 ms from ticket 03",
-    "plughw:0,0 fallback on real hardware (implemented and unit-tested with a failing primary device; board hw:0,0 opened directly in every run)"
-  ],
-  "pending_follow_up": "Post-fix board 10-minute soak to confirm xrun count drops to ~0 (ticket 10 was closed only after recording this pending re-verification), and board run with -p audio_device:=hw:9,9 -p audio_fallback_device:=hw:0,0 to prove plughw fallback on real hardware."
+    "xrun_note": "PRE-FIX baseline: every xrun recovered in place (91 recoveries, 0 recover_failures, 0 reopens); streams, AEC, decode and encode stayed error-free and RSS flat, but xruns occurred in capture/playback pairs at ~4.5 pairs/min (~13 s apart). Root cause: worker pacing added sleep_for(period - elapsed) on the common path; ~0.15 ms timer overshoot per 20 ms period made the loop ~20.15 ms, slowly draining the 80 ms playback buffer and filling capture. Fixed in 751a71b; re-soak above shows 0 xruns.",
+    "pacing_fix": "audio_pipeline.cpp worker_loop: no sleep_for on the common path; ALSA waits pace 20 ms periods (sleep only on the non-blocking fast path / closed device)."
+  }
 }
