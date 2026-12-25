@@ -145,8 +145,9 @@ dispatcher 按 `frame_id` + 自适应 stride（默认 30 fps 输入、10 fps 目
     60/60 帧 `seg_ok`+`depth_ok`、0 丢帧/超时/过期；cache-sync 修复后 stage 内 `system_ms`（offer→join，不含采集 DQ/EIS）
     p50/p95 62.7/64.3 ms、1+1 分核 62.9/64.1 ms（f3b，未绑核但恰好落在 A76）；
     绑核（`--worker-cpus 4,5,6,7 --control-cpus 0,1,2,3`）后 8 s 2+2 62.0/63.0 ms、1+1 63.6/64.3 ms。
-  - **绑核 10 分钟长跑**（600 s、10 Hz、30 fps 合成源）：2+2 AUTO 6000/6000 帧、1+1 6000/6000 帧，0 丢帧/超时/过期、degrade 0；
-    2+2 `system_ms` p50/p95/p99/max 61.6/68.6/70.3/70.7 ms，1+1 61.9/64.5/70.0/71.6 ms（stage 级，无采集/EIS/3D/发布/视频并发）。
+  - **绑核 10 分钟长跑**（600 s、10 Hz、30 fps 合成源，板上无其它 NPU 进程）：2+2 AUTO 6000/6000 帧、1+1 6000/6000 帧，0 丢帧/超时/过期、degrade 0；
+    2+2 `system_ms` p50/p95/p99/max 63.1/64.7/69.5/71.8 ms，1+1 63.4/64.3/64.7/67.2 ms（stage 级，无采集/EIS/3D/发布/视频并发；
+    板上另有空闲 AV 节点占用 4 个 context 时 2+2 p95 68.6 ms）。
   - n-seg FP16 + n-depth FP16 768 基线同口径 p95 ≈174 ms；n-seg FP16 + n-depth INT8 768 p95 ≈107 ms。
   - **cache-sync 缺陷（已修，commit `1be2529`）**：`prepareInput()` 在 RGA `improcess` 写 input mem 后缺 `rknn_mem_sync`，RKNN 2.3.2 从第 2 帧起
     间歇读到旧 input cache（seg 多帧 core0 8/15、core7 6/10 clean；输出也有 0.66–0.79 的 FP16 word 不一致）。修复：RGA 后

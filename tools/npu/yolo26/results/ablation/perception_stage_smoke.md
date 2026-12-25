@@ -129,11 +129,14 @@ seg run p50 56.8 ms（CPU 随机会话差异）、depth run p50 68.8 ms。对照
 
 | 配置（pin） | frames | 丢帧/超时/过期 | degrade | system p50 / p95 / p99 / max | seg run p50 / p95 | depth run p50 / p95 |
 |---|---:|---|---:|---:|---:|---:|
-| 2+2 AUTO，workers 4,5,6,7 / control 0,1,2,3 | 6000/6000 | 0/0/0 | 0 | 61.6 / **68.6** / 70.3 / 70.7 ms | 57.7 / 64.7 ms | 38.2 / 39.7 ms |
-| 1+1（seg core2 / depth core0），workers 4,6 / control 0,1 | 6000/6000 | 0/0/0 | 0 | 61.9 / **64.5** / 70.0 / 71.6 ms | 58.9 / 61.1 ms | 38.1 / 39.4 ms |
+| 2+2 AUTO，workers 4,5,6,7 / control 0,1,2,3 | 6000/6000 | 0/0/0 | 0 | 63.1 / **64.7** / 69.5 / 71.8 ms | 59.0 / 60.1 ms | 39.1 / 39.9 ms |
+| 1+1（seg core2 / depth core0），workers 4,6 / control 0,1 | 6000/6000 | 0/0/0 | 0 | 63.4 / **64.3** / 64.7 / 67.2 ms | 59.8 / 60.4 ms | 39.5 / 39.7 ms |
 
 - 100/100 短跑与 6000 帧长跑一致：`seg_ok == depth_ok == frames_published`，`window_full_drops = ring_full_drops = join_timeouts = stale_results = 0`，
-  `ring_peak_in_use` ≤ 2，`degrade_level = 0`（合成源无真实采集/视频并发）。2+2 长跑比 6 s 短跑 p95 高约 4 ms（seg run p95 64.7 vs 61 ms），尾部仍在 100 ms 预算内。
+  `ring_peak_in_use` ≤ 2，`degrade_level = 0`（合成源无真实采集/视频并发）。2+2 长跑与 6 s 短跑 p95 一致（64.7 vs 64.3 ms），尾部在 100 ms 预算内。
+- **复测注意**：第一次 10 分钟长跑（f9）是在板端另有一个空闲 AV 节点进程（`robot_webrtc_av`，已加载 4 个 RKNN context/25 线程但无帧流）时做的，
+  2+2 p95 68.6 ms、1+1 64.5 ms；杀掉该进程后重跑（f10）得到上表 64.7/64.3 ms。即：**板上其它已加载 perception context 的空闲进程也会给 2+2 带来 ~4 ms 尾部**，
+  正式验收需保证板上无其它 NPU 使用者。
 - 这仍是 **stage 级**（offer→join，不含采集 DQ/EIS/3D/跟踪/发布/视频并发）的稳定性；完整 system 的 10 分钟与视频并发验收未做（无相机）。
 
 **落地**：`av_node.cpp` 里 AV 节点的 `PerceptionStageConfig` 默认值改为 `worker_cpus = {4,5,6,7}`、`control_cpus = {0,1,2,3}`
@@ -144,4 +147,4 @@ seg run p50 56.8 ms（CPU 随机会话差异）、depth run p50 68.8 ms。对照
 > 部分在 A55 上慢 1.7–2.5×，会直接击穿 100 ms；故 worker 固定在 A76、control（dispatcher/joiner，轻量）在 A55。若后续要避免与视频/ROS 争用 A76，
 > 需要先把 RKNN 的 CPU Resize 迁到 NPU（nearest，精度略降）或改为 A76 上错峰，不能简单把 worker 丢到 A55。
 
-原始 JSON：`results/raw/ablation/perception_smoke/pinning/`（`f4_2p2_600s.json`、`f5_*`、`f6_*`、`f7_a76.json`、`f7_a55.json`、`f8_*`）。
+原始 JSON：`results/raw/ablation/perception_smoke/pinning/`（`f4_2p2_600s.json`、`f5_*`、`f6_*`、`f7_a76.json`、`f7_a55.json`、`f8_*`、`f9_*_600s.json`、`f10_*_600s.json`）。

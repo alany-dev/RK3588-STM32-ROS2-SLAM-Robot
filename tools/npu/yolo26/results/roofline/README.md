@@ -31,10 +31,10 @@
 - 逐层点仍以 compute-bound 为主；整模型效率低来自小算子、CPU 边界算子、Resize 与调度开销，
   不是带宽。10 Hz 必须按实测 context/core 布局计算，不能用 6 TOPS 标称值外推。
 - **10 Hz 预算（实测拼装，非联合 p95）**：采集 DQ 16.40 ms + EIS 1.91 ms + 阶段 offer→join p95
-  （含 RGA + 两模型 + join，A76 绑核、10 min 长跑：2+2 AUTO **68.55 ms** / 1+1 分核 **64.46 ms**，
-  `perception_board_smoke` f9，6000 帧 0 丢帧）
+  （含 RGA + 两模型 + join，A76 绑核、10 min 长跑、板上无其它 NPU 进程：2+2 AUTO **64.69 ms** / 1+1 分核 **64.26 ms**，
+  `perception_board_smoke` f10，6000 帧 0 丢帧）
   + CPU post max(seg 2.99, depth 4.57) = 4.57 ms + 3D 2.34 ms + ByteTrack 预留 1 ms + 发布预留 2 ms
-  → **约 96.8 ms**（2+2）/ **约 92.7 ms**（1+1）。**未绑核时 worker 落 A55 会到 stage p95 108 ms**；
+  → **约 92.9 ms**（2+2）/ **约 92.5 ms**（1+1）。**未绑核时 worker 落 A55 会到 stage p95 108 ms**；
   **完整 system 联合 p95 仍未实测**（票 20 联调）。
 - 旧版本（2026-12-23）用 m-depth INT8 768 作深度示例（158.1 ms），已替换为票 19 finalist。
 

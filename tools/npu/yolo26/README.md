@@ -551,8 +551,9 @@ seg 参考后处理是当前临界路径。详见 `results/ablation/wp0_bench.md
 - **CPU 亲和性（2026-12-25）**：RKNN `rknn_run()` 内的 CPU 算子（depth 3 个 CPU Resize、seg CPU 阶段）与输出拷贝都在 worker 线程执行。
   整进程 taskset 对照：A76（4-7）2+2 stage p95 **65.2 ms**（seg run 60.6 / depth 40.1），A55（0-3）**108.1 ms**（seg 100.1 / depth 69.8）。
   worker 未绑定时内核随机落核，同一配置 depth run p50 在 39/69 ms 间跳。AV 节点默认改为 `worker_cpus={4,5,6,7}`（A76）、
-  `control_cpus={0,1,2,3}`（A55）；smoke 新增 `--worker-cpus/--control-cpus`。绑核后 10 分钟长跑（600 s、6000/6000 帧、0 丢帧/超时/过期）：
-  2+2 p50/p95/p99/max **61.6/68.6/70.3/70.7 ms**，1+1 **61.9/64.5/70.0/71.6 ms**（stage 级，无采集/EIS/视频并发）。
+  `control_cpus={0,1,2,3}`（A55）；smoke 新增 `--worker-cpus/--control-cpus`。绑核后 10 分钟长跑（600 s、6000/6000 帧、0 丢帧/超时/过期、板上无其它 NPU 进程）：
+  2+2 p50/p95/p99/max **63.1/64.7/69.5/71.8 ms**，1+1 **63.4/64.3/64.7/67.2 ms**（stage 级，无采集/EIS/视频并发；
+  若板上另有空闲 AV 节点占用 4 个 context，2+2 p95 为 68.6 ms）。
   详见 `results/ablation/perception_stage_smoke.md` §6。
 - **AV 节点**：板端 colcon 构建 `robot_webrtc_av` 通过；`capture_enabled=false perception_enabled=true` 启动成功，
   `PerceptionStage::start()` 加载 4 个 RKNN context（RSS ~143 MB），日志 `rknn=found rga=found`；无相机（`/dev/video11` 缺失）未跑真实帧流。

@@ -246,7 +246,7 @@ def draw_budget(models, out_png: Path, out_svg: Path):
             [
                 ("capture DQ", 16.40, "#8c564b"),
                 ("EIS warp", 1.91, "#9467bd"),
-                ("stage offer->join p95 (RGA+models+join, 10 min)", 68.55, "#1f77b4"),
+                ("stage offer->join p95 (RGA+models+join, 10 min)", 64.69, "#1f77b4"),
                 ("CPU post max(seg 2.99, dep 4.57)", 4.57, "#bcbd22"),
                 ("3D postprocess", 2.34, "#7f7f7f"),
                 ("ByteTrack (reserve)", 1.00, "#e377c2"),
@@ -258,7 +258,7 @@ def draw_budget(models, out_png: Path, out_svg: Path):
             [
                 ("capture DQ", 16.40, "#8c564b"),
                 ("EIS warp", 1.91, "#9467bd"),
-                ("stage offer->join p95 (RGA+models+join, 10 min)", 64.46, "#1f77b4"),
+                ("stage offer->join p95 (RGA+models+join, 10 min)", 64.26, "#1f77b4"),
                 ("CPU post max(seg 2.97, dep 4.57)", 4.57, "#bcbd22"),
                 ("3D postprocess", 2.34, "#7f7f7f"),
                 ("ByteTrack (reserve)", 1.00, "#e377c2"),
@@ -288,7 +288,7 @@ def draw_budget(models, out_png: Path, out_svg: Path):
     fig.text(
         0.01,
         0.012,
-        "Measured: capture DQ 16.40, EIS 1.91, stage p95 68.55/64.46 (board smoke f9: A76-pinned, 10 min, 6000 frames, 0 drops), "
+        "Measured: capture DQ 16.40, EIS 1.91, stage p95 64.69/64.26 (board smoke f10: A76-pinned, 10 min, 6000 frames, 0 drops), "
         "seg post 2.99, depth post 4.57; reserves: ByteTrack 1, publish 2. Separate p95 values, not a joint p95.",
         fontsize=7,
         color="#333333",
