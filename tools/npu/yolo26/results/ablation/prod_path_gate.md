@@ -16,7 +16,9 @@
    - 另：`rknn_api.h` 明确要求 CPU 读 `output_mem->virt_addr` 前调用 `rknn_mem_sync(..., FROM_DEVICE)`；生产 `run()` 原直接拷贝 output mem，修复时一并补上（本次实测中，仅补 output sync 不能修复；决定性的是 RGA 之后的 input sync）。
    - **修复落地（commit `1be2529`）**：`prepareInput()` 在 RGA `improcess` 后调用 `rknn_mem_sync(ctx_, in_mem_, RKNN_MEMORY_SYNC_BIDIRECTIONAL)`；`run()` 在 CPU 读每个 output mem 前调用 `rknn_mem_sync(ctx_, mem, RKNN_MEMORY_SYNC_FROM_DEVICE)`。板端用修复后源码重编 `prod_gate_seg` / `prod_gate_depth` 与 smoke，验证见 §3.5。
 3. **RGA vs cv2 预处理的模型侧差异**：并非所有输出都“小差异”。seg 的 class score 与 prototype 很接近（score mean abs≈1e-5；proto rel_l2≤0.074、corr≥0.997），但 **box 回归对 RGA 的插值相位/色彩转换极敏感**：单帧干净路径下 raw box channel mean abs=1.74 px、rel_l2 最高 0.573、corr 最低 0.774；解码后高置信（≥0.25）检测 31/34 匹配、最大框差 7.5 px、mask IoU 均值 0.849；低置信（0.001–0.05）检测与框差异大。此前 seg 精度（57.07/47.26）是用 cv2 预处理测的，**不能直接假设生产 RGA 输入的 AP 与之相同**；建议修复 sync 后用 RGA 输入真实重跑一次 COCO seg AP（本次未做，见 §5）。
-4. **生产 RGA 路径 seg COCO AP（300 图子集，16:9 拉伸协议，2026-12-25）**：mask AP50 **50.46** vs 同 NV12 cv2+标准 API **50.84**（Δ −0.38）；mask AP 31.81 vs 32.35（Δ −0.54）；bbox AP50 52.39 vs 53.15（Δ −0.76）。RGA 预处理本身的精度损失很小；两者都显著低于 4:3 letterbox 协议的 57.07（mask AP50），差额来自输入几何（4:3 拉伸到 16:9 后内区 640×360，而 4:3 letterbox 内区 640×480），**不是 RGA 造成**。真实 16:9 帧/机器人域帧的精度仍未验证（见 §3.6）。
+4. **生产 RGA 路径 seg COCO AP（300 图子集，2026-12-25，§3.6）**：
+   - 16:9 **拉伸**协议：生产 RGA mask AP50 **50.46** vs 同 NV12 cv2+标准 API **50.84**（Δ −0.38）；bbox AP50 52.39 vs 53.15。RGA 损失很小；两者都低于 4:3 letterbox 协议的 57.07，差额来自输入几何（内区 640×360 vs 640×480）。
+   - 16:9 **中心裁剪**模拟（保持物体像素尺度、裁剪 GT 1983 标注）：生产 RGA mask AP50 **54.04** vs cv2 **55.58**（Δ **−1.54**）；bbox AP50 57.26 vs 58.13（Δ −0.87）。**两者都低于 56.07 门槛** → 生产 16:9 帧的 seg 精度有风险；真实机器人 16:9 帧仍未采集/未测，当前 57.07 只适用于 4:3 letterbox 协议。
 5. **修复后复测（2026-12-24 23:37–23:42）**：depth 654/654 帧生产 gate 重跑仍 **PASS**（median δ1 0.79839、AbsRel 14.841%，与修复前完全一致）；seg 连续多帧 **core0 15/15、core7 15/15 逐 bit 干净**（修复前 8/15 与 6/10）；`perception_board_smoke` 2+2 AUTO / 1+1 分核均 60/60、0 丢帧/超时/过期，system p95 64.3 / 64.1 ms。详见 §3.5。
 
 > 生产代码已按上述修复落地（commit `1be2529`）；本报告前段保留发现时的原始证据，修复后的验证见 §3.5。
@@ -329,11 +331,21 @@ python3 prod_gate_seg_highconf_eval.py --list seg30/list.txt --prod-dir seg30/pr
 （4:3 协议列引自 `seg_matrix.md` 的 n-seg FP16 基线，仅用于说明输入几何差异。）
 
 - **RGA vs cv2 同输入**：mask AP50 仅差 **−0.38**（AP −0.54、AP75 −0.91），bbox AP50 −0.76；生产 RGA 预处理不是精度瓶颈。
-- **输入几何影响远大于 RGA**：16:9 拉伸协议（内区 640×360）比 4:3 letterbox 协议（内区 640×480）低约 **6.6 mask AP50**；4:3 原图被拉伸成 16:9 会压缩物体 25%，该数字不能直接当作真实 16:9 相机帧的 AP。
-- **真实 16:9 帧的公平模拟（16:9 中心裁剪、保持物体像素尺度）**：已生成裁剪 GT（1983 标注）与 300 张 NV12、并在板端跑完生产/参考输出；解码阶段板端失联，AP 尚未得到（`seg300_crop_16x9.py` 可复现；产物在板端 `prod_gate/seg300crop/`）。
-- **对票 19 精度门槛的含义**：57.07 是 4:3 letterbox 协议下的数值，生产 16:9 帧上的 AP 仍未直接验证；当前只能确认 RGA 路径相对 cv2 的损失很小（≈0.4 AP50），不能确认真实 16:9 帧仍 ≥56.07。
+- **输入几何影响远大于 RGA**：16:9 拉伸协议（内区 640×360）比 4:3 letterbox 协议（内区 640×480）低约 **6.6 mask AP50**；4:3 原图被拉伸成 16:9 会压缩物体 25%，该数字不能直接当作真实 16:9 相机帧的 AP。16:9 中心裁剪模拟（无拉伸、同物体像素尺度）得到 54.04（生产）/55.58（cv2），见下。
+- **真实 16:9 帧的公平模拟（16:9 中心裁剪、保持物体像素尺度）**：每张 COCO 图取最大居中 16:9 矩形（不缩放，如 640×480→640×360），裁剪 GT（300 图、1983 标注，mask/bbox 重算），均匀上采样到 1536×864 NV12，再跑生产/参考路径（`seg300_crop_16x9.py` 生成 GT/NV12；板端 `prod_gate/seg300crop/`）。
 
-结果文件：`results/raw/ablation/prod_gate/seg300/{prod_rga_metrics.json,ref_cv2_metrics.json}`；脚本 `prod_gate_seg_ap_eval.py`、`seg300_crop_16x9.py`。
+| 路径（16:9 中心裁剪协议） | dets | mask AP50 | mask AP | mask AP75 | bbox AP50 | bbox AP | bbox AP75 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 生产 RGA | 45,325 | **54.04** | 35.26 | 37.82 | 57.26 | 41.17 | 44.08 |
+| cv2 + 标准 API（同一 NV12） | 45,944 | **55.58** | 35.84 | 38.78 | 58.13 | 41.60 | 44.33 |
+| Δ（生产 − 参考） | −619 | **−1.54** | −0.58 | −0.96 | −0.87 | −0.43 | −0.25 |
+
+（299/300 张有预测；1 张无检测。GT 的 1983 标注与 4:3 全图协议 2148 标注不同，不能与 57.07 直接做同集比较。）
+
+- **对票 19 精度门槛的含义**：在 16:9 裁剪模拟下，生产 RGA 路径 mask AP50 54.04、cv2 参考 55.58，均低于 56.07 门槛；RGA 相对 cv2 的损失从拉伸协议的 0.38 增大到 1.54（裁剪图物体尺度 1:1，插值差异更敏感）。真实 16:9 机器人帧仍未采集/未标注，因此**不能确认 seg 候选在 16:9 部署帧上满足 ≥56.07**；4:3 协议的 57.07 只证明模型在 4:3 letterbox 协议下达标。可选方向：16:9→4:3 中心裁剪后再 letterbox（保持 640×480 内区，牺牲 25% 水平视场）、用 16:9 数据重训/校准，或接受并实测真实帧。
+- 说明：裁剪模拟的评测集与 4:3 协议不同（物体被裁掉一部分、边缘物体不完整），54.04/55.58 不是与 57.07 严格同集的数字，但它是目前最接近 16:9 相机帧的量化证据。
+
+结果文件：`results/raw/ablation/prod_gate/seg300/{prod_rga_metrics.json,ref_cv2_metrics.json}`、`seg300crop/{prod_metrics.json,ref_metrics.json}`；脚本 `prod_gate_seg_ap_eval.py`、`seg300_crop_16x9.py`。
 
 ### 3.7 AV 节点板端构建与启动（2026-12-25）
 
@@ -373,12 +385,14 @@ python3 prod_gate_seg_highconf_eval.py --list seg30/list.txt --prod-dir seg30/pr
 | [seg_fixed/closure.json](../raw/ablation/prod_gate/seg_fixed/closure.json) | 修复后 core0 / core7 各 15/15 帧逐 bit 干净（det/proto exact_frac 1.0） |
 | [seg300/prod_rga_metrics.json](../raw/ablation/prod_gate/seg300/prod_rga_metrics.json) | 300 图 16:9 拉伸协议生产 RGA 路径 COCO AP（mask AP50 50.46） |
 | [seg300/ref_cv2_metrics.json](../raw/ablation/prod_gate/seg300/ref_cv2_metrics.json) | 同 NV12 cv2+标准 API 参考 COCO AP（mask AP50 50.84） |
+| [seg300crop/prod_metrics.json](../raw/ablation/prod_gate/seg300crop/prod_metrics.json) | 16:9 中心裁剪协议生产 RGA COCO AP（mask AP50 54.04） |
+| [seg300crop/ref_metrics.json](../raw/ablation/prod_gate/seg300crop/ref_metrics.json) | 16:9 中心裁剪协议 cv2+标准 API 参考 COCO AP（mask AP50 55.58） |
 
 脚本（均在 `tools/npu/yolo26/`）：`prod_gate_seg_ap_eval.py`、`seg300_crop_16x9.py`、`prod_gate_nv12.py`、`prod_gate_depth_prepare.py`、`prod_gate_depth.cpp`、`prod_gate_depth_eval.py`、`prod_gate_depth_ref.py`、`prod_gate_depth_compare.py`、`prod_gate_depth_single_check.py`、`prod_gate_depth_channel_check.py`、`prod_gate_seg_prepare.py`、`prod_gate_seg.cpp`、`prod_gate_seg_ref.py`、`prod_gate_seg_eval.py`、`prod_gate_seg_prod_single_check.py`、`prod_gate_seg_single_verify.py`、`prod_gate_seg_highconf_eval.py`、`prod_gate_seq_dump.cpp`、`prod_gate_fill_mode.cpp`、`prod_gate_seg_debug.py`、`prod_gate_seg_sync_repeat.py`、`prod_gate_seg_core_repeat.py`、`prod_gate_seg_src_check.py`、`prod_gate_seg_sleep_check.py`、`prod_gate_seg_sync_mode_check.py`、`prod_gate_make_figures.py`。
 
 ## 5. 限制与后续
 
-- seg 一致性覆盖 5 图多帧 as-run + 30 图高阈值 + 修复后 `seg_fixed` 逐 bit 复测；**已补 300 图 COCO AP**（§3.6，16:9 拉伸协议）：生产 RGA mask AP50 50.46 vs 同输入 cv2 参考 50.84（Δ −0.38），bbox AP50 52.39 vs 53.15；但该协议与 4:3 letterbox（57.07）输入几何不同，真实 16:9 帧的公平模拟（16:9 中心裁剪）在解码阶段因板端失联未完成。
+- seg 一致性覆盖 5 图多帧 as-run + 30 图高阈值 + 修复后 `seg_fixed` 逐 bit 复测；**已补 300 图 COCO AP**（§3.6）：16:9 拉伸协议生产 RGA mask AP50 50.46 vs cv2 50.84（Δ −0.38）；16:9 中心裁剪协议生产 54.04 vs cv2 55.58（Δ −1.54），**两者均低于 56.07 门槛**。真实机器人 16:9 帧仍未采集/标注，seg 在部署帧上的精度风险需在票 20/后续处理。
 - 修复已落地（commit `1be2529`）：`prepareInput()` 在 `improcess` 后补 input `rknn_mem_sync(..., BIDIRECTIONAL)`；`run()` 在 CPU 读 output mem 前补 `rknn_mem_sync(..., FROM_DEVICE)`。修复后已重跑 `perception_board_smoke`（f3b）、seg 多帧 closure 与 depth 654 gate（§3.5）。
 - depth 654 gate 修复后复测通过且指标与修复前逐位相同；但 depth 的多帧 vs 单帧逐 bit 抽检未在修复后重跑（修复前 3 帧一致），如需更强证据可补跑 `prod_gate_depth_single_check.py`。
 - 修复后尚未用真实 RGA 输入重跑 COCO GT seg AP；这是 seg 侧最大的剩余精度风险。

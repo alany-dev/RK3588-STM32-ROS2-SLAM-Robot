@@ -1,0 +1,14 @@
+{
+  "name": "cv2_ref_crop16x9",
+  "gt": "/tmp/seg300crop/gt_16x9crop.json",
+  "pred": "/tmp/seg300crop/ref_preds.json",
+  "detections": 45944,
+  "valid_detections": 45944,
+  "images": 299,
+  "mask_AP50": 55.58,
+  "mask_AP": 35.84,
+  "mask_AP75": 38.78,
+  "bbox_AP50": 58.13,
+  "bbox_AP": 41.6,
+  "bbox_AP75": 44.33
+}
