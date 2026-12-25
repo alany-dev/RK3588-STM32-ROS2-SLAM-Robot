@@ -130,6 +130,10 @@ dispatcher 按 `frame_id` + 自适应 stride（默认 30 fps 输入、10 fps 目
   `perception_input_fps`、`perception_target_fps`、`perception_min_fps`、`perception_max_fps`、`perception_adaptive`、
   `perception_max_rga_concurrency`、`perception_worker_cpus`、`perception_control_cpus`。核心掩码写法：`auto,auto`、`0,1`、`7,7`、`0+1,2`。
   输入尺寸必须为 32 的倍数；非法配置记录告警并关闭感知，不阻塞媒体。
+  **CPU 亲和默认值（RK3588）**：`perception_worker_cpus` 默认 `4,5,6,7`（A76）、`perception_control_cpus` 默认 `0,1,2,3`（A55）。
+  原因：RKNN 在 `rknn_run()` 内执行 CPU 算子（n-depth 640×480 有 3 个 CPU Resize，seg 也有 CPU 阶段）和 native 输出拷贝，
+  都跑在 worker 线程上；worker 落 A55 时整进程 taskset 对照 2+2 stage p95 108.1 ms、seg run p50 100 ms、depth run p50 69.8 ms，
+  落 A76 时为 p95 65.2 ms、60.6 ms、40.1 ms（`tools/npu/yolo26/results/ablation/perception_stage_smoke.md` §6）。
 - **诊断**：`perception.*` 键（`perception_diagnostics_fields`）包含队列/环水位、drop/TTL/超时/迟到/单模型失败计数、
   `perception.model_max_ms_{p50,p95,p99,max}`、`perception.join_ms_*`、`perception.system_ms_*`（采集 SOF→join 完成）、
   seg/depth 的 RGA prepare 与 run 分位、stride/fps 与 `perception.degrade.*`。
@@ -138,14 +142,23 @@ dispatcher 按 `frame_id` + 自适应 stride（默认 30 fps 输入、10 fps 目
   RGA 并发上限、降级梯级完整路径、stop/restart、诊断字段、核心掩码/letterbox 变换）。
 - **板端真实冒烟**（`tools/npu/yolo26/perception_board_smoke.cpp`，结果 `tools/npu/yolo26/results/ablation/perception_stage_smoke.md`）：
   - n-seg FP16 640 + n-depth INT8 640×480 rect（NYU32 校准，SHA 5b12e541…），10 Hz、30 fps 源、2+2 AUTO window4：
-    60/60 帧 `seg_ok`+`depth_ok`、0 丢帧/超时/过期；stage 内 `system_ms`（offer→join，不含采集 DQ/EIS）p50 62.9 / p95 76.1 ms，
-    1+1 分核（seg core2 / depth core0）p95 66.2 ms，1+2 p95 73.5 ms；seg run p50 59–61 ms、depth run p50 37–40 ms。
+    60/60 帧 `seg_ok`+`depth_ok`、0 丢帧/超时/过期；cache-sync 修复后 stage 内 `system_ms`（offer→join，不含采集 DQ/EIS）
+    p50/p95 62.7/64.3 ms、1+1 分核 62.9/64.1 ms（f3b，未绑核但恰好落在 A76）；
+    绑核（`--worker-cpus 4,5,6,7 --control-cpus 0,1,2,3`）后 8 s 2+2 62.0/63.0 ms、1+1 63.6/64.3 ms。
+  - **绑核 10 分钟长跑**（600 s、10 Hz、30 fps 合成源）：2+2 AUTO 6000/6000 帧、1+1 6000/6000 帧，0 丢帧/超时/过期、degrade 0；
+    2+2 `system_ms` p50/p95/p99/max 61.6/68.6/70.3/70.7 ms，1+1 61.9/64.5/70.0/71.6 ms（stage 级，无采集/EIS/3D/发布/视频并发）。
   - n-seg FP16 + n-depth FP16 768 基线同口径 p95 ≈174 ms；n-seg FP16 + n-depth INT8 768 p95 ≈107 ms。
+  - **cache-sync 缺陷（已修，commit `1be2529`）**：`prepareInput()` 在 RGA `improcess` 写 input mem 后缺 `rknn_mem_sync`，RKNN 2.3.2 从第 2 帧起
+    间歇读到旧 input cache（seg 多帧 core0 8/15、core7 6/10 clean；输出也有 0.66–0.79 的 FP16 word 不一致）。修复：RGA 后
+    `rknn_mem_sync(BIDIRECTIONAL)`、读 output 前 `rknn_mem_sync(FROM_DEVICE)`；修复后 core0/core7 各 15/15 逐 bit 干净，depth 654 gate 与
+    smoke 复测通过（`tools/npu/yolo26/results/ablation/prod_path_gate.md` §3.5）。
   - **RGA letterbox 灰边不再用 `imfill`**：当前板端 librga 2.2.0 对 dma-buf fd 的 RGB888 `imfill` 返回 EINVAL（`RGA_COLORFILL fail`，
     `rga_letterbox_test` 也复现 border 未填）；`rknn_model.cpp` 在源几何变化时用 CPU 把 RKNN 输入 mem 整块填 114 并 `rknn_mem_sync(TO_DEVICE)`，
     之后每帧只让 RGA `improcess` 写内矩形。
-  - **结论**：模型段/阶段延迟已进入 100 ms 边缘，但 seg 参考 CPU 后处理（WP0：NYU 大框 44 ms p50）与采集/EIS（≈19 ms）、
-    3D/跟踪/发布开销尚未计入；完整 `av-perception` 发布 gate 归票 20 系统联调，当前未满足、不关闭票 19。
+  - **seg 后处理**（CPU，票 20 接入）：`SegDecoder` 优化后 Model mask 2.88/2.99 ms（4 线程 A76、SIMD、可分离双线性、reuse）、Image bit-exact 7.5 ms，
+    优于参考 44 ms（`tools/npu/yolo26/results/ablation/seg_postprocess_opt.md`）。
+  - **结论**：绑 A76 后阶段级 p95 64–69 ms、10 分钟 stage 长跑 0 丢帧；但采集 DQ（16.4 ms）+ EIS（1.9 ms）+ CPU 后处理（~4.6 ms）+
+    3D/跟踪/发布仍需计入，典型拼装约 93–97 ms、**无余量**；完整 `av-perception` 发布 gate 归票 20 系统联调，当前未实测证明满足、不关闭票 19。
 
 ## 构建与测试
 
