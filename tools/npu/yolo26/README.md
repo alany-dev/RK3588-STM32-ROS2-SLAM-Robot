@@ -546,8 +546,9 @@ seg 参考后处理是当前临界路径。详见 `results/ablation/wp0_bench.md
   （core0 8/15、core7 6/10 clean）；修复为 RGA 后 `BIDIRECTIONAL`、读 output 前 `FROM_DEVICE`，修复后 core0/core7 各 15/15 逐 bit 干净。
 - **seg 生产 COCO AP（300 图）**：16:9 拉伸协议生产 RGA mask AP50 **50.46** vs cv2 **50.84**；
   16:9 中心裁剪模拟生产 RGA **54.04** vs cv2 **55.58**（均低于 56.07 门槛）；4:3 letterbox 协议 57.07 不能外推到 16:9 部署帧。
-  真实机器人 16:9 帧精度待验证。
+  16:9→4:3 中心裁剪缓解方案（内区 640×480，丢左右各 12.5% 视场）：生产 RGA **55.50** / cv2 **56.80**（裁剪 GT 1781 标注），
+  同 GT bbox AP50 比 16:9 直接 letterbox 高 **+3.0**（生产 56.17→59.28）。真实机器人 16:9 帧精度待验证。
 - **AV 节点**：板端 colcon 构建 `robot_webrtc_av` 通过；`capture_enabled=false perception_enabled=true` 启动成功，
   `PerceptionStage::start()` 加载 4 个 RKNN context（RSS ~143 MB），日志 `rknn=found rga=found`；无相机（`/dev/video11` 缺失）未跑真实帧流。
-- 新增脚本：`prod_gate_*.{py,cpp}`（生产路径门）、`prod_gate_seg_ap_eval.py`、`seg300_crop_16x9.py`（seg AP/16:9 模拟）；
+- 新增脚本：`prod_gate_*.{py,cpp}`（生产路径门）、`prod_gate_seg_ap_eval.py`、`seg300_crop_16x9.py`、`seg300_crop43_16x9.py`、`seg300_remap_to_crop43.py`（seg AP/16:9 与 4:3 中心裁剪模拟）；
   原始结果在 `results/raw/ablation/prod_gate/` 与 `results/raw/ablation/wp0/post_opt/pool_post_opt/`。

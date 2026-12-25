@@ -19,6 +19,7 @@
 4. **生产 RGA 路径 seg COCO AP（300 图子集，2026-12-25，§3.6）**：
    - 16:9 **拉伸**协议：生产 RGA mask AP50 **50.46** vs 同 NV12 cv2+标准 API **50.84**（Δ −0.38）；bbox AP50 52.39 vs 53.15。RGA 损失很小；两者都低于 4:3 letterbox 协议的 57.07，差额来自输入几何（内区 640×360 vs 640×480）。
    - 16:9 **中心裁剪**模拟（保持物体像素尺度、裁剪 GT 1983 标注）：生产 RGA mask AP50 **54.04** vs cv2 **55.58**（Δ **−1.54**）；bbox AP50 57.26 vs 58.13（Δ −0.87）。**两者都低于 56.07 门槛** → 生产 16:9 帧的 seg 精度有风险；真实机器人 16:9 帧仍未采集/未测，当前 57.07 只适用于 4:3 letterbox 协议。
+   - 16:9→**4:3 中心裁剪**缓解方案（裁剪 GT 1781 标注，内区 640×480）：生产 RGA mask AP50 **55.50** vs cv2 **56.80**（Δ −1.30）；同 GT 的 bbox AP50 比“16:9 直接 letterbox”高 **+3.0**（生产 56.17→59.28、cv2 57.35→60.34），代价是丢左右各 12.5% 视场（16:9 GT 标注 ~10% 落入裁剪区外）。是否采用需 owner 决定（或 16:9 数据重训/校准）。
 5. **修复后复测（2026-12-24 23:37–23:42）**：depth 654/654 帧生产 gate 重跑仍 **PASS**（median δ1 0.79839、AbsRel 14.841%，与修复前完全一致）；seg 连续多帧 **core0 15/15、core7 15/15 逐 bit 干净**（修复前 8/15 与 6/10）；`perception_board_smoke` 2+2 AUTO / 1+1 分核均 60/60、0 丢帧/超时/过期，system p95 64.3 / 64.1 ms。详见 §3.5。
 
 > 生产代码已按上述修复落地（commit `1be2529`）；本报告前段保留发现时的原始证据，修复后的验证见 §3.5。
@@ -317,7 +318,7 @@ python3 prod_gate_seg_highconf_eval.py --list seg30/list.txt --prod-dir seg30/pr
 
 **仍未做**：真实 16:9 裁剪协议的 AP（板端在解码阶段失联，见 §3.6）；在完整 AV 节点中跑真实帧流（板端相机 `/dev/video11` 当前缺失，见票 19 收口状态；节点本身已构建并以 `capture_enabled=false` 启动验证，见 §3.7）。
 
-### 3.6 生产 RGA 路径 seg COCO AP（300 图子集，16:9 拉伸协议）
+### 3.6 生产 RGA 路径 seg COCO AP（300 图子集；拉伸 / 16:9 裁剪 / 4:3 中心裁剪三种协议）
 
 为量化 RGA 生产路径相对评测口径的精度差，用 COCO val2017 子集 300 图（`instances_val2017_subset300.json`，2148 标注）按与 §2/§3 相同的 16:9 拉伸 NV12 协议（4:3 原图 `cv2.resize` 到 1536×864 → NV12 → 生产 `prod_gate_seg` 或 cv2+标准 API 参考），解码用 `eval_seg_board.postprocess`（conf 0.001、class-aware NMS 0.7、max_det 300、mask>0），坐标直接映射回原图（原图→1536×864→640×360 与 640×360→原图的组合等价于 `lb=(640,360,0,140)`）。COCOeval 用 `seg_matrix_coco_eval.py`（venv `rknn232-venv`）。
 
@@ -342,10 +343,32 @@ python3 prod_gate_seg_highconf_eval.py --list seg30/list.txt --prod-dir seg30/pr
 
 （299/300 张有预测；1 张无检测。GT 的 1983 标注与 4:3 全图协议 2148 标注不同，不能与 57.07 直接做同集比较。）
 
-- **对票 19 精度门槛的含义**：在 16:9 裁剪模拟下，生产 RGA 路径 mask AP50 54.04、cv2 参考 55.58，均低于 56.07 门槛；RGA 相对 cv2 的损失从拉伸协议的 0.38 增大到 1.54（裁剪图物体尺度 1:1，插值差异更敏感）。真实 16:9 机器人帧仍未采集/未标注，因此**不能确认 seg 候选在 16:9 部署帧上满足 ≥56.07**；4:3 协议的 57.07 只证明模型在 4:3 letterbox 协议下达标。可选方向：16:9→4:3 中心裁剪后再 letterbox（保持 640×480 内区，牺牲 25% 水平视场）、用 16:9 数据重训/校准，或接受并实测真实帧。
+- **对票 19 精度门槛的含义**：在 16:9 裁剪模拟下，生产 RGA 路径 mask AP50 54.04、cv2 参考 55.58，均低于 56.07 门槛；RGA 相对 cv2 的损失从拉伸协议的 0.38 增大到 1.54（裁剪图物体尺度 1:1，插值差异更敏感）。真实 16:9 机器人帧仍未采集/未标注，因此**不能确认 seg 候选在 16:9 部署帧上满足 ≥56.07**；4:3 协议的 57.07 只证明模型在 4:3 letterbox 协议下达标。
 - 说明：裁剪模拟的评测集与 4:3 协议不同（物体被裁掉一部分、边缘物体不完整），54.04/55.58 不是与 57.07 严格同集的数字，但它是目前最接近 16:9 相机帧的量化证据。
 
-结果文件：`results/raw/ablation/prod_gate/seg300/{prod_rga_metrics.json,ref_cv2_metrics.json}`、`seg300crop/{prod_metrics.json,ref_metrics.json}`；脚本 `prod_gate_seg_ap_eval.py`、`seg300_crop_16x9.py`。
+#### 3.6.1 缓解方案实测：16:9 帧 → 4:3 中心裁剪 → letterbox（内区 640×480）
+
+把 16:9 相机帧先裁成 4:3 再 letterbox（模型内区回到 640×480，与 4:3 评测协议同几何）可以恢复物体尺度，代价是丢失左右各 12.5% 的视场。按同一协议模拟（`seg300_crop43_16x9.py`）：COCO 原图 → 16:9 中心裁剪（模拟相机帧）→ 4:3 中心裁剪 → 上采样到 1152×864 NV12，再跑生产 `prod_gate_seg`（`--src-w 1152 --src-h 864`）与 cv2 参考 `prod_gate_seg_ref.py`（`--src-w 1152 --src-h 864`）；裁剪 GT（300 图、1781 标注，相对 16:9 GT 的 1983 标注少 ~10%）在 `1152×864` 坐标系。解码 `lb=(640,480,0,80)`。
+
+| 路径（16:9→4:3 中心裁剪协议，GT 1781 标注） | dets | mask AP50 | mask AP | mask AP75 | bbox AP50 | bbox AP | bbox AP75 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 生产 RGA | 43,989 | **55.50** | 36.79 | 40.17 | 59.28 | 42.86 | 46.06 |
+| cv2 + 标准 API | 44,020 | **56.80** | 37.70 | 41.45 | 60.34 | 43.53 | 46.41 |
+| Δ（生产 − 参考） | −31 | **−1.30** | −0.91 | −1.28 | −1.06 | −0.67 | −0.35 |
+
+同 GT 的 bbox 对照（把当前 16:9 letterbox 的预测框映射进 4:3 裁剪 GT 坐标系；`seg300_remap_to_crop43.py`，丢弃裁剪区外 7,986/8,081 个框）：
+
+| 预处理 | 生产 RGA bbox AP50 | cv2 参考 bbox AP50 |
+|---|---:|---:|
+| 16:9 帧直接 letterbox（内区 640×360，丢 25% 水平视场外的框） | 56.17 | 57.35 |
+| 16:9→4:3 中心裁剪后 letterbox（内区 640×480） | **59.28** | **60.34** |
+| Δ | **+3.11** | **+2.99** |
+
+- **结论**：4:3 中心裁剪把模型看到的内区从 640×360 提升到 640×480，同一份中央区域 GT 上 bbox AP50 提升约 **+3.0**（生产 56.17→59.28；cv2 57.35→60.34）；在 4:3 裁剪协议下 cv2 参考 mask AP50 56.80（≥56.07），生产 RGA 55.50（仍略低于门槛，RGA 相对 cv2 损失约 1.3 AP50）。代价：丢左右各 12.5% 视场，16:9 GT 的 1983 标注中约 10% 落入裁剪区外；**裁剪协议与 4:3 全图协议（57.07）GT 不同，不能直接比较**。
+- **给 owner 的选项**：（a）接受 25% 水平 FOV 损失，部署时对 16:9 帧先做 4:3 中心裁剪再 letterbox（生产 RGA 55.50 / cv2 56.80，仍受 RGA 插值差影响）；（b）用 16:9 相机域数据重训/校准 seg；（c）维持 16:9 直接 letterbox 并实测真实帧后再决定；（d）增大输入尺寸（如 768/960）以缓解 0.75× 缩放（需重导出/重测，未做）。
+- 说明：以上均为 COCO 域模拟（无真实机器人 16:9 帧）；RGA 与 cv2 的 1.3 AP50 差来自插值/色度采样差异，非 layout/顺序问题（§3.1 单帧逐 bit 一致）。
+
+结果文件：`results/raw/ablation/prod_gate/seg300/{prod_rga_metrics.json,ref_cv2_metrics.json}`、`seg300crop/{prod_metrics.json,ref_metrics.json}`、`seg300crop43/{prod_metrics.json,ref_metrics.json,mapped_letterbox_prod.json.metrics.json,mapped_letterbox_ref.json.metrics.json}`；脚本 `prod_gate_seg_ap_eval.py`、`seg300_crop_16x9.py`、`seg300_crop43_16x9.py`、`seg300_remap_to_crop43.py`。
 
 ### 3.7 AV 节点板端构建与启动（2026-12-25）
 
@@ -387,12 +410,16 @@ python3 prod_gate_seg_highconf_eval.py --list seg30/list.txt --prod-dir seg30/pr
 | [seg300/ref_cv2_metrics.json](../raw/ablation/prod_gate/seg300/ref_cv2_metrics.json) | 同 NV12 cv2+标准 API 参考 COCO AP（mask AP50 50.84） |
 | [seg300crop/prod_metrics.json](../raw/ablation/prod_gate/seg300crop/prod_metrics.json) | 16:9 中心裁剪协议生产 RGA COCO AP（mask AP50 54.04） |
 | [seg300crop/ref_metrics.json](../raw/ablation/prod_gate/seg300crop/ref_metrics.json) | 16:9 中心裁剪协议 cv2+标准 API 参考 COCO AP（mask AP50 55.58） |
+| [seg300crop43/prod_metrics.json](../raw/ablation/prod_gate/seg300crop43/prod_metrics.json) | 16:9→4:3 中心裁剪协议生产 RGA COCO AP（mask AP50 55.50） |
+| [seg300crop43/ref_metrics.json](../raw/ablation/prod_gate/seg300crop43/ref_metrics.json) | 16:9→4:3 中心裁剪协议 cv2 参考 COCO AP（mask AP50 56.80） |
+| [seg300crop43/mapped_letterbox_prod.json.metrics.json](../raw/ablation/prod_gate/seg300crop43/mapped_letterbox_prod.json.metrics.json) | 同 GT bbox 对照：16:9 直接 letterbox 生产框映射到裁剪 GT（bbox AP50 56.17） |
+| [seg300crop43/mapped_letterbox_ref.json.metrics.json](../raw/ablation/prod_gate/seg300crop43/mapped_letterbox_ref.json.metrics.json) | 同上（cv2 参考，bbox AP50 57.35） |
 
-脚本（均在 `tools/npu/yolo26/`）：`prod_gate_seg_ap_eval.py`、`seg300_crop_16x9.py`、`prod_gate_nv12.py`、`prod_gate_depth_prepare.py`、`prod_gate_depth.cpp`、`prod_gate_depth_eval.py`、`prod_gate_depth_ref.py`、`prod_gate_depth_compare.py`、`prod_gate_depth_single_check.py`、`prod_gate_depth_channel_check.py`、`prod_gate_seg_prepare.py`、`prod_gate_seg.cpp`、`prod_gate_seg_ref.py`、`prod_gate_seg_eval.py`、`prod_gate_seg_prod_single_check.py`、`prod_gate_seg_single_verify.py`、`prod_gate_seg_highconf_eval.py`、`prod_gate_seq_dump.cpp`、`prod_gate_fill_mode.cpp`、`prod_gate_seg_debug.py`、`prod_gate_seg_sync_repeat.py`、`prod_gate_seg_core_repeat.py`、`prod_gate_seg_src_check.py`、`prod_gate_seg_sleep_check.py`、`prod_gate_seg_sync_mode_check.py`、`prod_gate_make_figures.py`。
+脚本（均在 `tools/npu/yolo26/`）：`prod_gate_seg_ap_eval.py`、`seg300_crop_16x9.py`、`seg300_crop43_16x9.py`、`seg300_remap_to_crop43.py`、`prod_gate_nv12.py`、`prod_gate_depth_prepare.py`、`prod_gate_depth.cpp`、`prod_gate_depth_eval.py`、`prod_gate_depth_ref.py`、`prod_gate_depth_compare.py`、`prod_gate_depth_single_check.py`、`prod_gate_depth_channel_check.py`、`prod_gate_seg_prepare.py`、`prod_gate_seg.cpp`、`prod_gate_seg_ref.py`、`prod_gate_seg_eval.py`、`prod_gate_seg_prod_single_check.py`、`prod_gate_seg_single_verify.py`、`prod_gate_seg_highconf_eval.py`、`prod_gate_seq_dump.cpp`、`prod_gate_fill_mode.cpp`、`prod_gate_seg_debug.py`、`prod_gate_seg_sync_repeat.py`、`prod_gate_seg_core_repeat.py`、`prod_gate_seg_src_check.py`、`prod_gate_seg_sleep_check.py`、`prod_gate_seg_sync_mode_check.py`、`prod_gate_make_figures.py`。
 
 ## 5. 限制与后续
 
-- seg 一致性覆盖 5 图多帧 as-run + 30 图高阈值 + 修复后 `seg_fixed` 逐 bit 复测；**已补 300 图 COCO AP**（§3.6）：16:9 拉伸协议生产 RGA mask AP50 50.46 vs cv2 50.84（Δ −0.38）；16:9 中心裁剪协议生产 54.04 vs cv2 55.58（Δ −1.54），**两者均低于 56.07 门槛**。真实机器人 16:9 帧仍未采集/标注，seg 在部署帧上的精度风险需在票 20/后续处理。
+- seg 一致性覆盖 5 图多帧 as-run + 30 图高阈值 + 修复后 `seg_fixed` 逐 bit 复测；**已补 300 图 COCO AP**（§3.6）：16:9 拉伸协议生产 RGA mask AP50 50.46 vs cv2 50.84（Δ −0.38）；16:9 中心裁剪协议生产 54.04 vs cv2 55.58（Δ −1.54），**两者均低于 56.07 门槛**；16:9→4:3 中心裁剪缓解方案（§3.6.1）生产 55.50 / cv2 56.80，同时丢 25% 水平视场（同 GT bbox AP50 提升 +3.0）。真实机器人 16:9 帧仍未采集/标注，seg 在部署帧上的精度风险与预处理选择需 owner/票 20 决策。
 - 修复已落地（commit `1be2529`）：`prepareInput()` 在 `improcess` 后补 input `rknn_mem_sync(..., BIDIRECTIONAL)`；`run()` 在 CPU 读 output mem 前补 `rknn_mem_sync(..., FROM_DEVICE)`。修复后已重跑 `perception_board_smoke`（f3b）、seg 多帧 closure 与 depth 654 gate（§3.5）。
 - depth 654 gate 修复后复测通过且指标与修复前逐位相同；但 depth 的多帧 vs 单帧逐 bit 抽检未在修复后重跑（修复前 3 帧一致），如需更强证据可补跑 `prod_gate_depth_single_check.py`。
 - 修复后尚未用真实 RGA 输入重跑 COCO GT seg AP；这是 seg 侧最大的剩余精度风险。

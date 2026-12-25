@@ -29,6 +29,8 @@ def main():
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--meta", required=True)
     ap.add_argument("--imgsz", type=int, default=640)
+    ap.add_argument("--src-w", type=int, default=1536)
+    ap.add_argument("--src-h", type=int, default=864)
     args = ap.parse_args()
     rows = []
     with open(args.list, encoding="utf-8") as fh:
@@ -41,9 +43,10 @@ def main():
     metas = []
     for name, nv_path in rows:
         nv = np.fromfile(nv_path, dtype=np.uint8)
-        if nv.size != 1536 * 864 * 3 // 2:
+        if nv.size != args.src_w * args.src_h * 3 // 2:
             raise SystemExit(f"bad NV12 size for {name}: {nv.size}")
-        rgb = cv2.cvtColor(nv.reshape(864 * 3 // 2, 1536), cv2.COLOR_YUV2RGB_NV12)
+        rgb = cv2.cvtColor(
+            nv.reshape(args.src_h * 3 // 2, args.src_w), cv2.COLOR_YUV2RGB_NV12)
         canvas, lb = letterbox(rgb, args.imgsz)
         t0 = time.perf_counter()
         outs = rknn.run(np.ascontiguousarray(canvas).reshape(1, args.imgsz, args.imgsz, 3))

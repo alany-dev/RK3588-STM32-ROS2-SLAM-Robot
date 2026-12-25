@@ -27,7 +27,10 @@ def main():
     ap.add_argument('--conf', type=float, default=0.001)
     ap.add_argument('--iou', type=float, default=0.7)
     ap.add_argument('--max-det', type=int, default=300)
+    ap.add_argument('--lb', default='640,360,0,140',
+                    help='letterbox new_w,new_h,pad_l,pad_top of the model input')
     args = ap.parse_args()
+    lb = tuple(int(x) for x in args.lb.split(','))
     with open(args.meta, encoding='utf-8') as fh:
         meta = json.load(fh)
     rows = [r for r in meta['rows'] if r.get('source', '').endswith('.jpg')]
@@ -46,7 +49,7 @@ def main():
             proto = np.ascontiguousarray(proto_hwc.transpose(2, 0, 1))
         outs = [np.ascontiguousarray(det, dtype=np.float32).reshape(-1),
                 np.ascontiguousarray(proto, dtype=np.float32).reshape(-1)]
-        dets = postprocess(outs, (h, w), (640, 360, 0, 140),
+        dets = postprocess(outs, (h, w), lb,
                            conf_thres=args.conf, iou_thres=args.iou,
                            max_det=args.max_det)
         image_id = int(name.rsplit('_', 1)[-1])
