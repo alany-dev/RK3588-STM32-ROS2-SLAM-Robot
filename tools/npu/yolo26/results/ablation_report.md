@@ -142,7 +142,7 @@
 
 - 业务代码：`app/src/robot_webrtc/{include,src}/robot_webrtc/av/perception/`；`av_node.cpp`；测试 `test/unit/av/test_{frame_ring,degradation_ladder,perception_stage}.cpp`。
 - 工具/脚本：`tools/npu/yolo26/{bench_rknn.cpp,seg_decode.*,seg_decode_test.cpp,seg_decode_check.py,depth_matrix_*.py,depth_matrix_rss.cpp,seg_matrix_*.py,seg_matrix_*.sh,perception_board_smoke.cpp,perception_board_*.sh}`；训练轨 `tools/npu/yolo26/train/`。
-- 结果：`tools/npu/yolo26/results/ablation_report.md`（本文件）、`results/ablation/{wp0_bench,seg_matrix,depth_matrix,wp5_gpu_readiness,perception_stage_smoke,seg_postprocess_opt,prod_path_gate}.md`、`results/raw/ablation/{wp0,seg_matrix,depth_matrix,wp5_gpu_readiness,perception_smoke,prod_gate}/`；模型 SHA 见各子报告与 `manifests/`。
+- 结果：`tools/npu/yolo26/results/ablation_report.md`（本文件）、`results/ablation/{wp0_bench,seg_matrix,depth_matrix,wp5_gpu_readiness,perception_stage_smoke,seg_postprocess_opt,prod_path_gate}.md`、`results/roofline/`（finalist Roofline/预算，2026-12-25）、`results/raw/ablation/{wp0,seg_matrix,depth_matrix,wp5_gpu_readiness,perception_smoke,prod_gate}/`；模型 SHA 见各子报告与 `manifests/`。
 - 板端模型不入库：`/home/cat/work/npu-bench/{models,t19-seg/models,t19-depth/models}`；x86 转换目录 `/home/yang/rknn232/t19-*`；GPU 服务器 `/hd_2t/lj/t19`。
 
 ## 10. 代码评审后续（2026-12-24）
@@ -157,7 +157,7 @@
 - ~~**生产路径契约/正确性门未闭合**~~ → 已做（`prod_path_gate.md`）：depth 654 帧生产路径 PASS（δ1 0.79839/14.841%）；seg 单帧逐 bit 一致、30 图高置信 93.5%；发现并修复生产 cache-sync 缺陷（`1be2529`，修复后 15/15 干净）。**剩余**：真实 RGA 输入的 COCO GT seg AP 未重跑（当前 AP 为 cv2 口径）。
 - **业务范围边界**：ByteTrack、2D/3D 融合、位姿补偿、`av-perception` 发布留给票 20；AV 节点当前 sink 为空（推理结果只做统计、未发布），`system_ms` 只到 join，真实 system p95 未测。
 - **矩阵缺口**：seg 512/480 FP16 基线、one2one INT8、L2 生产 decode/L3 可行性、CPU 后处理因子（最大类优先/scratch/多线程/A55&A76/tail ONNX）、finalist 500/1000 COCO、真实机器人 16:9 帧（当前只有 NYU 裁剪拉伸模拟）、s-depth FP16 rect。
-- **系统验证缺口**：Roofline/预算图尚未按 finalist（n-seg FP16 + n-depth INT8 640×480）重新生成；AI 线程默认未绑 A55（可用 `perception_worker_cpus/control_cpus` 设置）；`depth_valid` 目前只表示推理成功（值域/无效深度判断在票 20 后处理）；sink 在 joiner 线程同步执行（票 20 后处理需保持快速或移到独立 worker）；采集/EIS 池默认增大缺视频回归证据。
+- ~~**系统验证缺口**：Roofline/预算图尚未按 finalist 重新生成~~ → 已按 finalist 重算（2026-12-25，`results/roofline/`：seg FP16 640 NPU 48.6 ms、n-depth INT8 640×480 NPU 39.7 ms / 649.7 GOP/s / 32.5% roof；预算图 2+2 92.5 ms、1+1 92.4 ms，实测拼装非联合 p95）；AI 线程默认未绑 A55（可用 `perception_worker_cpus/control_cpus` 设置）；`depth_valid` 目前只表示推理成功（值域/无效深度判断在票 20 后处理）；sink 在 joiner 线程同步执行（票 20 后处理需保持快速或移到独立 worker）；采集/EIS 池默认增大缺视频回归证据。
 - **测试**：生产感知测试仍用真实单调时钟 + sleep/waitUntil，未注入确定性时钟；缺少 AV 节点参数/launch 级集成测试（28 个新参数）。
 
 ## 11. 后续进展（2026-12-24 晚，评审后）
