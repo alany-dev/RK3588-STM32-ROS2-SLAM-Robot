@@ -876,7 +876,8 @@ public:
         resolved.gop_frames != media_state_.gop_frames ||
         resolved.viewers != media_state_.viewers ||
         resolved.max_viewers != media_state_.max_viewers ||
-        resolved.encoding != media_state_.encoding;
+        resolved.encoding != media_state_.encoding ||
+        resolved.audio != media_state_.audio;
       if (!changed) {
         return;
       }

@@ -26,10 +26,10 @@
 TEST(Capabilities, ListsEveryOptionalDependency)
 {
   const auto & statuses = robot_webrtc::common::feature_statuses();
-  EXPECT_EQ(statuses.size(), 9u);
+  EXPECT_EQ(statuses.size(), 10u);
   const std::string summary = robot_webrtc::common::capability_summary();
   for (const auto & name : {"rknn", "mpp", "rga", "alsa", "opus",
-      "libdatachannel", "opencv", "ffmpeg", "eis_gpu"})
+      "webrtc_apm", "libdatachannel", "opencv", "ffmpeg", "eis_gpu"})
   {
     EXPECT_NE(summary.find(std::string(name) + "="), std::string::npos) << name;
   }

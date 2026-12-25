@@ -31,6 +31,7 @@ using robot_webrtc::av::AvControlCommandType;
 using robot_webrtc::av::AvMediaConfig;
 using robot_webrtc::av::AvMediaConfigRequest;
 using robot_webrtc::av::AvMediaState;
+using robot_webrtc::av::audio_control_ack_json;
 using robot_webrtc::av::FrameMetaRecord;
 using robot_webrtc::av::control_error_json;
 using robot_webrtc::av::frame_meta_json;
@@ -251,5 +252,92 @@ TEST(AvControlProtocolTest, StateAckAndErrorJsonAreParseable)
   EXPECT_EQ(string_field(object, "type"), "keyframe_ack");
   ASSERT_TRUE(parse_object(control_error_json("unsupported_type", "x"), object));
   EXPECT_EQ(string_field(object, "error"), "unsupported_type");
+}
+TEST(AvControlProtocolTest, AudioControlParsesFieldsAndAliases)
+{
+  AvControlCommand command;
+  std::string error;
+  ASSERT_TRUE(
+    parse_av_control_command(
+      "{\"type\":\"audio_control\",\"ptt\":true,"
+      "\"mic_muted\":true,\"speaker_muted\":false,"
+      "\"volume\":0.4}", command, error)) << error;
+  ASSERT_EQ(command.type, AvControlCommandType::kAudioControl);
+  EXPECT_TRUE(command.audio_control.has_ptt_active);
+  EXPECT_TRUE(command.audio_control.ptt_active);
+  EXPECT_TRUE(command.audio_control.has_mic_muted);
+  EXPECT_TRUE(command.audio_control.mic_muted);
+  EXPECT_TRUE(command.audio_control.has_speaker_muted);
+  EXPECT_FALSE(command.audio_control.speaker_muted);
+  EXPECT_TRUE(command.audio_control.has_volume);
+  EXPECT_DOUBLE_EQ(command.audio_control.volume, 0.4);
+  EXPECT_FALSE(command.audio_control.has_ptt_mode);
+  ASSERT_TRUE(
+    parse_av_control_command(
+      "{\"type\":\"audio_control\",\"ptt_active\":false,"
+      "\"ptt_mode\":false}", command, error)) << error;
+  EXPECT_TRUE(command.audio_control.has_ptt_active);
+  EXPECT_FALSE(command.audio_control.ptt_active);
+  EXPECT_TRUE(command.audio_control.has_ptt_mode);
+  EXPECT_FALSE(command.audio_control.ptt_mode);
+  EXPECT_FALSE(
+    parse_av_control_command("{\"type\":\"audio_control\"}", command, error));
+  EXPECT_FALSE(
+    parse_av_control_command(
+      "{\"type\":\"audio_control\",\"ptt\":1}", command, error));
+  EXPECT_FALSE(
+    parse_av_control_command(
+      "{\"type\":\"audio_control\",\"volume\":\"loud\"}",
+      command, error));
+  // Range is enforced when the request is applied, not by the parser.
+  ASSERT_TRUE(
+    parse_av_control_command(
+      "{\"type\":\"audio_control\",\"volume\":1.5}", command, error));
+  EXPECT_DOUBLE_EQ(command.audio_control.volume, 1.5);
+}
+
+TEST(AvControlProtocolTest, MediaStateAndAudioAckCarryAudioState)
+{
+  AvMediaState state;
+  state.encoder = "mpp";
+  state.audio.enabled = true;
+  state.audio.available = true;
+  state.audio.degraded = true;
+  state.audio.ptt_active = true;
+  state.audio.volume = 0.5;
+  state.audio.device = "hw:0,0";
+  JsonObject object;
+  ASSERT_TRUE(parse_object(media_state_json(state), object));
+  JsonValue audio_value;
+  ASSERT_TRUE(object.get("audio", audio_value));
+  ASSERT_TRUE(audio_value.is_object());
+  JsonObject audio;
+  std::string parse_error;
+  ASSERT_TRUE(
+    audio.parse(audio_value.text.data(), audio_value.text.size(), parse_error))
+    << parse_error << audio_value.text;
+  ASSERT_TRUE(audio.get("enabled", audio_value));
+  EXPECT_TRUE(audio_value.boolean);
+  ASSERT_TRUE(audio.get("degraded", audio_value));
+  EXPECT_TRUE(audio_value.boolean);
+  ASSERT_TRUE(audio.get("ptt_active", audio_value));
+  EXPECT_TRUE(audio_value.boolean);
+  ASSERT_TRUE(audio.get("volume", audio_value));
+  EXPECT_DOUBLE_EQ(audio_value.number, 0.5);
+  ASSERT_TRUE(audio.get("device", audio_value));
+  EXPECT_EQ(audio_value.text, "hw:0,0");
+  ASSERT_TRUE(
+    parse_object(
+      audio_control_ack_json(false, state.audio, "forbidden"), object));
+  EXPECT_EQ(string_field(object, "type"), "audio_control_ack");
+  ASSERT_TRUE(object.get("ok", audio_value));
+  EXPECT_FALSE(audio_value.boolean);
+  EXPECT_EQ(string_field(object, "error"), "forbidden");
+  ASSERT_TRUE(object.get("audio", audio_value));
+  JsonObject ack_audio;
+  ASSERT_TRUE(
+    ack_audio.parse(audio_value.text.data(), audio_value.text.size(), parse_error));
+  ASSERT_TRUE(ack_audio.get("ptt_active", audio_value));
+  EXPECT_TRUE(audio_value.boolean);
 }
 }  // namespace

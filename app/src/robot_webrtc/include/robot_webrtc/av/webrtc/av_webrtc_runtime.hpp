@@ -90,6 +90,7 @@ public:
 
   void set_log_sink(AvWebRtcLogSink sink);
   void set_pose_lookup(PoseLookup lookup);
+  void set_audio_port(AudioControlPort * port);
   void start();
   void stop();
   // Must be called from one owner thread (the AV publish loop).

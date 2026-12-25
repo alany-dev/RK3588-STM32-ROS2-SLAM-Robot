@@ -102,6 +102,12 @@ std::vector<AvWebRtcDiagnosticField> av_webrtc_diagnostics_fields(
     fields, "webrtc.e2e_reports_received",
     std::to_string(status.bridge.e2e_reports_received));
   add(
+    fields, "webrtc.audio_controls_accepted",
+    std::to_string(status.bridge.audio_controls_accepted));
+  add(
+    fields, "webrtc.audio_controls_rejected",
+    std::to_string(status.bridge.audio_controls_rejected));
+  add(
     fields, "webrtc.media_configs_accepted",
     std::to_string(status.bridge.media_configs_accepted));
   add(

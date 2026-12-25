@@ -129,6 +129,11 @@ public:
     bridge_->set_pose_lookup(std::move(lookup));
   }
 
+  void set_audio_port(AudioControlPort * port)
+  {
+    bridge_->set_audio_port(port);
+  }
+
   void enqueue_raw(RawEvent event)
   {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -382,7 +387,7 @@ public:
         drain_bridge_relays();
       }
     }
-    bridge_->poll();
+    bridge_->poll(now_ns);
   }
 
   AvWebRtcRuntimeStatus status() const
@@ -487,6 +492,11 @@ void AvWebRtcRuntime::set_log_sink(AvWebRtcLogSink sink)
 void AvWebRtcRuntime::set_pose_lookup(PoseLookup lookup)
 {
   impl_->set_pose_lookup(std::move(lookup));
+}
+
+void AvWebRtcRuntime::set_audio_port(AudioControlPort * port)
+{
+  impl_->set_audio_port(port);
 }
 
 void AvWebRtcRuntime::start()

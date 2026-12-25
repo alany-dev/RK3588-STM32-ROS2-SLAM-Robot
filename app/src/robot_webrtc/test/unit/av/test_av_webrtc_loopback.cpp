@@ -48,6 +48,9 @@ using robot_webrtc::av::AvOfferOutcome;
 using robot_webrtc::av::AvWebRtcBridge;
 using robot_webrtc::av::AvWebRtcBridgeConfig;
 using robot_webrtc::av::AvWebRtcBridgeStatus;
+using robot_webrtc::av::AudioControlPort;
+using robot_webrtc::av::AudioControlRequest;
+using robot_webrtc::av::AudioMediaState;
 using robot_webrtc::av::EncodeStage;
 using robot_webrtc::av::EncodeStageConfig;
 using robot_webrtc::av::FrameLease;
@@ -231,6 +234,43 @@ struct ReceivedFrame
   std::vector<uint8_t> data;
 };
 
+class FakeAudioPort : public AudioControlPort
+{
+public:
+  AudioMediaState audio_media_state() const override {return state;}
+
+  bool apply_audio_control(
+    const AudioControlRequest & request, std::string & error) override
+  {
+    apply_calls++;
+    last_request = request;
+    if (request.has_volume &&
+      (request.volume < 0.0 || request.volume > 1.0))
+    {
+      error = "volume out of range";
+      return false;
+    }
+    if (request.has_ptt_active) {state.ptt_active = request.ptt_active;}
+    if (request.has_ptt_mode) {state.ptt_mode = request.ptt_mode;}
+    if (request.has_mic_muted) {state.mic_muted = request.mic_muted;}
+    if (request.has_speaker_muted) {state.speaker_muted = request.speaker_muted;}
+    if (request.has_volume) {state.volume = request.volume;}
+    error.clear();
+    return true;
+  }
+
+  void release_ptt() override
+  {
+    release_calls++;
+    state.ptt_active = false;
+  }
+
+  AudioMediaState state;
+  int apply_calls = 0;
+  int release_calls = 0;
+  AudioControlRequest last_request;
+};
+
 class AvLoopbackTest : public ::testing::Test
 {
 protected:
@@ -268,6 +308,7 @@ protected:
     config.max_queue_bytes = 1024 * 1024;
     config.max_track_buffer_bytes = 1024 * 1024;
     bridge_ = std::make_unique<AvWebRtcBridge>(config, stage_.get());
+    bridge_->set_audio_port(&audio_port_);
     bridge_->start();
   }
 
@@ -568,6 +609,7 @@ protected:
     return frame_count(browser) >= count;
   }
 
+  FakeAudioPort audio_port_;
   TestFrameSource source_;
   LoopbackEncoder * encoder_ = nullptr;
   std::unique_ptr<EncodeStage> stage_;
@@ -790,5 +832,60 @@ TEST_F(AvLoopbackTest, IceRestartIsUnsupportedAndFullRebuildRecoversWithIdr)
   const std::vector<ReceivedFrame> frames = this->frames(rebuilt);
   ASSERT_FALSE(frames.empty());
   EXPECT_TRUE(frames.front().keyframe);
+}
+TEST_F(AvLoopbackTest, AudioControlIsRoleGatedAndCarriedInMediaState)
+{
+  audio_port_.state.enabled = true;
+  audio_port_.state.available = true;
+  audio_port_.state.volume = 1.0;
+  auto operator_browser = create_browser("op-audio", "operator");
+  ASSERT_TRUE(connect(operator_browser));
+  ASSERT_TRUE(
+    wait_for(
+      [&]() {
+        return has_message(operator_browser, "\"type\":\"media_state\"");
+      }));
+  EXPECT_TRUE(
+    has_message(operator_browser, "\"audio\":{\"enabled\":true,"));
+  send_control(
+    operator_browser,
+    "{\"type\":\"audio_control\",\"ptt\":true,\"volume\":0.4}");
+  ASSERT_TRUE(
+    wait_for(
+      [&]() {
+        return has_message(
+          operator_browser, "\"type\":\"audio_control_ack\"");
+      }));
+  EXPECT_TRUE(has_message(operator_browser, "\"ok\":true"));
+  EXPECT_EQ(audio_port_.apply_calls, 1);
+  EXPECT_TRUE(audio_port_.last_request.has_ptt_active);
+  EXPECT_TRUE(audio_port_.last_request.ptt_active);
+  EXPECT_TRUE(audio_port_.last_request.has_volume);
+  EXPECT_DOUBLE_EQ(audio_port_.last_request.volume, 0.4);
+  EXPECT_GE(bridge_->status().audio_controls_accepted, 1u);
+
+  auto viewer_browser = create_browser("view-audio", "viewer");
+  ASSERT_TRUE(connect(viewer_browser));
+  send_control(
+    viewer_browser,
+    "{\"type\":\"audio_control\",\"mic_muted\":true}");
+  ASSERT_TRUE(
+    wait_for(
+      [&]() {
+        return has_message(
+          viewer_browser, "\"error\":\"forbidden\"");
+      }));
+  EXPECT_EQ(audio_port_.apply_calls, 1);
+  EXPECT_GE(bridge_->status().audio_controls_rejected, 1u);
+
+  // A secondary viewer closing must not release the operator's held PTT.
+  bridge_->close_session("view-audio", "test");
+  bridge_->poll();
+  EXPECT_EQ(audio_port_.release_calls, 0);
+  EXPECT_TRUE(audio_port_.state.ptt_active);
+  // Closing the PTT holder session must release it (no latched push-to-talk).
+  bridge_->close_session("op-audio", "test");
+  EXPECT_GE(audio_port_.release_calls, 1);
+  EXPECT_FALSE(audio_port_.state.ptt_active);
 }
 }  // namespace

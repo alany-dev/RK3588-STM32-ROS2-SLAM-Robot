@@ -57,6 +57,51 @@ bool read_integer_field(
   return true;
 }
 
+bool read_bool_field(
+  const JsonObject & object, const char * key, bool & has, bool & value,
+  std::string & error)
+{
+  JsonValue field;
+  if (!object.get(key, field)) {
+    return true;
+  }
+  if (!field.is_bool()) {
+    error = std::string(key) + " must be a boolean";
+    return false;
+  }
+  has = true;
+  value = field.boolean;
+  return true;
+}
+
+std::string audio_media_json(const AudioMediaState & state)
+{
+  JsonBuilder builder;
+  builder.boolean("enabled", state.enabled);
+  builder.boolean("available", state.available);
+  builder.boolean("degraded", state.degraded);
+  builder.boolean("aec_available", state.aec_available);
+  builder.boolean("ptt_mode", state.ptt_mode);
+  builder.boolean("ptt_active", state.ptt_active);
+  builder.boolean("mic_muted", state.mic_muted);
+  builder.boolean("speaker_muted", state.speaker_muted);
+  builder.number("volume", state.volume);
+  builder.string("device", state.device);
+  builder.boolean("fallback_active", state.fallback_active);
+  builder.integer("periods_processed", static_cast<int64_t>(state.periods_processed));
+  builder.integer("capture_xruns", static_cast<int64_t>(state.capture_xruns));
+  builder.integer("playback_xruns", static_cast<int64_t>(state.playback_xruns));
+  builder.integer("recoveries", static_cast<int64_t>(state.recoveries));
+  builder.integer("recover_failures", static_cast<int64_t>(state.recover_failures));
+  builder.integer("reopens", static_cast<int64_t>(state.reopens));
+  builder.integer("encoded_packets", static_cast<int64_t>(state.encoded_packets));
+  builder.integer("encoded_bytes", static_cast<int64_t>(state.encoded_bytes));
+  builder.integer("decoded_packets", static_cast<int64_t>(state.decoded_packets));
+  builder.integer("remote_dropped", static_cast<int64_t>(state.remote_dropped));
+  builder.integer("mic_muted_blocks", static_cast<int64_t>(state.mic_muted_blocks));
+  return builder.str();
+}
+
 std::string format_number(double value)
 {
   if (!std::isfinite(value)) {
@@ -153,6 +198,52 @@ bool parse_av_control_command(
       {
         return false;
       }
+    }
+    return true;
+  }
+  if (out.raw_type == "audio_control") {
+    out.type = AvControlCommandType::kAudioControl;
+    AudioControlRequest & request = out.audio_control;
+    JsonValue field;
+    if (object.get("ptt_active", field)) {
+      if (!field.is_bool()) {
+        error = "ptt_active must be a boolean";
+        return false;
+      }
+      request.has_ptt_active = true;
+      request.ptt_active = field.boolean;
+    } else if (object.get("ptt", field)) {
+      if (!field.is_bool()) {
+        error = "ptt must be a boolean";
+        return false;
+      }
+      request.has_ptt_active = true;
+      request.ptt_active = field.boolean;
+    }
+    if (!read_bool_field(
+        object, "ptt_mode", request.has_ptt_mode, request.ptt_mode, error) ||
+      !read_bool_field(
+        object, "mic_muted", request.has_mic_muted, request.mic_muted, error) ||
+      !read_bool_field(
+        object, "speaker_muted", request.has_speaker_muted,
+        request.speaker_muted, error))
+    {
+      return false;
+    }
+    if (object.get("volume", field)) {
+      if (!field.is_number() || !std::isfinite(field.number)) {
+        error = "volume must be a number";
+        return false;
+      }
+      request.has_volume = true;
+      request.volume = field.number;
+    }
+    if (!request.has_ptt_active && !request.has_ptt_mode &&
+      !request.has_mic_muted && !request.has_speaker_muted &&
+      !request.has_volume)
+    {
+      error = "audio_control requires at least one field";
+      return false;
     }
     return true;
   }
@@ -259,6 +350,7 @@ std::string media_state_json(const AvMediaState & state)
   builder.integer("viewers", static_cast<int64_t>(state.viewers));
   builder.integer("max_viewers", static_cast<int64_t>(state.max_viewers));
   builder.boolean("encoding", state.encoding);
+  builder.raw("audio", audio_media_json(state.audio));
   return builder.str();
 }
 
@@ -272,6 +364,19 @@ std::string media_config_ack_json(
   builder.integer("height", state.height);
   builder.integer("fps", state.fps);
   builder.integer("bitrate_bps", state.bitrate_bps);
+  if (!error.empty()) {
+    builder.string("error", error);
+  }
+  return builder.str();
+}
+
+std::string audio_control_ack_json(
+  bool ok, const AudioMediaState & state, const std::string & error)
+{
+  JsonBuilder builder;
+  builder.string("type", "audio_control_ack");
+  builder.boolean("ok", ok);
+  builder.raw("audio", audio_media_json(state));
   if (!error.empty()) {
     builder.string("error", error);
   }
