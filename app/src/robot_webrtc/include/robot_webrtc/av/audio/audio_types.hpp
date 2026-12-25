@@ -132,6 +132,36 @@ struct AudioMediaState
   uint64_t mic_muted_blocks = 0;
 };
 
+inline bool operator==(const AudioMediaState & a, const AudioMediaState & b)
+{
+  return a.enabled == b.enabled && a.available == b.available &&
+         a.degraded == b.degraded && a.aec_available == b.aec_available &&
+         a.ptt_mode == b.ptt_mode && a.ptt_active == b.ptt_active &&
+         a.mic_muted == b.mic_muted &&
+         a.speaker_muted == b.speaker_muted && a.volume == b.volume &&
+         a.device == b.device && a.fallback_active == b.fallback_active &&
+         a.periods_processed == b.periods_processed &&
+         a.capture_xruns == b.capture_xruns &&
+         a.playback_xruns == b.playback_xruns &&
+         a.recoveries == b.recoveries &&
+         a.recover_failures == b.recover_failures && a.reopens == b.reopens &&
+         a.encoded_packets == b.encoded_packets &&
+         a.encoded_bytes == b.encoded_bytes &&
+         a.decoded_packets == b.decoded_packets &&
+         a.remote_dropped == b.remote_dropped &&
+         a.mic_muted_blocks == b.mic_muted_blocks;
+}
+
+inline bool operator!=(const AudioMediaState & a, const AudioMediaState & b)
+{
+  return !(a == b);
+}
+
+// True when the discrete audio state carried in media_state changed. Counters
+// are deliberately excluded so media_state is not broadcast every period.
+bool audio_media_state_changed(
+  const AudioMediaState & before, const AudioMediaState & after);
+
 // Browser audio_control request. Only fields present in the JSON are applied.
 struct AudioControlRequest
 {

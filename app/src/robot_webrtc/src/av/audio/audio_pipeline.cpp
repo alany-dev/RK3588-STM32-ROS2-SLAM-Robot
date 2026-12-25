@@ -48,11 +48,14 @@ AudioPipeline::AudioPipeline(
   if (!deps_.now_fn) {
     deps_.now_fn = common::monotonic_now_ns;
   }
+  // Defensive only: valid configs come from validate_audio_config(); fall back
+  // through AudioConfig so the default values keep a single source of truth.
+  const AudioConfig defaults;
   if (config_.sample_rate <= 0) {
-    config_.sample_rate = 48000;
+    config_.sample_rate = defaults.sample_rate;
   }
   if (config_.period_frames <= 0) {
-    config_.period_frames = 960;
+    config_.period_frames = defaults.period_frames;
   }
   ptt_mode_.store(config_.ptt_mode);
   volume_.store(std::clamp(config_.volume_percent / 100.0, 0.0, 1.0));
@@ -106,9 +109,11 @@ void AudioPipeline::sync_config_to_status_locked()
 
 void AudioPipeline::refresh_effective_mute_locked()
 {
+  AudioDegradeState degrade;
+  degrade.aec_available = status_.aec_available;
+  degrade.playback_active = status_.playback_active;
   status_.mic_mute_requested = mic_muted_.load();
-  status_.mic_muted = status_.mic_mute_requested ||
-    (!status_.aec_available && status_.playback_active);
+  status_.mic_muted = status_.mic_mute_requested || degrade.mic_muted();
 }
 
 bool AudioPipeline::open(std::string & error)
@@ -421,11 +426,22 @@ void AudioPipeline::worker_loop()
   const int64_t period_ns =
     static_cast<int64_t>(std::max(1, config_.period_frames)) * 1'000'000'000LL /
     std::max(1, config_.sample_rate);
+  // The ALSA waits inside process_period() are the normal pacing: writing one
+  // period per period keeps the 4-period buffer full. Do NOT add a
+  // sleep_for(period - elapsed) on the common path: even a 0.1 ms timer
+  // overshoot every period makes the loop slower than the hardware clock, so
+  // the playback buffer drains and capture accumulates until a paired xrun
+  // (about 13 s at 0.15 ms/period on this board). Only sleep when the period
+  // returned without blocking (device closed, disabled, or a fake backend that
+  // returns instantly) so the worker never busy-spins.
+  const int64_t fast_path_ns = period_ns / 4;
   while (!worker_stop_.load()) {
     const int64_t begin_ns = deps_.now_fn();
     process_period();
     const int64_t elapsed_ns = deps_.now_fn() - begin_ns;
-    if (elapsed_ns < period_ns) {
+    if (!opened_) {
+      std::this_thread::sleep_for(std::chrono::nanoseconds(period_ns));
+    } else if (elapsed_ns < fast_path_ns) {
       std::this_thread::sleep_for(std::chrono::nanoseconds(period_ns - elapsed_ns));
     }
   }
@@ -499,8 +515,10 @@ void AudioPipeline::process_period()
   }
   // 2. Half-duplex fallback mutes the robot microphone while the speaker is
   // active when AEC is unavailable; local mic mute and PTT are independent.
-  const bool effective_mic_muted = mic_mute_requested ||
-    (!aec_available_ && playback_active);
+  AudioDegradeState degrade;
+  degrade.aec_available = aec_available_;
+  degrade.playback_active = playback_active;
+  const bool effective_mic_muted = mic_mute_requested || degrade.mic_muted();
   {
     std::lock_guard<std::mutex> lock(status_mutex_);
     status_.ptt_mode = ptt_mode;

@@ -22,6 +22,8 @@
 #include <algorithm>
 #include <utility>
 
+#include "robot_webrtc/common/time/clock.hpp"
+
 namespace robot_webrtc::av
 {
 namespace
@@ -120,6 +122,10 @@ void AvWebRtcBridge::stop()
   if (session_) {
     session_->close_all();
   }
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    ptt_session_id_.clear();
+  }
   if (audio_port_ != nullptr) {
     audio_port_->release_ptt();
   }
@@ -159,7 +165,15 @@ void AvWebRtcBridge::close_session(
   const std::string & session_id, const std::string & reason)
 {
   session_->close_session(session_id, reason);
-  if (audio_port_ != nullptr) {
+  bool release_ptt = false;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!ptt_session_id_.empty() && ptt_session_id_ == session_id) {
+      ptt_session_id_.clear();
+      release_ptt = true;
+    }
+  }
+  if (release_ptt && audio_port_ != nullptr) {
     audio_port_->release_ptt();
   }
 }
@@ -167,6 +181,10 @@ void AvWebRtcBridge::close_session(
 void AvWebRtcBridge::close_all()
 {
   session_->close_all();
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    ptt_session_id_.clear();
+  }
   if (audio_port_ != nullptr) {
     audio_port_->release_ptt();
   }
@@ -176,6 +194,13 @@ bool AvWebRtcBridge::poll_relay(std::string & type, common::SignalingRelay & out
 {
   return session_->poll_relay(type, out);
 }
+
+namespace
+{
+// media_state carries audio counters; refresh them at 1 Hz while discrete
+// state changes are broadcast immediately.
+constexpr int64_t kMediaStatePeriodNs = 1'000'000'000LL;
+}  // namespace
 
 AvMediaState AvWebRtcBridge::current_media_state() const
 {
@@ -201,7 +226,7 @@ AvMediaState AvWebRtcBridge::current_media_state() const
   return state;
 }
 
-void AvWebRtcBridge::update_media_state()
+void AvWebRtcBridge::update_media_state(int64_t now_ns)
 {
   AvMediaState state = current_media_state();
   if (encode_stage_ != nullptr) {
@@ -209,10 +234,39 @@ void AvWebRtcBridge::update_media_state()
     std::lock_guard<std::mutex> lock(mutex_);
     last_encode_error_ = status.error;
   }
-  session_->set_media_state(state);
+  if (now_ns <= 0) {
+    now_ns = common::monotonic_now_ns();
+  }
+  bool send = false;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    bool discrete_changed = !has_last_media_state_;
+    if (!discrete_changed) {
+      const AvMediaState & prev = last_media_state_;
+      discrete_changed = state.encoder != prev.encoder ||
+        state.width != prev.width || state.height != prev.height ||
+        state.fps != prev.fps || state.bitrate_bps != prev.bitrate_bps ||
+        state.gop_frames != prev.gop_frames ||
+        state.viewers != prev.viewers ||
+        state.max_viewers != prev.max_viewers ||
+        state.encoding != prev.encoding ||
+        audio_media_state_changed(state.audio, prev.audio);
+    }
+    const bool periodic = !has_last_media_state_ ||
+      now_ns - last_media_state_ns_ >= kMediaStatePeriodNs;
+    if (discrete_changed || periodic) {
+      last_media_state_ = state;
+      last_media_state_ns_ = now_ns;
+      has_last_media_state_ = true;
+      send = true;
+    }
+  }
+  if (send) {
+    session_->set_media_state(state);
+  }
 }
 
-void AvWebRtcBridge::poll()
+void AvWebRtcBridge::poll(int64_t now_ns)
 {
   if (encode_stage_ != nullptr) {
     std::shared_ptr<EncodedFrameQueue> queue;
@@ -243,18 +297,27 @@ void AvWebRtcBridge::poll()
       }
     }
   }
-  update_media_state();
+  update_media_state(now_ns);
   process_pending_media_configs();
   session_->pump();
   std::vector<std::string> closed;
   std::vector<std::string> reasons;
   session_->take_closed_sessions(closed, &reasons);
   if (!closed.empty()) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    viewers_closed_ += closed.size();
-    last_closed_session_ = closed.back();
-    last_closed_reason_ = reasons.empty() ? std::string() : reasons.back();
-    if (audio_port_ != nullptr) {
+    bool release_ptt = false;
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      viewers_closed_ += closed.size();
+      last_closed_session_ = closed.back();
+      last_closed_reason_ = reasons.empty() ? std::string() : reasons.back();
+      for (const std::string & session_id : closed) {
+        if (!ptt_session_id_.empty() && session_id == ptt_session_id_) {
+          release_ptt = true;
+          ptt_session_id_.clear();
+        }
+      }
+    }
+    if (release_ptt && audio_port_ != nullptr) {
       audio_port_->release_ptt();
     }
   }
@@ -348,6 +411,13 @@ std::string AvWebRtcBridge::handle_control(
     {
       std::lock_guard<std::mutex> lock(mutex_);
       audio_controls_accepted_++;
+      if (command.audio_control.has_ptt_active) {
+        if (command.audio_control.ptt_active) {
+          ptt_session_id_ = session_id;
+        } else if (ptt_session_id_ == session_id) {
+          ptt_session_id_.clear();
+        }
+      }
     }
     return audio_control_ack_json(
       true, audio_port_->audio_media_state(), std::string());

@@ -38,8 +38,12 @@ namespace
 class WebRtcEchoCanceller : public EchoCanceller
 {
 public:
-  WebRtcEchoCanceller(webrtc::AudioProcessing * apm, int delay_ms)
-  : apm_(apm), delay_ms_(delay_ms) {}
+  WebRtcEchoCanceller(
+    webrtc::AudioProcessing * apm, int sample_rate, int delay_ms)
+  : apm_(apm), sample_rate_(sample_rate), delay_ms_(delay_ms),
+    near_(static_cast<size_t>(std::max(1, sample_rate / 50)), 0.0F),
+    far_(static_cast<size_t>(std::max(1, sample_rate / 50)), 0.0F),
+    out_(static_cast<size_t>(std::max(1, sample_rate / 50)), 0.0F) {}
 
   ~WebRtcEchoCanceller() override
   {
@@ -53,7 +57,7 @@ public:
     int16_t * out) override
   {
     if (apm_ == nullptr || near == nullptr || far == nullptr || out == nullptr ||
-      frames <= 0 || frames > kMaxFrameSamples)
+      frames <= 0 || static_cast<size_t>(frames) > near_.size())
     {
       return false;
     }
@@ -67,14 +71,14 @@ public:
     // The far-end reference must be analyzed before the near-end frame; the
     // board delay is supplied every frame (0.3.1 returns BAD_DATA otherwise).
     int rc = apm_->AnalyzeReverseStream(
-      far_plane, frames, kSampleRate, webrtc::AudioProcessing::kMono);
+      far_plane, frames, sample_rate_, webrtc::AudioProcessing::kMono);
     if (rc != 0) {
       return false;
     }
     apm_->set_stream_delay_ms(delay_ms_);
     rc = apm_->ProcessStream(
-      near_plane, frames, kSampleRate, webrtc::AudioProcessing::kMono,
-      kSampleRate, webrtc::AudioProcessing::kMono, out_plane);
+      near_plane, frames, sample_rate_, webrtc::AudioProcessing::kMono,
+      sample_rate_, webrtc::AudioProcessing::kMono, out_plane);
     if (rc != 0) {
       return false;
     }
@@ -86,14 +90,13 @@ public:
   }
 
 private:
-  static constexpr int kSampleRate = 48000;
-  // Largest APM frame is 20 ms at 48 kHz; the pipeline sends 10 ms frames.
-  static constexpr int kMaxFrameSamples = 960;
   webrtc::AudioProcessing * apm_ = nullptr;
-  int delay_ms_ = 81;
-  std::vector<float> near_ = std::vector<float>(kMaxFrameSamples, 0.0F);
-  std::vector<float> far_ = std::vector<float>(kMaxFrameSamples, 0.0F);
-  std::vector<float> out_ = std::vector<float>(kMaxFrameSamples, 0.0F);
+  int sample_rate_ = 0;
+  int delay_ms_ = 0;
+  // Sized for the largest APM frame the pipeline can send (20 ms).
+  std::vector<float> near_;
+  std::vector<float> far_;
+  std::vector<float> out_;
 };
 }  // namespace
 
@@ -132,7 +135,8 @@ std::unique_ptr<EchoCanceller> create_webrtc_echo_canceller(
     delete apm;
     return nullptr;
   }
-  return std::make_unique<WebRtcEchoCanceller>(apm, config.aec_delay_ms);
+  return std::make_unique<WebRtcEchoCanceller>(
+    apm, config.sample_rate, config.aec_delay_ms);
 }
 }  // namespace robot_webrtc::av
 

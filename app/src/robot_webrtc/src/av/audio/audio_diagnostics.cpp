@@ -195,6 +195,22 @@ std::string audio_state_json(const AudioStatus & status)
   return builder.str();
 }
 
+bool audio_media_state_changed(
+  const AudioMediaState & before, const AudioMediaState & after)
+{
+  return before.enabled != after.enabled ||
+         before.available != after.available ||
+         before.degraded != after.degraded ||
+         before.aec_available != after.aec_available ||
+         before.ptt_mode != after.ptt_mode ||
+         before.ptt_active != after.ptt_active ||
+         before.mic_muted != after.mic_muted ||
+         before.speaker_muted != after.speaker_muted ||
+         before.volume != after.volume ||
+         before.device != after.device ||
+         before.fallback_active != after.fallback_active;
+}
+
 AudioMediaState audio_media_state_from_status(const AudioStatus & status)
 {
   AudioMediaState state;

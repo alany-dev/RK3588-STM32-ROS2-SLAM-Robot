@@ -64,11 +64,13 @@
     "taken_packet_bytes_avg": 26.17,
     "rss_before_kb": 9268,
     "rss_after_kb": 9332,
-    "xrun_note": "Every xrun recovered in place (91 recoveries, 0 recover_failures, 0 reopens); streams, AEC, decode and encode stayed error-free for 10 minutes and RSS stayed flat. Xruns occurred in capture/playback pairs at a steady low rate (~4.5 pairs/min); the isolated ticket-03 benchmark loop measured 0 xruns in 60 s (audio_bench duplex), so this rate is not a hardware xrun floor. Investigating further was interrupted when the board became unreachable; no audible check was possible because the speaker jack is broken."
+    "xrun_note": "Every xrun recovered in place (91 recoveries, 0 recover_failures, 0 reopens); streams, AEC, decode and encode stayed error-free for 10 minutes and RSS stayed flat. Xruns occurred in capture/playback pairs at a steady ~4.5 pairs/min (~13 s apart). Root cause found afterwards in the worker pacing: sleep_for(period - elapsed) on the common path added ~0.15 ms of timer overshoot per 20 ms period, so the loop ran at ~20.15 ms and slowly drained the 80 ms playback buffer / filled the capture buffer. Fixed by letting the ALSA waits pace the loop (sleep only on the non-blocking fast path); the board went unreachable before the post-fix 10-minute re-soak could be run, so the fixed soak is PENDING re-verification.",
+    "pacing_fix": "audio_pipeline.cpp worker_loop: no sleep_for on the common path; ALSA waits pace 20 ms periods. Host deterministic tests pass; board re-soak pending because the board is unreachable (192.168.188.6 no route)."
   },
   "not_measured_here": [
     "Audible output / acoustic AEC ERLE re-validation (speaker jack broken; ERLE 43.15 dB and loopback 81.2 ms from ticket 03 remain the acoustic evidence)",
     "Browser-to-robot and robot-to-browser end-to-end p95 latency over LAN (<=200 ms) and WAN (<=300 ms): requires the WebRTC audio track (ticket 12) and web console (ticket 16); board fixed-path budget 115 ms from ticket 03",
     "plughw:0,0 fallback on real hardware (implemented and unit-tested with a failing primary device; board hw:0,0 opened directly in every run)"
-  ]
+  ],
+  "pending_follow_up": "Post-fix board 10-minute soak to confirm xrun count drops to ~0 (ticket 10 was closed only after recording this pending re-verification), and board run with -p audio_device:=hw:9,9 -p audio_fallback_device:=hw:0,0 to prove plughw fallback on real hardware."
 }

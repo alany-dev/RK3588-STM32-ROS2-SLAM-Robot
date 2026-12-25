@@ -387,7 +387,7 @@ public:
         drain_bridge_relays();
       }
     }
-    bridge_->poll();
+    bridge_->poll(now_ns);
   }
 
   AvWebRtcRuntimeStatus status() const

@@ -878,8 +878,14 @@ TEST_F(AvLoopbackTest, AudioControlIsRoleGatedAndCarriedInMediaState)
   EXPECT_EQ(audio_port_.apply_calls, 1);
   EXPECT_GE(bridge_->status().audio_controls_rejected, 1u);
 
-  // A closed session must not leave push-to-talk latched.
+  // A secondary viewer closing must not release the operator's held PTT.
+  bridge_->close_session("view-audio", "test");
+  bridge_->poll();
+  EXPECT_EQ(audio_port_.release_calls, 0);
+  EXPECT_TRUE(audio_port_.state.ptt_active);
+  // Closing the PTT holder session must release it (no latched push-to-talk).
   bridge_->close_session("op-audio", "test");
   EXPECT_GE(audio_port_.release_calls, 1);
+  EXPECT_FALSE(audio_port_.state.ptt_active);
 }
 }  // namespace

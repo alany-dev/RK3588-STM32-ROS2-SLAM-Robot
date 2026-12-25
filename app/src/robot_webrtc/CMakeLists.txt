@@ -73,7 +73,6 @@ set(ROBOT_WEBRTC_AUDIO_DEPS_DIR
   CACHE PATH "Project-local audio dependency prefix (Opus/WebRTC APM)")
 set(_robot_webrtc_audio_include_hints
   "${ROBOT_WEBRTC_AUDIO_DEPS_DIR}/usr/include"
-  "/home/cat/work/audio-bench/deps/usr/include"
   "/home/cat/local/include"
   "$ENV{HOME}/local/include"
 )
@@ -81,7 +80,6 @@ set(_robot_webrtc_audio_library_hints
   "${ROBOT_WEBRTC_AUDIO_DEPS_DIR}/usr/lib/${CMAKE_LIBRARY_ARCHITECTURE}"
   "${ROBOT_WEBRTC_AUDIO_DEPS_DIR}/usr/lib/aarch64-linux-gnu"
   "${ROBOT_WEBRTC_AUDIO_DEPS_DIR}/usr/lib/x86_64-linux-gnu"
-  "/home/cat/work/audio-bench/deps/usr/lib/aarch64-linux-gnu"
   "/home/cat/local/lib"
   "$ENV{HOME}/local/lib"
 )
@@ -103,7 +101,6 @@ find_path(WEBRTC_APM_INCLUDE_DIR
   HINTS
     "${ROBOT_WEBRTC_AUDIO_DEPS_DIR}/usr/include/webrtc_audio_processing"
     ${_robot_webrtc_audio_include_hints}
-    "/home/cat/work/audio-bench/deps/usr/include/webrtc_audio_processing"
 )
 find_library(WEBRTC_APM_LIBRARY webrtc_audio_processing
   HINTS ${_robot_webrtc_audio_library_hints})
@@ -454,6 +451,15 @@ if(BUILD_TESTING)
     target_link_libraries(test_webrtc_data_session robot_webrtc_control_core)
 
     # The node contract: topic names, the E-stop gate and latched telemetry.
+    # AV node contract: /robot_webrtc/audio_state, validated audio parameters
+    # and the audio.* diagnostics keys (capture/encode/streaming disabled).
+    ament_add_gtest(test_av_node_audio
+      test/integration/av_node/test_av_node_audio.cpp)
+    target_link_libraries(test_av_node_audio robot_webrtc_common)
+    ament_target_dependencies(test_av_node_audio
+      rclcpp diagnostic_msgs std_msgs)
+    set_tests_properties(test_av_node_audio PROPERTIES TIMEOUT 60)
+
     ament_add_gtest(test_data_node_topics
       test/integration/data_node/test_data_node_topics.cpp)
     target_link_libraries(test_data_node_topics

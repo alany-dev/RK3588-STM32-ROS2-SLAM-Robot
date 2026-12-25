@@ -235,9 +235,7 @@ public:
       "audio_periods", audio_defaults.periods);
     const int audio_prefill_periods = declare_parameter<int>(
       "audio_prefill_periods", audio_defaults.prefill_periods);
-    const int audio_half_duplex_hangover_periods = declare_parameter<int>(
-      "audio_half_duplex_hangover_periods",
-      audio_defaults.half_duplex_hangover_periods);
+
     const int audio_volume_percent = declare_parameter<int>(
       "audio_volume_percent", audio_defaults.volume_percent);
     const int audio_capture_gain_raw = declare_parameter<int>(
@@ -246,8 +244,7 @@ public:
       declare_parameter<bool>("audio_aec_enabled", audio_defaults.aec_enabled);
     const int audio_aec_delay_ms = declare_parameter<int>(
       "audio_aec_delay_ms", audio_defaults.aec_delay_ms);
-    const int audio_aec_failure_threshold = declare_parameter<int>(
-      "audio_aec_failure_threshold", audio_defaults.aec_failure_threshold);
+
     const int audio_opus_bitrate_bps = declare_parameter<int>(
       "audio_opus_bitrate_bps", audio_defaults.opus_bitrate_bps);
     const int audio_opus_complexity = declare_parameter<int>(
@@ -258,12 +255,7 @@ public:
       declare_parameter<bool>("audio_opus_dtx", audio_defaults.opus_dtx);
     const bool audio_ptt_mode =
       declare_parameter<bool>("audio_ptt_mode", audio_defaults.ptt_mode);
-    const int audio_remote_queue_packets = declare_parameter<int>(
-      "audio_remote_queue_packets",
-      static_cast<int>(audio_defaults.remote_queue_packets));
-    const int audio_encoded_queue_packets = declare_parameter<int>(
-      "audio_encoded_queue_packets",
-      static_cast<int>(audio_defaults.encoded_queue_packets));
+
     const std::string audio_state_topic = declare_parameter<std::string>(
       "audio_state_topic", audio_defaults.state_topic);
     AudioConfig audio_config;
@@ -274,22 +266,17 @@ public:
     audio_config.period_frames = audio_period_frames;
     audio_config.periods = audio_periods;
     audio_config.prefill_periods = audio_prefill_periods;
-    audio_config.half_duplex_hangover_periods =
-      audio_half_duplex_hangover_periods;
+
     audio_config.volume_percent = audio_volume_percent;
     audio_config.capture_gain_raw = audio_capture_gain_raw;
     audio_config.aec_enabled = audio_aec_enabled;
     audio_config.aec_delay_ms = audio_aec_delay_ms;
-    audio_config.aec_failure_threshold = audio_aec_failure_threshold;
     audio_config.opus_bitrate_bps = audio_opus_bitrate_bps;
     audio_config.opus_complexity = audio_opus_complexity;
     audio_config.opus_fec = audio_opus_fec;
     audio_config.opus_dtx = audio_opus_dtx;
     audio_config.ptt_mode = audio_ptt_mode;
-    audio_config.remote_queue_packets = static_cast<size_t>(
-      std::max(1, audio_remote_queue_packets));
-    audio_config.encoded_queue_packets = static_cast<size_t>(
-      std::max(1, audio_encoded_queue_packets));
+
     audio_config.state_topic = audio_state_topic;
     const AudioConfigValidation audio_validated =
       validate_audio_config(audio_config);
