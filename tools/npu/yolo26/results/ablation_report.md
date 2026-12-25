@@ -101,7 +101,7 @@
 
 ## 6. 系统验证现状与缺口（Phase 4 / §2）
 
-已验证：10 Hz 节拍（stride=3，30 fps 源，6 s 冒烟 60/60 帧）；RSS 增量 134.2 MiB（候选 2+2 pool+post，≤256 MB；优化后 2+2 ~140 MiB）；NPU 温度 41–56 °C；0 丢帧/超时/过期（短时、无相机/无编码/无 WebRTC 并发）；生产路径 depth 654 帧精度门 PASS、seg 多帧逐 bit 一致与高置信一致（`prod_path_gate.md`）；优化 seg 后处理 2.9 ms、pool+post e2e p50/p95 59.7/64.0 ms（2+2，干净轮次）。
+已验证：10 Hz 节拍（stride=3，30 fps 源，6 s 冒烟 60/60 帧）；RSS 增量 134.2 MiB（候选 2+2 pool+post，≤256 MB；优化后 2+2 ~140 MiB）；NPU 温度 41–56 °C；0 丢帧/超时/过期（短时、无相机/无编码/无 WebRTC 并发）；生产路径 depth 654 帧精度门 PASS、seg 多帧逐 bit 一致与高置信一致（`prod_path_gate.md`）；优化 seg 后处理 2.9 ms、pool+post e2e p50/p95 59.7/64.0 ms（2+2，干净轮次）；板端 `robot_webrtc_av` 以 `capture_enabled=false perception_enabled=true` 构建并启动成功（4 个 RKNN context，日志 `rknn=found rga=found`，无帧流）。
 
 未验证/未完成：
 - **完整 system p95 ≤100 ms**（`av-perception` 发布联调、采集 DQ + EIS warp + 后处理 + 3D/跟踪/补偿/发布一体；票 20/21）；按典型值粗估 ~93–96 ms、无余量，且共享板瞬时干扰下尾部曾到 105 ms；
