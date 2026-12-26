@@ -1,21 +1,5 @@
-import math, sys, time
+import math, time
 import rclpy
-
-
-def parse_map_to_odom(argv):
-    # Default stays identity for ticket 17; `--map-to-odom=x,y,yaw` lets ticket
-    # 18 exercise local-costmap click conversion with a non-identity transform.
-    value = '0,0,0'
-    for index, arg in enumerate(argv):
-        if arg == '--map-to-odom' and index + 1 < len(argv):
-            value = argv[index + 1]
-        elif arg.startswith('--map-to-odom='):
-            value = arg.split('=', 1)[1]
-    try:
-        x, y, yaw = (float(part) for part in value.split(','))
-    except (ValueError, TypeError):
-        x, y, yaw = 0.0, 0.0, 0.0
-    return x, y, yaw
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, DurabilityPolicy, ReliabilityPolicy
 from nav_msgs.msg import OccupancyGrid, Path, Odometry
@@ -40,11 +24,7 @@ class FakeEnv(Node):
         tf.header.stamp = self.get_clock().now().to_msg()
         tf.header.frame_id = 'map'
         tf.child_frame_id = 'odom'
-        map_x, map_y, map_yaw = parse_map_to_odom(sys.argv)
-        tf.transform.translation.x = map_x
-        tf.transform.translation.y = map_y
-        tf.transform.rotation.z = math.sin(map_yaw / 2.0)
-        tf.transform.rotation.w = math.cos(map_yaw / 2.0)
+        tf.transform.rotation.w = 1.0
         self.tf_broadcaster.sendTransform(tf)
         self.start = time.monotonic()
         self.publish_global_map()
@@ -53,9 +33,7 @@ class FakeEnv(Node):
         self.create_timer(1.0, self.on_vectors)
         self.create_timer(5.0, self.on_battery)
         self.create_timer(1.5, self.on_goal_once)
-        # ticket 18 gating starts from an idle nav state; --no-goal-pose keeps
-        # the RViz goal echo out of telemetry until the Web goal is sent.
-        self.goal_sent = '--no-goal-pose' in sys.argv
+        self.goal_sent = False
 
     def stamp(self, msg):
         msg.header.stamp = self.get_clock().now().to_msg()

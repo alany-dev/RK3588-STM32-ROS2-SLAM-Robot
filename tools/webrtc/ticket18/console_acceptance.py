@@ -258,6 +258,22 @@ async def run(options):
         operator_snap = await snapshot(cdp, operator)
         global_meta = operator_snap['maps']['global']
         local_meta = operator_snap['maps']['local']
+        result['steps']['maps'] = {
+            'global': {
+                'version': global_meta['version'], 'width': global_meta['width'],
+                'height': global_meta['height'], 'resolution': global_meta['resolution'],
+                'originX': global_meta['originX'], 'originY': global_meta['originY'],
+                'frameId': global_meta.get('frameId'), 'encoding': global_meta.get('encoding'),
+            },
+            'local': {
+                'version': local_meta['version'], 'width': local_meta['width'],
+                'height': local_meta['height'], 'resolution': local_meta['resolution'],
+                'originX': local_meta['originX'], 'originY': local_meta['originY'],
+                'frameId': local_meta.get('frameId'), 'encoding': local_meta.get('encoding'),
+                'mapToOdom': local_meta['mapToOdom'],
+            },
+            'stats': operator_snap['maps']['stats'],
+        }
         check(local_meta['mapToOdom']['valid'] is True, 'local map carries a valid map_to_odom', local_meta['mapToOdom'])
         check(abs(local_meta['mapToOdom']['x'] - 0.5) < 0.05 and
               abs(local_meta['mapToOdom']['y'] + 0.3) < 0.05 and
