@@ -453,6 +453,9 @@ public:
     const int perception_result_ttl_ms = declare_parameter<int>(
       "perception_result_ttl_ms",
       static_cast<int>(perception_defaults.result_ttl_ns / 1'000'000LL));
+    const int safe_perception_result_ttl_ms = validated_int(
+      "perception_result_ttl_ms", perception_result_ttl_ms, 1, 60'000,
+      static_cast<int>(perception_defaults.result_ttl_ns / 1'000'000LL));
     const int perception_input_fps = declare_parameter<int>(
       "perception_input_fps",
       static_cast<int>(perception_defaults.ladder.input_fps));
@@ -491,6 +494,24 @@ public:
       "perception_publish_masks", perception_processor_defaults.publish_masks);
     const int perception_max_objects = declare_parameter<int>(
       "perception_max_objects",
+      static_cast<int>(perception_processor_defaults.max_publish_objects));
+    const double safe_perception_fx = validated_double(
+      "perception_fx", perception_fx, 0.0, 20'000.0,
+      perception_processor_defaults.fallback_fx);
+    const double safe_perception_fy = validated_double(
+      "perception_fy", perception_fy, 0.0, 20'000.0,
+      perception_processor_defaults.fallback_fy);
+    const double safe_perception_cx = validated_double(
+      "perception_cx", perception_cx, 0.0, 20'000.0,
+      perception_processor_defaults.fallback_cx);
+    const double safe_perception_cy = validated_double(
+      "perception_cy", perception_cy, 0.0, 20'000.0,
+      perception_processor_defaults.fallback_cy);
+    const int safe_perception_grid_scale = validated_int(
+      "perception_grid_scale", perception_grid_scale, 1, 16,
+      perception_processor_defaults.grid_scale);
+    const int safe_perception_max_objects = validated_int(
+      "perception_max_objects", perception_max_objects, 0, 1024,
       static_cast<int>(perception_processor_defaults.max_publish_objects));
     int safe_encode_width = encode_width;
     int safe_encode_height = encode_height;
@@ -564,7 +585,7 @@ public:
     perception_config.join_timeout_ns =
       static_cast<int64_t>(std::max(0, perception_join_timeout_ms)) * 1'000'000LL;
     perception_config.result_ttl_ns =
-      static_cast<int64_t>(std::max(0, perception_result_ttl_ms)) * 1'000'000LL;
+      static_cast<int64_t>(safe_perception_result_ttl_ms) * 1'000'000LL;
     perception_config.ladder.input_fps = static_cast<uint32_t>(
       std::max(0, perception_input_fps));
     perception_config.ladder.target_fps = static_cast<uint32_t>(
@@ -599,16 +620,16 @@ public:
     perception_enabled_ = perception_enabled;
 
     PerceptionProcessorConfig perception_processor_config;
-    perception_processor_config.fallback_fx = perception_fx;
-    perception_processor_config.fallback_fy = perception_fy;
-    perception_processor_config.fallback_cx = perception_cx;
-    perception_processor_config.fallback_cy = perception_cy;
-    perception_processor_config.grid_scale = std::max(1, perception_grid_scale);
+    perception_processor_config.fallback_fx = safe_perception_fx;
+    perception_processor_config.fallback_fy = safe_perception_fy;
+    perception_processor_config.fallback_cx = safe_perception_cx;
+    perception_processor_config.fallback_cy = safe_perception_cy;
+    perception_processor_config.grid_scale = safe_perception_grid_scale;
     perception_processor_config.publish_masks = perception_publish_masks;
-    perception_processor_config.max_publish_objects = static_cast<size_t>(
-      std::max(0, perception_max_objects));
-    perception_processor_config.compensation.ttl_ms = static_cast<double>(
-      std::max(0, perception_result_ttl_ms));
+    perception_processor_config.max_publish_objects =
+      static_cast<size_t>(safe_perception_max_objects);
+    perception_processor_config.compensation.ttl_ms =
+      static_cast<double>(safe_perception_result_ttl_ms);
 
     webrtc_config_.streaming = streaming;
     webrtc_config_.signaling_url = signaling_url;

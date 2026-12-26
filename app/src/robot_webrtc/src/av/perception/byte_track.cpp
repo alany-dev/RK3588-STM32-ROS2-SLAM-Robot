@@ -43,20 +43,6 @@ void mat_mul(const double a[kN][kN], const double b[kN][kN], double out[kN][kN])
   }
 }
 
-void mat_mul_rect(
-  const double a[kN][kN], const double b[kN][kM], double out[kN][kM])
-{
-  for (int i = 0; i < kN; ++i) {
-    for (int j = 0; j < kM; ++j) {
-      double sum = 0.0;
-      for (int k = 0; k < kN; ++k) {
-        sum += a[i][k] * b[k][j];
-      }
-      out[i][j] = sum;
-    }
-  }
-}
-
 bool invert4(const double m[kM][kM], double out[kM][kM])
 {
   double a[kM][2 * kM] = {{0.0}};

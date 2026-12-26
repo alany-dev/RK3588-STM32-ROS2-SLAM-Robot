@@ -21,7 +21,6 @@
 
 #include <algorithm>
 #include <atomic>
-#include <chrono>
 #include <cmath>
 #include <condition_variable>
 #include <cstring>
@@ -45,11 +44,9 @@ namespace robot_webrtc::av
 namespace
 {
 
-double now_ms()
+double now_ms(const SegPostOptions & opt)
 {
-  return std::chrono::duration<double, std::milli>(
-    std::chrono::steady_clock::now().time_since_epoch())
-         .count();
+  return opt.now_fn ? static_cast<double>(opt.now_fn()) * 1e-6 : 0.0;
 }
 
 inline float half_to_float(uint16_t h)
@@ -224,12 +221,12 @@ inline void pin_thread(AffinityMode mode, int idx, int total)
 {
   (void)total;
 #if defined(__linux__)
-  if (mode == AffinityMode::None) {return;}
+  if (mode == AffinityMode::kNone) {return;}
   cpu_set_t set;
   CPU_ZERO(&set);
-  if (mode == AffinityMode::A55) {
+  if (mode == AffinityMode::kA55) {
     CPU_SET(idx % 4, &set);
-  } else if (mode == AffinityMode::A76) {
+  } else if (mode == AffinityMode::kA76) {
     CPU_SET(4 + (idx % 4), &set);
   } else {
     static const int order[8] = {4, 5, 6, 7, 0, 1, 2, 3};
@@ -265,7 +262,7 @@ struct WorkerPool
     for (int i = old; i < n; ++i) {
       threads.emplace_back(
         [this, i, am]() {
-          if (am != AffinityMode::None) {pin_thread(am, i, nthreads);}
+          if (am != AffinityMode::kNone) {pin_thread(am, i, nthreads);}
           std::unique_lock<std::mutex> lk(mu);
           int my_epoch = 0;
           for (;; ) {
@@ -375,7 +372,7 @@ inline void dot_proto_into(
   bool simd)
 {
   const int lw = p1 - p0 + 1;
-  if (layout == ProtoLayout::NHWC) {
+  if (layout == ProtoLayout::kNHWC) {
     for (int q = q0; q <= q1; ++q) {
       for (int p = p0; p <= p1; ++p) {
         const PT * base = proto + (static_cast<size_t>(q) * proto_w + p) * n_coeff;
@@ -409,7 +406,7 @@ inline void dot_proto_into(
 
 inline void prepare_mask(
   SegDetection & det, size_t need, std::vector<uint8_t> * recycle,
-  Prof * P)
+  Prof * P, const SegPostOptions & opt)
 {
   if (!P) {
     if (recycle) {
@@ -420,14 +417,14 @@ inline void prepare_mask(
     }
     return;
   }
-  const double t0 = now_ms();
+  const double t0 = now_ms(opt);
   if (recycle) {
     det.mask = std::move(*recycle);
     det.mask.resize(need);
   } else {
     det.mask.assign(need, 0);
   }
-  P->alloc_ms += now_ms() - t0;
+  P->alloc_ms += now_ms(opt) - t0;
 }
 
 template<typename PT>
@@ -446,8 +443,8 @@ bool compute_mask(
   const double scale1_x = (double)proto_w / (double)lb.input_w;  // NOLINT(readability/casting)
   const double scale1_y = (double)proto_h / (double)lb.input_h;  // NOLINT(readability/casting)
 
-  double t0 = P ? now_ms() : 0.0;
-  if (opt.mask_mode == MaskMode::Proto) {
+  double t0 = P ? now_ms(opt) : 0.0;
+  if (opt.mask_mode == MaskMode::kProto) {
     // Direct proto-grid mask: exact bilinear support in proto coords, threshold at proto.
     int s0 = 0, s1 = 0;
     float a = 0.0f;
@@ -475,17 +472,17 @@ bool compute_mask(
     const int lw = p1 - p0 + 1;
     const int lh = q1 - q0 + 1;
     if (lw <= 0 || lh <= 0) {return false;}
-    if (P) {P->map_ms += now_ms() - t0; t0 = now_ms();}
+    if (P) {P->map_ms += now_ms(opt) - t0; t0 = now_ms(opt);}
     S.logits.resize((size_t)lw * lh);  // NOLINT(readability/casting)
     dot_proto_into<PT>(S, proto, proto_h, proto_w, layout, p0, p1, q0, q1, n_coeff, opt.simd);
-    if (P) {P->dot_ms += now_ms() - t0; t0 = now_ms();}
-    det.mask_space = MaskSpace::Proto;
+    if (P) {P->dot_ms += now_ms(opt) - t0; t0 = now_ms(opt);}
+    det.mask_space = MaskSpace::kProto;
     det.mask_x0 = p0;
     det.mask_y0 = q0;
     det.mask_w = lw;
     det.mask_h = lh;
-    prepare_mask(det, (size_t)lw * lh, recycle, P);  // NOLINT(readability/casting)
-    if (P) {t0 = now_ms();}
+    prepare_mask(det, (size_t)lw * lh, recycle, P, opt);  // NOLINT(readability/casting)
+    if (P) {t0 = now_ms(opt);}
     const float thr = opt.mask_thres;
     bool any = false;
     for (size_t i = 0; i < (size_t)lw * lh; ++i) {  // NOLINT(readability/casting)
@@ -493,7 +490,7 @@ bool compute_mask(
       det.mask[i] = on;
       any = any || (on != 0);
     }
-    if (P) {P->up2_ms += now_ms() - t0;}
+    if (P) {P->up2_ms += now_ms(opt) - t0;}
     return any;
   }
 
@@ -550,11 +547,11 @@ bool compute_mask(
   q1 = std::max(0, std::min(q1, proto_h - 1));
   const int lw = p1 - p0 + 1;
   const int lh = q1 - q0 + 1;
-  if (P) {P->map_ms += now_ms() - t0; t0 = now_ms();}
+  if (P) {P->map_ms += now_ms(opt) - t0; t0 = now_ms(opt);}
 
   S.logits.resize((size_t)lw * lh);  // NOLINT(readability/casting)
   dot_proto_into<PT>(S, proto, proto_h, proto_w, layout, p0, p1, q0, q1, n_coeff, opt.simd);
-  if (P) {P->dot_ms += now_ms() - t0; t0 = now_ms();}
+  if (P) {P->dot_ms += now_ms(opt) - t0; t0 = now_ms(opt);}
 
   S.patch.resize((size_t)pw_patch * ph_patch);  // NOLINT(readability/casting)
   if (opt.fast_bilinear) {
@@ -601,16 +598,16 @@ bool compute_mask(
       }
     }
   }
-  if (P) {P->up1_ms += now_ms() - t0; t0 = now_ms();}
+  if (P) {P->up1_ms += now_ms(opt) - t0; t0 = now_ms(opt);}
 
-  if (opt.mask_mode == MaskMode::Model) {
-    det.mask_space = MaskSpace::Model;
+  if (opt.mask_mode == MaskMode::kModel) {
+    det.mask_space = MaskSpace::kModel;
     det.mask_x0 = lb.pad_l + ix_min;
     det.mask_y0 = lb.pad_t + iy_min;
     det.mask_w = pw_patch;
     det.mask_h = ph_patch;
-    prepare_mask(det, (size_t)pw_patch * ph_patch, recycle, P);  // NOLINT(readability/casting)
-    if (P) {t0 = now_ms();}
+    prepare_mask(det, (size_t)pw_patch * ph_patch, recycle, P, opt);  // NOLINT(readability/casting)
+    if (P) {t0 = now_ms(opt);}
     const float thr = opt.mask_thres;
     bool any = false;
     const size_t n = (size_t)pw_patch * ph_patch;  // NOLINT(readability/casting)
@@ -619,17 +616,17 @@ bool compute_mask(
       det.mask[i] = on;
       any = any || (on != 0);
     }
-    if (P) {P->up2_ms += now_ms() - t0;}
+    if (P) {P->up2_ms += now_ms(opt) - t0;}
     return any;
   }
 
-  det.mask_space = MaskSpace::Image;
+  det.mask_space = MaskSpace::kImage;
   det.mask_x0 = x0;
   det.mask_y0 = y0;
   det.mask_w = bw;
   det.mask_h = bh;
-  prepare_mask(det, (size_t)bw * bh, recycle, P);  // NOLINT(readability/casting)
-  if (P) {t0 = now_ms();}
+  prepare_mask(det, (size_t)bw * bh, recycle, P, opt);  // NOLINT(readability/casting)
+  if (P) {t0 = now_ms(opt);}
   bool any = false;
   if (opt.fast_bilinear) {
     // Separable bilinear (bit-identical to the 2D form): horizontal patch rows
@@ -678,7 +675,7 @@ bool compute_mask(
       }
     }
   }
-  if (P) {P->up2_ms += now_ms() - t0;}
+  if (P) {P->up2_ms += now_ms(opt) - t0;}
   return any;
 }
 
@@ -703,7 +700,7 @@ bool decode_impl(
   const int rows = 4 + nc + n_coeff;
   const double conv_ms = S.conv_ms_pending;
   S.conv_ms_pending = 0.0;
-  const double t_begin = opt.profile ? now_ms() - conv_ms : 0.0;
+  const double t_begin = opt.profile ? now_ms(opt) - conv_ms : 0.0;
   double t0 = t_begin;
 
   // Recycle previous masks (reuse_output) before clearing the output vector.
@@ -750,7 +747,7 @@ bool decode_impl(
     }
   }
   double scan_ms = 0.0;
-  if (opt.profile) {double t = now_ms(); scan_ms = t - t0; t0 = t;}
+  if (opt.profile) {double t = now_ms(opt); scan_ms = t - t0; t0 = t;}
 
   S.cands.clear();
   for (int a = 0; a < anchors; ++a) {
@@ -779,7 +776,7 @@ bool decode_impl(
     S.cands.resize(30000);
   }
   double cand_ms = 0.0;
-  if (opt.profile) {double t = now_ms(); cand_ms = t - t0; t0 = t;}
+  if (opt.profile) {double t = now_ms(opt); cand_ms = t - t0; t0 = t;}
 
   S.keep.clear();
   S.suppressed.assign(S.cands.size(), 0);
@@ -824,7 +821,7 @@ bool decode_impl(
     S.keep.resize((size_t)opt.max_det);  // NOLINT(readability/casting)
   }
   double nms_ms = 0.0;
-  if (opt.profile) {double t = now_ms(); nms_ms = t - t0; t0 = t;}
+  if (opt.profile) {double t = now_ms(opt); nms_ms = t - t0; t0 = t;}
 
   std::vector<Job> jobs;
   jobs.reserve(S.keep.size());
@@ -881,7 +878,7 @@ bool decode_impl(
       d.mask_y0 = y0;
       d.mask_w = x1i - x0;
       d.mask_h = y1i - y0;
-      d.mask_space = MaskSpace::Image;
+      d.mask_space = MaskSpace::kImage;
       out.push_back(std::move(d));
       ++emitted;
       continue;
@@ -889,7 +886,7 @@ bool decode_impl(
     jobs.push_back(std::move(j));
   }
   double transform_ms = 0.0;
-  if (opt.profile) {double t = now_ms(); transform_ms = t - t0; t0 = t;}
+  if (opt.profile) {double t = now_ms(opt); transform_ms = t - t0; t0 = t;}
 
   const int nthreads = std::min(std::max(1, opt.threads), 8);
   const int njobs = (int)jobs.size();  // NOLINT(readability/casting)
@@ -936,7 +933,7 @@ bool decode_impl(
   }
 
   double emit_ms = 0.0;
-  double te = opt.profile ? now_ms() : 0.0;
+  double te = opt.profile ? now_ms(opt) : 0.0;
   for (int i = 0; i < njobs; ++i) {
     if (!jobs[i].any) {
       ++skipped_empty;
@@ -945,7 +942,7 @@ bool decode_impl(
     out.push_back(std::move(jobs[i].det));
     ++emitted;
   }
-  if (opt.profile) {emit_ms = now_ms() - te;}
+  if (opt.profile) {emit_ms = now_ms(opt) - te;}
 
   if (stats) {
     stats->anchors = anchors;
@@ -956,7 +953,7 @@ bool decode_impl(
     stats->skipped_invalid_box = skipped_box;
     stats->skipped_empty_mask = skipped_empty;
     if (opt.profile) {
-      stats->total_ms = now_ms() - t_begin;
+      stats->total_ms = now_ms(opt) - t_begin;
       stats->scan_ms = scan_ms;
       stats->cand_ms = cand_ms;
       stats->nms_ms = nms_ms;
@@ -993,35 +990,35 @@ bool SegDecoder::decode(
   const SegPostOptions & opt = impl_->opt;
   const size_t rows = static_cast<size_t>(4 + opt.nc + opt.n_coeff);
   if (anchors <= 0 || proto_h <= 0 || proto_w <= 0) {
-    throw std::invalid_argument("seg_decode: invalid tensor dimensions");
+    return false;
   }
   if (lb.img_w <= 0 || lb.img_h <= 0 || lb.new_w <= 0 || lb.new_h <= 0 ||
     lb.input_w <= 0 || lb.input_h <= 0)
   {
-    throw std::invalid_argument("seg_decode: invalid letterbox");
+    return false;
   }
-  const size_t elem_det = det.type == ScalarType::F16 ? 2u : 4u;
-  const size_t elem_proto = proto.type == ScalarType::F16 ? 2u : 4u;
+  const size_t elem_det = det.type == ScalarType::kF16 ? 2u : 4u;
+  const size_t elem_proto = proto.type == ScalarType::kF16 ? 2u : 4u;
   const size_t det_need = rows * (size_t)anchors * elem_det;  // NOLINT(readability/casting)
   const size_t proto_need = static_cast<size_t>(proto_h) *
     static_cast<size_t>(proto_w) * static_cast<size_t>(opt.n_coeff) * elem_proto;
   if (det.bytes && det.bytes < det_need) {
-    throw std::invalid_argument("seg_decode: detections buffer too small");
+    return false;
   }
   if (proto.bytes && proto.bytes < proto_need) {
-    throw std::invalid_argument("seg_decode: prototypes buffer too small");
+    return false;
   }
   if (!det.data || !proto.data) {return false;}
-  const bool df16 = det.type == ScalarType::F16;
-  const bool pf16 = proto.type == ScalarType::F16;
+  const bool df16 = det.type == ScalarType::kF16;
+  const bool pf16 = proto.type == ScalarType::kF16;
   if (df16 && opt.simd) {
     // Convert detections once with NEON (or scalar fallback); exact bit values.
-    const double tc = opt.profile ? now_ms() : 0.0;
+    const double tc = opt.profile ? now_ms(opt) : 0.0;
     impl_->det_conv.resize((size_t)rows * (size_t)anchors);  // NOLINT(readability/casting)
     convert_f16_to_f32(
       (const uint16_t *)det.data, impl_->det_conv.data(),
       (size_t)rows * (size_t)anchors);  // NOLINT(readability/casting)
-    if (opt.profile) {impl_->conv_ms_pending = now_ms() - tc;}
+    if (opt.profile) {impl_->conv_ms_pending = now_ms(opt) - tc;}
     if (pf16) {
       return decode_impl<float, uint16_t>(
         *impl_, impl_->det_conv.data(), anchors,

@@ -27,10 +27,10 @@
 //     mask logits = coeff @ proto, bilinear 160->640, letterbox crop, bilinear -> image,
 //     threshold 0.0, crop to the detection box, drop empty masks.
 //
-// Default options reproduce the WP0 reference behavior bit-for-bit (MaskMode::Image,
+// Default options reproduce the WP0 reference behavior bit-for-bit (MaskMode::kImage,
 // 1 thread, no SIMD, no output reuse). Optimization variants are opt-in:
-//   MaskMode::Model -> threshold the letterbox-canvas (640) patch (no image upsample)
-//   MaskMode::Proto -> threshold logits directly in proto grid (160)
+//   MaskMode::kModel -> threshold the letterbox-canvas (640) patch (no image upsample)
+//   MaskMode::kProto -> threshold logits directly in proto grid (160)
 //   threads > 1     -> persistent worker pool parallel over detections
 //   simd            -> NEON f16 detection conversion + NHWC coeff dot (build with
 //                      -march=armv8.2-a+fp16; scalar fallback otherwise)
@@ -47,6 +47,8 @@
 #include <cstdint>
 #include <vector>
 
+#include "robot_webrtc/common/time/clock.hpp"
+
 namespace robot_webrtc::av
 {
 
@@ -62,20 +64,20 @@ struct SegLetterbox
   int input_h = 640;
 };
 
-enum class ScalarType { F16, F32 };
-enum class ProtoLayout { NHWC, NCHW };
+enum class ScalarType { kF16, kF32 };
+enum class ProtoLayout { kNHWC, kNCHW };
 // Output mask coordinate space.
-enum class MaskSpace { Image = 0, Model = 1, Proto = 2 };
+enum class MaskSpace { kImage = 0, kModel = 1, kProto = 2 };
 // Mask computation resolution/space.
-enum class MaskMode { Image = 0, Model = 1, Proto = 2 };
+enum class MaskMode { kImage = 0, kModel = 1, kProto = 2 };
 // Optional worker affinity (Linux cores; RK3588: 0-3 A55, 4-7 A76).
-enum class AffinityMode { None = 0, A55 = 1, A76 = 2, All = 3 };
+enum class AffinityMode { kNone = 0, kA55 = 1, kA76 = 2, kAll = 3 };
 
 struct SegTensor
 {
   const void * data = nullptr;
   size_t bytes = 0;
-  ScalarType type = ScalarType::F16;
+  ScalarType type = ScalarType::kF16;
 };
 
 struct SegPostOptions
@@ -87,13 +89,14 @@ struct SegPostOptions
   int nc = 80;
   int n_coeff = 32;
   bool want_masks = true;
-  MaskMode mask_mode = MaskMode::Image;  // default: reference image-space masks
-  int threads = 1;                       // >1 parallel over detections
-  bool simd = false;                     // NEON helpers: f16->f32 det, NHWC coeff dot
-  bool fast_bilinear = false;            // separable (bit-identical) bilinear resize
-  bool reuse_output = false;             // recycle mask buffers from out
-  bool profile = false;                  // fill SegDecodeStats phase timings
-  AffinityMode worker_affinity = AffinityMode::None;
+  MaskMode mask_mode = MaskMode::kImage;  // default: reference image-space masks
+  int threads = 1;                        // >1 parallel over detections
+  bool simd = false;                      // NEON helpers: f16->f32 det, NHWC coeff dot
+  bool fast_bilinear = false;             // separable (bit-identical) bilinear resize
+  bool reuse_output = false;              // recycle mask buffers from out
+  bool profile = false;                   // fill SegDecodeStats phase timings
+  AffinityMode worker_affinity = AffinityMode::kNone;
+  common::NowFn now_fn = common::monotonic_now_ns;
 };
 
 struct SegDetection
@@ -103,7 +106,7 @@ struct SegDetection
   int cls = -1;                                    // 0..nc-1 (COCO category mapping by caller)
   int mask_x0 = 0, mask_y0 = 0, mask_w = 0, mask_h = 0;
   std::vector<uint8_t> mask;  // mask_h * mask_w, row-major, 0/1, cropped to box
-  MaskSpace mask_space = MaskSpace::Image;
+  MaskSpace mask_space = MaskSpace::kImage;
 };
 
 struct SegDecodeStats

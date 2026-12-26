@@ -66,7 +66,7 @@ PerceptionProcessorConfig test_config()
   PerceptionProcessorConfig config;
   config.seg_threads = 1;
   config.seg_simd = false;
-  config.seg_worker_affinity = AffinityMode::None;
+  config.seg_worker_affinity = AffinityMode::kNone;
   config.fallback_fx = 600.0;
   config.fallback_fy = 600.0;
   config.fallback_cx = 768.0;
@@ -319,12 +319,16 @@ TEST(PerceptionCompensation, EgoOnlyAndCvPredictionWithDecayAndGate)
   EXPECT_NEAR(res.decay_factor, std::exp(-0.1 / 0.5), 1e-6);
   EXPECT_TRUE(res.predicted);
   EXPECT_TRUE(res.predict_valid);
-  // Stationary target: ego-only compensation.
+  // Stationary / below-threshold target: ego-only compensation must not apply
+  // the measured velocity (even if it is non-zero), and uses the class prior
+  // uncertainty rather than the measured velocity sigma.
   input.moving = false;
-  input.vel_world = Vec3d{};
+  input.vel_world = Vec3d{1.0, 0.0, 0.0};
   const CompensationResult ego = compensate_target(input, policy, publish_ns);
   EXPECT_EQ(std::string(ego.comp_mode), "ego");
+  EXPECT_FALSE(ego.predicted);
   EXPECT_NEAR(ego.pred_pos_map.x, 1.0, 1e-9);
+  EXPECT_GT(ego.residual_sigma_m, 0.1);
   // Prediction stops after one second without observations.
   input.moving = true;
   input.vel_world = Vec3d{1.0, 0.0, 0.0};
@@ -577,6 +581,9 @@ TEST(PerceptionProcessor, PublishesDisplayStrategyAndContractFields)
   EXPECT_NE(text.find("\"pos_map_capture\":["), std::string::npos);
   EXPECT_NE(text.find("\"pred_pos_map\":["), std::string::npos);
   EXPECT_NE(text.find("\"pred_residual_px\":"), std::string::npos);
+  EXPECT_NE(text.find("\"pos_sigma_m\":0.500"), std::string::npos);
+  EXPECT_NE(text.find("\"localization_sigma_m\":0.500"), std::string::npos);
+  EXPECT_NE(text.find("\"uncertainty_model\":\"ticket05-fixture-prior-v1\""), std::string::npos);
   EXPECT_NE(text.find("\"vel_window_s\":0.90"), std::string::npos);
   EXPECT_NE(text.find("\"v_max_prior_mps\":3.00"), std::string::npos);
   EXPECT_NE(text.find("\"align_target_ts_us\":"), std::string::npos);

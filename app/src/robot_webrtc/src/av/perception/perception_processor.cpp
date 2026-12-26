@@ -63,6 +63,7 @@ SegPostOptions make_seg_options(const PerceptionProcessorConfig & config)
   options.fast_bilinear = config.seg_fast_bilinear;
   options.reuse_output = config.seg_reuse_output;
   options.worker_affinity = config.seg_worker_affinity;
+  options.now_fn = config.now_fn;
   return options;
 }
 
@@ -177,7 +178,7 @@ bool decode_seg_outputs(
     error = "seg input geometry missing";
     return false;
   }
-  ProtoLayout layout = ProtoLayout::NHWC;
+  ProtoLayout layout = ProtoLayout::kNHWC;
   if (proto.dims.size() == 4) {
     const bool proto_nhwc = proto.dims[1] == static_cast<int32_t>(proto_h) &&
       proto.dims[2] == static_cast<int32_t>(proto_w) &&
@@ -186,9 +187,9 @@ bool decode_seg_outputs(
       proto.dims[2] == static_cast<int32_t>(proto_h) &&
       proto.dims[3] == static_cast<int32_t>(proto_w);
     if (proto_nhwc) {
-      layout = ProtoLayout::NHWC;
+      layout = ProtoLayout::kNHWC;
     } else if (proto_nchw) {
-      layout = ProtoLayout::NCHW;
+      layout = ProtoLayout::kNCHW;
     } else {
       error = "seg prototypes dims do not match input/4 x n_coeff";
       return false;
@@ -212,11 +213,11 @@ bool decode_seg_outputs(
   SegTensor det_view;
   det_view.data = det.bytes.data();
   det_view.bytes = det_bytes;
-  det_view.type = det.dtype == TensorDtype::kFloat16 ? ScalarType::F16 : ScalarType::F32;
+  det_view.type = det.dtype == TensorDtype::kFloat16 ? ScalarType::kF16 : ScalarType::kF32;
   SegTensor proto_view;
   proto_view.data = proto.bytes.data();
   proto_view.bytes = proto_bytes;
-  proto_view.type = proto.dtype == TensorDtype::kFloat16 ? ScalarType::F16 : ScalarType::F32;
+  proto_view.type = proto.dtype == TensorDtype::kFloat16 ? ScalarType::kF16 : ScalarType::kF32;
   SegLetterbox lb;
   lb.img_w = frame.seg_transform.src_width;
   lb.img_h = frame.seg_transform.src_height;
@@ -248,14 +249,14 @@ bool seg_mask_sample(
 {
   double sx = image_x;
   double sy = image_y;
-  if (det.mask_space != MaskSpace::Image) {
+  if (det.mask_space != MaskSpace::kImage) {
     const double canvas_x = transform.src_width > 0 ?
       image_x * static_cast<double>(transform.resized_width) /
       static_cast<double>(transform.src_width) + transform.pad_left : image_x;
     const double canvas_y = transform.src_height > 0 ?
       image_y * static_cast<double>(transform.resized_height) /
       static_cast<double>(transform.src_height) + transform.pad_top : image_y;
-    if (det.mask_space == MaskSpace::Model) {
+    if (det.mask_space == MaskSpace::kModel) {
       sx = canvas_x;
       sy = canvas_y;
     } else {
@@ -682,14 +683,14 @@ bool PerceptionProcessor::process(
 
   // ---- message assembly ------------------------------------------------
   const int64_t fusion_ts_ns = config.now_fn();
-  const int64_t publish_ts_ns = config.now_fn();
+  const int64_t predict_ts_ns = config.now_fn();
   const int64_t t_comp0 = config.now_fn();
-  const double depth_age_ms = ms_between(capture_ns, publish_ts_ns);
+  const double depth_age_ms = ms_between(capture_ns, predict_ts_ns);
   PerceptionMessage msg;
   msg.frame_id = frame.frame_id;
   msg.capture_ts_ns = capture_ns;
   msg.fusion_ts_ns = fusion_ts_ns;
-  msg.publish_ts_ns = publish_ts_ns;
+  msg.publish_ts_ns = predict_ts_ns;
   msg.seg_valid = seg_ok;
   msg.depth_valid = depth_valid;
   msg.depth_frame_id = depth_valid ? frame.frame_id : 0;
@@ -789,9 +790,9 @@ bool PerceptionProcessor::process(
       det->mask_h > 0)
     {
       obj.mask.present = true;
-      if (det->mask_space == MaskSpace::Image) {
+      if (det->mask_space == MaskSpace::kImage) {
         obj.mask.space = "image";
-      } else if (det->mask_space == MaskSpace::Proto) {
+      } else if (det->mask_space == MaskSpace::kProto) {
         obj.mask.space = "proto";
       } else {
         obj.mask.space = "model";
@@ -831,6 +832,17 @@ bool PerceptionProcessor::process(
     const auto speed_it = speeds.find(track.track_id);
     if (speed_it != speeds.end()) {
       speed = speed_it->second;
+    }
+    if (speed.valid) {
+      const double vmax = static_cast<double>(class_vmax_mps(track.cls));
+      if (vmax > 0.0 && speed.speed_mps > vmax) {
+        const double scale = vmax / speed.speed_mps;
+        speed.v.x *= scale;
+        speed.v.y *= scale;
+        speed.v.z *= scale;
+        speed.speed_mps = vmax;
+        speed.speed_kmh = vmax * 3.6;
+      }
     }
     std::string vel_state = "none";
     Vec3d vel_world;
@@ -885,9 +897,10 @@ bool PerceptionProcessor::process(
         info_it->second.last_obs_ts_ns;
       obj.vel_last_update_ts_s = static_cast<double>(last_obs_ns) * 1e-9;
       obj.align_target_ts_s = static_cast<double>(last_obs_ns) * 1e-9;
+      obj.pos_sigma_m = config.compensation.localization_sigma_m;
       obj.vel_age_ms = std::max(
         0.0,
-        static_cast<double>(publish_ts_ns - last_obs_ns) * 1e-6);
+        static_cast<double>(predict_ts_ns - last_obs_ns) * 1e-6);
       CompensationInput ci;
       ci.pos_map_capture = tg.pos_map;
       ci.capture_ts_s = capture_s;
@@ -907,7 +920,7 @@ bool PerceptionProcessor::process(
       ci.has_pose = rigid_is_valid(poses.map_from_base_publish) &&
         rigid_is_valid(poses.base_from_camera);
       const CompensationResult cr = compensate_target(
-        ci, config.compensation, publish_ts_ns);
+        ci, config.compensation, predict_ts_ns);
       obj.comp_mode = cr.comp_mode;
       obj.pred_pos_map = cr.pred_pos_map;
       obj.pred_pos_base_link = cr.pred_pos_base_link;
@@ -961,6 +974,9 @@ bool PerceptionProcessor::process(
         obj.omit_reason = "no_3d";
       }
     }
+    if (obj.state == "active" && obj.occluded) {
+      obj.state = "occluded";
+    }
     objects.push_back(std::move(obj));
   }
   if (objects.size() > config.max_publish_objects) {
@@ -991,6 +1007,11 @@ bool PerceptionProcessor::process(
   msg.comp_mode = frame_comp_mode;
   msg.objects = std::move(objects);
   const int64_t t_comp1 = config.now_fn();
+  // Stamp the publish fields after compensation (the remaining codec work is
+  // included conservatively in publish_ms but not in depth_age_ms).
+  msg.publish_ts_ns = t_comp1;
+  msg.depth_age_ms = ms_between(capture_ns, t_comp1);
+  msg.depth.age_ms = msg.depth_age_ms;
   impl_->compensation_latency.add(ms_between(t_comp0, t_comp1));
   S.last_compensation_ms = ms_between(t_comp0, t_comp1);
 
@@ -1056,7 +1077,7 @@ bool PerceptionProcessor::process(
   S.total_bytes += out.message.size();
   S.max_message_bytes = std::max<uint64_t>(
     S.max_message_bytes, static_cast<uint64_t>(out.message.size()));
-  S.last_depth_age_ms = depth_age_ms;
+  S.last_depth_age_ms = msg.depth_age_ms;
   S.last_depth_valid = depth_valid;
   S.last_depth_frame_id = msg.depth_frame_id;
   S.last_comp_mode = msg.comp_mode;

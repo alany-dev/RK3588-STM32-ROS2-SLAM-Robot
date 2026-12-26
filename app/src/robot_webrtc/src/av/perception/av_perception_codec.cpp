@@ -24,6 +24,8 @@
 #include <cstdio>
 #include <cstring>
 
+#include "robot_webrtc/common/json/json_object.hpp"
+
 namespace robot_webrtc::av
 {
 namespace
@@ -70,18 +72,7 @@ uint64_t get_u64(const uint8_t * p)
 
 void append_quoted(std::string & out, const std::string & value)
 {
-  out.push_back('"');
-  for (char c : value) {
-    if (c == '"' || c == '\\') {
-      out.push_back('\\');
-      out.push_back(c);
-    } else if (static_cast<unsigned char>(c) < 0x20) {
-      out += " ";
-    } else {
-      out.push_back(c);
-    }
-  }
-  out.push_back('"');
+  common::json_escape_into(out, value);
 }
 
 void append_number(std::string & out, double value, int precision)
@@ -492,7 +483,9 @@ void serialize_perception_message(
       append_number(meta, policy.hide_px, 2);
       meta += ",\"pos_budget_m\":";
       append_number(meta, policy.pos_budget_m, 3);
-      meta += ",\"ttl_ms\":";
+      meta += ",\"localization_sigma_m\":";
+      append_number(meta, policy.localization_sigma_m, 3);
+      meta += ",\"uncertainty_model\":\"ticket05-fixture-prior-v1\",\"ttl_ms\":";
       append_number(meta, policy.ttl_ms, 1);
       meta += ",\"tau_decay_s\":";
       append_number(meta, policy.tau_decay_s, 3);
@@ -560,6 +553,8 @@ void serialize_perception_message(
         append_number(meta, obj.r_class_used, 3);
         meta += ",\"has_3d\":";
         append_bool(meta, obj.has_3d);
+        meta += ",\"pos_sigma_m\":";
+        append_number(meta, obj.pos_sigma_m, 3);
         meta += ",\"z_depth_m\":";
         append_number(meta, obj.z_depth_m, 4);
         meta += ",\"surface_method\":";

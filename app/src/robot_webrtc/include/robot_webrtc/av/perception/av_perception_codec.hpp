@@ -102,6 +102,7 @@ struct PerceptionObjectMessage
   int mask_px = 0;
   double r_class_used = 0.0;
   bool has_3d = false;
+  double pos_sigma_m = 0.5;
   double z_depth_m = 0.0;
   std::string surface_method = "none";
   TargetCutFlags cut;

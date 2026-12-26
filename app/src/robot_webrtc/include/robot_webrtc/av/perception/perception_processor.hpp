@@ -48,12 +48,12 @@ struct PerceptionProcessorConfig
   int seg_nc = 80;
   int seg_n_coeff = 32;
   bool seg_want_masks = true;
-  MaskMode seg_mask_mode = MaskMode::Model;
+  MaskMode seg_mask_mode = MaskMode::kModel;
   int seg_threads = 4;
   bool seg_simd = true;
   bool seg_fast_bilinear = true;
   bool seg_reuse_output = true;
-  AffinityMode seg_worker_affinity = AffinityMode::A76;
+  AffinityMode seg_worker_affinity = AffinityMode::kA76;
   // Dynamic robot classes from the metric3d reference (person, bicycle, car,
   // motorcycle, bus, truck).  Other COCO classes are not tracked/published.
   std::vector<int> class_filter = {0, 1, 2, 3, 5, 7};

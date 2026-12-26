@@ -562,3 +562,17 @@ seg 参考后处理是当前临界路径。详见 `results/ablation/wp0_bench.md
   `PerceptionStage::start()` 加载 4 个 RKNN context（RSS ~143 MB），日志 `rknn=found rga=found`；无相机（`/dev/video11` 缺失）未跑真实帧流。
 - 新增脚本：`prod_gate_*.{py,cpp}`（生产路径门）、`prod_gate_seg_ap_eval.py`、`seg300_crop_16x9.py`、`seg300_crop43_16x9.py`、`seg300_remap_to_crop43.py`（seg AP/16:9 与 4:3 中心裁剪模拟）；
   原始结果在 `results/raw/ablation/prod_gate/` 与 `results/raw/ablation/wp0/post_opt/pool_post_opt/`。
+
+## 融合后处理与 av-perception 系统冒烟（票 20，2026-12-26）
+
+- `perception_system_smoke.cpp` 串起 `PerceptionStage`（真实 RKNN/RGA）+ `PerceptionProcessor`（seg decode / ByteTrack /
+  depth / metric3d 后处理 / 2D-3D 融合 / 位姿补偿 / `av-perception` 编码）+ MPP `EncodeStage` 并发。
+- 1080p30 合成源、10 Hz、2+2、A76 绑核（workers `4,5,6,7`、control `5`）、10 分钟：6000/6000 帧发布，
+  0 丢帧/超时/过期/降级，**SOF→`av-perception` publish p95 93.585 / p99 94.085 / max 100.764 ms**（EIS bypass 几何，
+  SOF 回填 16.4 ms V4L2 SOF→DQ；≤100 ms 硬门槛通过）；并发 MPP 1080p30 编码 18000/18000 帧、0 丢帧，
+  encode p95 6.632 ms（仅编码基线 6.767 ms）；消息 max 45.6 KB；分阶段 p95：seg 1.877 / depth 6.067 / plane 0.474 /
+  target 0.287 / speed 0.021 / comp 0.015 / codec 0.324 ms。
+- EIS 元数据/`k_stab` 1536×864（lookahead=0）60 s：publish p95 90.974 ms；真实 EIS warp 待票 24 复测。
+- 离线生产代码对票 05 fixture：45 帧 0 mismatch（`tools/perception/results/ticket20_production_check.json`）。
+- 结果、亲和性对照与边界见 `results/ablation/perception_system_smoke.md`；原始 JSON 在
+  `results/raw/ablation/perception_system/`。

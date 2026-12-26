@@ -32,6 +32,7 @@ g++ -O2 -std=c++17 -march=armv8.2-a+fp16 -Iapp/src/robot_webrtc/include -Igen \
   app/src/robot_webrtc/src/av/perception/*.cpp \
   app/src/robot_webrtc/src/av/frame/{frame_pool,frame_meta,dma_buffer}.cpp \
   app/src/robot_webrtc/src/av/encode/{encode_stage,encoded_frame_queue,mpp_video_encoder}.cpp \
+  app/src/robot_webrtc/src/common/json/json_object.cpp \
   app/src/robot_webrtc/src/common/metrics/latency_stats.cpp \
   app/src/robot_webrtc/src/common/time/clock.cpp \
   -L/home/cat/.local/lib -Wl,-rpath,/home/cat/.local/lib -lrknnrt -lrga -lrockchip_mpp -lpthread \
@@ -68,29 +69,29 @@ flock /tmp/t19_npu.lock ./perception_system_smoke --seconds 600 \
 | processor_active_objects / lost_objects / objects_with_3d | 6000 / 0 / 6000 |
 | processor_objects_compensated / predicted / live_draw | 6000 / 0 / 0 |
 | processor_messages_degraded / masks_dropped / objects_dropped / depth_downsampled | 0 / 0 / 0 / 0 |
-| processor last / max message bytes | 45526 / **45531**（≤65536） |
-| **publish_ms** p50 / **p95** / p99 / max | 91.088 / **93.495** / 94.617 / 98.603 |
-| system_ms（SOF→join，含 16.4 回填）p50 / p95 / p99 / max | 81.326 / 83.746 / 84.794 / 88.878 |
-| join_ms p50 / p95 / max | 64.899 / 67.319 / 72.451 |
-| model_max_ms p50 / p95 / p99 / max | 64.893 / 67.310 / 68.360 / 72.442 |
-| seg_run_ms p50 / p95 / max | 59.737 / 60.797 / 67.629 |
-| depth_run_ms p50 / p95 / max | 39.128 / 40.256 / 40.377 |
-| seg_prepare_ms p50 / p95 | 4.469 / 6.398 |
-| depth_prepare_ms p50 / p95 | 6.270 / 6.420 |
+| processor last / max message bytes | 45625 / **45630**（≤65536） |
+| **publish_ms** p50 / **p95** / p99 / max | 89.634 / **93.585** / 94.085 / 100.764 |
+| system_ms（SOF→join，含 16.4 回填）p50 / p95 / p99 / max | 79.821 / 83.729 / 84.272 / 90.948 |
+| join_ms p50 / p95 / max | 63.404 / 67.300 / 74.535 |
+| model_max_ms p50 / p95 / p99 / max | 63.395 / 67.290 / 67.853 / 74.525 |
+| seg_run_ms p50 / p95 / max | 58.008 / 60.943 / 67.820 |
+| depth_run_ms p50 / p95 / max | 37.484 / 40.260 / 40.411 |
+| seg_prepare_ms p50 / p95 | 4.353 / 6.313 |
+| depth_prepare_ms p50 / p95 | 6.233 / 6.321 |
 | **分阶段 CPU（ms p50 / p95）** | |
-| seg decode（Model mask，4 A76 线程；调用线程在 A76 核 5） | 1.839 / 1.864 |
-| depth decode + 网格下采样 + 发布深度 | 5.973 / 5.990 |
+| seg decode（Model mask，4 A76 线程；调用线程在 A76 核 5） | 1.849 / 1.877 |
+| depth decode + 网格下采样 + 发布深度 | 6.036 / 6.067 |
 | ByteTrack | 0.007 / 0.008 |
-| 路面 RANSAC | 0.451 / 0.459 |
-| mask 深度 / hybrid / r 推回 | 0.279 / 0.281 |
+| 路面 RANSAC | 0.457 / 0.474 |
+| mask 深度 / hybrid / r 推回 | 0.279 / 0.287 |
 | Theil–Sen 速度 | 0.019 / 0.021 |
-| 发布时位姿补偿 | 0.014 / 0.015 |
-| `av-perception` 编码 | 0.325 / 0.341 |
+| 发布时位姿补偿 | 0.013 / 0.015 |
+| `av-perception` 编码 | 0.296 / 0.324 |
 | 视频并发 MPP EncodeStage：offered / encoded / popped | 18000 / 18000 / 18000 |
 | encode dropped_input / put_failures / in_flight | 0 / 0 / 0 |
-| encode latency p50 / p95 / max | 6.400 / 6.495 / 6.906 |
+| encode latency p50 / p95 / max | 6.442 / 6.632 / 6.962 |
 
-**结论：唯一硬门槛 SOF→`av-perception` 发布 p95 = 93.495 ms ≤ 100 ms（p99 94.617 / max 98.603 ms，均记录）。**
+**结论：唯一硬门槛 SOF→`av-perception` 发布 p95 = 93.585 ms ≤ 100 ms（p99 94.085 / max 100.764 ms，均记录）。**
 10 分钟 6000/6000 帧全成、0 丢帧/超时/过期/降级；深度每帧有效；ByteTrack 沿用同一 track（active 6000，lost 0）；
 目标有 3D 并完成 capture→publish 位姿补偿（本帧为静止场景，`comp_mode=ego`、`predicted=0`）；消息 45.5 KB 未触及降级。
 
@@ -98,8 +99,8 @@ flock /tmp/t19_npu.lock ./perception_system_smoke --seconds 600 \
 
 - 仅编码基线（`--encode-mode baseline --seconds 60 --width 1920 --height 1080`，同源帧、同 30 fps、同 4 Mbps CBR）：
   1800/1800 帧编码/弹出，`dropped_input=0`、`put_failures=0`，encode latency p50/p95/max **6.300 / 6.767 / 8.376 ms**。
-- 与 AI 并发（§2 10 分钟）：18000/18000 编码/弹出，`dropped_input=0`、`put_failures=0`，encode p95 **6.495 ms**。
-- 并发下视频编码丢帧 **0%**（<1% 门槛），encode p95 增量 **−0.272 ms**（≤+5 ms 门槛；在噪声内，无回归）。
+- 与 AI 并发（§2 10 分钟）：18000/18000 编码/弹出，`dropped_input=0`、`put_failures=0`，encode p95 **6.632 ms**。
+- 并发下视频编码丢帧 **0%**（<1% 门槛），encode p95 增量 **−0.135 ms**（≤+5 ms 门槛；在噪声内，无回归）。
 
 ## 4. EIS 口径与 CPU 亲和性
 
@@ -108,9 +109,9 @@ flock /tmp/t19_npu.lock ./perception_system_smoke --seconds 600 \
   （EIS 标定仍不完整，见票 24）。
 - **EIS 启用元数据（lookahead=0，1536×864 稳定几何）**：60 s 并发运行（`--eis-meta 1 --width 1536 --height 864
   --fx 1200 --fy 1200 --cx 768 --cy 432 --sof-offset-ms 18.3`）：1800 源帧 / 600 发布帧，seg/depth 600/600，
-  0 超时/丢帧；`publish_ms` p50/p95/p99/max = 89.234 / **93.638** / 108.581 / 109.957 ms（p95 ≤100）；stage 分阶段
-  seg 1.884 / depth 4.518 / plane 0.354 / target 0.193 / codec 0.335 ms p95；encode 1800/1800、p95 3.467 ms；
-  消息 max 45538 B。**边界**：此运行只注入有效 `k_stab`/EIS 元数据并计入了票 02 实测 warp p50（1.91 ms），
+  0 超时/丢帧；`publish_ms` p50/p95/p99/max = 88.767 / **90.974** / 92.843 / 97.417 ms（p95 ≤100）；stage 分阶段
+  seg 1.858 / depth 4.583 / plane 0.356 / target 0.193 / codec 0.325 ms p95；encode 1800/1800、p95 3.43 ms；
+  消息 max 45634 B。**边界**：此运行只注入有效 `k_stab`/EIS 元数据并计入了票 02 实测 warp p50（1.91 ms），
   没有真正执行 GPU EIS warp（板端 EIS 标定未完成；实际启用态 warp 复测归票 24）。真实启用后需按票 24 复测。
 - **joiner CPU 位置对照**（1080p、10 s、EIS bypass 几何、`--encode-mode off`、无 SOF 回填、clean board）：
   - 票 19 默认 `worker=4,5,6,7 / control=0,1,2,3`（joiner A55）：stage system p95 64.134 ms，
@@ -126,9 +127,12 @@ flock /tmp/t19_npu.lock ./perception_system_smoke --seconds 600 \
 - 生产后处理 `perception_postprocess.cpp` 对票 05 fixture/NumPy 参考：**45 帧 0 mismatch**，最大绝对差 <5e-8；
   位置误差 p50 0.327 m / p90 1.144 m / max 1.847 m，速度误差 p50 0.041 / p90 0.243 m/s，平面 d0 最大误差 2.07 mm；
   记录 `tools/perception/results/ticket20_production_check.json`（复现见 `tools/perception/README.md`）。
-- 补偿阈值/衰减/停止预测/门控（2 px/8 px、0.2 m、300 ms TTL、τ=0.5 s、1.0 s）、无有效速度/过期/遮挡/出视场/截断规则、
-  depth 缺失 seg-only 与恢复重置、消息 ≤64 KB 超限降级与计数：`test_perception_processor` 10 项（主机全绿），
-  另有 `test_perception_stage` 16 项与 `test_av_webrtc_loopback` 真实 libdatachannel `av-perception` latest-only 测试。
+- 补偿阈值/衰减/停止预测/门控（2 px/8 px、0.2 m、300 ms TTL、τ=0.5 s、1.0 s）、低于移动阈值只做 ego 变换且不叠加目标速度、
+  无有效速度/过期/遮挡/出视场/截断规则、depth 缺失 seg-only 与恢复重置、消息 ≤64 KB 超限降级与计数：
+  `test_perception_processor` 10 项（主机全绿），另有 `test_perception_stage` 16 项与 `test_av_webrtc_loopback` 真实
+  libdatachannel `av-perception` latest-only 测试。目标定位不确定度 `pos_sigma_m` 与补偿残差 `pred_residual_sigma_m`
+  分开上报；默认 0.5 m 定位 sigma、`uncertainty_model="ticket05-fixture-prior-v1"` 是票 05 合成 fixture 先验，
+  不是实车标定值（实车/域模型不确定度归票 25/23 标定后替换）。
 - 主机全套：`colcon test --packages-select robot_webrtc` **1177 tests / 0 errors / 0 failures / 202 skipped**
   （含 cpplint/uncrustify/copyright/xmllint 与 47 个 gtest 可执行文件）。
 
@@ -145,3 +149,6 @@ flock /tmp/t19_npu.lock ./perception_system_smoke --seconds 600 \
 - 测量前清理了板上残留的其它测试进程（Chromium/AV/Data fake env）；10 分钟长跑期间板上无其它 NPU/浏览器负载。
 - 生成的可视化/诊断数值：`processor_messages_*_dropped=0`；消息降级顺序与计数只在主机单测（80 目标超 64 KB）验证；
   真实多目标场景下是否会触发降级需在票 25 域模型/真实场景复测。
+- 未做/按票 05 基线保留：移动阈值全局 1.389 m/s（未做类别标定/迟滞）、RANSAC 失败无安装高度先验回退（平面无效）、
+  无 ROS 2 调试话题（`vision_msgs/Detection3DArray` 非本票硬验收）、无 2D 框 track 级遮挡标注以外的遮挡推理；
+  这些需实车/域数据或后续票处理，不作为本票 `av-perception` 显示数据与 10 Hz 发布门槛的豁免。

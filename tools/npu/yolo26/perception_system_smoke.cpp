@@ -31,6 +31,7 @@
 //     app/src/robot_webrtc/src/av/perception/*.cpp \
 //     app/src/robot_webrtc/src/av/frame/{frame_pool,frame_meta,dma_buffer}.cpp \
 //     app/src/robot_webrtc/src/av/encode/{encode_stage,encoded_frame_queue,mpp_video_encoder}.cpp \
+//     app/src/robot_webrtc/src/common/json/json_object.cpp \
 //     app/src/robot_webrtc/src/common/metrics/latency_stats.cpp \
 //     app/src/robot_webrtc/src/common/time/clock.cpp \
 //     -L/home/cat/.local/lib -Wl,-rpath,/home/cat/.local/lib \

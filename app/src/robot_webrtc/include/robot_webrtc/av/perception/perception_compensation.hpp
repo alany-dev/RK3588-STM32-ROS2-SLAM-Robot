@@ -42,6 +42,11 @@ struct CompensationPolicy
   // synchronization contributions.
   double ego_pose_sigma_m = 0.05;
   double time_sync_sigma_s = 0.005;
+  // Per-target 3D localization uncertainty (model/calibration/depth error),
+  // reported separately from the dynamic compensation residual.  This is an
+  // uncalibrated prior from the ticket-05 synthetic fixture (pos p50 0.327 m /
+  // p90 1.144 m) until real-robot calibration replaces it.
+  double localization_sigma_m = 0.5;
   double min_prediction_z_m = 0.5;
 };
 

@@ -218,10 +218,13 @@ CompensationResult compensate_target(
   }
   const bool prediction_allowed = velocity_usable &&
     age_s <= policy.max_pred_age_s;
-  const Vec3d v_eff = prediction_allowed ?
+  // CV extrapolation only applies while the target is moving and within the
+  // prediction age; below the moving threshold (or without usable velocity) the
+  // position stays at the ego-only transform even if a small velocity exists.
+  const bool use_cv = prediction_allowed && input.moving;
+  const Vec3d v_eff = use_cv ?
     Vec3d{input.vel_world.x * decay, input.vel_world.y * decay,
     input.vel_world.z * decay} : Vec3d{};
-  const bool moving = input.moving && prediction_allowed;
   out.decay_factor = decay;
   out.predict_valid_until_ts_s =
     (input.last_observation_ts_s > 0.0 ? input.last_observation_ts_s : input.capture_ts_s) +
@@ -234,7 +237,7 @@ CompensationResult compensate_target(
     out.pred_pos_map.x = input.pos_map_capture.x + v_eff.x * delta_s;
     out.pred_pos_map.y = input.pos_map_capture.y + v_eff.y * delta_s;
     out.pred_pos_map.z = input.pos_map_capture.z + v_eff.z * delta_s;
-    out.predicted = prediction_allowed && moving;
+    out.predicted = use_cv;
     out.comp_mode = out.predicted ? "ego_cv" : "ego";
 
     const RigidTransform map_from_camera = rigid_compose(
@@ -253,20 +256,22 @@ CompensationResult compensate_target(
   // Residual compensation uncertainty = velocity error * dt + acceleration
   // term + ego/time-sync floors.  Model/localization error is tracked
   // separately by the caller and is not folded into this budget.
-  const double speed_guess = velocity_usable ?
+  const double speed_guess = use_cv ?
     std::sqrt(
     input.vel_world.x * input.vel_world.x +
     input.vel_world.y * input.vel_world.y +
     input.vel_world.z * input.vel_world.z) :
-    input.v_max_prior_mps;
+    (velocity_usable ? 0.0 : input.v_max_prior_mps);
   const double pred_horizon = std::max(
     0.0, publish_ts_s -
     (input.last_observation_ts_s > 0.0 ? input.last_observation_ts_s : input.capture_ts_s));
   double sigma_v = 0.0;
-  if (velocity_usable) {
+  if (use_cv) {
     sigma_v = std::max(0.0, input.vel_sigma_mps) *
       (input.velocity_preliminary ? 2.0 : 1.0);
   } else {
+    // No usable displacement (or below the moving threshold): use the class
+    // prior bound, not a measured velocity that is intentionally not applied.
     sigma_v = input.v_max_prior_mps;
   }
   const double term_v = sigma_v * pred_horizon;
