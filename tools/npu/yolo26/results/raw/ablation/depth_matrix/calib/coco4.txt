@@ -1,0 +1,4 @@
+/home/yang/rknn232/coco/val2017/000000175443.jpg
+/home/yang/rknn232/coco/val2017/000000091495.jpg
+/home/yang/rknn232/coco/val2017/000000001761.jpg
+/home/yang/rknn232/coco/val2017/000000058393.jpg

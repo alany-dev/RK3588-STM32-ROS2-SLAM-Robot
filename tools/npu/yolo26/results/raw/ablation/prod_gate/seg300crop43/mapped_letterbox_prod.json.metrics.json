@@ -1,0 +1,9 @@
+{
+  "pred": "/tmp/seg300crop/prod_preds.json",
+  "gt": "/tmp/seg300crop43/gt_crop43.json",
+  "detections": 37339,
+  "dropped_outside_crop": 7986,
+  "bbox_AP50": 56.17,
+  "bbox_AP": 39.64,
+  "bbox_AP75": 41.73
+}

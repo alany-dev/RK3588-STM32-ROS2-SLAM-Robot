@@ -1,0 +1,50 @@
+{
+  "lab_paths": {
+    "coco16_smoke": {
+      "path": "/hd_2t/lj/t19/data/coco16",
+      "images": 16,
+      "polygons": 93,
+      "format": "YOLO-seg dataset.yaml from COCO val2017 subset300; smoke only",
+      "source": "make_coco_tiny.py on x86 from /home/yang/rknn232/coco/subset/instances_val2017_subset300.json + val2017"
+    },
+    "coco300_eval": {
+      "path": "/hd_2t/lj/t19/data/coco300",
+      "images": 300,
+      "annotations": [
+        "annotations/instances_val2017_subset300.json",
+        "annotations/instances_val2017.json"
+      ],
+      "source": "rsync from x86 /home/yang/rknn232/coco/val2017 + subset json",
+      "note": "COCO val2017 300-image subset only; NOT COCO train2017"
+    },
+    "nyu_train795": {
+      "path": "/hd_2t/lj/t19/data/nyu_train795",
+      "images": 795,
+      "depth": 795,
+      "source": "rsync from x86 /home/yang/rknn232/nyu_official/data/nyu-depth-png/{images,depth}/train",
+      "size_hint": "~241MB"
+    },
+    "nyu_val654": {
+      "on_lab": false,
+      "path_on_x86": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/{images,depth}/val",
+      "images_on_x86": 654,
+      "note": "not synced to lab yet (437MB total for both splits); board already has NYU val654 per ticket"
+    },
+    "coco_train2017": {
+      "on_lab": false,
+      "on_x86": false,
+      "status": "BLOCKED: not present on lab/x86; images.cocodataset.org unreachable from both hosts (curl 000 timeout)",
+      "annotations_trainval2017": "not present",
+      "partial_assets": [
+        "x86 /home/yang/rknn232/coco/coco128-seg (128 images, 7.6MB, YOLO-seg format)",
+        "x86 /home/yang/rknn232/coco/val2017 (300 images)"
+      ]
+    },
+    "robot_domain_frames": {
+      "status": "MISSING",
+      "note": "no robot-domain unlabeled frames found on lab or x86; needs capture/sync from board/robot"
+    }
+  },
+  "nyu_download_route": "horatio.cs.nyu.edu NYU labeled mat reachable from lab (HTTP 200) if Eigen train/val conversion needed; current NYU train795/val654 PNG pairs available on x86",
+  "coco_train_route": "requires external download/proxy on a host with access to images.cocodataset.org or manual sync; lab network blocks it"
+}

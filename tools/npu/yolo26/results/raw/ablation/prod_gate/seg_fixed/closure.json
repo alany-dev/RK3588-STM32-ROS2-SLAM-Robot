@@ -1,0 +1,265 @@
+{
+  "single_frames": 5,
+  "cores": {
+    "0": {
+      "frames": 15,
+      "clean_frames": 15,
+      "det_clean": 15,
+      "proto_clean": 15,
+      "min_det_exact_frac": 1.0,
+      "min_proto_exact_frac": 1.0,
+      "rows": [
+        {
+          "rep": 0,
+          "name": "nyu_1536x864",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        },
+        {
+          "rep": 0,
+          "name": "coco_000000000139",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        },
+        {
+          "rep": 0,
+          "name": "coco_000000001000",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        },
+        {
+          "rep": 0,
+          "name": "coco_000000001761",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        },
+        {
+          "rep": 0,
+          "name": "coco_000000012576",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        },
+        {
+          "rep": 1,
+          "name": "nyu_1536x864",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        },
+        {
+          "rep": 1,
+          "name": "coco_000000000139",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        },
+        {
+          "rep": 1,
+          "name": "coco_000000001000",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        },
+        {
+          "rep": 1,
+          "name": "coco_000000001761",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        },
+        {
+          "rep": 1,
+          "name": "coco_000000012576",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        },
+        {
+          "rep": 2,
+          "name": "nyu_1536x864",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        },
+        {
+          "rep": 2,
+          "name": "coco_000000000139",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        },
+        {
+          "rep": 2,
+          "name": "coco_000000001000",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        },
+        {
+          "rep": 2,
+          "name": "coco_000000001761",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        },
+        {
+          "rep": 2,
+          "name": "coco_000000012576",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        }
+      ]
+    },
+    "7": {
+      "frames": 15,
+      "clean_frames": 15,
+      "det_clean": 15,
+      "proto_clean": 15,
+      "min_det_exact_frac": 1.0,
+      "min_proto_exact_frac": 1.0,
+      "rows": [
+        {
+          "rep": 0,
+          "name": "nyu_1536x864",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        },
+        {
+          "rep": 0,
+          "name": "coco_000000000139",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        },
+        {
+          "rep": 0,
+          "name": "coco_000000001000",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        },
+        {
+          "rep": 0,
+          "name": "coco_000000001761",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        },
+        {
+          "rep": 0,
+          "name": "coco_000000012576",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        },
+        {
+          "rep": 1,
+          "name": "nyu_1536x864",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        },
+        {
+          "rep": 1,
+          "name": "coco_000000000139",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        },
+        {
+          "rep": 1,
+          "name": "coco_000000001000",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        },
+        {
+          "rep": 1,
+          "name": "coco_000000001761",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        },
+        {
+          "rep": 1,
+          "name": "coco_000000012576",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        },
+        {
+          "rep": 2,
+          "name": "nyu_1536x864",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        },
+        {
+          "rep": 2,
+          "name": "coco_000000000139",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        },
+        {
+          "rep": 2,
+          "name": "coco_000000001000",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        },
+        {
+          "rep": 2,
+          "name": "coco_000000001761",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        },
+        {
+          "rep": 2,
+          "name": "coco_000000012576",
+          "det_exact": true,
+          "proto_exact": true,
+          "det_exact_frac": 1.0,
+          "proto_exact_frac": 1.0
+        }
+      ]
+    }
+  }
+}

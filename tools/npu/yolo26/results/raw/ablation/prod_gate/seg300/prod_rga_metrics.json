@@ -1,0 +1,14 @@
+{
+  "name": "prod_rga_n-seg-fp16-640",
+  "gt": "/home/yang/rknn232/coco/subset/instances_val2017_subset300.json",
+  "pred": "/tmp/seg300_preds.json",
+  "detections": 48933,
+  "valid_detections": 48933,
+  "images": 300,
+  "mask_AP50": 50.46,
+  "mask_AP": 31.81,
+  "mask_AP75": 34.0,
+  "bbox_AP50": 52.39,
+  "bbox_AP": 36.66,
+  "bbox_AP75": 39.29
+}

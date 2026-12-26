@@ -236,7 +236,25 @@ add_library(robot_webrtc_av_core STATIC
   src/av/encode/video_scaler.cpp
   src/av/eis/imu.cpp
   src/av/eis/imu_reader.cpp
+  src/av/perception/model_output.cpp
+  src/av/perception/model_executor.cpp
+  src/av/perception/frame_ring.cpp
+  src/av/perception/degradation_ladder.cpp
+  src/av/perception/perception_stage.cpp
+  src/av/perception/perception_diagnostics.cpp
+  src/av/perception/rknn_model.cpp
+  src/av/perception/seg_decode.cpp
+  src/av/perception/depth_decode.cpp
+  src/av/perception/perception_postprocess.cpp
+  src/av/perception/perception_compensation.cpp
+  src/av/perception/byte_track.cpp
+  src/av/perception/av_perception_codec.cpp
+  src/av/perception/perception_processor.cpp
 )
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
+  set_source_files_properties(src/av/perception/seg_decode.cpp PROPERTIES
+    COMPILE_OPTIONS "-march=armv8.2-a+fp16")
+endif()
 target_include_directories(robot_webrtc_av_core PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>
@@ -266,6 +284,10 @@ endif()
 if(ROBOT_WEBRTC_HAVE_MPP)
   target_include_directories(robot_webrtc_av_core PRIVATE ${MPP_INCLUDE_DIR})
   target_link_libraries(robot_webrtc_av_core PRIVATE ${MPP_LIBRARY})
+endif()
+if(ROBOT_WEBRTC_HAVE_RKNN)
+  target_include_directories(robot_webrtc_av_core PRIVATE ${RKNN_API_INCLUDE_DIR})
+  target_link_libraries(robot_webrtc_av_core PRIVATE ${RKNN_LIBRARY})
 endif()
 if(ROBOT_WEBRTC_HAVE_RGA)
   target_include_directories(robot_webrtc_av_core PRIVATE ${RGA_INCLUDE_DIR})
@@ -451,6 +473,18 @@ if(BUILD_TESTING)
     robot_webrtc_add_gtest(
       test_av_webrtc_runtime test/unit/av/test_av_webrtc_runtime.cpp
       robot_webrtc_av_webrtc)
+    robot_webrtc_add_gtest(
+      test_frame_ring test/unit/av/test_frame_ring.cpp robot_webrtc_av_core)
+    robot_webrtc_add_gtest(
+      test_degradation_ladder test/unit/av/test_degradation_ladder.cpp
+      robot_webrtc_av_core)
+    robot_webrtc_add_gtest(
+      test_perception_stage test/unit/av/test_perception_stage.cpp
+      robot_webrtc_av_core)
+    robot_webrtc_add_gtest(
+      test_perception_processor test/unit/av/test_perception_processor.cpp
+      robot_webrtc_av_core)
+    set_tests_properties(test_perception_stage PROPERTIES TIMEOUT 120)
 
     robot_webrtc_add_gtest(
       test_audio_policy test/unit/av/test_audio_policy.cpp robot_webrtc_av_core)

@@ -1,0 +1,1 @@
+{"mode": "rss_standard_api", "model": "/home/cat/work/npu-bench/t19-seg/models/yolo26n-seg-640-coco128-128-int8.rknn", "imgsz": 640, "runs": 50, "rss_kb": {"after_import": 35016, "after_init": 55120, "after_first_run": 72284, "after_runs": 72548, "after_close": 58180, "hwm_after_runs": 72548, "delta_init_kb": 20104, "delta_runs_kb": 37532, "hwm_delta_kb": 37444}, "seconds": 1.79}

@@ -45,7 +45,9 @@ struct EisStageConfig
   bool enabled = true;
   std::string calibration_file;
   std::string dma_heap = "/dev/dma_heap/cma";
-  size_t output_buffers = 3;
+  // Sized for the encode + AI inbox + EIS dispatch holds (ticket 19): a slow
+  // perception branch must never exhaust the stabilized output pool.
+  size_t output_buffers = 6;
   double min_imu_rate_hz = 200.0;
   int64_t imu_timeout_ns = 200'000'000;
   int64_t imu_max_sample_gap_ns = 20'000'000;

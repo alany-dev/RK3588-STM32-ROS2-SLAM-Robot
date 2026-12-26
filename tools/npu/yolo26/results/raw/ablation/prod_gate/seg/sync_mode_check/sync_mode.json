@@ -1,0 +1,330 @@
+{
+  "0": {
+    "frames": 15,
+    "clean_frames": 8,
+    "min_exact_frac": 0.6630428981937603,
+    "rows": [
+      {
+        "rep": 0,
+        "name": "nyu_1536x864",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 0,
+        "name": "coco_000000000139",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 0,
+        "name": "coco_000000001000",
+        "exact_frac": 0.6812510262725779
+      },
+      {
+        "rep": 0,
+        "name": "coco_000000001761",
+        "exact_frac": 0.680322249589491
+      },
+      {
+        "rep": 0,
+        "name": "coco_000000012576",
+        "exact_frac": 0.6630428981937603
+      },
+      {
+        "rep": 1,
+        "name": "nyu_1536x864",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 1,
+        "name": "coco_000000000139",
+        "exact_frac": 0.7415311986863711
+      },
+      {
+        "rep": 1,
+        "name": "coco_000000001000",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 1,
+        "name": "coco_000000001761",
+        "exact_frac": 0.7039562807881773
+      },
+      {
+        "rep": 1,
+        "name": "coco_000000012576",
+        "exact_frac": 0.6809800903119869
+      },
+      {
+        "rep": 2,
+        "name": "nyu_1536x864",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 2,
+        "name": "coco_000000000139",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 2,
+        "name": "coco_000000001000",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 2,
+        "name": "coco_000000001761",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 2,
+        "name": "coco_000000012576",
+        "exact_frac": 0.6844899425287356
+      }
+    ]
+  },
+  "1": {
+    "frames": 15,
+    "clean_frames": 10,
+    "min_exact_frac": 0.6698327175697866,
+    "rows": [
+      {
+        "rep": 0,
+        "name": "nyu_1536x864",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 0,
+        "name": "coco_000000000139",
+        "exact_frac": 0.6816471674876847
+      },
+      {
+        "rep": 0,
+        "name": "coco_000000001000",
+        "exact_frac": 0.682200328407225
+      },
+      {
+        "rep": 0,
+        "name": "coco_000000001761",
+        "exact_frac": 0.683143472906404
+      },
+      {
+        "rep": 0,
+        "name": "coco_000000012576",
+        "exact_frac": 0.6698327175697866
+      },
+      {
+        "rep": 1,
+        "name": "nyu_1536x864",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 1,
+        "name": "coco_000000000139",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 1,
+        "name": "coco_000000001000",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 1,
+        "name": "coco_000000001761",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 1,
+        "name": "coco_000000012576",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 2,
+        "name": "nyu_1536x864",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 2,
+        "name": "coco_000000000139",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 2,
+        "name": "coco_000000001000",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 2,
+        "name": "coco_000000001761",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 2,
+        "name": "coco_000000012576",
+        "exact_frac": 0.6807101806239737
+      }
+    ]
+  },
+  "2": {
+    "frames": 15,
+    "clean_frames": 15,
+    "min_exact_frac": 1.0,
+    "rows": [
+      {
+        "rep": 0,
+        "name": "nyu_1536x864",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 0,
+        "name": "coco_000000000139",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 0,
+        "name": "coco_000000001000",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 0,
+        "name": "coco_000000001761",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 0,
+        "name": "coco_000000012576",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 1,
+        "name": "nyu_1536x864",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 1,
+        "name": "coco_000000000139",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 1,
+        "name": "coco_000000001000",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 1,
+        "name": "coco_000000001761",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 1,
+        "name": "coco_000000012576",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 2,
+        "name": "nyu_1536x864",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 2,
+        "name": "coco_000000000139",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 2,
+        "name": "coco_000000001000",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 2,
+        "name": "coco_000000001761",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 2,
+        "name": "coco_000000012576",
+        "exact_frac": 1.0
+      }
+    ]
+  },
+  "3": {
+    "frames": 15,
+    "clean_frames": 15,
+    "min_exact_frac": 1.0,
+    "rows": [
+      {
+        "rep": 0,
+        "name": "nyu_1536x864",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 0,
+        "name": "coco_000000000139",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 0,
+        "name": "coco_000000001000",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 0,
+        "name": "coco_000000001761",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 0,
+        "name": "coco_000000012576",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 1,
+        "name": "nyu_1536x864",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 1,
+        "name": "coco_000000000139",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 1,
+        "name": "coco_000000001000",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 1,
+        "name": "coco_000000001761",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 1,
+        "name": "coco_000000012576",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 2,
+        "name": "nyu_1536x864",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 2,
+        "name": "coco_000000000139",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 2,
+        "name": "coco_000000001000",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 2,
+        "name": "coco_000000001761",
+        "exact_frac": 1.0
+      },
+      {
+        "rep": 2,
+        "name": "coco_000000012576",
+        "exact_frac": 1.0
+      }
+    ]
+  }
+}

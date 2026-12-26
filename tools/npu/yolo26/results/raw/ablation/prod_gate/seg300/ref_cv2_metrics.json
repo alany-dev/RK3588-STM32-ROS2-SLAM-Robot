@@ -1,0 +1,14 @@
+{
+  "name": "cv2_ref_same_stretched_nv12",
+  "gt": "/home/yang/rknn232/coco/subset/instances_val2017_subset300.json",
+  "pred": "/tmp/seg300_ref_preds.json",
+  "detections": 49339,
+  "valid_detections": 49339,
+  "images": 300,
+  "mask_AP50": 50.84,
+  "mask_AP": 32.35,
+  "mask_AP75": 34.91,
+  "bbox_AP50": 53.15,
+  "bbox_AP": 37.49,
+  "bbox_AP75": 40.83
+}

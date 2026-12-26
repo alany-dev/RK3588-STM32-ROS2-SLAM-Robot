@@ -77,6 +77,29 @@ python3 tools/perception/src/review_thresholds.py --analysis /tmp/pp/analysis.js
 - 因此 2 px 对移动目标在 ego-only 补偿下不可达：行人 10 m 处约 11 ms 就超 2 px。2 px 只能作为「匹配采集帧」或带目标预测时的门控，不是预测预算；这条以 `reject` 记录在决策表里。
 - 平面拟合实测 d0 误差最大 2.07 mm，仅为 0.2 m 预算的 1.0%，说明预算主要花在 ego 位姿与深度误差上，不花在平面阶段。
 
+## 票 20 生产实现一致性复核
+
+`src/production_fixture_check.cpp` 直接调用生产代码 `app/src/robot_webrtc/src/av/perception/perception_postprocess.cpp`
+（`estimate_road_plane` / `estimate_target_3d` / `estimate_theil_sen_speed`），按与 `postprocess_reference.py` 相同的
+fixture/pose 约定输出 `perception-postprocess-bench-v1`，再由 `analyze_results.py` 对比参考实现与真值：
+
+```bash
+python3 tools/perception/src/gen_fixture.py --out /tmp/fixture.bin --truth /tmp/truth.json --seed 7
+python3 tools/perception/src/postprocess_reference.py --fixture /tmp/fixture.bin --out /tmp/ref.json
+g++ -O2 -std=c++17 -Iapp/src/robot_webrtc/include tools/perception/src/production_fixture_check.cpp \
+  app/src/robot_webrtc/src/av/perception/perception_postprocess.cpp \
+  app/src/robot_webrtc/src/av/perception/perception_compensation.cpp -o /tmp/production_fixture_check
+/tmp/production_fixture_check --fixture /tmp/fixture.bin --out /tmp/prod.json
+python3 tools/perception/src/analyze_results.py --ref /tmp/ref.json --bench /tmp/prod.json \
+  --truth /tmp/truth.json --out /tmp/analysis.json
+```
+
+结果记录在 `results/ticket20_production_check.json`：45 帧 **0 mismatch**，最大绝对差 < 5e-8（输出精度量级）；
+精度与票 05 基线一致（目标位置 p50 0.327 m / p90 1.144 m / max 1.847 m；速度 p50 0.041 / p90 0.243 m/s；
+平面 d0 最大误差 2.07 mm）。像素门控/衰减/停止预测等补偿规则由
+`app/src/robot_webrtc/test/unit/av/test_perception_processor.cpp` 单测覆盖；板端整链记录见
+`tools/npu/yolo26/results/ablation/perception_system_smoke.md`。
+
 ## 局限
 
 - Fixture 是**合成**的：平面、噪声、遮挡与类别分布都由脚本生成，不能替代真实 RKNN 推理 + 真实机器人场景的精度验证；这里验证的是算法实现、耗时与阈值自洽性。

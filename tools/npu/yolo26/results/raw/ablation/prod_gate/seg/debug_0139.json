@@ -1,0 +1,193 @@
+{
+  "nv12": "seg/nv12/coco_000000000139.nv12",
+  "lb": [
+    640,
+    360,
+    0,
+    140
+  ],
+  "prod_det_nonfinite": 8,
+  "prod_det_finite_range": [
+    -4.70703125,
+    Infinity
+  ],
+  "prod_det_zero_frac": 0.6800348932676519,
+  "candidates": {
+    "cv2_rgb_letterbox": {
+      "det": {
+        "mean_abs": 0.16596883535385132,
+        "max_abs": 22494.25,
+        "rel_l2": 0.0,
+        "corr": 0.8265940983831712,
+        "nonfinite": 8,
+        "a_zero_frac": 0.6800348932676519,
+        "b_zero_frac": 0.6803663793103448
+      },
+      "proto_hwc": {
+        "mean_abs": 0.03865213319659233,
+        "max_abs": 2.15576171875,
+        "rel_l2": 0.13408956485185755,
+        "corr": 0.9867849700396844,
+        "nonfinite": 0,
+        "a_zero_frac": 9.6435546875e-05,
+        "b_zero_frac": 0.00010009765625
+      }
+    },
+    "bgr_swapped_letterbox": {
+      "det": {
+        "mean_abs": 0.2576104998588562,
+        "max_abs": 22494.5,
+        "rel_l2": 0.0,
+        "corr": 0.8000248857830449,
+        "nonfinite": 8,
+        "a_zero_frac": 0.6800348932676519,
+        "b_zero_frac": 0.6798788998357964
+      },
+      "proto_hwc": {
+        "mean_abs": 0.06684645265340805,
+        "max_abs": 2.38580322265625,
+        "rel_l2": 0.18498162145644687,
+        "corr": 0.9750948782644461,
+        "nonfinite": 0,
+        "a_zero_frac": 9.6435546875e-05,
+        "b_zero_frac": 9.765625e-05
+      }
+    },
+    "image_at_top_no_offset": {
+      "det": {
+        "mean_abs": 1.0106759071350098,
+        "max_abs": 22481.0,
+        "rel_l2": 0.0,
+        "corr": 0.7927105476131079,
+        "nonfinite": 8,
+        "a_zero_frac": 0.6800348932676519,
+        "b_zero_frac": 0.6810745073891625
+      },
+      "proto_hwc": {
+        "mean_abs": 0.43048426508903503,
+        "max_abs": 4.2041015625,
+        "rel_l2": 0.9489247273500596,
+        "corr": 0.31477005733241586,
+        "nonfinite": 0,
+        "a_zero_frac": 9.6435546875e-05,
+        "b_zero_frac": 0.000106201171875
+      }
+    },
+    "stretch_640": {
+      "det": {
+        "mean_abs": 0.9580137133598328,
+        "max_abs": 22526.75,
+        "rel_l2": 0.0,
+        "corr": 0.6150870477815253,
+        "nonfinite": 8,
+        "a_zero_frac": 0.6800348932676519,
+        "b_zero_frac": 0.6784934318555008
+      },
+      "proto_hwc": {
+        "mean_abs": 0.37354499101638794,
+        "max_abs": 3.9425048828125,
+        "rel_l2": 0.8135387226313147,
+        "corr": 0.47537922189683235,
+        "nonfinite": 0,
+        "a_zero_frac": 9.6435546875e-05,
+        "b_zero_frac": 0.0001220703125
+      }
+    },
+    "bgr_image_area_only": {
+      "det": {
+        "mean_abs": 0.2576104998588562,
+        "max_abs": 22494.5,
+        "rel_l2": 0.0,
+        "corr": 0.8000248857830449,
+        "nonfinite": 8,
+        "a_zero_frac": 0.6800348932676519,
+        "b_zero_frac": 0.6798788998357964
+      },
+      "proto_hwc": {
+        "mean_abs": 0.06684645265340805,
+        "max_abs": 2.38580322265625,
+        "rel_l2": 0.18498162145644687,
+        "corr": 0.9750948782644461,
+        "nonfinite": 0,
+        "a_zero_frac": 9.6435546875e-05,
+        "b_zero_frac": 9.765625e-05
+      }
+    }
+  },
+  "nonfinite_locations": [
+    [
+      0,
+      8013,
+      Infinity
+    ],
+    [
+      0,
+      8202,
+      Infinity
+    ],
+    [
+      1,
+      7914,
+      Infinity
+    ],
+    [
+      1,
+      8013,
+      Infinity
+    ],
+    [
+      2,
+      8013,
+      Infinity
+    ],
+    [
+      2,
+      8202,
+      Infinity
+    ],
+    [
+      3,
+      7914,
+      Infinity
+    ],
+    [
+      3,
+      8013,
+      Infinity
+    ]
+  ],
+  "layout_vs_ref": {
+    "as_116x8400": {
+      "mean_abs": 0.16596883535385132,
+      "max_abs": 22494.25,
+      "rel_l2": 0.0,
+      "corr": 0.8265940983831712,
+      "nonfinite": 8,
+      "a_zero_frac": 0.6800348932676519,
+      "b_zero_frac": 0.6803663793103448
+    },
+    "as_8400x116_transposed": {
+      "mean_abs": 13.402325630187988,
+      "max_abs": 22573.28515625,
+      "rel_l2": 0.0,
+      "corr": -0.006956329482272181,
+      "nonfinite": 8,
+      "a_zero_frac": 0.6800348932676519,
+      "b_zero_frac": 0.6803663793103448
+    }
+  },
+  "ref_det_finite": 4,
+  "ref_det_range": [
+    -4.70703125,
+    Infinity
+  ],
+  "ref_det_zero_frac": 0.6803663793103448,
+  "prod_proto_range": [
+    -0.2783203125,
+    4.46875
+  ],
+  "ref_proto_range": [
+    -0.2783203125,
+    4.41796875
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "tag": "yolo26n-seg-640-one2one",
+  "weights": "/home/yang/rknn232/weights/yolo26n-seg.pt",
+  "weights_sha256": "361fbfabab285c3237700b6bb91d7ecfa602cd945fffda8dbe1242829b71e73f",
+  "imgsz": 640,
+  "head": "one2one(end2end=True, topK skipped)",
+  "onnx": "/home/yang/rknn232/t19-seg/models/yolo26n-seg-640-one2one.onnx",
+  "onnx_sha256": "5a96d0e5a876056e13d611c649d7ff2e43cd7a1e1e360221d4fa01cd7e930794",
+  "rknn_fp16": "/home/yang/rknn232/t19-seg/models/yolo26n-seg-640-one2one-fp16.rknn",
+  "rknn_fp16_sha256": "f786e4bc88e59431fc30c49017296aa010ae1af71510c9fd20334cb84c47a870",
+  "rknn_fp16_bytes": 8272162,
+  "probe": {
+    "image": "000000000139.jpg",
+    "onnx": "/home/yang/rknn232/t19-seg/models/yolo26n-seg-640-one2one.onnx",
+    "onnx_sha256": "5a96d0e5a876056e13d611c649d7ff2e43cd7a1e1e360221d4fa01cd7e930794",
+    "io": [
+      [
+        "output0",
+        [
+          1,
+          116,
+          8400
+        ]
+      ],
+      [
+        "output1",
+        [
+          1,
+          32,
+          160,
+          160
+        ]
+      ]
+    ],
+    "output0_layout": "xyxy boxes + sigmoid scores + mask coeffs (one2one, no NMS/topK)",
+    "anchors": 8400,
+    "boxes_min_max": [
+      -77.25950622558594,
+      661.2073974609375
+    ],
+    "scores_max": 0.925398588180542,
+    "n_anchor_conf_gt_0.1": 21,
+    "n_anchor_conf_gt_0.01": 90,
+    "top5": {
+      "anchors": [
+        8202,
+        7339,
+        7344,
+        7227,
+        7346
+      ],
+      "conf": [
+        0.9254,
+        0.8602,
+        0.7797,
+        0.7419,
+        0.723
+      ],
+      "class": [
+        62,
+        56,
+        56,
+        0,
+        56
+      ],
+      "boxes_xyxy": [
+        [
+          5.35,
+          273.59,
+          155.03,
+          369.27
+        ],
+        [
+          293.37,
+          324.77,
+          352.07,
+          425.19
+        ],
+        [
+          363.72,
+          324.65,
+          418.31,
+          418.67
+        ],
+        [
+          426.82,
+          263.1,
+          466.28,
+          404.25
+        ],
+        [
+          406.92,
+          325.99,
+          444.18,
+          414.46
+        ]
+      ]
+    }
+  },
+  "environment": {
+    "rknn_toolkit2": "2.3.2",
+    "ultralytics": "8.4.250",
+    "torch": "2.4.0+cpu"
+  },
+  "seconds": 16.6
+}
