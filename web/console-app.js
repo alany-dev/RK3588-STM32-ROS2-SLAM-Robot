@@ -129,7 +129,6 @@ const state = {
   pending: new Map(),
   requestCounter: 0,
   caps: null,
-  lastTelemetryRenderAt: 0,
 };
 
 let signaling = null;
@@ -220,7 +219,7 @@ function scheduleRender() {
 }
 
 function showLogin(message = '') {
-  hideLoginAuto();
+  resetLoginAuto();
   if (el.login) el.login.hidden = false;
   if (el.console) el.console.hidden = true;
   setText('login-status', message);
@@ -232,7 +231,7 @@ function showConsole() {
   if (el.console) el.console.hidden = false;
 }
 
-function hideLoginAuto() {
+function resetLoginAuto() {
   loginAutoStarted = false;
 }
 
@@ -576,7 +575,6 @@ function resetAvConnectionState() {
 }
 
 function attachAvTrack(track) {
-  const cleanups = [];
   if (track.kind === 'video') {
     state.av.videoTrack = true;
     const video = el['remote-video'];
@@ -605,7 +603,6 @@ function attachAvTrack(track) {
     scheduleRender();
   });
   scheduleRender();
-  return cleanups;
 }
 
 function registerVideoFrame(video, generation) {
@@ -922,55 +919,20 @@ function rejectPending(reason) {
   }
 }
 
-function sendControlRequest(type, fields = {}, {
-  timeoutMs = 2500,
-  noAuthCheck = false,
+function dispatchControlRequest({
+  type, fields = {}, timeoutMs = 2500, noAuthCheck = false, checkRole = true,
   prefix = type,
-} = {}) {
+}) {
   if (!dataLink || !dataLink.controlOpen) {
     return Promise.reject(makeControlError('disconnected', '控制通道未连接'));
   }
   if (!noAuthCheck && !state.data.authenticated) {
     return Promise.reject(makeControlError('unauthorized', '控制通道未认证'));
   }
-  if (type !== 'auth' && !roleAllows(state.role, type)) {
+  if (checkRole && type !== 'auth' && !roleAllows(state.role, type)) {
     return Promise.reject(makeControlError('forbidden', `角色 ${state.role} 无权发送 ${type}`));
   }
   const requestId = requestIdFor(++state.requestCounter, prefix);
-  let payload;
-  try {
-    payload = buildControlEvent(type, {
-      sessionId: state.sessionId,
-      requestId,
-      ...fields,
-    });
-  } catch (error) {
-    return Promise.reject(makeControlError('invalid_message', safeError(error)));
-  }
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      const entry = state.pending.get(requestId);
-      if (!entry) return;
-      state.pending.delete(requestId);
-      reject(makeControlError('timeout', '请求超时'));
-    }, timeoutMs);
-    state.pending.set(requestId, { resolve, reject, timer, type });
-    if (!dataLink.sendControl(payload)) {
-      clearTimeout(timer);
-      state.pending.delete(requestId);
-      reject(makeControlError('disconnected', '控制通道未连接'));
-    }
-  });
-}
-
-// Acceptance/debug helper: sends a control request without the UI-side role
-// filter so a test can prove the Data node rejects an out-of-role request.
-// The server remains the security boundary; nothing is logged with tokens.
-function sendRawControl(type, fields = {}, { timeoutMs = 2500 } = {}) {
-  if (!dataLink || !dataLink.controlOpen) {
-    return Promise.reject(makeControlError('disconnected', '控制通道未连接'));
-  }
-  const requestId = requestIdFor(++state.requestCounter, `raw-${type}`);
   let payload;
   try {
     payload = buildControlEvent(type, {
@@ -993,6 +955,24 @@ function sendRawControl(type, fields = {}, { timeoutMs = 2500 } = {}) {
       state.pending.delete(requestId);
       reject(makeControlError('disconnected', '控制通道未连接'));
     }
+  });
+}
+
+function sendControlRequest(type, fields = {}, options = {}) {
+  return dispatchControlRequest({ type, fields, ...options });
+}
+
+// Acceptance/debug helper: sends a control request without the UI-side role
+// filter so a test can prove the Data node rejects an out-of-role request.
+// The server remains the security boundary; nothing is logged with tokens.
+function sendRawControl(type, fields = {}, { timeoutMs = 2500 } = {}) {
+  return dispatchControlRequest({
+    type,
+    fields,
+    timeoutMs,
+    noAuthCheck: true,
+    checkRole: false,
+    prefix: `raw-${type}`,
   });
 }
 

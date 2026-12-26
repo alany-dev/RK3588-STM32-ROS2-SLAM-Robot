@@ -24,7 +24,10 @@ test('speed curve samples the reference hold-duration points', () => {
   assert.equal(DEFAULT_SPEED_CURVE.sample(150), 0.3);
   assert.ok(Math.abs(DEFAULT_SPEED_CURVE.sample(600) - 0.725) < 1e-9);
   assert.equal(DEFAULT_SPEED_CURVE.sample(5000), 1);
-  const curve = new SpeedCurve([{ t: 10, v: 0.2 }, { t: 0, v: 0 }]);
+  const curve = new SpeedCurve([
+    { elapsedMs: 10, magnitude: 0.2 },
+    { elapsedMs: 0, magnitude: 0 },
+  ]);
   assert.equal(curve.sample(-1), 0);
   assert.equal(curve.sample(5), 0.1);
 });

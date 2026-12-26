@@ -2,7 +2,9 @@
 // ordered `av-control` DataChannel (tickets 11/12).  The browser never creates
 // `av-perception` here; ticket 17 adds perception rendering.
 
-import { PeerLink } from './peer-link.js';
+import {
+  PeerLink, channelIsOpen, jsonMessageHandler, sendChannelJson,
+} from './peer-link.js';
 
 export class AvLink extends PeerLink {
   constructor({
@@ -51,30 +53,17 @@ export class AvLink extends PeerLink {
     control.onopen = () => this.callbacks.onControlOpen?.();
     control.onclose = () => this.callbacks.onControlClose?.();
     control.onerror = () => { /* close event follows */ };
-    control.onmessage = (event) => {
-      let message;
-      try {
-        message = JSON.parse(event.data);
-      } catch (error) {
-        return;
-      }
+    control.onmessage = jsonMessageHandler((message) => {
       this.callbacks.onControlMessage?.(message);
-    };
+    });
   }
 
   get controlOpen() {
-    return Boolean(this.control && this.control.readyState === 'open');
+    return channelIsOpen(this.control);
   }
 
   sendControl(payload) {
-    const channel = this.control;
-    if (!channel || channel.readyState !== 'open') return false;
-    try {
-      channel.send(JSON.stringify(payload));
-      return true;
-    } catch (error) {
-      return false;
-    }
+    return sendChannelJson(this.control, payload);
   }
 
   async setMicrophoneTrack(track) {

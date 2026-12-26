@@ -4,6 +4,42 @@
 // connection is rebuilt with a fresh offer on the same session (the robot
 // closes the old session and answers the new one, radiating a new IDR).
 
+export function channelIsOpen(channel) {
+  return Boolean(channel && channel.readyState === 'open');
+}
+
+export function sendChannelJson(channel, payload) {
+  if (!channelIsOpen(channel)) return false;
+  try {
+    channel.send(JSON.stringify(payload));
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
+export function sendChannelBytes(channel, bytes) {
+  if (!channelIsOpen(channel)) return false;
+  try {
+    channel.send(bytes);
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
+export function jsonMessageHandler(handler) {
+  return (event) => {
+    let message;
+    try {
+      message = JSON.parse(event.data);
+    } catch (error) {
+      return;
+    }
+    handler(message);
+  };
+}
+
 function normalizeIceServers(servers) {
   if (!Array.isArray(servers)) return [];
   const result = [];

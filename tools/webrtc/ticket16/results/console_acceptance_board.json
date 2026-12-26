@@ -1,6 +1,6 @@
 {
   "schema": "ticket16-console-acceptance-v1",
-  "started_at": "2026-12-25T13:29:26.070897Z",
+  "started_at": "2026-12-26T02:03:11.256179Z",
   "base": "https://192.168.188.5:18443",
   "steps": {
     "admin": {
@@ -31,7 +31,7 @@
         "audio_enabled": true,
         "audio_available": true
       },
-      "audio_packets_received": 101,
+      "audio_packets_received": 100,
       "osd_nonempty_pixels": 30888,
       "osd_drawn": true,
       "video_element_tracks": 1,
@@ -88,6 +88,13 @@
     "operator_release": {
       "ok": true
     },
+    "safe_stop_after_hidden": {
+      "bannerClass": "banner stop",
+      "bannerText": "SAFE_STOP — 运动输出已停止，需显式恢复",
+      "authorityText": "SAFE_STOP",
+      "recoverAutoDisabled": false,
+      "hidden_event": "visibilitychange with document.visibilityState=hidden"
+    },
     "operator_audio": {
       "audio_before": {
         "ptt_active": false,
@@ -101,12 +108,12 @@
       "authority_mode": "SAFE_STOP",
       "banner_text": "SAFE_STOP — 运动输出已停止，需显式恢复",
       "log_tail": [
-        "[21:30:08] 控制状态: REMOTE estop=OK armed=是 (takeover_complete)",
-        "[21:30:08] 控制状态: AUTO estop=OK armed=是 (release_requested)",
-        "[21:30:21] 接管 请求…",
-        "[21:30:21] 接管 已接受",
-        "[21:30:21] 强制释放 请求…",
-        "[21:30:21] 强制释放 已接受"
+        "[10:03:33] 控制状态: SAFE_STOP estop=OK armed=是 (deadman_released) reject=invalid_state",
+        "[10:03:34] 控制状态: AUTO estop=OK armed=是 (recover_auto) reject=invalid_state",
+        "[10:03:44] 接管 请求…",
+        "[10:03:44] 接管 已接受",
+        "[10:03:45] 强制释放 请求…",
+        "[10:03:45] 强制释放 已接受"
       ]
     },
     "viewer_gating": {
@@ -182,40 +189,40 @@
       "frames_sent_after_hold": 250,
       "frames_sent_after_release": 270,
       "frames_during_hold": 246,
-      "input_during_hold": "linear 0.86 steering 0.00",
+      "input_during_hold": "linear 0.85 steering 0.00",
       "input_after_release": "linear 0.00 steering 0.00",
       "still_remote_after_key_release": true,
-      "telemetry_control_latency_p95_ms": 16.506,
-      "telemetry_arbiter_latency_p95_ms": 0.1645,
-      "telemetry_lease_remaining_ms": 229,
+      "telemetry_control_latency_p95_ms": 16.7806,
+      "telemetry_arbiter_latency_p95_ms": 0.1931,
+      "telemetry_lease_remaining_ms": 189,
       "motion_frames_are_20hz": true,
       "frames_remote_total": 270
     },
     "control_state_after_blur": [
       {
-        "time": 1798205393056402371,
+        "time": 1798250596919674587,
         "json": {
           "authority_mode": "REMOTE",
-          "active_controller_id": "ab682aa110e7d75ba305e2bc476a5b9c",
+          "active_controller_id": "998ca0da7ce74a7742fb8a09ff67a6cf",
           "estop_latched": false,
           "motion_armed": true,
           "nav_goal_state": "idle",
-          "lease_remaining_ms": 0,
+          "lease_remaining_ms": 189,
           "last_reject_reason": "",
           "last_transition_reason": "takeover_complete",
           "speed_limit": 0.2,
           "steer_limit": 0.436,
-          "last_command_age_ms": 0,
+          "last_command_age_ms": 60,
           "local_override_active": false,
-          "control_latency_ms_p95": 0.0,
-          "arbiter_latency_ms_p95": 0.0,
+          "control_latency_ms_p95": 2.7775,
+          "arbiter_latency_ms_p95": 0.0712,
           "signaling_state": "ready",
           "data_sessions": 2,
           "control_sessions_verified": true
         }
       },
       {
-        "time": 1798205406656511935,
+        "time": 1798250610519987323,
         "json": {
           "authority_mode": "SAFE_STOP",
           "active_controller_id": "",
@@ -229,39 +236,52 @@
           "steer_limit": 0.436,
           "last_command_age_ms": 0,
           "local_override_active": false,
-          "control_latency_ms_p95": 16.506,
-          "arbiter_latency_ms_p95": 0.1671,
+          "control_latency_ms_p95": 16.7806,
+          "arbiter_latency_ms_p95": 0.1934,
           "signaling_state": "ready",
           "data_sessions": 2,
           "control_sessions_verified": true
         }
       }
     ],
+    "control_latency": {
+      "source": "/robot_webrtc/control_state",
+      "snapshot_transition": "deadman_released",
+      "control_latency_ms_p95": 16.7806,
+      "arbiter_latency_ms_p95": 0.1934,
+      "last_reject_reason": "",
+      "browser_motion_frames_remote_total": 270,
+      "browser_motion_frames_during_hold": 246,
+      "hold_seconds": 12.0,
+      "motion_rate_hz": 20.5,
+      "node_latency_window_cap": 512,
+      "accepted_only_note": "LatencyStats adds a sample only when handle_motion_frame() accepts the browser frame; last_reject_reason stayed empty during the window, so all measured browser motion frames were accepted; Nav2 commands never open either latency window."
+    },
     "control_state_all": [
       {
-        "time": 1798205393056402371,
+        "time": 1798250596919674587,
         "json": {
           "authority_mode": "REMOTE",
-          "active_controller_id": "ab682aa110e7d75ba305e2bc476a5b9c",
+          "active_controller_id": "998ca0da7ce74a7742fb8a09ff67a6cf",
           "estop_latched": false,
           "motion_armed": true,
           "nav_goal_state": "idle",
-          "lease_remaining_ms": 0,
+          "lease_remaining_ms": 189,
           "last_reject_reason": "",
           "last_transition_reason": "takeover_complete",
           "speed_limit": 0.2,
           "steer_limit": 0.436,
-          "last_command_age_ms": 0,
+          "last_command_age_ms": 60,
           "local_override_active": false,
-          "control_latency_ms_p95": 0.0,
-          "arbiter_latency_ms_p95": 0.0,
+          "control_latency_ms_p95": 2.7775,
+          "arbiter_latency_ms_p95": 0.0712,
           "signaling_state": "ready",
           "data_sessions": 2,
           "control_sessions_verified": true
         }
       },
       {
-        "time": 1798205406656511935,
+        "time": 1798250610519987323,
         "json": {
           "authority_mode": "SAFE_STOP",
           "active_controller_id": "",
@@ -275,15 +295,15 @@
           "steer_limit": 0.436,
           "last_command_age_ms": 0,
           "local_override_active": false,
-          "control_latency_ms_p95": 16.506,
-          "arbiter_latency_ms_p95": 0.1671,
+          "control_latency_ms_p95": 16.7806,
+          "arbiter_latency_ms_p95": 0.1934,
           "signaling_state": "ready",
           "data_sessions": 2,
           "control_sessions_verified": true
         }
       },
       {
-        "time": 1798205408258525476,
+        "time": 1798250612319702952,
         "json": {
           "authority_mode": "AUTO",
           "active_controller_id": "",
@@ -297,15 +317,37 @@
           "steer_limit": 0.436,
           "last_command_age_ms": 0,
           "local_override_active": false,
-          "control_latency_ms_p95": 16.506,
-          "arbiter_latency_ms_p95": 0.1671,
+          "control_latency_ms_p95": 16.7806,
+          "arbiter_latency_ms_p95": 0.1934,
           "signaling_state": "ready",
           "data_sessions": 2,
           "control_sessions_verified": true
         }
       },
       {
-        "time": 1798205408656227777,
+        "time": 1798250612719751076,
+        "json": {
+          "authority_mode": "REMOTE",
+          "active_controller_id": "998ca0da7ce74a7742fb8a09ff67a6cf",
+          "estop_latched": false,
+          "motion_armed": true,
+          "nav_goal_state": "idle",
+          "lease_remaining_ms": 209,
+          "last_reject_reason": "",
+          "last_transition_reason": "takeover_complete",
+          "speed_limit": 0.2,
+          "steer_limit": 0.436,
+          "last_command_age_ms": 40,
+          "local_override_active": false,
+          "control_latency_ms_p95": 16.7806,
+          "arbiter_latency_ms_p95": 0.1934,
+          "signaling_state": "ready",
+          "data_sessions": 2,
+          "control_sessions_verified": true
+        }
+      },
+      {
+        "time": 1798250612919173581,
         "json": {
           "authority_mode": "AUTO",
           "active_controller_id": "",
@@ -313,43 +355,43 @@
           "motion_armed": true,
           "nav_goal_state": "idle",
           "lease_remaining_ms": 0,
-          "last_reject_reason": "",
+          "last_reject_reason": "invalid_state",
           "last_transition_reason": "release_requested",
           "speed_limit": 0.2,
           "steer_limit": 0.436,
           "last_command_age_ms": 0,
           "local_override_active": false,
-          "control_latency_ms_p95": 16.506,
-          "arbiter_latency_ms_p95": 0.1671,
+          "control_latency_ms_p95": 16.7806,
+          "arbiter_latency_ms_p95": 0.1934,
           "signaling_state": "ready",
           "data_sessions": 2,
           "control_sessions_verified": true
         }
       },
       {
-        "time": 1798205421455579634,
+        "time": 1798250613119947366,
         "json": {
           "authority_mode": "REMOTE",
-          "active_controller_id": "75c31d4b9294cb50c87888e077aac5bb",
+          "active_controller_id": "998ca0da7ce74a7742fb8a09ff67a6cf",
           "estop_latched": false,
           "motion_armed": true,
           "nav_goal_state": "idle",
-          "lease_remaining_ms": 189,
-          "last_reject_reason": "",
+          "lease_remaining_ms": 0,
+          "last_reject_reason": "invalid_state",
           "last_transition_reason": "takeover_complete",
           "speed_limit": 0.2,
           "steer_limit": 0.436,
-          "last_command_age_ms": 60,
+          "last_command_age_ms": 0,
           "local_override_active": false,
-          "control_latency_ms_p95": 16.506,
-          "arbiter_latency_ms_p95": 0.1671,
+          "control_latency_ms_p95": 16.7806,
+          "arbiter_latency_ms_p95": 0.1934,
           "signaling_state": "ready",
           "data_sessions": 2,
           "control_sessions_verified": true
         }
       },
       {
-        "time": 1798205421657956644,
+        "time": 1798250613919991407,
         "json": {
           "authority_mode": "SAFE_STOP",
           "active_controller_id": "",
@@ -357,21 +399,87 @@
           "motion_armed": true,
           "nav_goal_state": "idle",
           "lease_remaining_ms": 0,
-          "last_reject_reason": "",
-          "last_transition_reason": "admin_force_release",
+          "last_reject_reason": "invalid_state",
+          "last_transition_reason": "deadman_released",
           "speed_limit": 0.2,
           "steer_limit": 0.436,
           "last_command_age_ms": 0,
           "local_override_active": false,
-          "control_latency_ms_p95": 16.7793,
-          "arbiter_latency_ms_p95": 0.1671,
+          "control_latency_ms_p95": 16.6771,
+          "arbiter_latency_ms_p95": 0.1934,
           "signaling_state": "ready",
           "data_sessions": 2,
           "control_sessions_verified": true
         }
       },
       {
-        "time": 1798205435458160568,
+        "time": 1798250614321048398,
+        "json": {
+          "authority_mode": "AUTO",
+          "active_controller_id": "",
+          "estop_latched": false,
+          "motion_armed": true,
+          "nav_goal_state": "idle",
+          "lease_remaining_ms": 0,
+          "last_reject_reason": "invalid_state",
+          "last_transition_reason": "recover_auto",
+          "speed_limit": 0.2,
+          "steer_limit": 0.436,
+          "last_command_age_ms": 0,
+          "local_override_active": false,
+          "control_latency_ms_p95": 16.6771,
+          "arbiter_latency_ms_p95": 0.1934,
+          "signaling_state": "ready",
+          "data_sessions": 2,
+          "control_sessions_verified": true
+        }
+      },
+      {
+        "time": 1798250625119888988,
+        "json": {
+          "authority_mode": "REMOTE",
+          "active_controller_id": "f8d4901e55c9cbf94845eed05bd5a2d7",
+          "estop_latched": false,
+          "motion_armed": true,
+          "nav_goal_state": "idle",
+          "lease_remaining_ms": 209,
+          "last_reject_reason": "invalid_state",
+          "last_transition_reason": "takeover_complete",
+          "speed_limit": 0.2,
+          "steer_limit": 0.436,
+          "last_command_age_ms": 40,
+          "local_override_active": false,
+          "control_latency_ms_p95": 16.6771,
+          "arbiter_latency_ms_p95": 0.1934,
+          "signaling_state": "ready",
+          "data_sessions": 2,
+          "control_sessions_verified": true
+        }
+      },
+      {
+        "time": 1798250625321523473,
+        "json": {
+          "authority_mode": "SAFE_STOP",
+          "active_controller_id": "",
+          "estop_latched": false,
+          "motion_armed": true,
+          "nav_goal_state": "idle",
+          "lease_remaining_ms": 0,
+          "last_reject_reason": "invalid_state",
+          "last_transition_reason": "admin_force_release",
+          "speed_limit": 0.2,
+          "steer_limit": 0.436,
+          "last_command_age_ms": 0,
+          "local_override_active": false,
+          "control_latency_ms_p95": 16.6771,
+          "arbiter_latency_ms_p95": 0.1934,
+          "signaling_state": "ready",
+          "data_sessions": 2,
+          "control_sessions_verified": true
+        }
+      },
+      {
+        "time": 1798250637920101766,
         "json": {
           "authority_mode": "AUTO",
           "active_controller_id": "",
@@ -379,14 +487,14 @@
           "motion_armed": false,
           "nav_goal_state": "idle",
           "lease_remaining_ms": 0,
-          "last_reject_reason": "",
+          "last_reject_reason": "invalid_state",
           "last_transition_reason": "web_console_estop",
           "speed_limit": 0.2,
           "steer_limit": 0.436,
           "last_command_age_ms": 0,
           "local_override_active": false,
-          "control_latency_ms_p95": 16.7793,
-          "arbiter_latency_ms_p95": 0.1671,
+          "control_latency_ms_p95": 16.6771,
+          "arbiter_latency_ms_p95": 0.1934,
           "signaling_state": "ready",
           "data_sessions": 2,
           "control_sessions_verified": true
@@ -405,8 +513,9 @@
     "browser": "Chrome/151.0.7922.169",
     "control_state_log": "/tmp/t16_control_state.log"
   },
+  "control_latency": null,
   "browser": "Chrome/151.0.7922.169",
   "console_errors_total": 0,
-  "finished_at": "2026-12-25T13:30:35.704296Z",
+  "finished_at": "2026-12-26T02:03:58.050934Z",
   "ok": true
 }

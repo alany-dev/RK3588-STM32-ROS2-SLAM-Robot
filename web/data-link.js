@@ -3,7 +3,9 @@
 // binary chunks).  The robot never creates the DataChannels itself, so all
 // four must exist before the offer (ticket 13/14).
 
-import { PeerLink } from './peer-link.js';
+import {
+  PeerLink, channelIsOpen, jsonMessageHandler, sendChannelBytes, sendChannelJson,
+} from './peer-link.js';
 
 export class DataLink extends PeerLink {
   constructor({
@@ -69,56 +71,30 @@ export class DataLink extends PeerLink {
     report('motion', motion);
     report('telemetry-state', telemetryState);
     report('telemetry-map', telemetryMap);
-    control.onmessage = (event) => {
-      let message;
-      try {
-        message = JSON.parse(event.data);
-      } catch (error) {
-        return;
-      }
+    control.onmessage = jsonMessageHandler((message) => {
       this.callbacks.onControlMessage?.(message);
-    };
-    telemetryState.onmessage = (event) => {
-      let message;
-      try {
-        message = JSON.parse(event.data);
-      } catch (error) {
-        return;
-      }
+    });
+    telemetryState.onmessage = jsonMessageHandler((message) => {
       this.callbacks.onTelemetryState?.(message);
-    };
+    });
     telemetryMap.onmessage = (event) => {
       this.callbacks.onMapChunk?.(event.data);
     };
   }
 
   get controlOpen() {
-    return Boolean(this.control && this.control.readyState === 'open');
+    return channelIsOpen(this.control);
   }
 
   get motionOpen() {
-    return Boolean(this.motion && this.motion.readyState === 'open');
+    return channelIsOpen(this.motion);
   }
 
   sendControl(payload) {
-    const channel = this.control;
-    if (!channel || channel.readyState !== 'open') return false;
-    try {
-      channel.send(JSON.stringify(payload));
-      return true;
-    } catch (error) {
-      return false;
-    }
+    return sendChannelJson(this.control, payload);
   }
 
   sendMotion(bytes) {
-    const channel = this.motion;
-    if (!channel || channel.readyState !== 'open') return false;
-    try {
-      channel.send(bytes);
-      return true;
-    } catch (error) {
-      return false;
-    }
+    return sendChannelBytes(this.motion, bytes);
   }
 }

@@ -190,6 +190,7 @@ async def run(options):
         'measurements': {},
         'console_errors': {},
         'environment': {},
+        'control_latency': None,
     }
     state_log = options.control_state_log
     state_start = control_state_count(state_log)
@@ -366,6 +367,33 @@ async def run(options):
         check(safe_stop_ui['recoverAutoDisabled'] is False, 'recover AUTO enabled in SAFE_STOP')
         check(safe_stop_ui['recoverRemoteDisabled'] is False, 'recover REMOTE enabled in SAFE_STOP')
         check(after_blur['framesSentRemote'] == just_stopped['framesSentRemote'], 'motion loop stopped after blur')
+        safe_records = [
+            record for record in control_state_after_blur
+            if (record.get('json', {}).get('authority_mode') == 'SAFE_STOP' and
+                record.get('json', {}).get('last_transition_reason') == 'deadman_released')
+        ]
+        if safe_records:
+            measured = safe_records[-1]['json']
+            latency = {
+                'source': '/robot_webrtc/control_state',
+                'snapshot_transition': measured.get('last_transition_reason'),
+                'control_latency_ms_p95': measured.get('control_latency_ms_p95'),
+                'arbiter_latency_ms_p95': measured.get('arbiter_latency_ms_p95'),
+                'last_reject_reason': measured.get('last_reject_reason'),
+                'browser_motion_frames_remote_total': after_blur['framesSentRemote'],
+                'browser_motion_frames_during_hold': hold_snapshot['framesSentRemote'] - frames_before_hold,
+                'hold_seconds': options.hold_ms / 1000.0,
+                'motion_rate_hz': round((hold_snapshot['framesSentRemote'] - frames_before_hold) / (options.hold_ms / 1000.0), 2),
+                'node_latency_window_cap': 512,
+                'accepted_only_note': 'LatencyStats adds a sample only when handle_motion_frame() accepts the browser frame; last_reject_reason stayed empty during the window, so all measured browser motion frames were accepted; Nav2 commands never open either latency window.',
+            }
+            result['measurements']['control_latency'] = latency
+            check(latency['control_latency_ms_p95'] <= 50.0,
+                  'control_latency_ms_p95 <= 50 ms', latency)
+            check(latency['arbiter_latency_ms_p95'] <= 20.0,
+                  'arbiter_latency_ms_p95 <= 20 ms', latency)
+            check(latency['last_reject_reason'] == '',
+                  'no rejected motion frame during the measured window', latency)
 
         # 5. Recover AUTO and verify operator release.
         step('recover AUTO + release')
@@ -377,6 +405,40 @@ async def run(options):
         await click(cdp, operator, 'release-btn')
         await wait_for(cdp, operator, "(() => { const s = window.__robotConsole.snapshot(); return !!(s.control.authority_mode === 'AUTO' && !s.controlTokenPresent); })()", 6, 'release to AUTO')
         result['steps']['operator_release'] = {'ok': True}
+
+        # 5b. Page hidden -> deadman=false -> SAFE_STOP presentation.
+        step('hidden -> SAFE_STOP')
+        await click(cdp, operator, 'takeover-btn')
+        await wait_for(cdp, operator, "(() => { const s = window.__robotConsole.snapshot(); return !!(s.control.authority_mode === 'REMOTE' && s.controlTokenPresent); })()", 10, 'third takeover for hidden test')
+        hidden_before = await snapshot(cdp, operator)
+        await wait_for(cdp, operator, f"window.__robotConsole.snapshot().framesSentRemote > {hidden_before['framesSentRemote'] + 5}", 5, 'motion loop before hidden')
+        await evaluate(cdp, operator, """(() => {
+          Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+          document.dispatchEvent(new Event('visibilitychange'));
+          return true;
+        })()""")
+        await wait_for(cdp, operator, "window.__robotConsole.snapshot().control.authority_mode === 'SAFE_STOP'", 6, 'SAFE_STOP after hidden')
+        hidden_ui = await evaluate(cdp, operator, """(() => ({
+          bannerClass: document.getElementById('estop-banner').className,
+          bannerText: document.getElementById('estop-banner').textContent,
+          authorityText: document.getElementById('status-authority').textContent,
+          recoverAutoDisabled: document.getElementById('recover-auto-btn').disabled,
+        }))()""")
+        await evaluate(cdp, operator, """(() => {
+          Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+          document.dispatchEvent(new Event('visibilitychange'));
+          window.dispatchEvent(new Event('focus'));
+          return true;
+        })()""")
+        await click(cdp, operator, 'recover-auto-btn')
+        await wait_for(cdp, operator, "(() => { const s = window.__robotConsole.snapshot(); return !!(s.control.authority_mode === 'AUTO' && s.visibility !== false); })()", 6, 'recover AUTO after hidden')
+        result['steps']['safe_stop_after_hidden'] = {
+            **hidden_ui,
+            'hidden_event': 'visibilitychange with document.visibilityState=hidden',
+        }
+        check('stop' in hidden_ui['bannerClass'], 'hidden SAFE_STOP banner tone')
+        check(hidden_ui['authorityText'] == 'SAFE_STOP', 'hidden status authority')
+        check(hidden_ui['recoverAutoDisabled'] is False, 'hidden recover AUTO enabled')
 
         # 6. PTT and robot audio control (operator).
         step('operator PTT/audio')

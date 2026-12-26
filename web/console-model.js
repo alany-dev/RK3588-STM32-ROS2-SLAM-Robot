@@ -2,7 +2,7 @@
 // rules here (instead of in DOM event handlers) makes them unit-testable and
 // keeps the UI a projection of the same state the Data node reports.
 
-import { normalizeRole } from './protocol.js';
+import { normalizeRole, roleAllows } from './protocol.js';
 
 export const AUTHORITY_LABELS = {
   AUTO: 'AUTO',
@@ -47,6 +47,14 @@ function allow() {
   return { allowed: true, reason: '' };
 }
 
+function checkGates(gates) {
+  for (const gate of gates) {
+    const result = gate();
+    if (!result.allowed) return result;
+  }
+  return allow();
+}
+
 // Single source of truth for every gated control action.  Inputs mirror the
 // browser state; the returned reasons are what the console shows next to a
 // disabled button so a control is never silently inert.
@@ -63,8 +71,10 @@ export function deriveCapabilities({
   visible = true,
 } = {}) {
   const normalizedRole = normalizeRole(role);
-  const canControl = normalizedRole === 'operator' || normalizedRole === 'admin';
-  const canAdmin = normalizedRole === 'admin';
+  // Derive role capability from the same matrix used for wire requests so the
+  // UI and the Data node cannot drift apart.
+  const canControl = roleAllows(normalizedRole, 'takeover_request');
+  const canAdmin = roleAllows(normalizedRole, 'force_release_request');
   const mode = state.authority_mode || '';
   const estopLatched = Boolean(state.estop_latched);
   const motionArmed = Boolean(state.motion_armed);
@@ -78,14 +88,8 @@ export function deriveCapabilities({
   const armedGate = () => motionArmed ? allow() : deny('运动未重新武装');
 
   const takeover = (() => {
-    const gate = roleGate();
+    const gate = checkGates([roleGate, dataGate, estopGate, armedGate]);
     if (!gate.allowed) return gate;
-    const data = dataGate();
-    if (!data.allowed) return data;
-    const estop = estopGate();
-    if (!estop.allowed) return estop;
-    const armed = armedGate();
-    if (!armed.allowed) return armed;
     if (mode === 'AUTO') return allow();
     if (mode === 'REMOTE' && ownsControl) return deny('已持有运动权');
     // RESIDUAL REMOTE after an E-stop release has no active controller; the
@@ -98,29 +102,18 @@ export function deriveCapabilities({
   })();
 
   const release = (() => {
-    const gate = roleGate();
+    const gate = checkGates([roleGate, dataGate, estopGate, armedGate]);
     if (!gate.allowed) return gate;
-    const data = dataGate();
-    if (!data.allowed) return data;
-    const estop = estopGate();
-    if (!estop.allowed) return estop;
-    const armed = armedGate();
-    if (!armed.allowed) return armed;
     if (mode !== 'REMOTE') return deny('当前不在 REMOTE');
     if (!ownsControl) return deny('本会话不是活跃控制端');
     return allow();
   })();
 
   const motion = (() => {
-    const gate = roleGate();
+    const gate = checkGates([roleGate, dataGate, () => motionReady
+      ? allow()
+      : deny('运动通道未就绪'), estopGate, armedGate]);
     if (!gate.allowed) return gate;
-    const data = dataGate();
-    if (!data.allowed) return data;
-    if (!motionReady) return deny('运动通道未就绪');
-    const estop = estopGate();
-    if (!estop.allowed) return estop;
-    const armed = armedGate();
-    if (!armed.allowed) return armed;
     if (mode !== 'REMOTE') return deny('需先接管进入 REMOTE');
     if (!ownsControl) return deny('本会话不是活跃控制端');
     if (!controlToken) return deny('等待控制令牌');
@@ -129,33 +122,13 @@ export function deriveCapabilities({
     return allow();
   })();
 
-  const estop = (() => {
-    const gate = roleGate();
-    if (!gate.allowed) return gate;
-    const data = dataGate();
-    if (!data.allowed) return data;
-    return allow();
-  })();
+  const estop = checkGates([roleGate, dataGate]);
 
-  const rearm = (() => {
-    const gate = roleGate();
-    if (!gate.allowed) return gate;
-    const data = dataGate();
-    if (!data.allowed) return data;
-    const estopGateResult = estopGate();
-    if (!estopGateResult.allowed) return estopGateResult;
-    return allow();
-  })();
+  const rearm = checkGates([roleGate, dataGate, estopGate]);
 
   const recover = (() => {
-    const gate = roleGate();
+    const gate = checkGates([roleGate, dataGate, estopGate, armedGate]);
     if (!gate.allowed) return gate;
-    const data = dataGate();
-    if (!data.allowed) return data;
-    const estopGateResult = estopGate();
-    if (!estopGateResult.allowed) return estopGateResult;
-    const armed = armedGate();
-    if (!armed.allowed) return armed;
     if (mode !== 'SAFE_STOP') return deny('仅在 SAFE_STOP 可恢复');
     return allow();
   })();
@@ -170,14 +143,8 @@ export function deriveCapabilities({
   })();
 
   const nav = (() => {
-    const gate = roleGate();
+    const gate = checkGates([roleGate, dataGate, estopGate, armedGate]);
     if (!gate.allowed) return gate;
-    const data = dataGate();
-    if (!data.allowed) return data;
-    const estopGateResult = estopGate();
-    if (!estopGateResult.allowed) return estopGateResult;
-    const armed = armedGate();
-    if (!armed.allowed) return armed;
     if (mode !== 'AUTO') return deny('仅在 AUTO 且未接管时可下发目标点');
     if (!isNavIdle(navGoalState)) return deny('已有活动 Nav2 目标');
     return allow();

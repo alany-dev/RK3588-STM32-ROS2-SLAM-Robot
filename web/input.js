@@ -4,33 +4,35 @@
 // The arbiter derives an Ackermann twist from linear + steering; `angular` is
 // intentionally left at zero.
 
+import { sanitizeAxis } from './protocol.js';
+
 export class SpeedCurve {
   constructor(points) {
-    this.points = (points || []).slice().sort((a, b) => a.t - b.t);
+    this.points = (points || []).slice().sort((a, b) => a.elapsedMs - b.elapsedMs);
   }
 
-  sample(ms) {
+  sample(elapsedMs) {
     if (this.points.length === 0) return 0;
-    if (ms <= this.points[0].t) return this.points[0].v;
+    if (elapsedMs <= this.points[0].elapsedMs) return this.points[0].magnitude;
     for (let index = 1; index < this.points.length; index += 1) {
       const previous = this.points[index - 1];
       const current = this.points[index];
-      if (ms <= current.t) {
-        const span = current.t - previous.t;
-        const ratio = span > 0 ? (ms - previous.t) / span : 1;
-        return previous.v + ratio * (current.v - previous.v);
+      if (elapsedMs <= current.elapsedMs) {
+        const span = current.elapsedMs - previous.elapsedMs;
+        const ratio = span > 0 ? (elapsedMs - previous.elapsedMs) / span : 1;
+        return previous.magnitude + ratio * (current.magnitude - previous.magnitude);
       }
     }
-    return this.points[this.points.length - 1].v;
+    return this.points[this.points.length - 1].magnitude;
   }
 }
 
 export const DEFAULT_SPEED_CURVE = new SpeedCurve([
-  { t: 0, v: 0 },
-  { t: 150, v: 0.3 },
-  { t: 400, v: 0.6 },
-  { t: 800, v: 0.85 },
-  { t: 1200, v: 1 },
+  { elapsedMs: 0, magnitude: 0 },
+  { elapsedMs: 150, magnitude: 0.3 },
+  { elapsedMs: 400, magnitude: 0.6 },
+  { elapsedMs: 800, magnitude: 0.85 },
+  { elapsedMs: 1200, magnitude: 1 },
 ]);
 
 export const FORWARD_KEYS = ['KeyW', 'ArrowUp'];
@@ -41,12 +43,6 @@ export const RIGHT_KEYS = ['KeyD', 'ArrowRight'];
 const MOTION_KEY_SET = new Set([
   ...FORWARD_KEYS, ...BACKWARD_KEYS, ...LEFT_KEYS, ...RIGHT_KEYS,
 ]);
-
-function clamp(value, minimum = -1, maximum = 1) {
-  const number = Number(value);
-  if (!Number.isFinite(number)) return 0;
-  return Math.max(minimum, Math.min(maximum, number));
-}
 
 export class DirectMotionInput {
   constructor({
@@ -99,8 +95,8 @@ export class DirectMotionInput {
   }
 
   setJoystick(x, y) {
-    const nx = clamp(x);
-    const ny = clamp(y);
+    const nx = sanitizeAxis(x);
+    const ny = sanitizeAxis(y);
     this.joystick = {
       x: nx,
       y: ny,
@@ -139,8 +135,8 @@ export class DirectMotionInput {
       linear += this.joystick.y;
       steering += this.joystick.x;
     }
-    linear = clamp(linear);
-    steering = clamp(steering);
+    linear = sanitizeAxis(linear);
+    steering = sanitizeAxis(steering);
     return {
       linear,
       steering,

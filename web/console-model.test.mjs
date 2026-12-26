@@ -51,7 +51,7 @@ test('operator can take over and navigate only in AUTO with armed motion', () =>
   assert.match(navBusy.navReason, /活动 Nav2 目标/);
 });
 
-test('REMOTE motion requires ownership, token, armed motion, focus and visibility', () => {
+test('REMOTE motion requires the active controller, token, armed motion, focus and visibility', () => {
   const owned = {
     ...base,
     state: { ...base.state, authority_mode: 'REMOTE', active_controller_id: 'sid' },
@@ -74,7 +74,7 @@ test('REMOTE motion requires ownership, token, armed motion, focus and visibilit
   assert.match(other.motionReason, /不是活跃控制端/);
 });
 
-test('SAFE_STOP recovery and residual REMOTE takeover are explicit', () => {
+test('SAFE_STOP recovery and a REMOTE state without an active controller are explicit', () => {
   const safe = deriveCapabilities({
     ...base, state: { ...base.state, authority_mode: 'SAFE_STOP' },
   });
