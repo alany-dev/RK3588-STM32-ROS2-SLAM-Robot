@@ -1,6 +1,7 @@
-// AV leg: one recvonly video + sendrecv audio transceiver and the reliable
-// ordered `av-control` DataChannel (tickets 11/12).  The browser never creates
-// `av-perception` here; ticket 17 adds perception rendering.
+// AV leg: one recvonly video + sendrecv audio transceiver, the reliable
+// ordered `av-control` DataChannel (tickets 11/12) and the unreliable unordered
+// latest-only `av-perception` DataChannel (ticket 17 rendering; producer in
+// ticket 20).
 
 import {
   PeerLink, channelIsOpen, jsonMessageHandler, sendChannelJson,
@@ -19,6 +20,9 @@ export class AvLink extends PeerLink {
     onControlOpen,
     onControlClose,
     onControlMessage,
+    onPerceptionOpen,
+    onPerceptionClose,
+    onPerceptionMessage,
   }) {
     super({
       endpoint: 'av',
@@ -33,14 +37,17 @@ export class AvLink extends PeerLink {
     this.callbacks = {
       ...this.callbacks,
       onTrack, onControlOpen, onControlClose, onControlMessage,
+      onPerceptionOpen, onPerceptionClose, onPerceptionMessage,
     };
     this.control = null;
+    this.perception = null;
     this.audioTransceiver = null;
     this.videoTransceiver = null;
   }
 
   configure(pc) {
     this.control = null;
+    this.perception = null;
     this.audioTransceiver = null;
     this.videoTransceiver = pc.addTransceiver('video', { direction: 'recvonly' });
     // sendrecv keeps an audio m-line in the offer so the robot can send its
@@ -56,10 +63,36 @@ export class AvLink extends PeerLink {
     control.onmessage = jsonMessageHandler((message) => {
       this.callbacks.onControlMessage?.(message);
     });
+    // The robot never creates av-perception itself; the browser offers it
+    // unreliable/unordered (latest-only) so stale perception frames can be
+    // dropped without blocking video.  Older AV nodes close unknown channels,
+    // which is a harmless "perception unavailable" state.
+    const perception = pc.createDataChannel('av-perception', {
+      ordered: false,
+      maxRetransmits: 0,
+    });
+    perception.binaryType = 'arraybuffer';
+    this.perception = perception;
+    perception.onopen = () => this.callbacks.onPerceptionOpen?.();
+    perception.onclose = () => this.callbacks.onPerceptionClose?.();
+    perception.onerror = () => { /* close event follows */ };
+    perception.onmessage = (event) => {
+      const data = event.data;
+      if (data instanceof ArrayBuffer) {
+        this.callbacks.onPerceptionMessage?.(data);
+      } else if (ArrayBuffer.isView(data)) {
+        this.callbacks.onPerceptionMessage?.(
+          data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength));
+      }
+    };
   }
 
   get controlOpen() {
     return channelIsOpen(this.control);
+  }
+
+  get perceptionOpen() {
+    return channelIsOpen(this.perception);
   }
 
   sendControl(payload) {

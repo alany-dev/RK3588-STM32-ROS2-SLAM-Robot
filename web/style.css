@@ -124,6 +124,7 @@ input[type="range"] { accent-color: var(--accent); vertical-align: middle; }
 .banner.remote { background: #10322a; border-color: #2f9a79; color: #b6f5de; }
 .banner.waiting { background: #23233a; border-color: #6b6bb5; color: #d8d8ff; }
 .banner.auto { background: #112a3a; border-color: #2f7eb0; color: #c6e8ff; }
+.banner.degraded { background: #342b12; border-color: #a98a2f; color: #ffe9b0; }
 
 .grid {
   display: grid;
@@ -144,8 +145,18 @@ input[type="range"] { accent-color: var(--accent); vertical-align: middle; }
 .control-panel { grid-column: span 7; }
 .nav-panel { grid-column: span 5; }
 .media-panel { grid-column: span 7; }
+.map-panel { grid-column: span 12; }
+.perception-panel { grid-column: span 5; }
 .admin-panel { grid-column: span 5; }
 .log-panel { grid-column: span 12; }
+
+.map-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; }
+.map-box { min-width: 0; display: grid; gap: 6px; }
+.map-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-size: 0.82rem; color: var(--muted); }
+.map-canvas { display: block; width: 100%; border: 1px solid #1c2a36; border-radius: 8px; background: #081016; }
+.global-map { height: 380px; }
+.local-map { height: 380px; }
+.perception-list { display: block; margin: 8px 0 0; max-height: 260px; overflow: auto; white-space: pre-wrap; line-height: 1.45; color: #b9c9d7; }
 
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
 .actions { display: flex; gap: 8px; }
@@ -210,7 +221,9 @@ input[type="range"] { accent-color: var(--accent); vertical-align: middle; }
 .log { margin: 0; max-height: 190px; overflow: auto; white-space: pre-wrap; font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: #a9bccd; }
 
 @media (max-width: 1080px) {
-  .video-panel, .status-panel, .control-panel, .nav-panel, .media-panel, .admin-panel { grid-column: span 12; }
+  .video-panel, .status-panel, .control-panel, .nav-panel, .media-panel, .admin-panel, .perception-panel { grid-column: span 12; }
+  .map-grid { grid-template-columns: 1fr; }
+  .global-map, .local-map { height: 300px; }
 }
 @media (max-width: 640px) {
   .grid { padding: 10px; }

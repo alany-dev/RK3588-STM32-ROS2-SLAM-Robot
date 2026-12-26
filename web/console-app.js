@@ -17,6 +17,19 @@ import { DataLink } from './data-link.js';
 import { DirectMotionInput } from './input.js';
 import { FrameMetaRingBuffer } from './frame-meta-buffer.js';
 import { ClockOffsetFilter, audioCaptureMonoMsFromRtp, e2eMs } from './media-observation.js';
+import { MapSnapshotAssembler } from './map-snapshot.js';
+import {
+  buildMapScene, decodeCostmapRgba, drawMapScene,
+} from './map-renderer.js';
+import {
+  acceptPerceptionMessage, decodeObjectMask, depthToRgba, evaluatePerception,
+  maskImageRect, parsePerceptionMessage,
+} from './perception.js';
+import {
+  describeDegraded, mapMetaText, mediaLatencyText, mediaStateText,
+  perceptionObjectLines, perceptionStatusText, telemetryPanels,
+  withSampledHealth,
+} from './telemetry-view.js';
 
 const ROLE_LABELS = {
   viewer: 'viewer 只读',
@@ -88,6 +101,30 @@ const state = {
     lastBytes: null,
     lastFramesDecoded: null,
     audioPlayBlocked: false,
+    perceptionChannelOpen: false,
+  },
+  maps: {
+    assembler: new MapSnapshotAssembler(),
+    global: null,
+    local: null,
+    globalImage: null,
+    localImage: null,
+    decodeTokens: { global: 0, local: 0 },
+    decodeErrors: 0,
+    rejected: 0,
+    stale: 0,
+    lastReject: '',
+    lastRejectAtMb: 0,
+  },
+  perception: {
+    channelOpen: false,
+    message: null,
+    overlay: null,
+    parseErrors: 0,
+    rejected: 0,
+    acceptedCount: 0,
+    lastError: '',
+    mode: 'matched',
   },
   data: {
     pcState: 'new',
@@ -115,6 +152,7 @@ const state = {
   },
   controlToken: 0,
   telemetry: null,
+  lastHealth: null,
   focused: true,
   visible: true,
   manualStop: false,
@@ -155,12 +193,13 @@ const el = {};
 const IDS = [
   'login', 'login-form', 'pairing-code', 'login-submit', 'login-status', 'web-health',
   'console', 'robot-id', 'role-badge', 'signaling-badge', 'av-badge', 'data-badge',
-  'estop-banner', 'remote-video', 'video-osd', 'remote-audio', 'video-placeholder',
+  'estop-banner', 'degraded-banner', 'remote-video', 'video-osd', 'remote-audio', 'video-placeholder',
   'audio-unlock-btn', 'keyframe-btn', 'local-mute-btn', 'local-volume', 'link-stats',
   'status-authority', 'status-role', 'status-estop', 'status-armed', 'status-lease',
   'status-signaling', 'status-endpoints', 'status-channels', 'status-nav',
   'status-pose', 'status-speed', 'status-battery', 'status-latency', 'status-health',
-  'status-reject', 'status-transition',
+  'status-reject', 'status-transition', 'status-degraded', 'status-services',
+  'status-network', 'status-audio', 'status-telemetry',
   'motion-reason', 'takeover-btn', 'release-btn', 'recover-auto-btn',
   'recover-remote-btn', 'rearm-btn', 'force-release-btn', 'estop-btn', 'stop-btn',
   'joystick-base', 'joystick-handle', 'motion-values', 'viewer-readonly-note',
@@ -171,6 +210,8 @@ const IDS = [
   'admin-panel', 'admin-status', 'admin-sessions', 'admin-codes',
   'create-operator-code', 'create-viewer-code', 'admin-refresh',
   'media-state', 'media-stats', 'clock-info', 'e2e-info', 'log-list',
+  'global-map', 'local-map', 'global-map-meta', 'local-map-meta',
+  'overlay-mode', 'perception-status', 'perception-summary', 'perception-list',
 ];
 
 function cacheDom() {
@@ -252,6 +293,7 @@ function resetSessionState() {
   };
   state.controlToken = 0;
   state.telemetry = null;
+  state.lastHealth = null;
   state.manualStop = false;
   state.deadmanTripped = false;
   state.busyAction = '';
@@ -293,9 +335,36 @@ function resetSessionState() {
   state.av.lastBytes = null;
   state.av.lastFramesDecoded = null;
   state.av.audioPlayBlocked = false;
+  state.av.perceptionChannelOpen = false;
+  resetMapState();
+  resetPerceptionState();
   state.pending.clear();
   state.logs = [];
   renderLogs();
+}
+
+function resetMapState() {
+  state.maps.assembler.reset();
+  state.maps.global = null;
+  state.maps.local = null;
+  state.maps.globalImage = null;
+  state.maps.localImage = null;
+  state.maps.decodeTokens.global += 1;
+  state.maps.decodeTokens.local += 1;
+  state.maps.decodeErrors = 0;
+  state.maps.rejected = 0;
+  state.maps.stale = 0;
+  state.maps.lastReject = '';
+  state.maps.lastRejectAtMb = 0;
+}
+
+function resetPerceptionState() {
+  state.perception.message = null;
+  state.perception.overlay = null;
+  state.perception.parseErrors = 0;
+  state.perception.rejected = 0;
+  state.perception.acceptedCount = 0;
+  state.perception.lastError = '';
 }
 
 function teardownLinks() {
@@ -448,7 +517,13 @@ function handleReady(message) {
   showConsole();
   if (previousRole !== 'none' && previousRole !== state.role) {
     appendLog(`角色变更: ${ROLE_LABELS[previousRole] || previousRole} -> ${ROLE_LABELS[state.role] || state.role}`);
-    if (state.role === 'viewer' || state.role === 'none') {
+    state.busyAction = '';
+    if (!roleAllows(state.role, 'takeover_request')) {
+      // Losing the control role takes the control UI and any in-flight
+      // request away immediately; the new session token is sent to the Data
+      // node below so it repeats the role check on its side.
+      state.controlToken = 0;
+      rejectPending('forbidden');
       triggerSafetyStop('role_changed');
       stopPtt();
       releaseMic();
@@ -543,6 +618,19 @@ function createAvLink() {
       scheduleRender();
     },
     onControlMessage: (message) => handleAvControlMessage(message),
+    onPerceptionOpen: () => {
+      state.perception.channelOpen = true;
+      state.av.perceptionChannelOpen = true;
+      appendLog('av-perception 通道已打开');
+      scheduleRender();
+    },
+    onPerceptionClose: () => {
+      state.perception.channelOpen = false;
+      state.av.perceptionChannelOpen = false;
+      appendLog('av-perception 通道已关闭');
+      scheduleRender();
+    },
+    onPerceptionMessage: (data) => handlePerceptionMessage(data),
   });
 }
 
@@ -550,6 +638,9 @@ function resetAvConnectionState() {
   stopAvReporting();
   videoGeneration += 1;
   state.av.controlOpen = false;
+  state.av.perceptionChannelOpen = false;
+  state.perception.channelOpen = false;
+  resetPerceptionState();
   state.av.videoTrack = false;
   state.av.audioTrack = false;
   state.av.e2eMs = null;
@@ -867,7 +958,7 @@ function createDataLink() {
     onChannel: (label, status) => handleDataChannel(label, status),
     onControlMessage: (message) => handleControlMessage(message),
     onTelemetryState: (message) => handleTelemetryState(message),
-    onMapChunk: () => { /* ticket 17 will reassemble telemetry-map chunks */ },
+    onMapChunk: (data) => handleMapChunk(data),
   });
 }
 
@@ -882,6 +973,8 @@ function resetDataConnectionState() {
   state.manualStop = true;
   state.deadmanTripped = true;
   state.telemetry = null;
+  state.lastHealth = null;
+  resetMapState();
   stopPtt();
   rejectPending('reconnecting');
   appendLog('Data 连接重建中…');
@@ -1106,7 +1199,348 @@ function handleTelemetryState(message) {
   const result = applyTelemetryState(state.telemetry, message);
   if (!result.accepted) return;
   state.telemetry = result.state;
+  if (result.state.health) state.lastHealth = result.state.health;
   scheduleRender();
+}
+
+// --------------------------------------------------------------------------
+// Maps (telemetry-map), perception (av-perception) and overlay drawing
+// --------------------------------------------------------------------------
+
+let lastLoggedMapReject = '';
+const perceptionMaskCache = new WeakMap();
+const perceptionDepthCache = new WeakMap();
+const TRACK_RGB = [
+  [86, 200, 255], [255, 180, 84], [255, 105, 120],
+  [140, 220, 120], [190, 150, 255], [255, 220, 90],
+];
+
+function trackRgb(trackId) {
+  const index = Math.abs(Number(trackId) || 0) % TRACK_RGB.length;
+  return TRACK_RGB[index];
+}
+
+function currentRobotNowMs() {
+  if (state.av.clock.valid) return performance.now() + state.av.clock.offset_ms;
+  const meta = state.av.matchedFrame?.meta;
+  const captureNs = Number(meta?.capture_ts_mono_ns);
+  return Number.isFinite(captureNs) ? captureNs / 1e6 : null;
+}
+
+function handleMapChunk(data) {
+  const result = state.maps.assembler.accept(data);
+  if (result.status === 'rejected') {
+    state.maps.rejected += 1;
+    const reason = result.reason || 'rejected';
+    if (reason !== lastLoggedMapReject) {
+      lastLoggedMapReject = reason;
+      appendLog(`地图分块被丢弃: ${reason}`);
+    }
+    return;
+  }
+  if (result.status === 'stale') {
+    state.maps.stale += 1;
+    return;
+  }
+  if (result.status === 'complete') {
+    const snapshot = { ...result.snapshot, receivedAtMs: performance.now() };
+    state.maps[snapshot.kind] = snapshot;
+    state.maps[snapshot.kind + 'Image'] = null;
+    const token = ++state.maps.decodeTokens[snapshot.kind];
+    decodeMapSnapshot(snapshot, token).catch((error) => {
+      appendLog(`地图解码失败: ${safeError(error)}`);
+    });
+    scheduleRender();
+  }
+}
+
+async function decodePngPayload(payload) {
+  const blob = new Blob([payload], { type: 'image/png' });
+  if (typeof createImageBitmap === 'function') {
+    return createImageBitmap(blob);
+  }
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(blob);
+    const image = new Image();
+    image.onload = () => { URL.revokeObjectURL(url); resolve(image); };
+    image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('png decode failed')); };
+    image.src = url;
+  });
+}
+
+function buildCostmapCanvas(snapshot) {
+  const decoded = decodeCostmapRgba(snapshot);
+  if (!decoded) throw new Error('invalid raw_u8 costmap');
+  const canvas = document.createElement('canvas');
+  canvas.width = decoded.width;
+  canvas.height = decoded.height;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('no 2d context for costmap');
+  context.putImageData(new ImageData(decoded.rgba, decoded.width, decoded.height), 0, 0);
+  return canvas;
+}
+
+async function decodeMapSnapshot(snapshot, token) {
+  const kind = snapshot.kind;
+  try {
+    const image = snapshot.encoding === 'png'
+      ? await decodePngPayload(snapshot.payload)
+      : buildCostmapCanvas(snapshot);
+    if (state.maps.decodeTokens[kind] !== token) return;
+    if (state.maps[kind] !== snapshot) return;
+    state.maps[kind + 'Image'] = image;
+    scheduleRender();
+  } catch (error) {
+    if (state.maps.decodeTokens[kind] === token) state.maps.decodeErrors += 1;
+    appendLog(`${kind === 'global' ? '全局地图' : '局部代价地图'}解码失败: ${safeError(error)}`);
+  }
+}
+
+function handlePerceptionMessage(data) {
+  const parsed = parsePerceptionMessage(data);
+  if (!parsed.ok) {
+    state.perception.parseErrors += 1;
+    state.perception.lastError = parsed.reason;
+    if (state.perception.parseErrors === 1 || state.perception.parseErrors % 100 === 0) {
+      appendLog(`感知消息无效: ${parsed.reason}`);
+    }
+    return;
+  }
+  state.perception.channelOpen = true;
+  state.av.perceptionChannelOpen = true;
+  const accepted = acceptPerceptionMessage(state.perception.message, parsed.message);
+  if (!accepted.accepted) {
+    state.perception.rejected += 1;
+    return;
+  }
+  state.perception.message = parsed.message;
+  state.perception.acceptedCount += 1;
+  scheduleRender();
+}
+
+function refreshPerceptionOverlay() {
+  const overlay = evaluatePerception({
+    perception: state.perception.message,
+    displayFrame: state.av.matchedFrame?.meta || null,
+    nowRobotMs: currentRobotNowMs(),
+    mode: state.perception.mode,
+  });
+  state.perception.overlay = overlay;
+  return overlay;
+}
+
+function videoImageMapper(width, height, message) {
+  const k = message.meta?.k || {};
+  const seg = message.meta?.seg || {};
+  const srcW = Number(k.width) || Number(seg.image_width) || 1536;
+  const srcH = Number(k.height) || Number(seg.image_height) || 864;
+  const scale = Math.min(width / srcW, height / srcH);
+  const offsetX = (width - srcW * scale) / 2;
+  const offsetY = (height - srcH * scale) / 2;
+  return {
+    scale, offsetX, offsetY, srcW, srcH,
+    x: (value) => offsetX + value * scale,
+    y: (value) => offsetY + value * scale,
+  };
+}
+
+function drawPerceptionMask(context, message, index, object, mapper, rgb) {
+  let cache = perceptionMaskCache.get(message);
+  if (!cache) { cache = new Map(); perceptionMaskCache.set(message, cache); }
+  let entry = cache.get(index);
+  if (entry === undefined) {
+    entry = null;
+    const mask = decodeObjectMask(message, object);
+    if (mask) {
+      const rect = maskImageRect(mask, message.meta);
+      if (rect) {
+        const canvas = document.createElement('canvas');
+        canvas.width = mask.w;
+        canvas.height = mask.h;
+        const maskContext = canvas.getContext('2d');
+        if (maskContext) {
+          const imageData = maskContext.createImageData(mask.w, mask.h);
+          for (let i = 0; i < mask.data.length; i += 1) {
+            if (!mask.data[i]) continue;
+            imageData.data[i * 4] = rgb[0];
+            imageData.data[i * 4 + 1] = rgb[1];
+            imageData.data[i * 4 + 2] = rgb[2];
+            imageData.data[i * 4 + 3] = 255;
+          }
+          maskContext.putImageData(imageData, 0, 0);
+          entry = { rect, canvas };
+        }
+      }
+    }
+    cache.set(index, entry);
+  }
+  if (!entry) return;
+  const x = mapper.x(entry.rect.x);
+  const y = mapper.y(entry.rect.y);
+  const w = entry.rect.w * mapper.scale;
+  const h = entry.rect.h * mapper.scale;
+  context.save();
+  context.globalAlpha = 0.42;
+  context.drawImage(entry.canvas, x, y, w, h);
+  context.restore();
+}
+
+function drawDepthPanel(context, message, width, height) {
+  if (!message.depth || !(message.depthWidth > 0) || !(message.depthHeight > 0)) return;
+  let canvas = perceptionDepthCache.get(message);
+  if (canvas === undefined) {
+    canvas = null;
+    const rgba = depthToRgba(message.depth, message.depthWidth, message.depthHeight);
+    if (rgba) {
+      const element = document.createElement('canvas');
+      element.width = message.depthWidth;
+      element.height = message.depthHeight;
+      const depthContext = element.getContext('2d');
+      if (depthContext) {
+        depthContext.putImageData(
+          new ImageData(rgba, message.depthWidth, message.depthHeight), 0, 0);
+        canvas = element;
+      }
+    }
+    perceptionDepthCache.set(message, canvas);
+  }
+  if (!canvas) return;
+  const panelWidth = Math.min(150, Math.max(80, width * 0.24));
+  const panelHeight = panelWidth * message.depthHeight / message.depthWidth;
+  const x = width - panelWidth - 12;
+  const y = height - panelHeight - 12;
+  context.save();
+  context.globalAlpha = 0.8;
+  context.drawImage(canvas, x, y, panelWidth, panelHeight);
+  context.globalAlpha = 1;
+  context.strokeStyle = 'rgba(230, 238, 245, 0.45)';
+  context.lineWidth = 1;
+  context.strokeRect(x + 0.5, y + 0.5, panelWidth - 1, panelHeight - 1);
+  context.fillStyle = '#e6eef5';
+  context.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
+  context.textBaseline = 'top';
+  context.fillText('depth mm', x + 4, y + 4);
+  context.restore();
+}
+
+function drawPerceptionOverlay(context, width, height, message, overlay) {
+  if (!message || !overlay || !overlay.drawable) return;
+  const mapper = videoImageMapper(width, height, message);
+  const decisions = Array.isArray(overlay.objects) ? overlay.objects : [];
+  context.save();
+  context.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+  context.textBaseline = 'top';
+  if (overlay.mode === 'matched') {
+    for (let index = 0; index < decisions.length; index += 1) {
+      const decision = decisions[index];
+      const object = message.objects[index];
+      if (!decision || !decision.drawable || !object) continue;
+      const rgb = trackRgb(object.track_id);
+      if (overlay.drawMasks && decision.maskable) {
+        drawPerceptionMask(context, message, index, object, mapper, rgb);
+      }
+      if (!decision.box) continue;
+      const [x1, y1, x2, y2] = decision.box;
+      const left = mapper.x(x1);
+      const top = mapper.y(y1);
+      const right = mapper.x(x2);
+      const bottom = mapper.y(y2);
+      context.strokeStyle = `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+      context.lineWidth = 2;
+      context.strokeRect(left, top, right - left, bottom - top);
+      const label = `#${object.track_id} ${object.class_name || 'object'}` +
+        ` ${Math.round((Number(object.confidence) || 0) * 100)}%`;
+      const labelWidth = Math.min(right - left, Math.max(60, label.length * 6.5));
+      const labelTop = Math.max(0, top - 15);
+      context.fillStyle = `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+      context.fillRect(left, labelTop, labelWidth, 15);
+      context.fillStyle = '#04131a';
+      context.fillText(label, left + 3, labelTop + 2);
+    }
+    if (overlay.drawDepth) drawDepthPanel(context, message, width, height);
+  } else if (overlay.mode === 'live') {
+    for (let index = 0; index < decisions.length; index += 1) {
+      const decision = decisions[index];
+      const object = message.objects[index];
+      if (!decision || !decision.drawable || !object) continue;
+      const rgb = trackRgb(object.track_id);
+      const color = `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+      context.strokeStyle = color;
+      context.lineWidth = 2;
+      if (decision.box) {
+        const [x1, y1, x2, y2] = decision.box;
+        const left = mapper.x(x1);
+        const top = mapper.y(y1);
+        const right = mapper.x(x2);
+        const bottom = mapper.y(y2);
+        context.setLineDash(decision.gate === 'warn' ? [6, 4] : []);
+        context.strokeRect(left, top, right - left, bottom - top);
+        context.setLineDash([]);
+      }
+      if (decision.pixel) {
+        const cx = mapper.x(decision.pixel[0]);
+        const cy = mapper.y(decision.pixel[1]);
+        context.beginPath();
+        context.arc(cx, cy, 4, 0, Math.PI * 2);
+        context.fillStyle = color;
+        context.fill();
+      }
+      const label = `#${object.track_id} ${object.class_name || 'object'}` +
+        ` ±${formatNumber(decision.residualPx, 1)}px ${decision.gate}`;
+      if (decision.pixel) {
+        const labelX = mapper.x(decision.pixel[0]) + 8;
+        const labelY = Math.max(0, mapper.y(decision.pixel[1]) - 16);
+        context.fillStyle = 'rgba(4, 10, 16, 0.72)';
+        context.fillRect(labelX - 2, labelY, label.length * 6.5 + 6, 15);
+        context.fillStyle = color;
+        context.fillText(label, labelX, labelY + 2);
+      }
+    }
+  }
+  context.restore();
+}
+
+function drawMaps() {
+  if (!el['global-map'] && !el['local-map']) return;
+  const nowRobotMs = currentRobotNowMs();
+  for (const kind of ['global', 'local']) {
+    const canvas = el[kind === 'global' ? 'global-map' : 'local-map'];
+    if (!canvas) continue;
+    const rect = canvas.getBoundingClientRect();
+    const width = Math.round(rect.width);
+    const height = Math.round(rect.height);
+    if (width < 2 || height < 2) continue;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const pixelWidth = Math.round(width * dpr);
+    const pixelHeight = Math.round(height * dpr);
+    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+      canvas.width = pixelWidth;
+      canvas.height = pixelHeight;
+    }
+    const context = canvas.getContext('2d');
+    if (!context) continue;
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const snapshot = state.maps[kind];
+    const image = state.maps[kind + 'Image'];
+    const toFrame = kind === 'global'
+      ? (snapshot?.frameId || 'map') : (snapshot?.frameId || 'odom');
+    const mapToOdom = kind === 'local'
+      ? (snapshot?.mapToOdom || null)
+      : (state.maps.local?.mapToOdom || null);
+    const scene = buildMapScene({
+      telemetry: state.telemetry,
+      perception: state.perception.message,
+      nowRobotMs,
+      toFrame,
+      mapToOdom,
+      localMap: state.maps.local,
+      policy: state.perception.message?.policy || null,
+    });
+    drawMapScene(context, {
+      width, height, snapshot, image, scene,
+      placeholder: kind === 'global' ? '等待全局地图快照…' : '等待局部代价地图快照…',
+    });
+  }
 }
 
 // --------------------------------------------------------------------------
@@ -1738,6 +2172,13 @@ function render() {
     bannerNode.textContent = banner.text;
     bannerNode.className = `banner ${banner.tone}`;
   }
+  const viewTelemetry = withSampledHealth(state.telemetry, state.lastHealth);
+  const degraded = describeDegraded({ telemetry: viewTelemetry });
+  const degradedNode = el['degraded-banner'];
+  if (degradedNode) {
+    degradedNode.hidden = !degraded.degraded;
+    degradedNode.textContent = degraded.degraded ? degraded.text : '';
+  }
 
   for (const node of document.querySelectorAll('[data-roles]')) {
     const allowed = roleAllowsButton(String(node.dataset.roles).split(/\s+/), role);
@@ -1762,55 +2203,40 @@ function render() {
   setText('status-reject', state.control.last_reject_reason || '—');
   setText('status-transition', state.control.last_transition_reason || '—');
 
-  const telemetry = state.telemetry;
-  if (telemetry) {
-    const pose = telemetry.pose || {};
-    setText('status-pose',
-      `x ${formatNumber(pose.x, 2)} y ${formatNumber(pose.y, 2)} yaw ${formatNumber(pose.yaw_rad, 2)} rad` +
-      ` | v ${formatNumber(pose.vx_mps, 2)} m/s ω ${formatNumber(pose.wz_radps, 2)} rad/s`);
-    const vehicle = telemetry.vehicle || {};
-    setText('status-speed',
-      `${formatNumber(vehicle.speed_mps, 2)} m/s | 转向 ${formatNumber(vehicle.steer_rad, 2)} rad` +
-      ` | 限速 ${formatNumber(vehicle.speed_limit_mps, 2)} m/s`);
-    setText('status-battery',
-      `${formatNumber(vehicle.battery_percent, 1)}% ${formatNumber(vehicle.voltage_v, 1)} V` +
-      `${vehicle.charging ? ' · 充电中' : ''} | ${vehicle.diagnostics?.summary || ''}`);
-    setText('status-latency',
-      `control p95 ${formatNumber(vehicle.control_latency_p95_ms, 2)} ms / ` +
-      `arbiter p95 ${formatNumber(vehicle.arbiter_latency_p95_ms, 2)} ms`);
-    const nav = telemetry.nav || {};
-    setText('status-nav',
-      `${nav.state || '—'} | goal ${nav.goal_id || '—'} | source ${nav.source || '—'}` +
-      ` | waypoints ${(nav.waypoints || []).length} | index ${nav.current_index ?? '—'}` +
-      ` | dist ${formatNumber(nav.goal_distance_m, 2)} m`);
-    setText('nav-state', nav.state || '—');
-    setText('nav-goal',
-      `${nav.goal_id || '—'} | source ${nav.source || '—'} | goal ` +
-      `(${formatNumber(nav.goal?.x, 2)}, ${formatNumber(nav.goal?.y, 2)}, ${formatNumber(nav.goal?.yaw, 2)})`);
-    setText('nav-route',
-      `waypoints ${(nav.waypoints || []).length} | current_index ${nav.current_index ?? '—'} | ` +
-      `distance ${formatNumber(nav.goal_distance_m, 2)} m`);
-    const health = telemetry.health;
-    if (health) {
-      const services = health.services || {};
-      setText('status-health',
-        `CPU ${formatNumber(health.cpu?.avg_percent, 1)}% NPU ${formatNumber(health.npu?.util_percent, 0)}%` +
-        ` 内存 ${formatNumber(health.memory?.used_mb, 0)}/${formatNumber(health.memory?.total_mb, 0)} MB` +
-        ` 温度 ${(health.temperature_c || []).map((v) => formatNumber(v, 0)).join('/') || '—'}°C` +
-        ` | av=${services.av || '—'} data=${services.data || '—'} audio=${services.audio || '—'}`);
-    } else {
-      setText('status-health', '等待 1 Hz health 快照…');
-    }
-  } else {
-    setText('status-pose', '等待遥测…');
-    setText('status-speed', '等待遥测…');
-    setText('status-battery', '等待遥测…');
-    setText('status-latency', '等待遥测…');
-    setText('status-nav', '等待遥测…');
-    setText('status-health', '等待遥测…');
-    setText('nav-state', '—');
-    setText('nav-goal', '—');
-    setText('nav-route', '—');
+  const panels = telemetryPanels(viewTelemetry);
+  setText('status-pose', panels.pose);
+  setText('status-speed', panels.speed);
+  setText('status-battery', panels.battery);
+  setText('status-latency', panels.latency);
+  setText('status-health', panels.health);
+  setText('status-services', panels.services);
+  setText('status-network', panels.network);
+  setText('status-audio', panels.audio);
+  setText('status-telemetry', panels.telemetry);
+  setText('status-degraded', panels.degraded ? '降级' : '正常');
+  setText('status-nav', panels.nav);
+  setText('nav-state', panels.navState);
+  setText('nav-goal', panels.navGoal);
+  setText('nav-route', panels.navRoute);
+  setText('global-map-meta', mapMetaText(state.maps.global, '全局地图'));
+  setText('local-map-meta', mapMetaText(state.maps.local, '局部代价地图'));
+  const overlay = refreshPerceptionOverlay();
+  setText('perception-status', perceptionStatusText({
+    message: state.perception.message,
+    overlay,
+    channelOpen: state.perception.channelOpen,
+  }));
+  setText('perception-summary',
+    `消息 ${state.perception.acceptedCount} · 过旧 ${state.perception.rejected}` +
+    ` · 解析错误 ${state.perception.parseErrors}` +
+    ` · 地图分块 过旧 ${state.maps.stale}/拒绝 ${state.maps.rejected}` +
+    ` · 解码错误 ${state.maps.decodeErrors}` +
+    (state.perception.lastError ? ` · 最近错误 ${state.perception.lastError}` : ''));
+  const objectLines = perceptionObjectLines({ message: state.perception.message, overlay });
+  setText('perception-list', objectLines.join('\n'));
+  const overlaySelect = el['overlay-mode'];
+  if (overlaySelect && overlaySelect.value !== state.perception.mode) {
+    overlaySelect.value = state.perception.mode;
   }
 
   // Direct motion panel
@@ -1880,38 +2306,14 @@ function render() {
   // displays the Nav2 state and gating reason, while the map interaction is
   // delivered by tickets 17/18.
   setText('nav-reason', caps.canNavCommand
-    ? 'Nav2 目标点/巡航点（AUTO）：地图选点交互由票 18 接入'
+    ? 'Nav2 目标点/巡航点（AUTO）：地图与状态已显示；选点/巡航编辑/取消交互由票 18 接入'
     : caps.navReason);
   setDisabled('nav-send-placeholder', true, '地图选点交互由票 18 接入');
   setDisabled('nav-cancel-placeholder', true, '取消交互由票 18 接入');
 
   // Media panel
-  const media = state.av.mediaState;
-  if (media) {
-    setText('media-state',
-      `${media.encoder || '—'} ${media.width}x${media.height}@${media.fps}` +
-      ` ${formatBitrate(media.bitrate_bps)} L${media.quality_level}` +
-      ` viewers=${media.viewers}/${media.max_viewers}` +
-      ` encoding=${media.encoding}`);
-  } else {
-    setText('media-state', '等待 media_state…');
-  }
-  const stats = state.av.mediaStats;
-  if (stats) {
-    const stages = stats.video?.stages_ms || {};
-    const stageText = Object.entries(stages)
-      .map(([name, summary]) => `${name} p95=${formatNumber(summary?.p95_ms, 2)}ms`)
-      .join(' ');
-    const browserE2e = stats.browser_e2e || {};
-    setText('media-stats',
-      `window ${stats.window_ms} ms | ${stageText}` +
-      ` | AI ${stats.ai?.available ? 'on' : 'off'}` +
-      ` | browser totalPlayback ${formatNumber(browserE2e.total_playback_ms, 2)} ms` +
-      ` fps ${formatNumber(browserE2e.fps, 1)} loss ${formatNumber(browserE2e.packet_loss_percent, 2)}%` +
-      ` rtt ${formatNumber(browserE2e.rtt_ms, 1)} ms`);
-  } else {
-    setText('media-stats', '等待 media_stats（1 Hz）…');
-  }
+  setText('media-state', mediaStateText(state.av.mediaState));
+  setText('media-stats', mediaLatencyText(state.av.mediaStats));
   const clock = state.av.clock;
   setText('clock-info', clock.valid
     ? `offset ${formatNumber(clock.offset_ms, 2)} ± ${formatNumber(clock.uncertainty_ms, 2)} ms` +
@@ -1967,6 +2369,8 @@ function drawOsd() {
   if (!context) return;
   context.setTransform(dpr, 0, 0, dpr, 0, 0);
   context.clearRect(0, 0, width, height);
+  const overlay = refreshPerceptionOverlay();
+  drawPerceptionOverlay(context, width, height, state.perception.message, overlay);
   const frameTimes = state.av.frameTimes;
   let fps = state.av.linkStats.fps;
   if (frameTimes.length >= 2) {
@@ -1987,6 +2391,12 @@ function drawOsd() {
     avState: state.av.pcState,
     dataState: state.data.pcState,
   });
+  if (state.perception.message && overlay) {
+    const alignment = overlay.alignmentMs === null || overlay.alignmentMs === undefined
+      ? '—' : `${formatNumber(overlay.alignmentMs, 1)} ms`;
+    lines.push(`perception #${overlay.frameId} Δalign ${alignment} | ${overlay.mode}` +
+      ` ${overlay.drawable ? 'draw' : (overlay.reason || '—')}`);
+  }
   context.font = '12px ui-monospace, SFMono-Regular, Menlo, monospace';
   context.textBaseline = 'top';
   const lineHeight = 17;
@@ -2084,6 +2494,13 @@ function bindEvents() {
   el['robot-volume']?.addEventListener('change', (event) => {
     applyRobotVolume(Number(event.target.value));
   });
+  el['overlay-mode']?.addEventListener('change', (event) => {
+    const value = event.target.value;
+    if (value === 'matched' || value === 'live' || value === 'off') {
+      state.perception.mode = value;
+      scheduleRender();
+    }
+  });
   el['create-operator-code']?.addEventListener('click', () => createPairingCode('operator'));
   el['create-viewer-code']?.addEventListener('click', () => createPairingCode('viewer'));
   el['admin-refresh']?.addEventListener('click', () => {
@@ -2132,6 +2549,7 @@ function boot() {
   readPairingCodeFromUrl(true);
   osdTimer = setInterval(() => {
     drawOsd();
+    drawMaps();
     render();
   }, 250);
   showLogin('');
@@ -2148,6 +2566,7 @@ function boot() {
         av: {
           pcState: state.av.pcState,
           controlOpen: state.av.controlOpen,
+          perceptionChannelOpen: state.av.perceptionChannelOpen,
           videoTrack: state.av.videoTrack,
           audioTrack: state.av.audioTrack,
           audio: state.av.audio,
@@ -2156,6 +2575,74 @@ function boot() {
           e2eMs: state.av.e2eMs,
           reportCount: state.av.reportCount,
           linkStats: state.av.linkStats,
+        },
+        maps: {
+          global: state.maps.global ? {
+            msgId: state.maps.global.msgId, version: state.maps.global.version,
+            kind: state.maps.global.kind, frameId: state.maps.global.frameId,
+            width: state.maps.global.width, height: state.maps.global.height,
+            resolution: state.maps.global.resolution,
+            originX: state.maps.global.originX, originY: state.maps.global.originY,
+            encoding: state.maps.global.encoding,
+            mapToOdom: { ...state.maps.global.mapToOdom },
+            imageReady: Boolean(state.maps.globalImage),
+          } : null,
+          local: state.maps.local ? {
+            msgId: state.maps.local.msgId, version: state.maps.local.version,
+            kind: state.maps.local.kind, frameId: state.maps.local.frameId,
+            width: state.maps.local.width, height: state.maps.local.height,
+            resolution: state.maps.local.resolution,
+            originX: state.maps.local.originX, originY: state.maps.local.originY,
+            encoding: state.maps.local.encoding,
+            mapToOdom: { ...state.maps.local.mapToOdom },
+            imageReady: Boolean(state.maps.localImage),
+          } : null,
+          stats: {
+            ...state.maps.assembler.stats,
+            rejectedTotal: state.maps.rejected, staleTotal: state.maps.stale,
+            decodeErrors: state.maps.decodeErrors,
+          },
+        },
+        perception: {
+          channelOpen: state.perception.channelOpen,
+          mode: state.perception.mode,
+          acceptedCount: state.perception.acceptedCount,
+          rejected: state.perception.rejected,
+          parseErrors: state.perception.parseErrors,
+          lastError: state.perception.lastError,
+          message: state.perception.message ? {
+            frameId: state.perception.message.header.frameId,
+            captureTsUs: state.perception.message.header.captureTsUs,
+            publishTsUs: state.perception.message.header.publishTsUs,
+            objectCount: state.perception.message.header.objectCount,
+            maskCount: state.perception.message.header.maskCount,
+            depthWidth: state.perception.message.depthWidth,
+            depthHeight: state.perception.message.depthHeight,
+            flags: { ...state.perception.message.flags },
+            objects: state.perception.message.objects.map((object) => ({
+              trackId: object.track_id, className: object.class_name,
+              state: object.state, velState: object.vel_state,
+              box2d: Array.isArray(object.box2d_capture) ? [...object.box2d_capture] : null,
+              posMap: Array.isArray(object.pos_map_capture) ? [...object.pos_map_capture] : null,
+              hasMask: Boolean(object.mask),
+            })),
+          } : null,
+          overlay: state.perception.overlay ? {
+            mode: state.perception.overlay.mode,
+            drawable: state.perception.overlay.drawable,
+            reason: state.perception.overlay.reason,
+            matched: state.perception.overlay.matched,
+            expired: state.perception.overlay.expired,
+            ageMs: state.perception.overlay.ageMs,
+            alignmentMs: state.perception.overlay.alignmentMs,
+            drawMasks: state.perception.overlay.drawMasks,
+            drawDepth: state.perception.overlay.drawDepth,
+            objects: (state.perception.overlay.objects || []).map((entry) => ({
+              trackId: entry.trackId, drawable: entry.drawable, reason: entry.reason,
+              gate: entry.gate, box: entry.box, pixel: entry.pixel,
+              residualPx: entry.residualPx,
+            })),
+          } : null,
         },
         data: {
           pcState: state.data.pcState,
@@ -2178,6 +2665,34 @@ function boot() {
       }),
       request: (type, fields, options) => sendControlRequest(type, fields, options),
       rawRequest: (type, fields, options) => sendRawControl(type, fields, options),
+      feedPerception: (bytes) => { handlePerceptionMessage(bytes); return true; },
+      feedMapChunk: (bytes) => { handleMapChunk(bytes); return true; },
+      rebuildData: () => {
+        if (!dataLink) return false;
+        dataLink.rebuild('debug');
+        return true;
+      },
+      feedFrameMeta: (meta) => {
+        if (!meta || typeof meta !== 'object') return false;
+        state.av.lastFrameMeta = meta;
+        state.av.frameBuffer.push(meta);
+        state.av.matchedFrame = {
+          meta,
+          expectedDisplayTime: performance.now(),
+          presentationTime: performance.now(),
+          receivedAt: performance.now(),
+        };
+        scheduleRender();
+        return true;
+      },
+      setPerceptionMode: (mode) => {
+        if (mode === 'matched' || mode === 'live' || mode === 'off') {
+          state.perception.mode = mode;
+          scheduleRender();
+          return true;
+        }
+        return false;
+      },
     };
   }
 }

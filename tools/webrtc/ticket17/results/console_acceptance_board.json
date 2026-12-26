@@ -1,0 +1,181 @@
+{
+  "schema": "ticket17-console-acceptance-v1",
+  "started_at": "2026-12-26T04:06:18.994776Z",
+  "base": "https://192.168.188.5:18443",
+  "steps": {
+    "admin_telemetry": {
+      "dom": {
+        "roleBadge": "admin 管理员",
+        "degradedBannerHidden": false,
+        "degradedBannerText": "降级: av=degraded",
+        "statusDegraded": "降级",
+        "statusServices": "av=degraded data=ok rkaiq=disabled can0=unknown audio=ok encoder=disabled npu=unknown",
+        "statusTelemetry": "seq 9049 | schema 1 | role admin | 地图版本 g1/l581 | 降级: av=degraded",
+        "globalMeta": "全局地图 v1 · 100×80 @0.050 m/格 · origin (-2.50, -2.00) · png · msg 1",
+        "localMeta": "局部代价地图 v581 · 60×60 @0.050 m/格 · origin (-1.50, -1.50) · raw_u8 · msg 582 · map←odom (0.00, 0.00, 0.00 rad)",
+        "estopBanner": "AUTO — Nav2 拥有运动权"
+      },
+      "telemetry_degraded_reason": "av=degraded",
+      "map_versions": {
+        "global": 1,
+        "local": 581
+      }
+    },
+    "maps": {
+      "global_version": 1,
+      "local_version_initial": 582,
+      "local_version_later": 584,
+      "global_image_ready": true,
+      "local_image_ready": true,
+      "pixels": {
+        "global": {
+          "w": 806,
+          "h": 380,
+          "bright": 132575,
+          "colored": 1274
+        },
+        "local": {
+          "w": 537,
+          "h": 380,
+          "bright": 29280,
+          "colored": 30525
+        },
+        "osd": {
+          "w": 768,
+          "h": 431,
+          "bright": 5396,
+          "colored": 986
+        }
+      },
+      "stats": {
+        "accepted": 4,
+        "complete": 4,
+        "stale": 0,
+        "rejected": 0,
+        "needMore": 0,
+        "lastReason": "",
+        "rejectedTotal": 0,
+        "staleTotal": 0,
+        "decodeErrors": 0
+      }
+    },
+    "telemetry_panels": {
+      "pose": "帧 map | x 0.48 y 0.27 yaw -0.15 rad | v 0.00 m/s ω 0.00 rad/s",
+      "nav": "accepted | goal — | source rviz | waypoints 1 | index 0 | path 5 点 | dist 1.17 m",
+      "health": "CPU 25.9% NPU 0% 内存 1112/7915 MB 温度 43/44/44/43/43/43/43°C 运行 9995 s",
+      "services": "av=degraded data=ok rkaiq=disabled can0=unknown audio=ok encoder=disabled npu=unknown",
+      "latency": "control p95 0.00 ms / arbiter p95 0.00 ms"
+    },
+    "matched_overlay": {
+      "overlay": {
+        "mode": "matched",
+        "drawable": true,
+        "reason": "",
+        "matched": true,
+        "expired": false,
+        "ageMs": 169.5009000003338,
+        "alignmentMs": 0.0008999996185302734,
+        "drawMasks": true,
+        "drawDepth": true,
+        "objects": [
+          {
+            "trackId": 3,
+            "drawable": true,
+            "reason": "",
+            "box": [
+              700,
+              300,
+              800,
+              600
+            ]
+          }
+        ]
+      },
+      "list_has_object": true,
+      "status": "帧 #42 | 对象 1 | 掩码 1 | 深度 2×2 | 正常 | 结果年龄 170 ms (TTL 300 ms) | Δalign +0.0 ms | 模式 matched | 可绘制",
+      "osd_pixels_on": {
+        "w": 768,
+        "h": 431,
+        "bright": 29325,
+        "colored": 23753
+      },
+      "osd_pixels_off": {
+        "w": 768,
+        "h": 431,
+        "bright": 6444,
+        "colored": 1020
+      }
+    },
+    "ttl": {
+      "expired": true,
+      "reason": "expired",
+      "age_ms": 1080.8957000002265
+    },
+    "live_gate": {
+      "warn": {
+        "gate": "warn",
+        "residual_px": 5
+      },
+      "hide": {
+        "reason": "residual",
+        "residual_px": 10
+      }
+    },
+    "reconnect": {
+      "complete_before": 4,
+      "complete_after": 5,
+      "global_version": 1,
+      "local_version": 587,
+      "telemetry_seq": 9115,
+      "pixels": {
+        "global": {
+          "w": 806,
+          "h": 380,
+          "bright": 132576,
+          "colored": 1274
+        },
+        "local": {
+          "w": 537,
+          "h": 380,
+          "bright": 28915,
+          "colored": 30083
+        },
+        "osd": {
+          "w": 768,
+          "h": 431,
+          "bright": 6583,
+          "colored": 1020
+        }
+      }
+    },
+    "role_revocation": {
+      "ui": {
+        "role": "viewer",
+        "roleBadge": "viewer 只读",
+        "controlHidden": true,
+        "viewerNoteHidden": false,
+        "motionReason": "当前角色只读",
+        "adminPanelHidden": true,
+        "audioUplinkHidden": true
+      },
+      "server_reply": {
+        "accepted": false,
+        "reason": "forbidden",
+        "type": "estop_result"
+      },
+      "estop_latched": false
+    },
+    "session_kick": {
+      "login_status": "当前角色无权限 (kicked by admin)"
+    }
+  },
+  "measurements": {},
+  "console_errors": {
+    "admin": [],
+    "operator": []
+  },
+  "browser": "Chrome/151.0.7922.169",
+  "console_errors_total": 0,
+  "ok": true,
+  "finished_at": "2026-12-26T04:06:42.663422Z"
+}

@@ -35,6 +35,7 @@
     </header>
 
     <div id="estop-banner" class="banner idle">控制状态未知</div>
+    <div id="degraded-banner" class="banner degraded" hidden></div>
 
     <main class="grid">
       <section class="panel video-panel" aria-labelledby="video-title">
@@ -78,6 +79,11 @@
           <div><dt>电池</dt><dd id="status-battery" class="mono">—</dd></div>
           <div><dt>控制时延</dt><dd id="status-latency" class="mono">—</dd></div>
           <div><dt>板端健康</dt><dd id="status-health" class="mono">—</dd></div>
+          <div><dt>降级</dt><dd id="status-degraded" class="mono">—</dd></div>
+          <div><dt>服务健康</dt><dd id="status-services" class="mono">—</dd></div>
+          <div><dt>网络</dt><dd id="status-network" class="mono">—</dd></div>
+          <div><dt>音频状态</dt><dd id="status-audio" class="mono">—</dd></div>
+          <div><dt>遥测</dt><dd id="status-telemetry" class="mono">—</dd></div>
           <div><dt>最近拒绝</dt><dd id="status-reject" class="mono">—</dd></div>
           <div><dt>最近迁移</dt><dd id="status-transition" class="mono">—</dd></div>
         </dl>
@@ -122,7 +128,7 @@
 
       <section class="panel nav-panel" aria-labelledby="nav-title">
         <h2 id="nav-title">目标点 / 巡航点（Nav2，AUTO）</h2>
-        <p class="muted small">与直接运动控制分区：目标点/巡航点只在 AUTO 下经 control 的 nav_goal_request 下发；地图选点、巡航编辑与取消交互由票 17/18 接入。</p>
+        <p class="muted small">与直接运动控制分区：目标点/巡航点只在 AUTO 下经 control 的 nav_goal_request 下发；全局地图与局部代价地图已在下方的地图面板只读显示，地图点选、巡航编辑与取消交互由票 18 接入。</p>
         <p id="nav-reason" class="reason"></p>
         <dl class="kv">
           <div><dt>Nav2 状态</dt><dd id="nav-state">—</dd></div>
@@ -130,9 +136,42 @@
           <div><dt>路线</dt><dd id="nav-route" class="mono">—</dd></div>
         </dl>
         <div class="button-row" data-roles="operator admin">
-          <button id="nav-send-placeholder" type="button" disabled>发送目标点/巡航（待地图接入）</button>
-          <button id="nav-cancel-placeholder" type="button" disabled>取消导航（待接入）</button>
+          <button id="nav-send-placeholder" type="button" disabled>发送目标点/巡航（待票 18 地图交互）</button>
+          <button id="nav-cancel-placeholder" type="button" disabled>取消导航（待票 18 接入）</button>
         </div>
+      </section>
+
+      <section class="panel map-panel" id="map-panel" aria-labelledby="map-title">
+        <div class="panel-head">
+          <h2 id="map-title">地图 / 位姿 / 轮廓 / 路径 / 目标 / 感知 3D 目标</h2>
+          <span class="muted small">全局占用地图（PNG）· 局部代价地图（raw_u8, odom）</span>
+        </div>
+        <div class="map-grid">
+          <div class="map-box">
+            <div class="map-head"><span>全局地图</span><span id="global-map-meta" class="muted small mono">等待全局地图快照…</span></div>
+            <canvas id="global-map" class="map-canvas global-map" aria-label="全局占用地图"></canvas>
+          </div>
+          <div class="map-box">
+            <div class="map-head"><span>局部代价地图</span><span id="local-map-meta" class="muted small mono">等待局部代价地图快照…</span></div>
+            <canvas id="local-map" class="map-canvas local-map" aria-label="局部代价地图"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel perception-panel" aria-labelledby="perception-title">
+        <div class="panel-head">
+          <h2 id="perception-title">感知叠加（av-perception，匹配采集帧默认）</h2>
+          <label class="inline">叠加模式
+            <select id="overlay-mode">
+              <option value="matched">匹配采集帧（默认）</option>
+              <option value="live">实时门控（2/8 px）</option>
+              <option value="off">关闭</option>
+            </select>
+          </label>
+        </div>
+        <p id="perception-status" class="muted small mono">等待感知通道…</p>
+        <p id="perception-summary" class="muted small mono"></p>
+        <pre id="perception-list" class="perception-list mono small"></pre>
       </section>
 
       <section class="panel media-panel" aria-labelledby="media-title">
