@@ -1,6 +1,6 @@
 {
   "schema": "ticket18-console-acceptance-v1",
-  "started_at": "2026-12-26T07:42:02.746053Z",
+  "started_at": "2026-12-26T08:26:55.660459Z",
   "base": "https://192.168.188.5:18443",
   "steps": {
     "initial_gating": {
@@ -65,24 +65,24 @@
         ],
         "footprint": [
           {
-            "x": 0.6121,
-            "y": 0.371
+            "x": 0.7275,
+            "y": 0.3816
           },
           {
-            "x": 0.6121,
-            "y": 0.171
+            "x": 0.7275,
+            "y": 0.1816
           },
           {
-            "x": 0.2521,
-            "y": 0.171
+            "x": 0.3675,
+            "y": 0.1816
           },
           {
-            "x": 0.2521,
-            "y": 0.371
+            "x": 0.3675,
+            "y": 0.3816
           }
         ],
         "global_map_version": 1,
-        "local_map_version": 50
+        "local_map_version": 22
       },
       "navReasonText": "先在地图上添加目标点（全局地图或局部代价地图点选）",
       "navCancelReasonText": "没有活动 Nav2 目标",
@@ -158,8 +158,8 @@
       "ui": {
         "role": "operator",
         "caps": {
-          "canEditNav": true,
-          "editNavReason": "",
+          "canEditNav": false,
+          "editNavReason": "仅在 AUTO 且未接管时可下发目标点",
           "canNavCommand": false,
           "navReason": "仅在 AUTO 且未接管时可下发目标点",
           "canNavCancel": false,
@@ -177,7 +177,7 @@
         },
         "control": {
           "authority_mode": "REMOTE",
-          "active_controller_id": "653391aae317083a8bcc965fc1d3010a",
+          "active_controller_id": "8a9d47c4150634063a91c210a1673e73",
           "estop_latched": false,
           "motion_armed": true,
           "nav_goal_state": "idle",
@@ -222,28 +222,28 @@
           ],
           "footprint": [
             {
-              "x": 0.6121,
-              "y": 0.371
+              "x": 0.7488,
+              "y": 0.372
             },
             {
-              "x": 0.6121,
-              "y": 0.171
+              "x": 0.7488,
+              "y": 0.172
             },
             {
-              "x": 0.2521,
-              "y": 0.171
+              "x": 0.3888,
+              "y": 0.172
             },
             {
-              "x": 0.2521,
-              "y": 0.371
+              "x": 0.3888,
+              "y": 0.372
             }
           ],
           "global_map_version": 1,
-          "local_map_version": 51
+          "local_map_version": 22
         },
         "navReasonText": "仅在 AUTO 且未接管时可下发目标点",
         "navCancelReasonText": "仅在 AUTO 且未接管时可取消导航",
-        "navEditReasonText": "点击全局地图或局部代价地图添加目标点/巡航点；局部代价地图经 map_to_odom 换算到 map",
+        "navEditReasonText": "仅在 AUTO 且未接管时可下发目标点",
         "navDraftSummary": "草稿: 1 点 · 单目标",
         "navDraftItems": [
           {
@@ -253,19 +253,19 @@
                 "action": "up",
                 "index": "0",
                 "disabled": true,
-                "title": ""
+                "title": "仅在 AUTO 且未接管时可下发目标点"
               },
               {
                 "action": "down",
                 "index": "0",
                 "disabled": true,
-                "title": ""
+                "title": "仅在 AUTO 且未接管时可下发目标点"
               },
               {
                 "action": "remove",
                 "index": "0",
-                "disabled": false,
-                "title": ""
+                "disabled": true,
+                "title": "仅在 AUTO 且未接管时可下发目标点"
               }
             ]
           }
@@ -294,8 +294,8 @@
             "text": "取消导航"
           },
           "clear": {
-            "disabled": false,
-            "title": "",
+            "disabled": true,
+            "title": "仅在 AUTO 且未接管时可下发目标点",
             "text": "清空草稿"
           }
         }
@@ -307,27 +307,26 @@
         "detail": "authority is REMOTE"
       },
       "log_tail": [
-        "[15:42:20] 导航结果: 目标点被拒绝: 当前状态不允许 (authority is REMOTE)",
-        "[15:42:20] 释放 请求…",
-        "[15:42:20] 释放 已接受"
+        "[16:27:14] 导航结果: 目标点被拒绝: 当前状态不允许 (authority is REMOTE)",
+        "[16:27:14] 释放 请求…",
+        "[16:27:14] 释放 已接受"
       ]
     },
     "single_goal": {
       "last_result": {
         "type": "nav_goal_result",
-        "requestId": "nav-goal-5",
         "accepted": true,
         "reason": "",
         "detail": "",
         "navState": "accepted",
-        "activeGoalId": "f1c07553a7c134f2b976ea255ab08914",
+        "activeGoalId": "d452e4c25d5f37f0cab0ef019a656ce0",
         "waypointCount": 1
       },
       "telemetry_nav": {
         "state": "executing",
-        "goal_id": "f1c07553a7c134f2b976ea255ab08914",
+        "goal_id": "d452e4c25d5f37f0cab0ef019a656ce0",
         "source": "web",
-        "goal_distance_m": 0.9189,
+        "goal_distance_m": 1.0277,
         "goal": {
           "x": -0.01,
           "y": 0.0086,
@@ -365,47 +364,46 @@
         ],
         "footprint": [
           {
-            "x": 0.6339,
-            "y": 0.3642
+            "x": 0.7593,
+            "y": 0.3648
           },
           {
-            "x": 0.6339,
-            "y": 0.1642
+            "x": 0.7593,
+            "y": 0.1648
           },
           {
-            "x": 0.2739,
-            "y": 0.1642
+            "x": 0.3993,
+            "y": 0.1648
           },
           {
-            "x": 0.2739,
-            "y": 0.3642
+            "x": 0.3993,
+            "y": 0.3648
           }
         ],
         "global_map_version": 1,
-        "local_map_version": 52
+        "local_map_version": 22
       },
-      "goal_text": "f1c07553a7c134f2b976ea255ab08914 | source web | goal (-0.01, 0.01, 0.00)",
-      "route_text": "waypoints 1 | current_index 0 | distance 0.92 m",
+      "goal_text": "d452e4c25d5f37f0cab0ef019a656ce0 | source web | goal (-0.01, 0.01, 0.00)",
+      "route_text": "waypoints 1 | current_index 0 | distance 1.03 m",
       "current_text": "#1/1 (-0.01, 0.01, yaw 0.00)",
       "state_text": "executing",
-      "result_text": "目标点已接受 · goal f1c07553a7c134f2b976ea255ab08914 · Nav2 accepted · 1 点"
+      "result_text": "目标点已接受 · goal d452e4c25d5f37f0cab0ef019a656ce0 · Nav2 accepted · 1 点"
     },
     "single_cancel": {
       "last_result": {
         "type": "nav_cancel_result",
-        "requestId": "nav-cancel-6",
         "accepted": true,
         "reason": "",
         "detail": "canceling",
         "navState": "canceling",
-        "activeGoalId": "f1c07553a7c134f2b976ea255ab08914",
+        "activeGoalId": "d452e4c25d5f37f0cab0ef019a656ce0",
         "waypointCount": 0
       },
       "telemetry_nav": {
         "state": "canceled",
-        "goal_id": "f1c07553a7c134f2b976ea255ab08914",
+        "goal_id": "d452e4c25d5f37f0cab0ef019a656ce0",
         "source": "web",
-        "goal_distance_m": 0.928,
+        "goal_distance_m": 1.0282,
         "goal": {
           "x": -0.01,
           "y": 0.0086,
@@ -443,27 +441,27 @@
         ],
         "footprint": [
           {
-            "x": 0.6339,
-            "y": 0.3642
+            "x": 0.7593,
+            "y": 0.3648
           },
           {
-            "x": 0.6339,
-            "y": 0.1642
+            "x": 0.7593,
+            "y": 0.1648
           },
           {
-            "x": 0.2739,
-            "y": 0.1642
+            "x": 0.3993,
+            "y": 0.1648
           },
           {
-            "x": 0.2739,
-            "y": 0.3642
+            "x": 0.3993,
+            "y": 0.3648
           }
         ],
         "global_map_version": 1,
-        "local_map_version": 52
+        "local_map_version": 22
       },
       "failure_text": "导航已取消",
-      "result_text": "取消已接受 · goal f1c07553a7c134f2b976ea255ab08914 · Nav2 canceling",
+      "result_text": "取消已接受 · goal d452e4c25d5f37f0cab0ef019a656ce0 · Nav2 canceling",
       "cancel_button": {
         "disabled": true,
         "title": "没有活动 Nav2 目标",
@@ -487,19 +485,18 @@
       ],
       "last_result_before_busy": {
         "type": "nav_goal_result",
-        "requestId": "nav-goal-7",
         "accepted": true,
         "reason": "",
         "detail": "",
         "navState": "accepted",
-        "activeGoalId": "d61b31ef2b597c5a34ef4da24dc0c966",
+        "activeGoalId": "50689c00fe60a4263b00ee33221cfc96",
         "waypointCount": 3
       },
       "telemetry_nav": {
         "state": "executing",
-        "goal_id": "d61b31ef2b597c5a34ef4da24dc0c966",
+        "goal_id": "50689c00fe60a4263b00ee33221cfc96",
         "source": "web",
-        "goal_distance_m": 0.5711,
+        "goal_distance_m": 0.6328,
         "goal": {
           "x": 0.3945,
           "y": 0.2073,
@@ -547,24 +544,24 @@
         ],
         "footprint": [
           {
-            "x": 0.663,
-            "y": 0.3605
+            "x": 0.7572,
+            "y": 0.3608
           },
           {
-            "x": 0.663,
-            "y": 0.1605
+            "x": 0.7572,
+            "y": 0.1608
           },
           {
-            "x": 0.303,
-            "y": 0.1605
+            "x": 0.3972,
+            "y": 0.1608
           },
           {
-            "x": 0.303,
-            "y": 0.3605
+            "x": 0.3972,
+            "y": 0.3608
           }
         ],
         "global_map_version": 1,
-        "local_map_version": 52
+        "local_map_version": 24
       },
       "busy_reply": {
         "type": "nav_goal_result",
@@ -572,25 +569,24 @@
         "reason": "busy",
         "detail": "a Nav2 goal is already active"
       },
-      "goal_text": "d61b31ef2b597c5a34ef4da24dc0c966 | source web | goal (0.39, 0.21, 0.00)",
-      "route_text": "waypoints 3 | current_index 1 | distance 0.57 m",
+      "goal_text": "50689c00fe60a4263b00ee33221cfc96 | source web | goal (0.39, 0.21, 0.00)",
+      "route_text": "waypoints 3 | current_index 1 | distance 0.63 m",
       "current_text": "#2/3 (0.89, 0.41, yaw 0.00)",
-      "result_text": "目标点已接受 · goal d61b31ef2b597c5a34ef4da24dc0c966 · Nav2 accepted · 3 点",
+      "result_text": "目标点已接受 · goal 50689c00fe60a4263b00ee33221cfc96 · Nav2 accepted · 3 点",
       "after_cancel": {
         "type": "nav_cancel_result",
-        "requestId": "nav-cancel-9",
         "accepted": true,
         "reason": "",
         "detail": "canceling",
         "navState": "canceling",
-        "activeGoalId": "d61b31ef2b597c5a34ef4da24dc0c966",
+        "activeGoalId": "50689c00fe60a4263b00ee33221cfc96",
         "waypointCount": 0
       }
     },
     "estop_gating": {
       "caps": {
-        "canEditNav": true,
-        "editNavReason": "",
+        "canEditNav": false,
+        "editNavReason": "E-stop 已锁存，需先解除",
         "canNavCommand": false,
         "navReason": "E-stop 已锁存，需先解除",
         "canNavCancel": false,
@@ -616,7 +612,7 @@
         },
         "clear": {
           "disabled": true,
-          "title": "草稿为空",
+          "title": "E-stop 已锁存，需先解除",
           "text": "清空草稿"
         }
       },
@@ -661,9 +657,9 @@
         },
         "telemetryNav": {
           "state": "canceled",
-          "goal_id": "d61b31ef2b597c5a34ef4da24dc0c966",
+          "goal_id": "50689c00fe60a4263b00ee33221cfc96",
           "source": "web",
-          "goal_distance_m": 0.6157,
+          "goal_distance_m": 0.587,
           "goal": {
             "x": 0.3945,
             "y": 0.2073,
@@ -711,24 +707,24 @@
           ],
           "footprint": [
             {
-              "x": 0.7242,
-              "y": 0.3638
+              "x": 0.7188,
+              "y": 0.3632
             },
             {
-              "x": 0.7242,
-              "y": 0.1638
+              "x": 0.7188,
+              "y": 0.1632
             },
             {
-              "x": 0.3642,
-              "y": 0.1638
+              "x": 0.3588,
+              "y": 0.1632
             },
             {
-              "x": 0.3642,
-              "y": 0.3638
+              "x": 0.3588,
+              "y": 0.3632
             }
           ],
           "global_map_version": 1,
-          "local_map_version": 53
+          "local_map_version": 25
         },
         "navReasonText": "当前角色只读",
         "navCancelReasonText": "当前角色只读",
@@ -736,8 +732,8 @@
         "navDraftSummary": "草稿: 0 点（点击地图添加目标点/巡航点）",
         "navDraftItems": [],
         "navStateText": "canceled",
-        "navGoalText": "d61b31ef2b597c5a34ef4da24dc0c966 | source web | goal (0.39, 0.21, 0.00)",
-        "navRouteText": "waypoints 3 | current_index 1 | distance 0.62 m",
+        "navGoalText": "50689c00fe60a4263b00ee33221cfc96 | source web | goal (0.39, 0.21, 0.00)",
+        "navRouteText": "waypoints 3 | current_index 1 | distance 0.59 m",
         "navCurrentText": "#2/3 (0.89, 0.41, yaw 0.00)",
         "navFailureText": "导航已取消",
         "navResultText": "—",
@@ -785,5 +781,5 @@
   "browser": "Chrome/151.0.7922.169",
   "console_errors_total": 0,
   "ok": true,
-  "finished_at": "2026-12-26T07:42:25.039187Z"
+  "finished_at": "2026-12-26T08:27:18.891785Z"
 }

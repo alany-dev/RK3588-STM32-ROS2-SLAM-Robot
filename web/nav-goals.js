@@ -6,20 +6,11 @@ import { describeReason, formatNumber } from './console-model.js';
 import {
   canvasToWorld, computeMapViewport, mapImageCanvasRect, odomToMapPoint,
 } from './map-renderer.js';
+import { NAV_MAX_WAYPOINTS } from './protocol.js';
 
-export const NAV_MAX_WAYPOINTS = 64;
+export { NAV_MAX_WAYPOINTS };
 
 const ACTIVE_NAV_STATES = new Set(['accepted', 'executing', 'canceling', 'active']);
-const NAV_STATE_LABELS = {
-  idle: '空闲',
-  accepted: '已接受',
-  executing: '执行中',
-  canceling: '取消中',
-  succeeded: '成功',
-  canceled: '已取消',
-  aborted: '失败',
-  unknown: '未知',
-};
 
 function validPoint(point) {
   if (!point || typeof point !== 'object') return null;
@@ -34,13 +25,6 @@ export function hasActiveNavGoal({ telemetry = null, control = null } = {}) {
   if (ACTIVE_NAV_STATES.has(state)) return true;
   const controlState = String(control?.nav_goal_state || '').toLowerCase();
   return controlState === 'active' || controlState === 'canceling';
-}
-
-export function navStateLabel(state) {
-  if (!state) return '—';
-  const key = String(state).toLowerCase();
-  const label = NAV_STATE_LABELS[key];
-  return label ? `${state}（${label}）` : String(state);
 }
 
 // Converts a canvas click to a map-frame point.  The global map is already in
@@ -120,23 +104,29 @@ export function clearNavDraft() {
   return [];
 }
 
+function sendGateReason({ caps, length, busyReason, kind }) {
+  if (busyReason) return busyReason;
+  if (!caps?.canNavCommand) {
+    return caps?.navReason ||
+      (kind === 'cruise' ? '当前不可发送巡航目标' : '当前不可发送导航目标');
+  }
+  if (length > NAV_MAX_WAYPOINTS) return `最多 ${NAV_MAX_WAYPOINTS} 个点`;
+  if (kind === 'cruise') {
+    return length < 2 ? '发送巡航需要至少 2 个点' : '';
+  }
+  if (length === 0) return '先在地图上添加目标点';
+  if (length !== 1) return '发送目标点需要恰好 1 个点；2 点及以上请用发送巡航';
+  return '';
+}
+
 // Sending needs role + data + AUTO + cleared E-stop + armed + no active goal
 // (caps.canNavCommand); single vs cruise adds the waypoint-count requirement.
 // Cancel needs the same base gates plus an actually active goal.
 export function navDraftActionGating({ caps = null, draftLength = 0, busy = false } = {}) {
   const length = Number.isInteger(draftLength) ? draftLength : 0;
   const busyReason = busy ? '请求中…' : '';
-  let sendGoalReason = '';
-  if (busyReason) sendGoalReason = busyReason;
-  else if (!caps?.canNavCommand) sendGoalReason = caps?.navReason || '当前不可发送导航目标';
-  else if (length === 0) sendGoalReason = '先在地图上添加目标点';
-  else if (length > NAV_MAX_WAYPOINTS) sendGoalReason = `最多 ${NAV_MAX_WAYPOINTS} 个点`;
-  else if (length !== 1) sendGoalReason = '发送目标点需要恰好 1 个点；2 点及以上请用发送巡航';
-  let sendCruiseReason = '';
-  if (busyReason) sendCruiseReason = busyReason;
-  else if (!caps?.canNavCommand) sendCruiseReason = caps?.navReason || '当前不可发送巡航目标';
-  else if (length < 2) sendCruiseReason = '发送巡航需要至少 2 个点';
-  else if (length > NAV_MAX_WAYPOINTS) sendCruiseReason = `最多 ${NAV_MAX_WAYPOINTS} 个点`;
+  const sendGoalReason = sendGateReason({ caps, length, busyReason, kind: 'goal' });
+  const sendCruiseReason = sendGateReason({ caps, length, busyReason, kind: 'cruise' });
   const cancelReason = busyReason ||
     (!caps?.canNavCancel ? (caps?.navCancelReason || '当前不可取消导航') : '');
   const editReason = busyReason ||
@@ -162,16 +152,32 @@ export function describeNavDraft(draft) {
   if (list.length === 0) return '草稿: 0 点（点击地图添加目标点/巡航点）';
   const kind = list.length === 1 ? '单目标' :
     (list.length <= NAV_MAX_WAYPOINTS ? '巡航' : '超出上限');
-  const limit = list.length >= NAV_MAX_WAYPOINTS ? ' · 已达 64 点上限' : '';
+  const limit = list.length >= NAV_MAX_WAYPOINTS
+    ? ` · 已达 ${NAV_MAX_WAYPOINTS} 点上限` : '';
   return `草稿: ${list.length} 点 · ${kind}${limit}`;
 }
 
+function describeNavRejection(lastResult) {
+  const kind = lastResult.type === 'nav_cancel_result' ? '取消' : '目标点';
+  const reason = describeReason(lastResult.reason || '') || '未知原因';
+  return `${kind}被拒绝: ${reason}${lastResult.detail ? ` (${lastResult.detail})` : ''}`;
+}
+
+export function makeNavResult(overrides = {}) {
+  return {
+    type: 'nav_goal_result',
+    accepted: false,
+    reason: '',
+    detail: '',
+    navState: '',
+    activeGoalId: '',
+    waypointCount: 0,
+    ...overrides,
+  };
+}
+
 export function describeNavFailure({ telemetry = null, lastResult = null } = {}) {
-  if (lastResult && !lastResult.accepted) {
-    const kind = lastResult.type === 'nav_cancel_result' ? '取消' : '目标点';
-    const reason = describeReason(lastResult.reason || '') || '未知原因';
-    return `${kind}被拒绝: ${reason}${lastResult.detail ? ` (${lastResult.detail})` : ''}`;
-  }
+  if (lastResult && !lastResult.accepted) return describeNavRejection(lastResult);
   const state = String(telemetry?.nav?.state || '').toLowerCase();
   if (state === 'aborted') return 'Nav2 目标失败 (aborted)';
   if (state === 'canceled') return '导航已取消';
@@ -180,11 +186,8 @@ export function describeNavFailure({ telemetry = null, lastResult = null } = {})
 
 export function describeNavResult(lastResult) {
   if (!lastResult) return '—';
+  if (!lastResult.accepted) return describeNavRejection(lastResult);
   const kind = lastResult.type === 'nav_cancel_result' ? '取消' : '目标点';
-  if (!lastResult.accepted) {
-    const reason = describeReason(lastResult.reason || '') || '未知原因';
-    return `${kind}被拒绝: ${reason}${lastResult.detail ? ` (${lastResult.detail})` : ''}`;
-  }
   const parts = [`${kind}已接受`];
   if (lastResult.activeGoalId) parts.push(`goal ${lastResult.activeGoalId}`);
   if (lastResult.navState) parts.push(`Nav2 ${lastResult.navState}`);

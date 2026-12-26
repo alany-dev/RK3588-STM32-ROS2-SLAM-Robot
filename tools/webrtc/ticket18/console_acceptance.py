@@ -351,6 +351,9 @@ async def run(options):
                        10, 'operator takes control in REMOTE')
         remote_ui = await nav_ui(cdp, operator)
         check(remote_ui['caps']['canNavCommand'] is False, 'nav command disabled in REMOTE', remote_ui['caps'])
+        check(remote_ui['caps']['canEditNav'] is False, 'nav draft editing disabled in REMOTE', remote_ui['caps'])
+        check('仅在 AUTO' in remote_ui['caps']['editNavReason'], 'REMOTE edit reason', remote_ui['caps'])
+        check('仅在 AUTO' in remote_ui['navEditReasonText'], 'REMOTE edit reason visible', remote_ui['navEditReasonText'])
         check(remote_ui['caps']['navReason'] == '仅在 AUTO 且未接管时可下发目标点', 'REMOTE nav reason', remote_ui['caps'])
         check(remote_ui['buttons']['sendGoal']['disabled'] is True and
               '仅在 AUTO' in remote_ui['buttons']['sendGoal']['title'], 'send goal disabled in REMOTE', remote_ui['buttons']['sendGoal'])
@@ -399,8 +402,8 @@ async def run(options):
         check('waypoints 1' in single['navRouteText'], 'nav route shows one waypoint', single['navRouteText'])
         check(single['navCurrentText'].startswith('#1/1 '), 'current waypoint is #1/1', single['navCurrentText'])
         check(single['navStateText'] == single['telemetryNav']['state'], 'nav state matches telemetry', single)
-        check('目标点已接受' in single['navResultText'] and '目标点已接受' in single['navResultText'],
-              'single goal accepted result shown', single['navResultText'])
+        check('目标点已接受' in single['navResultText'] and '1 点' in single['navResultText'],
+              'single goal accepted result shown with waypoint count', single['navResultText'])
         check(single['navFailureText'] == '—', 'no failure text for accepted executing goal', single['navFailureText'])
         check(single['buttons']['cancel']['disabled'] is False, 'cancel button enabled for active goal')
         result['steps']['single_goal'] = {
@@ -420,7 +423,7 @@ async def run(options):
                        "(() => { const s = window.__robotConsole.snapshot(); return !!(s.telemetry?.nav?.state === 'canceled' && s.control.nav_goal_state === 'idle' && s.caps.canNavCommand === true && s.caps.canNavCancel === false); })()",
                        15, 'single goal canceled and nav idle')
         await wait_for(cdp, operator,
-                       "document.getElementById('nav-failure').textContent.includes('导航已取消') && document.getElementById('nav-cancel-btn').disabled === true && document.getElementById('nav-cancel-btn').title === '没有活动 Nav2 目标'",
+                       "document.getElementById('nav-failure').textContent.includes('导航已取消') && document.getElementById('nav-cancel-btn').disabled === true && document.getElementById('nav-cancel-btn').title === '没有活动 Nav2 目标' && document.getElementById('nav-edit-reason').textContent.includes('点击')",
                        5, 'cancel terminal UI')
         after_cancel = await nav_ui(cdp, operator)
         check('取消已接受' in after_cancel['navResultText'], 'cancel accepted result shown', after_cancel['navResultText'])
@@ -463,6 +466,7 @@ async def run(options):
               'cruise goal echo', cruise['navGoalText'])
         check('waypoints 3' in cruise['navRouteText'], 'cruise route has three waypoints', cruise['navRouteText'])
         check('3 点' in cruise['navResultText'], 'cruise result has waypoint count', cruise['navResultText'])
+        check(cruise['caps']['canEditNav'] is False, 'cruise active goal blocks draft editing', cruise['caps'])
         check(cruise['buttons']['cancel']['disabled'] is False, 'cancel enabled during cruise')
         busy_reply = await evaluate(cdp, operator,
             "window.__robotConsole.rawRequest('nav_goal_request', { frame_id: 'map', poses: [{ x: 0.9, y: 0.2 }] })"
@@ -504,6 +508,8 @@ async def run(options):
         check(estop['buttons']['sendGoal']['disabled'] is True and
               estop['buttons']['sendCruise']['disabled'] is True and
               estop['buttons']['cancel']['disabled'] is True, 'all nav action buttons disabled under E-stop')
+        check(estop['caps']['canEditNav'] is False, 'nav draft editing disabled under E-stop', estop['caps'])
+        check('E-stop' in estop['caps']['editNavReason'], 'E-stop edit reason', estop['caps'])
         result['steps']['estop_gating'] = {
             'caps': estop['caps'], 'nav_reason': estop['navReasonText'],
             'nav_cancel_reason': estop['navCancelReasonText'], 'buttons': estop['buttons'],

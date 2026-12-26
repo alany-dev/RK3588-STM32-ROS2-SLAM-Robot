@@ -4,8 +4,8 @@ import { computeMapViewport, odomToMapPoint, worldToCanvas } from './map-rendere
 import {
   NAV_MAX_WAYPOINTS, addNavDraftPoint, clearNavDraft, describeNavDraft,
   describeNavFailure, describeNavPoint, describeNavReason, describeNavResult,
-  hasActiveNavGoal, mapClickToNavPoint, moveNavDraftPoint, navDraftActionGating,
-  navStateLabel, removeNavDraftPoint,
+  hasActiveNavGoal, makeNavResult, mapClickToNavPoint, moveNavDraftPoint,
+  navDraftActionGating, removeNavDraftPoint,
 } from './nav-goals.js';
 
 const GLOBAL = {
@@ -171,9 +171,11 @@ test('active nav detection combines telemetry nav state and control nav_goal_sta
 });
 
 test('Nav2 state, failure, result and reason text are explicit', () => {
-  assert.equal(navStateLabel('executing'), 'executing（执行中）');
-  assert.equal(navStateLabel('aborted'), 'aborted（失败）');
-  assert.equal(navStateLabel(''), '—');
+  assert.deepEqual(makeNavResult(), {
+    type: 'nav_goal_result', accepted: false, reason: '', detail: '',
+    navState: '', activeGoalId: '', waypointCount: 0,
+  });
+  assert.equal(makeNavResult({ type: 'nav_cancel_result', reason: 'busy' }).reason, 'busy');
   assert.equal(describeNavFailure({ telemetry: { nav: { state: 'aborted' } } }),
     'Nav2 目标失败 (aborted)');
   assert.equal(describeNavFailure({ telemetry: { nav: { state: 'canceled' } } }),

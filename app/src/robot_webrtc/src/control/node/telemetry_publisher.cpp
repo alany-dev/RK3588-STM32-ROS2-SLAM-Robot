@@ -37,6 +37,7 @@
 #include <diagnostic_msgs/msg/diagnostic_status.hpp>
 
 #include "robot_webrtc/common/json/json_object.hpp"
+#include "robot_webrtc/common/text/hex.hpp"
 #include "robot_webrtc/control/session/control_session.hpp"
 #include "robot_webrtc/control/transport/webrtc_data_session.hpp"
 
@@ -83,18 +84,6 @@ bool convert_grid(
   out.frame_id = message.header.frame_id.empty() ? default_frame : message.header.frame_id;
   out.data.assign(message.data.begin(), message.data.end());
   return true;
-}
-
-std::string goal_id_hex(const std::array<uint8_t, 16> & uuid)
-{
-  static const char * hex = "0123456789abcdef";
-  std::string out;
-  out.reserve(32);
-  for (const uint8_t byte : uuid) {
-    out.push_back(hex[(byte >> 4) & 0xF]);
-    out.push_back(hex[byte & 0xF]);
-  }
-  return out;
 }
 
 const char * goal_status_name(uint8_t status)
@@ -637,7 +626,7 @@ void TelemetryPublisher::update_nav_status(
     }
   }
   if (active != nullptr) {
-    const std::string id = goal_id_hex(active->goal_info.goal_id.uuid);
+    const std::string id = common::goal_id_hex(active->goal_info.goal_id.uuid);
     nav_waiting_for_goal_id_ = false;
     if (nav_goal_id_ != id) {
       nav_goal_id_ = id;
@@ -648,7 +637,7 @@ void TelemetryPublisher::update_nav_status(
     }
     nav_state_ = goal_status_name(active->status);
   } else if (terminal != nullptr) {
-    const std::string id = goal_id_hex(terminal->goal_info.goal_id.uuid);
+    const std::string id = common::goal_id_hex(terminal->goal_info.goal_id.uuid);
     const bool active_state = nav_state_ == "accepted" ||
       nav_state_ == "executing" || nav_state_ == "canceling";
     if (nav_waiting_for_goal_id_ && nav_goal_id_.empty()) {

@@ -132,10 +132,13 @@ test('nav cancel/edit capability and active-goal input are gated independently',
   assert.equal(viewer.canEditNav, false);
   assert.equal(viewer.editNavReason, '当前角色只读');
   assert.equal(viewer.canNavCancel, false);
+  assert.equal(active.canEditNav, false);
+  assert.equal(active.editNavReason, '已有活动 Nav2 目标');
   const remote = deriveCapabilities({
     ...base, state: { ...base.state, authority_mode: 'REMOTE', active_controller_id: 'sid' },
   });
-  assert.equal(remote.canEditNav, true);
+  assert.equal(remote.canEditNav, false);
+  assert.match(remote.editNavReason, /仅在 AUTO/);
   assert.equal(remote.canNavCancel, false);
   assert.match(remote.navCancelReason, /仅在 AUTO/);
   const disconnected = deriveCapabilities({ ...base, controlReady: false });

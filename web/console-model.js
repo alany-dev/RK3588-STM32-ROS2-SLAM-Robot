@@ -147,8 +147,6 @@ export function deriveCapabilities({
     return allow();
   })();
 
-  const editNav = checkGates([roleGate, dataGate]);
-
   const nav = (() => {
     const gate = checkGates([roleGate, dataGate, estopGate, armedGate]);
     if (!gate.allowed) return gate;
@@ -156,6 +154,9 @@ export function deriveCapabilities({
     if (activeNavGoal) return deny('已有活动 Nav2 目标');
     return allow();
   })();
+  // Draft editing uses the same gate as dispatch: the ticket gates the whole
+  // goal/cruise editing flow by role and AUTO/E-stop/armed/active-goal state.
+  const editNav = nav;
 
   const navCancel = (() => {
     const gate = checkGates([roleGate, dataGate, estopGate, armedGate]);

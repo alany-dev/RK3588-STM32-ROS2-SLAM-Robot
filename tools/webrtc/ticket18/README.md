@@ -24,11 +24,12 @@
    source /opt/ros/jazzy/setup.bash
    source /home/cat/work/robot-webrtc/install/setup.bash
    export LD_LIBRARY_PATH=/home/cat/local/lib:/home/cat/work/robot-webrtc/audio-deps/usr/lib/aarch64-linux-gnu:$LD_LIBRARY_PATH
-   python3 /home/cat/work/robot-webrtc/tools/webrtc/ticket17/fake_telemetry_env.py --no-goal-pose &
+   python3 /home/cat/work/robot-webrtc/tools/webrtc/ticket17/fake_telemetry_env.py --no-goal-pose --map-to-odom=0.5,-0.3,0.2 &
    python3 /home/cat/work/robot-webrtc/tools/webrtc/ticket18/fake_nav2_actions.py &
    ```
-   `fake_telemetry_env.py` 发布非单位 `map→odom`（x=0.5, y=-0.3, yaw=0.2）与地图/位姿/路径/轮廓；
-   `--no-goal-pose` 不发布 `/goal_pose`，让 `telemetry-state.nav` 从 `idle` 开始。
+   `--map-to-odom=0.5,-0.3,0.2` 让假环境发布非单位 `map→odom`（x=0.5, y=-0.3, yaw=0.2）；
+   默认仍为单位变换，不改变票 17 夹具默认。`--no-goal-pose` 不发布 `/goal_pose`，让
+   `telemetry-state.nav` 从 `idle` 开始。
    随后启动 `robot_webrtc_data`（`nav2_actions_enabled:=true`，否则 `nav_goals_` 不会创建）和
    `robot_webrtc_av`（`capture_enabled:=false encode_enabled:=false audio_enabled:=true`），
    以及 headless Chromium（`--remote-debugging-port=9222 --ignore-certificate-errors --use-fake-ui-for-media-stream --use-fake-device-for-media-stream`）。
@@ -57,20 +58,22 @@
   （容差 0.05），日志记录局部换算。
 - 门控：初始 AUTO 时 `canEditNav=true / canNavCommand=true / canNavCancel=false`（取消原因“没有活动 Nav2 目标”），
   空草稿发送按钮禁用并显示“先在地图上添加目标点”；1 点发送目标按钮可用、发送巡航禁用；2 点反向；
-  REMOTE 接管后发送/取消按钮禁用，原因“仅在 AUTO 且未接管时可下发目标点/取消导航”，绕过 UI 的
+  REMOTE 接管后发送/取消按钮与草稿编辑均禁用（`canEditNav=false`），原因“仅在 AUTO 且未接管时可下发目标点/取消导航”，绕过 UI 的
   `nav_goal_request` 收到配对 `nav_goal_result accepted:false reason:invalid_state detail:authority is REMOTE`；
-  E-stop 锁存后 `navReason=navCancelReason=“E-stop 已锁存，需先解除”`，所有导航按钮禁用；
+  E-stop 锁存后 `navReason=navCancelReason=editNavReason=“E-stop 已锁存，需先解除”`，所有导航按钮禁用、`canEditNav=false`；
   viewer 时导航编辑区隐藏、`canEditNav=false`、点击地图不增加点并记录“当前角色只读”，
   绕过 UI 的请求收到 `nav_goal_result accepted:false reason:forbidden`，失败原因显示“目标点被拒绝: 当前角色无权限 (role viewer)”；
   admin 踢出后 operator 回到登录并显示 `当前角色无权限 (kicked by admin)`。
-- 单目标：点击发送目标点后收到配对 `nav_goal_result accepted:true active_goal_id=f1c07553a7c134f2b976ea255ab08914`
-  （`waypoint_count=1`），`telemetry-state.nav` 回显 `state=executing / source=web / goal_id=f1c0… /
+- 单目标：点击发送目标点后收到配对 `nav_goal_result accepted:true active_goal_id=d452e4c25d5f37f0cab0ef019a656ce0`
+  （`waypoint_count=1`），`telemetry-state.nav` 回显 `state=executing / source=web / goal_id=d452… /
   waypoints=[{x:-0.01,y:0.0086,yaw:0}] / current_index=0`；DOM 显示 goal id/source web/goal 坐标、
   `#1/1 (-0.01, 0.01, yaw 0.00)`，草稿清空，发送按钮禁用原因“已有活动 Nav2 目标”，取消按钮可用。
   点击取消后收到配对 `nav_cancel_result accepted:true`（`nav_state=canceling`），
-  `telemetry-state.nav.state=canceled`，失败/取消文本“导航已取消”，取消按钮禁用原因“没有活动 Nav2 目标”。
-- 巡航：三个有序点发送后收到配对 `nav_goal_result accepted:true waypoint_count=3 active_goal_id=d61b31ef2b597c5a34ef4da24dc0c966`，
-  `telemetry-state.nav` 回显 3 个 waypoints / source web / `state=executing`；假 Nav2 服务发
+  `telemetry-state.nav.state=canceled`，失败/取消文本“导航已取消”，取消按钮禁用原因“没有活动 Nav2 目标”，
+  草稿编辑恢复为可点击（`canEditNav=true`）。
+- 巡航：三个有序点发送后收到配对 `nav_goal_result accepted:true waypoint_count=3 active_goal_id=50689c00fe60a4263b00ee33221cfc96`，
+  `telemetry-state.nav` 回显 3 个 waypoints / source web / `state=executing`；活动目标期间
+  `canEditNav=false`（原因“已有活动 Nav2 目标”）；假 Nav2 服务发
   `NavigateThroughPoses` feedback 后 `current_index=1`，DOM `#2/3 (0.89, 0.41, yaw 0.00)`、
   `waypoints 3 | current_index 1`。巡航进行中绕过 UI 的第二个请求收到配对 `nav_goal_result reason=busy`，
   失败原因显示“目标点被拒绝: 忙 (a Nav2 goal is already active)”；取消后回显 `canceled`。
@@ -94,5 +97,6 @@
   `control.nav_goal_state`，取消/活动目标门控在板端验收中按 telemetry 回显工作。
 - E-stop 锁存后按真实安全链不能由网页解除/重新武装，验收在 E-stop 步骤后结束导航操作，只验证门控与只读；
   viewer 测试中的角色撤销与踢出沿用票 16 流程。
-- `fake_telemetry_env.py` 是票 17/18 共用的夹具：新增 `--no-goal-pose` 并把静态 `map→odom` 设为非单位值
-  （0.5, -0.3, yaw 0.2）以覆盖局部代价地图点击换算；默认不传参数时仍会发布 `/goal_pose`。
+- `fake_telemetry_env.py` 是票 17/18 共用的夹具：新增 `--no-goal-pose` 与 `--map-to-odom=x,y,yaw` 选项
+  （票 18 传 `--map-to-odom=0.5,-0.3,0.2` 以覆盖局部代价地图点击换算）；默认不传参数时仍发布 `/goal_pose`
+  且 `map→odom` 保持单位变换，票 17 的默认运行方式不变。

@@ -18,7 +18,7 @@ TTL、2/8 px 门控、地图版本替换、重连快照和角色/令牌撤销。
    一并带到板端，不再手工拷贝 `/tmp`。
 1. VM 启动信令/静态 Web 容器（`deploy/vps/signaling` 镜像 + Caddy HTTPS 反代），静态根指向仓库 `web/`，
    `SIGNALING_ALLOWED_ORIGINS` 包含 `https://192.168.188.5:18443`；设备节点用 `ws://192.168.188.5:18000/ws`。
-   共享夹具当前支持 `--no-goal-pose` 关闭 `/goal_pose` 回显（票 18 使用），并发布非单位 `map→odom`；默认运行方式不变。
+   共享夹具支持 `--no-goal-pose` 关闭 `/goal_pose` 回显、`--map-to-odom=x,y,yaw` 设置静态 map→odom（票 18 使用）；默认仍发布 `/goal_pose` 且 map→odom 为单位变换。
 2. 板端启动 `fake_telemetry_env.py`（`/map`、`/local_costmap/costmap`、`/odom`、`/plan`、
    `/local_costmap/published_footprint`、`/goal_pose`、`/battery_state` 和静态 TF `map→odom`）：
    ```bash

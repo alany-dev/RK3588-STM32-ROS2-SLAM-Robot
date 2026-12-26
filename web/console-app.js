@@ -33,8 +33,8 @@ import {
 import {
   addNavDraftPoint, clearNavDraft, describeNavDraft, describeNavFailure,
   describeNavPoint, describeNavReason, describeNavResult, hasActiveNavGoal,
-  mapClickToNavPoint, moveNavDraftPoint, navDraftActionGating,
-  removeNavDraftPoint,
+  makeNavResult, mapClickToNavPoint, moveNavDraftPoint, NAV_MAX_WAYPOINTS,
+  navDraftActionGating, removeNavDraftPoint,
 } from './nav-goals.js';
 
 const ROLE_LABELS = {
@@ -1195,16 +1195,15 @@ function handleControlMessage(message) {
     state.deadmanTripped = true;
   }
   if (type === 'nav_goal_result' || type === 'nav_cancel_result') {
-    state.nav.lastResult = {
+    state.nav.lastResult = makeNavResult({
       type,
-      requestId: message.request_id || '',
       accepted: Boolean(message.accepted),
       reason: message.reason || '',
       detail: message.detail || '',
       navState: message.nav_state || '',
       activeGoalId: message.active_goal_id || '',
       waypointCount: Number(message.waypoint_count) || 0,
-    };
+    });
     appendLog(`导航结果: ${describeNavResult(state.nav.lastResult)}`);
   }
   if (type === 'state' || type === 'status_result') {
@@ -1801,16 +1800,12 @@ async function requestNavGoal() {
     }
   } catch (error) {
     const reason = error.code || 'timeout';
-    state.nav.lastResult = {
+    state.nav.lastResult = makeNavResult({
       type: 'nav_goal_result',
-      requestId: '',
-      accepted: false,
       reason,
       detail: error.message || '',
-      navState: '',
-      activeGoalId: '',
       waypointCount: poses.length,
-    };
+    });
     appendLog(`发送目标点失败: ${describeNavResult(state.nav.lastResult)}`);
   } finally {
     state.nav.busy = '';
@@ -1835,16 +1830,11 @@ async function requestNavCancel() {
       prefix: 'nav-cancel',
     });
   } catch (error) {
-    state.nav.lastResult = {
+    state.nav.lastResult = makeNavResult({
       type: 'nav_cancel_result',
-      requestId: '',
-      accepted: false,
       reason: error.code || 'timeout',
       detail: error.message || '',
-      navState: '',
-      activeGoalId: '',
-      waypointCount: 0,
-    };
+    });
     appendLog(`取消导航失败: ${describeNavResult(state.nav.lastResult)}`);
   } finally {
     state.nav.busy = '';
@@ -2550,10 +2540,10 @@ function render(overlayArg = null) {
     navHint = '先在地图上添加目标点（全局地图或局部代价地图点选）';
   } else if (state.nav.draft.length === 1) {
     navHint = '可发送目标点（1 点）；继续添加第 2 个点后可发送巡航';
-  } else if (state.nav.draft.length <= 64) {
+  } else if (state.nav.draft.length <= NAV_MAX_WAYPOINTS) {
     navHint = `可发送巡航（${state.nav.draft.length} 点）`;
   } else {
-    navHint = '目标点数量超过 64 个上限';
+    navHint = `目标点数量超过 ${NAV_MAX_WAYPOINTS} 个上限`;
   }
   setText('nav-reason', navHint);
   setText('nav-current-waypoint', panels.navCurrent);
