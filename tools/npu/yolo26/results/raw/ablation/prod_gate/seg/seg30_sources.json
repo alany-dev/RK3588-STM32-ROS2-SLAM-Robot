@@ -1,0 +1,398 @@
+{
+  "frame_hw": [
+    864,
+    1536
+  ],
+  "rows": [
+    {
+      "name": "coco_000000000139",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000000139.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000000139.jpg",
+      "src_hw": [
+        426,
+        640
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000001000",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000001000.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000001000.jpg",
+      "src_hw": [
+        480,
+        640
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000001353",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000001353.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000001353.jpg",
+      "src_hw": [
+        500,
+        375
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000001761",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000001761.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000001761.jpg",
+      "src_hw": [
+        640,
+        427
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000002299",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000002299.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000002299.jpg",
+      "src_hw": [
+        302,
+        500
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000007281",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000007281.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000007281.jpg",
+      "src_hw": [
+        361,
+        640
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000010092",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000010092.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000010092.jpg",
+      "src_hw": [
+        426,
+        640
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000011051",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000011051.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000011051.jpg",
+      "src_hw": [
+        536,
+        640
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000011760",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000011760.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000011760.jpg",
+      "src_hw": [
+        425,
+        640
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000012062",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000012062.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000012062.jpg",
+      "src_hw": [
+        427,
+        640
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000012576",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000012576.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000012576.jpg",
+      "src_hw": [
+        640,
+        480
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000013659",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000013659.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000013659.jpg",
+      "src_hw": [
+        480,
+        640
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000015517",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000015517.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000015517.jpg",
+      "src_hw": [
+        480,
+        640
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000017905",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000017905.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000017905.jpg",
+      "src_hw": [
+        640,
+        480
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000017959",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000017959.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000017959.jpg",
+      "src_hw": [
+        427,
+        640
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000018770",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000018770.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000018770.jpg",
+      "src_hw": [
+        428,
+        640
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000022755",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000022755.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000022755.jpg",
+      "src_hw": [
+        479,
+        640
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000027186",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000027186.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000027186.jpg",
+      "src_hw": [
+        428,
+        640
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000029187",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000029187.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000029187.jpg",
+      "src_hw": [
+        491,
+        640
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000032334",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000032334.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000032334.jpg",
+      "src_hw": [
+        480,
+        640
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000033759",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000033759.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000033759.jpg",
+      "src_hw": [
+        457,
+        640
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000034071",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000034071.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000034071.jpg",
+      "src_hw": [
+        426,
+        640
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000034417",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000034417.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000034417.jpg",
+      "src_hw": [
+        375,
+        500
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000035770",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000035770.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000035770.jpg",
+      "src_hw": [
+        640,
+        480
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000036494",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000036494.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000036494.jpg",
+      "src_hw": [
+        434,
+        640
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000037777",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000037777.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000037777.jpg",
+      "src_hw": [
+        230,
+        352
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000038048",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000038048.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000038048.jpg",
+      "src_hw": [
+        500,
+        299
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000041635",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000041635.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000041635.jpg",
+      "src_hw": [
+        480,
+        640
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000042070",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000042070.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000042070.jpg",
+      "src_hw": [
+        512,
+        640
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    },
+    {
+      "name": "coco_000000043314",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg30/nv12/coco_000000043314.nv12",
+      "source": "/home/cat/work/npu-bench/val2017/000000043314.jpg",
+      "src_hw": [
+        376,
+        500
+      ],
+      "frame_hw": [
+        864,
+        1536
+      ]
+    }
+  ]
+}

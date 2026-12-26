@@ -1,0 +1,92 @@
+{
+  "coco_000000000139": {
+    "det": {
+      "exact_fraction": 1.0,
+      "finite_pairs": 974388,
+      "nonfinite_a": 12,
+      "nonfinite_b": 12,
+      "max_abs_finite": 0.0,
+      "mean_abs_finite": 0.0
+    },
+    "proto": {
+      "exact_fraction": 1.0,
+      "finite_pairs": 819200,
+      "nonfinite_a": 0,
+      "nonfinite_b": 0,
+      "max_abs_finite": 0.0,
+      "mean_abs_finite": 0.0
+    }
+  },
+  "coco_000000001000": {
+    "det": {
+      "exact_fraction": 1.0,
+      "finite_pairs": 974400,
+      "nonfinite_a": 0,
+      "nonfinite_b": 0,
+      "max_abs_finite": 0.0,
+      "mean_abs_finite": 0.0
+    },
+    "proto": {
+      "exact_fraction": 1.0,
+      "finite_pairs": 819200,
+      "nonfinite_a": 0,
+      "nonfinite_b": 0,
+      "max_abs_finite": 0.0,
+      "mean_abs_finite": 0.0
+    }
+  },
+  "coco_000000001761": {
+    "det": {
+      "exact_fraction": 1.0,
+      "finite_pairs": 974400,
+      "nonfinite_a": 0,
+      "nonfinite_b": 0,
+      "max_abs_finite": 0.0,
+      "mean_abs_finite": 0.0
+    },
+    "proto": {
+      "exact_fraction": 1.0,
+      "finite_pairs": 819200,
+      "nonfinite_a": 0,
+      "nonfinite_b": 0,
+      "max_abs_finite": 0.0,
+      "mean_abs_finite": 0.0
+    }
+  },
+  "coco_000000012576": {
+    "det": {
+      "exact_fraction": 1.0,
+      "finite_pairs": 974396,
+      "nonfinite_a": 4,
+      "nonfinite_b": 4,
+      "max_abs_finite": 0.0,
+      "mean_abs_finite": 0.0
+    },
+    "proto": {
+      "exact_fraction": 1.0,
+      "finite_pairs": 819200,
+      "nonfinite_a": 0,
+      "nonfinite_b": 0,
+      "max_abs_finite": 0.0,
+      "mean_abs_finite": 0.0
+    }
+  },
+  "nyu_1536x864": {
+    "det": {
+      "exact_fraction": 1.0,
+      "finite_pairs": 974396,
+      "nonfinite_a": 4,
+      "nonfinite_b": 4,
+      "max_abs_finite": 0.0,
+      "mean_abs_finite": 0.0
+    },
+    "proto": {
+      "exact_fraction": 1.0,
+      "finite_pairs": 819200,
+      "nonfinite_a": 0,
+      "nonfinite_b": 0,
+      "max_abs_finite": 0.0,
+      "mean_abs_finite": 0.0
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "yolo26-s_fp16-640",
+  "gt": "/home/yang/rknn232/coco/subset/instances_val2017_subset300.json",
+  "pred": "s_fp16-640.json",
+  "detections": 42680,
+  "valid_detections": 42680,
+  "images": 300,
+  "mask_AP50": 65.28,
+  "mask_AP": 43.26,
+  "mask_AP75": 46.59,
+  "bbox_AP50": 68.48,
+  "bbox_AP": 51.32,
+  "bbox_AP75": 56.3
+}

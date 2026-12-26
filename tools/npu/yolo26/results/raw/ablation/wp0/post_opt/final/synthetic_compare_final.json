@@ -1,0 +1,44 @@
+{
+  "f16_nhwc": {
+    "py_dets": 297,
+    "cpp_dets": 297,
+    "matched": 297,
+    "unmatched_py": 0,
+    "unmatched_cpp": 0,
+    "max_score_absdiff": 5.000000413701855e-10,
+    "max_box_absdiff": 0.0,
+    "masks_compared": 297,
+    "mask_rect_mismatch": 0,
+    "mask_diff_pairs": 0,
+    "mask_pixel_diff_total": 0,
+    "mask_pixel_diff_max": 0,
+    "mask_iou_mean": 1.0,
+    "mask_iou_min": 1.0,
+    "mask_pixels_compared": 443543,
+    "unmatched_py_examples": []
+  },
+  "f32_nchw": {
+    "py_dets": 297,
+    "cpp_dets": 297,
+    "matched": 297,
+    "unmatched_py": 0,
+    "unmatched_cpp": 0,
+    "max_score_absdiff": 4.960022392808128e-10,
+    "max_box_absdiff": 0.0,
+    "masks_compared": 297,
+    "mask_rect_mismatch": 0,
+    "mask_diff_pairs": 0,
+    "mask_pixel_diff_total": 0,
+    "mask_pixel_diff_max": 0,
+    "mask_iou_mean": 1.0,
+    "mask_iou_min": 1.0,
+    "mask_pixels_compared": 443543,
+    "unmatched_py_examples": []
+  },
+  "py_f16_meta": {
+    "n": 297
+  },
+  "py_f32_meta": {
+    "n": 297
+  }
+}

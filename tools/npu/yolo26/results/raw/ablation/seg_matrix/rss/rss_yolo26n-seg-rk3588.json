@@ -1,0 +1,1 @@
+{"mode": "rss_standard_api", "model": "/home/cat/work/npu-bench/models/yolo26n-seg-rk3588.rknn", "imgsz": 640, "runs": 50, "rss_kb": {"after_import": 35024, "after_init": 75524, "after_first_run": 98920, "after_runs": 99184, "after_close": 61228, "hwm_after_runs": 99184, "delta_init_kb": 40500, "delta_runs_kb": 64160, "hwm_delta_kb": 64072}, "seconds": 3.19}

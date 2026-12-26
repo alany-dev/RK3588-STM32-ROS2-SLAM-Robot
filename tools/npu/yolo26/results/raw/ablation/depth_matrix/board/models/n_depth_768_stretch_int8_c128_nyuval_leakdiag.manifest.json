@@ -1,0 +1,51 @@
+{
+  "name": "n_depth_768_stretch_int8_c128_nyuval_leakdiag",
+  "mode": "int8",
+  "imgsz": [
+    768,
+    768
+  ],
+  "resize_variant": "original",
+  "weights": "/home/yang/rknn232/weights/yolo26n-depth.pt",
+  "onnx": "/home/yang/rknn232/t19-depth/models/onnx/n_depth_768_stretch_int8_c128_nyuval_leakdiag.onnx",
+  "onnx_sha256": "a4784ebe413851b01f21b57e5d461702b5d0e3bfe177943ff14493671682bf33",
+  "rknn": "/home/yang/rknn232/t19-depth/models/n_depth_768_stretch_int8_c128_nyuval_leakdiag.rknn",
+  "rknn_sha256": "14569be7f54ed3fc2baf9dc53ef70d4aebfb620105c9d0ee99584ed7d7d9affe",
+  "rknn_bytes": 7029138,
+  "calib_list": "/home/yang/rknn232/t19-depth/calib/nyu_val128_leak_diagnostic.txt",
+  "calib_images": 128,
+  "calib_sha256": "2a1a8a79ada772395c8627dc50dfc9fb2934ce7673db21c6ed5aea368ba0657d",
+  "env": {
+    "rknn_toolkit2": "2.3.2",
+    "ultralytics": "8.4.250",
+    "torch": "2.4.0+cpu",
+    "onnx": "1.16.1"
+  },
+  "ckpt_config": {
+    "mean": [
+      [
+        0,
+        0,
+        0
+      ]
+    ],
+    "std": [
+      [
+        255,
+        255,
+        255
+      ]
+    ],
+    "quantized_dtype": "w8a8",
+    "quantized_algorithm": "normal",
+    "quantized_method": "channel",
+    "auto_hybrid": false,
+    "optimization_level": 3,
+    "target_platform": "rk3588"
+  },
+  "seconds": {
+    "export": 37.5,
+    "build": 255.4
+  },
+  "weights_sha256": "befed1b8561d8b2eaa66274b070cdfc9c44853bda6d6d62a04759f9383af74e9"
+}

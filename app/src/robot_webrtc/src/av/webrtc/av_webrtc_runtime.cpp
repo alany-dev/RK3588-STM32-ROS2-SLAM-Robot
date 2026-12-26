@@ -151,6 +151,11 @@ public:
     bridge_->set_ai_branch_metrics(metrics);
   }
 
+  bool submit_perception(std::vector<uint8_t> payload)
+  {
+    return bridge_->submit_perception(std::move(payload));
+  }
+
   MediaStatsSnapshot media_stats() const
   {
     return bridge_->media_stats();
@@ -549,6 +554,11 @@ void AvWebRtcRuntime::set_active_controller(const std::string & session_id)
 void AvWebRtcRuntime::set_ai_branch_metrics(const AiBranchMetrics & metrics)
 {
   impl_->set_ai_branch_metrics(metrics);
+}
+
+bool AvWebRtcRuntime::submit_perception(std::vector<uint8_t> payload)
+{
+  return impl_->submit_perception(std::move(payload));
 }
 
 MediaStatsSnapshot AvWebRtcRuntime::media_stats() const

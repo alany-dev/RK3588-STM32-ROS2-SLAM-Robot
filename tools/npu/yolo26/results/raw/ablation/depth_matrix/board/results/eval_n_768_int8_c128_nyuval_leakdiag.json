@@ -1,0 +1,39 @@
+{
+  "model": "models/n_depth_768_stretch_int8_c128_nyuval_leakdiag.rknn",
+  "model_sha256": "14569be7f54ed3fc2baf9dc53ef70d4aebfb620105c9d0ee99584ed7d7d9affe",
+  "imgsz": [
+    768,
+    768
+  ],
+  "preprocess": "stretch(cv2 INTER_LINEAR), RGB; no pad/crop",
+  "inverse": "bilinear align_corners=True to original HxW",
+  "images": 654,
+  "flip_tta": false,
+  "raw": {
+    "d1": 0.5440831461837411,
+    "d2": 0.8451305866144241,
+    "d3": 0.9523796916810016,
+    "abs_rel": 0.2955187721821993,
+    "sq_rel": 0.2979742714553286,
+    "rmse": 0.7932073081245439,
+    "rmse_log": 0.30158964470265914
+  },
+  "median": {
+    "d1": 0.76195362771566,
+    "d2": 0.9279939355568297,
+    "d3": 0.9755505632406346,
+    "abs_rel": 0.16709243383872302,
+    "sq_rel": 0.1403027867762024,
+    "rmse": 0.6032611662971041,
+    "rmse_log": 0.2241605002295229
+  },
+  "logls": {
+    "d1": 0.8048123725790011,
+    "d2": 0.9508117563790137,
+    "d3": 0.983169054814921,
+    "abs_rel": 0.14719595195481514,
+    "sq_rel": 0.10832242441706778,
+    "rmse": 0.5350332655411966,
+    "rmse_log": 0.20213563391649292
+  }
+}

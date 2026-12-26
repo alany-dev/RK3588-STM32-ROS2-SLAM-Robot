@@ -1,0 +1,14 @@
+{
+  "name": "prod_rga_crop43",
+  "gt": "/tmp/seg300crop43/gt_crop43.json",
+  "pred": "/tmp/seg300crop43/prod_preds.json",
+  "detections": 43989,
+  "valid_detections": 43989,
+  "images": 299,
+  "mask_AP50": 55.5,
+  "mask_AP": 36.79,
+  "mask_AP75": 40.17,
+  "bbox_AP50": 59.28,
+  "bbox_AP": 42.86,
+  "bbox_AP75": 46.06
+}

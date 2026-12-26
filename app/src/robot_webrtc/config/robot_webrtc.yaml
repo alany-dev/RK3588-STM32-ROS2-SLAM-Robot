@@ -7,7 +7,8 @@ robot_webrtc_av:
     width: 1920
     height: 1080
     max_fps: 30
-    num_buffers: 4
+    # Capture pool: driver buffers + encode + EIS + perception inbox holds.
+    num_buffers: 8
     watchdog_timeout_ms: 500
     frame_id: "mix415_optical_frame"
     camera_name: "imx415_cam0"

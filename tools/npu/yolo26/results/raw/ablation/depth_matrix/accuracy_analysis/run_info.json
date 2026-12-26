@@ -1,0 +1,9 @@
+{
+  "onnx": "/home/yang/rknn232/t19-depth/models/onnx/n_depth_768_stretch_int8_c128_nyu.onnx",
+  "calib_list": "/home/yang/rknn232/t19-depth/calib/nyu_train32.txt",
+  "image": "/home/yang/rknn232/nyu_official/data/nyu-depth-png/images/val/nyu_0000.jpg",
+  "ret": 0,
+  "build_seconds": 75.7,
+  "analysis_seconds": 65.6,
+  "out_dir": "/home/yang/rknn232/t19-depth/acc_n_int8"
+}

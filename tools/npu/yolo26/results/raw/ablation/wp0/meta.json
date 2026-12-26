@@ -1,0 +1,14 @@
+{
+  "img_h": 864,
+  "img_w": 1536,
+  "new_w": 640,
+  "new_h": 360,
+  "pad_l": 0,
+  "pad_t": 140,
+  "anchors": 8400,
+  "proto_h": 160,
+  "proto_w": 160,
+  "nc": 80,
+  "n_coeff": 32,
+  "input_size": 640
+}

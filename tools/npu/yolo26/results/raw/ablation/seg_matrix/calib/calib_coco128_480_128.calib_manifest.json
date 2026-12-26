@@ -1,0 +1,1818 @@
+{
+  "name": "calib_coco128_480_128",
+  "created": "2026-12-24T19:58:48+0800",
+  "src_dir": "/home/yang/rknn232/coco/coco128-seg/images/train2017",
+  "glob": "*.jpg",
+  "available_sources": 128,
+  "count": 128,
+  "sampling": {
+    "mode": "random",
+    "seed": 0
+  },
+  "imgsz": 480,
+  "preprocess": {
+    "mode": "letterbox",
+    "pad_value": 114,
+    "interpolation": "bilinear",
+    "saved_format": "jpeg",
+    "jpeg_quality": 95,
+    "color": "BGR read / BGR saved; RKNN Toolkit applies its own model channel order"
+  },
+  "calib_list": "/home/yang/rknn232/t19-seg/calib/calib_coco128_480_128/calib_list.txt",
+  "calib_list_sha256": "25e648724af95ebec72b36875ac51b92b4931bba250a10d64a856aa051c2534f",
+  "seconds": 0.6,
+  "files": [
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000009.jpg",
+      "source_sha256": "3b0bb6bebad60a3329f1e3484434872e86998aeb7750d779b308e4a064868c2c",
+      "calib": "0000_000000000009.jpg",
+      "calib_sha256": "0f11362c15f106a2fde2de2bb3a526c89f4b28769b0e436857ab3702a63907e2",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000025.jpg",
+      "source_sha256": "9f016b98f31e4fe826910e56ee39fa0c2889f48d38cc5f4f6b6421c8c5fc7214",
+      "calib": "0001_000000000025.jpg",
+      "calib_sha256": "597fb2fded40fc500ebff4f946fc0aba333e61194ed14a76fb0b27eb98676f6d",
+      "src_size": [
+        640,
+        426
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000030.jpg",
+      "source_sha256": "4ec415419155289eefffa7a620ed77bdeee94f477225e87ceaa00cb5f2515fe7",
+      "calib": "0002_000000000030.jpg",
+      "calib_sha256": "32c13ada554d909717efc537a956e3796275a129235fba14e1c802c01c41055a",
+      "src_size": [
+        640,
+        428
+      ],
+      "pad": [
+        0,
+        79
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000034.jpg",
+      "source_sha256": "0e67e637241ac2fbf132aa2b6cc9775b474b520e1c9a99dbef377063a5a48b85",
+      "calib": "0003_000000000034.jpg",
+      "calib_sha256": "7594b583c6e480226fb97d435bea9916664d10bafe28c8abcc6acfac10cbc0b6",
+      "src_size": [
+        640,
+        425
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000036.jpg",
+      "source_sha256": "2bb515b26d250fcdf16effa3a7280babe32ae9b6f7608563e53cd01f5cd66ad4",
+      "calib": "0004_000000000036.jpg",
+      "calib_sha256": "f9cc8b252503e6a5dd3101015ba155bdefe8b2c2c51ea90bdf2e638878eb798f",
+      "src_size": [
+        481,
+        640
+      ],
+      "pad": [
+        59,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000042.jpg",
+      "source_sha256": "9008ddd846fc6002ec47ea6067cb92cf70f294773cc15765b6a14ffb392f52fa",
+      "calib": "0005_000000000042.jpg",
+      "calib_sha256": "69c683a8dd01310ff0725f54b820c3690905b3df6a8fc3c8c0a00a82dabdcc5f",
+      "src_size": [
+        640,
+        478
+      ],
+      "pad": [
+        0,
+        61
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000049.jpg",
+      "source_sha256": "bc1482d2cba6e4db671c8eedbc7c8d86e0a31c927587a24297647f530349fe7b",
+      "calib": "0006_000000000049.jpg",
+      "calib_sha256": "416770a3eceb150064cf85bbd94dd90b2704786ef76a46be9ff4daa7d53b7d19",
+      "src_size": [
+        381,
+        500
+      ],
+      "pad": [
+        57,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000061.jpg",
+      "source_sha256": "a1a9ac88e4c5cfbdd1cd425a6d262b1e78bf32676a9c17a2861ca6a23a731955",
+      "calib": "0007_000000000061.jpg",
+      "calib_sha256": "69db5e5ad01690fc768f3db6d741e609fc24625a9ea0a4831441dc83165d3dde",
+      "src_size": [
+        640,
+        488
+      ],
+      "pad": [
+        0,
+        57
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000064.jpg",
+      "source_sha256": "406f84619f5197d416f60566d41ad4d58f1d10b0a182652bbda266eedbc3f1ab",
+      "calib": "0008_000000000064.jpg",
+      "calib_sha256": "c4d39655d790ac81e71b1c821d7cd1f3324006a7a4bb468277e5fcac09621ccb",
+      "src_size": [
+        480,
+        640
+      ],
+      "pad": [
+        60,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000071.jpg",
+      "source_sha256": "5393bf6575c435daa599c1272d9e61e99c099994ae4d3755311684663fed0917",
+      "calib": "0009_000000000071.jpg",
+      "calib_sha256": "f72ddc25e1e199ccdb702ca3ca165ef2869b9f795f00ce3849323528a850d588",
+      "src_size": [
+        640,
+        426
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000072.jpg",
+      "source_sha256": "93d0d304967360bed3bfe2aafc701817e83f494c687e625fb8b765d2be54c9b2",
+      "calib": "0010_000000000072.jpg",
+      "calib_sha256": "45f3d2d19e1311929c667da35f96e4fc6af3c634c847430b044f0c42eddfb71c",
+      "src_size": [
+        427,
+        640
+      ],
+      "pad": [
+        80,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000073.jpg",
+      "source_sha256": "4a17dd87b487b4b6432d3aa60f6026a5349c8708834a3cae141ff16e0539a32c",
+      "calib": "0011_000000000073.jpg",
+      "calib_sha256": "a77ce16c678e2a5dbedb72abca269f8587d1395a8027672418ff2b546f99f322",
+      "src_size": [
+        565,
+        640
+      ],
+      "pad": [
+        28,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000074.jpg",
+      "source_sha256": "99d864809a7355862032b54283bd4808971da5a2b976b20467203e6c192e755d",
+      "calib": "0012_000000000074.jpg",
+      "calib_sha256": "e273202f868118196a6d2a07c8896f79b0839b55d03388a53f5bb385bad002a0",
+      "src_size": [
+        640,
+        426
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000077.jpg",
+      "source_sha256": "e07c725d9941691ac87386f0f4edd44f62a232696288bf95fb5ddef9384347b1",
+      "calib": "0013_000000000077.jpg",
+      "calib_sha256": "62f6c56d1ab67e6b8318c25e8f7548347030aa1ce92ad6302962fdc1b0004e47",
+      "src_size": [
+        500,
+        375
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000078.jpg",
+      "source_sha256": "3139fdefaa9b4320c8a4eec2032c77306a0fd167dd88633bd73f66f952baf5a7",
+      "calib": "0014_000000000078.jpg",
+      "calib_sha256": "ae0047ed3911b4d2a4273b412c86423d6d6db0f665b0a4eb3331a13770f4f801",
+      "src_size": [
+        612,
+        612
+      ],
+      "pad": [
+        0,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000081.jpg",
+      "source_sha256": "9f9dd4dcc774b81fcbb64531eb717859562ff162cf058e12f80c7b4630cbaa6b",
+      "calib": "0015_000000000081.jpg",
+      "calib_sha256": "67e8e95e86dbd824dbf0d8efb4e1dd6d6c762b4ef1a85e43cc192882583b950f",
+      "src_size": [
+        640,
+        425
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000086.jpg",
+      "source_sha256": "f58a99916783cdf4a7619286dc46adedd4ea1143bcc2cd773c6504aa5280915a",
+      "calib": "0016_000000000086.jpg",
+      "calib_sha256": "a9ceabf33ea9e4555cf492dffe876b7293b8ddd6b539ce9c152a9bf3846f8ebd",
+      "src_size": [
+        512,
+        640
+      ],
+      "pad": [
+        48,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000089.jpg",
+      "source_sha256": "cc548c7e669fefde96bdb7b1454c90cf518d414b85eb36827cc78f488d622e5a",
+      "calib": "0017_000000000089.jpg",
+      "calib_sha256": "ba4c8cb39b3b36df7a135f327ea4eb999b128a72c9bcc4da12fd3f512bf61c0f",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000092.jpg",
+      "source_sha256": "886950d096ad454f0bbb9a63167c795bd49eb9d4c0cb24a72888b3429d11900a",
+      "calib": "0018_000000000092.jpg",
+      "calib_sha256": "ec0104884c97a866548f1076c68093b45fe0723fe1bb69239c33d70b1971a0ee",
+      "src_size": [
+        640,
+        427
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000094.jpg",
+      "source_sha256": "143779e4a70bb6b6e10232aa02c2ce99a9a1246d763da344b424aba4ca71cd9f",
+      "calib": "0019_000000000094.jpg",
+      "calib_sha256": "8e453fae742534c82497ae54e68569a5bd9b39042dee008ab3dcc39840930742",
+      "src_size": [
+        640,
+        427
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000109.jpg",
+      "source_sha256": "69edeeca53763fb2a4ee51739e4f9a4f053584b4f3ca4ff9911c49fa52ed2762",
+      "calib": "0020_000000000109.jpg",
+      "calib_sha256": "fab001d78d5b4f2eb2ee6abf4ca020edb7af97e79279bc22983fb4758e652f1c",
+      "src_size": [
+        640,
+        416
+      ],
+      "pad": [
+        0,
+        84
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000110.jpg",
+      "source_sha256": "39d967c7856965853e90b9283db4a6895a034eb17fe0c84581d17af4a59edcf2",
+      "calib": "0021_000000000110.jpg",
+      "calib_sha256": "a328815f1db9b3583310687dd813c874e5d072ac65ae07cba004a67457506f88",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000113.jpg",
+      "source_sha256": "51d5f657eacbc0f37f0d847f903abc90bb33479fa0459fdc64ebbeb5cac34d99",
+      "calib": "0022_000000000113.jpg",
+      "calib_sha256": "73bb9498231fc2655619ffa98602fdc95d53151c4ee42d849e3f2474fd37f52c",
+      "src_size": [
+        416,
+        640
+      ],
+      "pad": [
+        84,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000127.jpg",
+      "source_sha256": "0ce2f02f39d5d49260d91762bc9a659f8f9d516d8e416c8120306330bfd58023",
+      "calib": "0023_000000000127.jpg",
+      "calib_sha256": "7040370da619536bf8c2b3e40f10fb5433aff55513a06065684c876370d1e1c9",
+      "src_size": [
+        640,
+        481
+      ],
+      "pad": [
+        0,
+        59
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000133.jpg",
+      "source_sha256": "d8d2ea5e94c83ba74bef9dc52d58e0526e08d03355381683fb953db71ec529e6",
+      "calib": "0024_000000000133.jpg",
+      "calib_sha256": "d1fa549cd5efe5d5e5131e56cfaa0a705886e295679c47480e2a2cab8ab4e6c5",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000136.jpg",
+      "source_sha256": "e20c569a1e6174fd845a434a3fe3d50fb4f8a0e275fb348cc2c9b42a11600ccc",
+      "calib": "0025_000000000136.jpg",
+      "calib_sha256": "8161f5fc9fa5671a39f42003f3bf67014fa9a1822e1116532e4722c24ae9b09b",
+      "src_size": [
+        500,
+        374
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000138.jpg",
+      "source_sha256": "0255bce78addf8d82e9f5d434ad2a98fccd5542cbb041980ce7ad00054a3227e",
+      "calib": "0026_000000000138.jpg",
+      "calib_sha256": "68e3560bb2dbfedea3843ee8d4dca268c6e3fdc165d6a05812debc526d2cac6e",
+      "src_size": [
+        640,
+        573
+      ],
+      "pad": [
+        0,
+        25
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000142.jpg",
+      "source_sha256": "3c852dc71abcf6cf06ed58202d1b2c850bb783553f05c63cd6ca511936b431aa",
+      "calib": "0027_000000000142.jpg",
+      "calib_sha256": "550921de97089bb233fee99e92acecdbd8032cd4856865ec3f784cf14ea850ed",
+      "src_size": [
+        480,
+        640
+      ],
+      "pad": [
+        60,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000143.jpg",
+      "source_sha256": "03d4d20019d5abdf6f9314a166f8f8cf582f1d0d2167beef7ec2400d0f1b629e",
+      "calib": "0028_000000000143.jpg",
+      "calib_sha256": "8c9f208fcf5509944d8bc866571cc59c6139f2ebe3da1812ebad2aee1338eee4",
+      "src_size": [
+        600,
+        500
+      ],
+      "pad": [
+        0,
+        40
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000144.jpg",
+      "source_sha256": "6740b5472043073062f46b253399a6bc2fe68ca77d429f652ad956c03d51b0fa",
+      "calib": "0029_000000000144.jpg",
+      "calib_sha256": "af4c7ec7a25670835c21a4cf80982644700a189afe101c5ed81a5e1606749e4c",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000149.jpg",
+      "source_sha256": "73a20e38429ba6c78f62a90df787360c4a9ae3d331b002b509a8ee15179788a4",
+      "calib": "0030_000000000149.jpg",
+      "calib_sha256": "e43653fb15455d220891e8223ff9a00dc3e82896476ab78d6eabb9fa688a0a2b",
+      "src_size": [
+        640,
+        428
+      ],
+      "pad": [
+        0,
+        79
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000151.jpg",
+      "source_sha256": "b92d7d249e574fbd4ad8ba2fbc2c1879ca281b779f1276ac3daa0304b80039e4",
+      "calib": "0031_000000000151.jpg",
+      "calib_sha256": "94aaa098c197384a44fff91b50cc528a03557f2870a5b7c252581280e9fc705b",
+      "src_size": [
+        480,
+        640
+      ],
+      "pad": [
+        60,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000154.jpg",
+      "source_sha256": "2938c94a9b07cacf10a8343c35949b065ae868190a11020f458f50450bd13552",
+      "calib": "0032_000000000154.jpg",
+      "calib_sha256": "203f13753f7e5127fe3e734365bb363d722dfbe5a9a2d93112c1fc8eca7c5df3",
+      "src_size": [
+        427,
+        640
+      ],
+      "pad": [
+        80,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000164.jpg",
+      "source_sha256": "186a1427f32ce7e5cf17052f66d5ee7cd57d7f83762001891e16195a6bda586d",
+      "calib": "0033_000000000164.jpg",
+      "calib_sha256": "a9ef4fdd0f6e1c673f436ba55ca5710acbae52a325b4e1dabd848b2d4a354edc",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000165.jpg",
+      "source_sha256": "2d3d9e0b4b165c0f783b97cd963097b13effa1af851c9576617fb7c910d63cd8",
+      "calib": "0034_000000000165.jpg",
+      "calib_sha256": "74a17a69d99877ebe788c54abfa9529e899a4b03b1a5d446fc2e06ea91a90248",
+      "src_size": [
+        640,
+        536
+      ],
+      "pad": [
+        0,
+        39
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000192.jpg",
+      "source_sha256": "93a9d9132aefccbb1f1bfb51198b5b427d1cf4a977ef259c9d0507ee5b0df732",
+      "calib": "0035_000000000192.jpg",
+      "calib_sha256": "63135a00d2453f83e530adc8bb5384e61e999cc1036b923b65cbd77bfa2f210a",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000194.jpg",
+      "source_sha256": "0713bcf193a25769b047e4dde7820e7fa857bab06f9140a4a64c78d94ed9b4a1",
+      "calib": "0036_000000000194.jpg",
+      "calib_sha256": "f2721ee6656e099f1095cdb7798a9f68ce4cf8ceb03f5c83a568ab756a0703e9",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000196.jpg",
+      "source_sha256": "1e1d801e63ed90d34ee666845ebcc17b56edef1f864d048ff588ce7073bc94a2",
+      "calib": "0037_000000000196.jpg",
+      "calib_sha256": "03fffcbe4dfc6e504919b27d1b335ae1603a18a648e77d7e9dba08913ad049b3",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000201.jpg",
+      "source_sha256": "4efc7ce561df432c2d3d9a60040f62b1b8389b36b401269bfc6802065dfcb9d8",
+      "calib": "0038_000000000201.jpg",
+      "calib_sha256": "2ec1a9e5697ee9034cd2d33fafa835a03fdc6b43fb99844b715e86ca89a76212",
+      "src_size": [
+        640,
+        428
+      ],
+      "pad": [
+        0,
+        79
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000208.jpg",
+      "source_sha256": "5ef004c8572c1d3a5e7c92ed16edc47529892a5306c7f70216e332a6cd65ad2d",
+      "calib": "0039_000000000208.jpg",
+      "calib_sha256": "c55184def4ec791d7ea0785188cbe1fda5c956c0bf51a7c571b3cb4be05735c2",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000241.jpg",
+      "source_sha256": "14007b87745069ed85c6412dffc8ad11a22de98d5f5c9ae896523e12622961c5",
+      "calib": "0040_000000000241.jpg",
+      "calib_sha256": "46d83034bb0260782af72f11ea407dbd3d58fbcebe53aa1662a5bb19cc26797f",
+      "src_size": [
+        480,
+        640
+      ],
+      "pad": [
+        60,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000247.jpg",
+      "source_sha256": "a57c40ee95f73bb493e573bbbd593d037fdf176a02f1d3f6a3f437c8f78f805a",
+      "calib": "0041_000000000247.jpg",
+      "calib_sha256": "306c543a590103ed71e4d2c113c3ce0fed839872e8ac97282405a316934273a0",
+      "src_size": [
+        640,
+        424
+      ],
+      "pad": [
+        0,
+        81
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000250.jpg",
+      "source_sha256": "a4e4243da053d3a958a1f52fd8fe9cc264d39e07077266a7089b281597050a29",
+      "calib": "0042_000000000250.jpg",
+      "calib_sha256": "e1a06edda8e30074c11e27756c5b43ea077c50ca105b1c2fb76d3f7c04a9f626",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000257.jpg",
+      "source_sha256": "ae711135026cbd548fa1e04edc0ee96bce57162587e0238e7f76b4dc46cf4208",
+      "calib": "0043_000000000257.jpg",
+      "calib_sha256": "ed0d80d2c8c595fe7e6284b58e865e4d0f0c8a3bba6aeb8a9bd0f8c466052b8f",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000260.jpg",
+      "source_sha256": "f70992bbd14794773e27801c4cf4ba34ca4f453eb2efded62c2a558c40e3885b",
+      "calib": "0044_000000000260.jpg",
+      "calib_sha256": "74b34144d0cb4ea3f58d693511ece697a744d9cd1ddfb72a1214bbc727d2b505",
+      "src_size": [
+        500,
+        333
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000263.jpg",
+      "source_sha256": "4abc27b830dedd072dab619c6b7f2467886f601e41b0cc8c2de888f57cf90d7b",
+      "calib": "0045_000000000263.jpg",
+      "calib_sha256": "2cf6e5a266baa08a1354ec558c76a02bbc0dde38e2a2c6c04295325d0953fb2e",
+      "src_size": [
+        591,
+        640
+      ],
+      "pad": [
+        18,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000283.jpg",
+      "source_sha256": "a668b293598b0097c9b38c136e54b8b43241df22d1c183f6f204a87eaf1f0724",
+      "calib": "0046_000000000283.jpg",
+      "calib_sha256": "d5ff475e1d89f396ad30b06563d2615d81f39e8684af6c31827913e68bd6bdfa",
+      "src_size": [
+        428,
+        640
+      ],
+      "pad": [
+        79,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000294.jpg",
+      "source_sha256": "66bff049c25ed6498e69a51ac65b88d5fc800233fed0f89ee07ab178f7db766d",
+      "calib": "0047_000000000294.jpg",
+      "calib_sha256": "6b9574561708e44eeedf11a2406987f0d946b197c49d5fc66aa74f6a076a434b",
+      "src_size": [
+        640,
+        427
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000307.jpg",
+      "source_sha256": "c839076b4fa14020f97c8a5909c84a1e85c912ca262a91c8c4648ebe27caf61f",
+      "calib": "0048_000000000307.jpg",
+      "calib_sha256": "d15906753884fa896a825d4a503f2414a8bf87c1200e87272f8ec4ecfb7efd17",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000308.jpg",
+      "source_sha256": "07c410e96a812351bf385add8645b8dc2ed064902ff2ef01072be6351b428393",
+      "calib": "0049_000000000308.jpg",
+      "calib_sha256": "1c9652eb5b03113e94baf3f53175b6aa5337854e5f30723fded50346361e3f4c",
+      "src_size": [
+        640,
+        426
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000309.jpg",
+      "source_sha256": "40087a8191fc80eba012c1ba4735402b4890aa0669a84ea0d3dac043ca543247",
+      "calib": "0050_000000000309.jpg",
+      "calib_sha256": "388daea1b21f2b1255200cf290ba0c4cfef94d9beedec758f61c69288d928748",
+      "src_size": [
+        600,
+        600
+      ],
+      "pad": [
+        0,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000312.jpg",
+      "source_sha256": "cd2fac2dfdc17fb1af0d12228e344d2e828fbe28a7c1e32396a95cb0b129d096",
+      "calib": "0051_000000000312.jpg",
+      "calib_sha256": "2bdaef23c15efcb36ee6e16a7098af49a95180d2d58b2dcdc15ee178498cf13c",
+      "src_size": [
+        640,
+        427
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000315.jpg",
+      "source_sha256": "5804350236bc0d52715f9354498d52f8d260b0e3d8f965526cd85ca6a18b7caa",
+      "calib": "0052_000000000315.jpg",
+      "calib_sha256": "5a325ca35996cd0c399deadd8b3bae24a09fd97dd0c12d740fe67a5e782c7012",
+      "src_size": [
+        640,
+        427
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000321.jpg",
+      "source_sha256": "60f0acad099ad5cf55f44968cea66e125e0beb7eb20a1d78888ee9db34e28cd8",
+      "calib": "0053_000000000321.jpg",
+      "calib_sha256": "4da7f985d1cf8757dda83c839f7db2e49bcdda7973034405b66594f6a0d471c6",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000322.jpg",
+      "source_sha256": "4dddb450ab0a84a458c3da0cfa868a42b9b146de1cda3dd13c34b3599c7b80d3",
+      "calib": "0054_000000000322.jpg",
+      "calib_sha256": "ccc5d6479acf9a6135fe45a27697593e6b91a49b51dc3e68acfdbc8c87f93101",
+      "src_size": [
+        640,
+        481
+      ],
+      "pad": [
+        0,
+        59
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000326.jpg",
+      "source_sha256": "d8c9b6803795082707fcd62f2d1d38826709836504e330db3e7b4713c3316d59",
+      "calib": "0055_000000000326.jpg",
+      "calib_sha256": "78a6ff35a998e5bf8868f190fcd5d1aee75e637453cf824a4f48ffb3e8e143d0",
+      "src_size": [
+        640,
+        427
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000328.jpg",
+      "source_sha256": "8ba0ed80d34589221b1243e0764471d91716b3a267827cb37ecfc3cfae52cc90",
+      "calib": "0056_000000000328.jpg",
+      "calib_sha256": "87a470b117ea913e3a37b03e6ad039c4fbdbc93f2fbf0258a4b9e37704fcf383",
+      "src_size": [
+        640,
+        491
+      ],
+      "pad": [
+        0,
+        56
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000332.jpg",
+      "source_sha256": "8d4946138c446940ed080738744214cd75948a98fd3a1933d0031bd14144f541",
+      "calib": "0057_000000000332.jpg",
+      "calib_sha256": "e9926afba0462738a1a32897518c551c2f0dd0e082ef65d9e33ec0302ada3de4",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000338.jpg",
+      "source_sha256": "fdf5b5b2f8227082a5542fbc33b5f8740b040d345653c33bec6158d835542d6b",
+      "calib": "0058_000000000338.jpg",
+      "calib_sha256": "918a9347bb8b7b3af7f178ffa4e1c12a779a6c61596365cfde70da62b26cfc5f",
+      "src_size": [
+        640,
+        327
+      ],
+      "pad": [
+        0,
+        117
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000349.jpg",
+      "source_sha256": "8ad9716416dc27aeff76bb09d936949f67627cb30948288b61c117df34501049",
+      "calib": "0059_000000000349.jpg",
+      "calib_sha256": "6ee85f463b6a3ec0cddac187539308938dbd440e9d8a47a0d61395add4005df6",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000357.jpg",
+      "source_sha256": "939b5473ea4787a01c2293a3e62979442eea5c9b3dcaab8803c07a5b6d47e087",
+      "calib": "0060_000000000357.jpg",
+      "calib_sha256": "429b1f7844553aba40b8f79be484520c6184b3ae01ed0047c9a85fe460b74ccc",
+      "src_size": [
+        640,
+        218
+      ],
+      "pad": [
+        0,
+        158
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000359.jpg",
+      "source_sha256": "8da8a8320518a8adadbbd79615e066fd60b31c6025919665264ff9d0f746a5dd",
+      "calib": "0061_000000000359.jpg",
+      "calib_sha256": "a8dc239ab8e9cad820f6811bb37cef5d205af1d516430b84cc20f15b0a4c0922",
+      "src_size": [
+        500,
+        332
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000360.jpg",
+      "source_sha256": "1a5d039418eacc09510efabcd466dc05701f0dac9ae0040b05a1b30b796ef96e",
+      "calib": "0062_000000000360.jpg",
+      "calib_sha256": "98789e8a428c75800f4c2a9f896af56704717adc7cf44f4e6b0aac2784e442df",
+      "src_size": [
+        500,
+        375
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000368.jpg",
+      "source_sha256": "a10be0a1beb5a34b50af22cc657dbf186a944db7ce8924e570295f35bd954036",
+      "calib": "0063_000000000368.jpg",
+      "calib_sha256": "2c84699e7550c8e4bfa399831613248799b289805acfcbcd2465b6d7b6fbb9b6",
+      "src_size": [
+        480,
+        640
+      ],
+      "pad": [
+        60,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000370.jpg",
+      "source_sha256": "0d3719ec6f6f54229f498f7b01b113a864cd1eeccac196086741d98e23ae2455",
+      "calib": "0064_000000000370.jpg",
+      "calib_sha256": "263e6b80c7118b24e6ba35977aa83f300de476d5f26085a82bc9b366d432d2e4",
+      "src_size": [
+        480,
+        640
+      ],
+      "pad": [
+        60,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000382.jpg",
+      "source_sha256": "9455b8af106ef7a2a3b6c4c7ceeda5f4e81b5e364a2aef8e6cf68abc1396f8bd",
+      "calib": "0065_000000000382.jpg",
+      "calib_sha256": "a77a407c4a324cd96c9a678065cf0543ed7ea4f190bccf64e03651ea443f16f2",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000384.jpg",
+      "source_sha256": "dfbae064fadcaa79bd319410903bc92052349472115e2d515e0ecf3c944d1048",
+      "calib": "0066_000000000384.jpg",
+      "calib_sha256": "e888feb73595b226edcfd06e862dc2b98b4d92504117d50d9368e4df7543d052",
+      "src_size": [
+        446,
+        640
+      ],
+      "pad": [
+        73,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000387.jpg",
+      "source_sha256": "079af237aafcdddfe5a528ef5e40f38ca449fce9ad5a49fbdaaeef068fac7c76",
+      "calib": "0067_000000000387.jpg",
+      "calib_sha256": "5d2b16b3c255fd4f3d708dd4ab0fa9c4402aea011f4484023e55585e15d916e9",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000389.jpg",
+      "source_sha256": "f6d313afba47fe0747d1d78cd342f420eb305de8faadb5cb164de428522b40d6",
+      "calib": "0068_000000000389.jpg",
+      "calib_sha256": "cff27843301ccb9f79597a3077f9ed4c20e2d31cdca080867e044fb97fd14fac",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000394.jpg",
+      "source_sha256": "2cf78c1cfa98714d2ed8a643f931c39511bbb6085fddf157b27ed709089e0343",
+      "calib": "0069_000000000394.jpg",
+      "calib_sha256": "72bbd8528411a2666d371e4e5f5fbb0ab87b866b3ad63f5817ab7ed5d2357ecb",
+      "src_size": [
+        640,
+        611
+      ],
+      "pad": [
+        0,
+        11
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000395.jpg",
+      "source_sha256": "8d823d141724cc8656ccd48b49d6e44556ca399fbbd8458cc488f0d9816809a4",
+      "calib": "0070_000000000395.jpg",
+      "calib_sha256": "60e2212cb3a80f0849c6c61d0d771e83e6c506a81f94b39b871f7bdbba7041c2",
+      "src_size": [
+        640,
+        580
+      ],
+      "pad": [
+        0,
+        22
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000397.jpg",
+      "source_sha256": "5011e5e9eac564d30fa652281a7fd1d7693545077971741a241f400611e4c33e",
+      "calib": "0071_000000000397.jpg",
+      "calib_sha256": "6171153bf7354b7cf9c05697d77bc2c35758ce430f399b7e067a99acbda0e0ac",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000400.jpg",
+      "source_sha256": "7b78338d4c7a30f7c38eb3bf11a7623a195e10926359adfd7281d6ce99e42dcb",
+      "calib": "0072_000000000400.jpg",
+      "calib_sha256": "38a0ed3d03066fbcb90d6ced344a559c031c5452732cd3ca1af7da29b60e5156",
+      "src_size": [
+        638,
+        640
+      ],
+      "pad": [
+        1,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000404.jpg",
+      "source_sha256": "c46b3242d195c8c81b6776f4bfa385ef886ff1e7cb814e2c29e03303b85403b2",
+      "calib": "0073_000000000404.jpg",
+      "calib_sha256": "bd0b12ccf44f5ad891c94bf102a436a36e619c6ac74ec76828704fa6cbfc10da",
+      "src_size": [
+        426,
+        640
+      ],
+      "pad": [
+        80,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000415.jpg",
+      "source_sha256": "cc75d90eac7419395e81ddd7e33c81dbec387892e086b40cbf12dc3fe09f8bb1",
+      "calib": "0074_000000000415.jpg",
+      "calib_sha256": "d7ac78f42cf0365a7b112a90b2c0a6882b64a83a5905faa32adca7209e65c4f1",
+      "src_size": [
+        359,
+        640
+      ],
+      "pad": [
+        105,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000419.jpg",
+      "source_sha256": "4b4e5c24a3aafa6d591ab385cc3756f90a804212a8e060ba374d1658b69b308e",
+      "calib": "0075_000000000419.jpg",
+      "calib_sha256": "be82b9becac84259c555aad5cb6ee57445bcb03ec4c662b40a22fe51eb9db469",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000428.jpg",
+      "source_sha256": "49e87dbacfb3911d83fde336b7c01b79cc7bc77a021a601f2eb8d861f170a466",
+      "calib": "0076_000000000428.jpg",
+      "calib_sha256": "874f3e545e56eee824837067b410409d5e620a84b2ee373ef3268ac0a75e12e2",
+      "src_size": [
+        640,
+        360
+      ],
+      "pad": [
+        0,
+        105
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000431.jpg",
+      "source_sha256": "1ecf0c6810ad0972f867b0f53f94c03d3398fc6958af4cac60dde350533f7b8c",
+      "calib": "0077_000000000431.jpg",
+      "calib_sha256": "401944e21fe9cae207c93298cc16cf3880567b88b5a71ce70223691ba11a25f4",
+      "src_size": [
+        640,
+        389
+      ],
+      "pad": [
+        0,
+        94
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000436.jpg",
+      "source_sha256": "84b778ac377b3fb394edee6f6c3e688c600a3ac440247b64942b1e6e116ff9a3",
+      "calib": "0078_000000000436.jpg",
+      "calib_sha256": "37eee589c16f9c5d700a30e02e26abbd6694f060bca4b0238a2d33b3cca4b039",
+      "src_size": [
+        427,
+        640
+      ],
+      "pad": [
+        80,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000438.jpg",
+      "source_sha256": "ee66d39f65c8ce3421fda1ca85b1942f6dff29813c97b6fb4ea4ed015c3a822a",
+      "calib": "0079_000000000438.jpg",
+      "calib_sha256": "c23ad1ec2d4810c30902c31f0a8736c2040a4b792439de5e6957480877b86d50",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000443.jpg",
+      "source_sha256": "f6483d57885c348a27dcdc272e4bd5296c75596d7c64fe638b24dbb503209902",
+      "calib": "0080_000000000443.jpg",
+      "calib_sha256": "f1cd0aa26db1bc6f78d1ada0dec555ed1f7a71dc7de79523ad8b1222ed988991",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000446.jpg",
+      "source_sha256": "41f3d2ce74148a9628d29ac8ddb5eeed3a07394a55b72e75df5d418d5887ef50",
+      "calib": "0081_000000000446.jpg",
+      "calib_sha256": "4d56f84323b608d53ef2566bc4f0c068ac7b2fe7a10345f39a35a7f6972cd9ce",
+      "src_size": [
+        480,
+        640
+      ],
+      "pad": [
+        60,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000450.jpg",
+      "source_sha256": "3b1fe58cb414f373c61990a5fed4f1a6418a02b2e8a3ed3ecef613f4e7198068",
+      "calib": "0082_000000000450.jpg",
+      "calib_sha256": "fa55bd466a5e8a12389225c14fd061510f01d305a7af1b3372f341db065425ed",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000459.jpg",
+      "source_sha256": "9dac859e6bc3eaf091e94593a005735f9c3c3e71c1c40a708b4c24da99b2e06c",
+      "calib": "0083_000000000459.jpg",
+      "calib_sha256": "bba4526bf016dbfa0442889f6d2f09cb6284fbff2a19267f1065c463d00faae8",
+      "src_size": [
+        516,
+        640
+      ],
+      "pad": [
+        46,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000471.jpg",
+      "source_sha256": "8f473ca6e651f74a74efea3673445230f6bb7d6ae92f76bf3c1e523853ec3995",
+      "calib": "0084_000000000471.jpg",
+      "calib_sha256": "0be756f0b856e69ca5236dc434feca8e0e3c97ac2e2ad5433d989e416a3c9e4b",
+      "src_size": [
+        640,
+        427
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000472.jpg",
+      "source_sha256": "e86077ae0fa75248880ca12cdc9ef09bb68fa68083313ce280fd77082c780769",
+      "calib": "0085_000000000472.jpg",
+      "calib_sha256": "65f413331690858752327b2c4a18eadf15071cb333794648de518c200fe003d8",
+      "src_size": [
+        640,
+        226
+      ],
+      "pad": [
+        0,
+        155
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000474.jpg",
+      "source_sha256": "e5a6b72ea2fda1cd1ea969018036e6da16fa491f9a2ac974a7361b539b00a155",
+      "calib": "0086_000000000474.jpg",
+      "calib_sha256": "c380c8c468b35f02edb9d717dc68e71fae4fe2c991169f1d8e893235bc475959",
+      "src_size": [
+        333,
+        500
+      ],
+      "pad": [
+        80,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000486.jpg",
+      "source_sha256": "cb30e9ff9b1182fc9aa328f601f0ca640236eea29ec695b57edc11a572dfbfed",
+      "calib": "0087_000000000486.jpg",
+      "calib_sha256": "b6c237dbb9288124958944abc74b21c29560763bf79352c977bd87f8be70493f",
+      "src_size": [
+        640,
+        427
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000488.jpg",
+      "source_sha256": "9e1c9d4c88d38e6a2cd2f775bea82c137c14dc3b13f8430bcdadcb89ab0b7022",
+      "calib": "0088_000000000488.jpg",
+      "calib_sha256": "2f416a1f2cb8bbcee5f4c753a5c71f845c35d1793ae62cf6b057e9d667fd554f",
+      "src_size": [
+        640,
+        406
+      ],
+      "pad": [
+        0,
+        88
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000490.jpg",
+      "source_sha256": "1274c3c4010d45ddd84faf1c56f7c997c0c2533e4f25c6ccea25e8233e5684e5",
+      "calib": "0089_000000000490.jpg",
+      "calib_sha256": "ecbce7f532236c1c4d1a4ecdd77d0018916d38f239a2403386e6d45262716255",
+      "src_size": [
+        500,
+        495
+      ],
+      "pad": [
+        0,
+        2
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000491.jpg",
+      "source_sha256": "9d5732e879b066bfe8a38e3fcad64836fa1a5ac9f507625082c4b14fe449f993",
+      "calib": "0090_000000000491.jpg",
+      "calib_sha256": "5e0b99287a2f5b17c76fb9e7699ea23aa60c7f54a16a4e09d9902af27c53eba1",
+      "src_size": [
+        500,
+        313
+      ],
+      "pad": [
+        0,
+        90
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000502.jpg",
+      "source_sha256": "f7ce0feeb7699cd56886c64ac4ea923c76be97b34ee3a2ea0909c45e08411ec0",
+      "calib": "0091_000000000502.jpg",
+      "calib_sha256": "16d8b409f4899f31c06424ee5f74c28f1346ce705c1a481e282d2fa6f2dadc47",
+      "src_size": [
+        640,
+        427
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000508.jpg",
+      "source_sha256": "0fc73f660a10ed91c52f76a2b34b5fa252bf70ff84f7b2a35374726388528ca2",
+      "calib": "0092_000000000508.jpg",
+      "calib_sha256": "55ed4f0b4bff0fbd44a7192c2bac268c42c7ed66a652fb0688ee887a50c499d6",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000510.jpg",
+      "source_sha256": "c2fcc1d44e81016f4c53e7e610c44dc28a2ca1bc5e73f73623129d261bff15e2",
+      "calib": "0093_000000000510.jpg",
+      "calib_sha256": "40ae9e3f898688e583c6e0223401a78f7c8b2f08a23596b6ff7ea214b905af9f",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000514.jpg",
+      "source_sha256": "073520d67d44551b4e0bc24d4eb3a6bb68bf00481a8b15d9f34479e787d2cba9",
+      "calib": "0094_000000000514.jpg",
+      "calib_sha256": "843a702c2d751a7c45fde417543580565c34a99c4c7dd9593ae72e0ecf277f08",
+      "src_size": [
+        360,
+        640
+      ],
+      "pad": [
+        105,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000520.jpg",
+      "source_sha256": "2b971302ba56e1049294f9e0b198f37316148c8257b8d7344002aed624c45844",
+      "calib": "0095_000000000520.jpg",
+      "calib_sha256": "62a4d895f726cd40b39b590d9c4a3057ae220113aed59faf8dc5963dd675314f",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000529.jpg",
+      "source_sha256": "5d9958bdec3062b05090258293a19af01d231de69b943d1ff0bb4a7b943e6db3",
+      "calib": "0096_000000000529.jpg",
+      "calib_sha256": "fecf662f36bdaf10ecb8013fa08b67b2f5c8d2e15dc0a47a11490023a82ddde9",
+      "src_size": [
+        427,
+        640
+      ],
+      "pad": [
+        80,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000531.jpg",
+      "source_sha256": "111bb407e512f23fcc14bbc51ad4b312b0797332aab86ecd9373808286ed30b1",
+      "calib": "0097_000000000531.jpg",
+      "calib_sha256": "f36d821c07cfa0cde6e782b06d5c5868d1ad159c531c49d6e8e98377cd51355c",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000532.jpg",
+      "source_sha256": "60745e50cb857e4683d3622ac6c1e7ade63bd73ee458eb76a70455badaee2869",
+      "calib": "0098_000000000532.jpg",
+      "calib_sha256": "8ee679f1dac384dd64d3294e9cbbcfba561b0345ae977fa35e4bf06f80a022ee",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000536.jpg",
+      "source_sha256": "745e538b3979ffa93f63bb294163e173d9a99413bce6cf3289215b541c9f1eb1",
+      "calib": "0099_000000000536.jpg",
+      "calib_sha256": "3ec28982f24037cb3387a73e107f27cf7705d437b22cb6378a8ba059aa49a601",
+      "src_size": [
+        448,
+        336
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000540.jpg",
+      "source_sha256": "32099f009fcb436bad1bd59b5d48b3e5620fa667a83db5a09879e158dd346103",
+      "calib": "0100_000000000540.jpg",
+      "calib_sha256": "3835f1eaadacb8f6a96de4fccf21ce2b2e72b2e52ed12c2e3dfeb1f4c3fc43a0",
+      "src_size": [
+        640,
+        425
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000542.jpg",
+      "source_sha256": "ef93fd2248a41119a34a86d11478b87bd0c715ff3c2c65f3f5f54a3f31a3dedf",
+      "calib": "0101_000000000542.jpg",
+      "calib_sha256": "0ff3d6234b3f9729af0f59aeb5a0905a03a1188bb55365be69c70ee65013be63",
+      "src_size": [
+        640,
+        484
+      ],
+      "pad": [
+        0,
+        58
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000544.jpg",
+      "source_sha256": "f599082d9c87db6029fc3d6e468074d1294dc98a8755152ca7324811aa1d10cd",
+      "calib": "0102_000000000544.jpg",
+      "calib_sha256": "6a3d20eeb1a5421c363e4eeec9821e2856f39e81478ce71db1e8afaac7cbeb01",
+      "src_size": [
+        640,
+        427
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000560.jpg",
+      "source_sha256": "96801af258ded041845af111c4535dcb12a512cf22f6fd9854e5723920532d60",
+      "calib": "0103_000000000560.jpg",
+      "calib_sha256": "6d6593eaac5aed6a7403497fcac0fdb4c6022cebd21fdcbb2f2711d5044a9cab",
+      "src_size": [
+        460,
+        312
+      ],
+      "pad": [
+        0,
+        77
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000562.jpg",
+      "source_sha256": "e31320272d768add7113d41a9c65407fd4868da1229f8658fc877e9b07c4c794",
+      "calib": "0104_000000000562.jpg",
+      "calib_sha256": "4b789847d581fa05daaede0c8023fea5a826c548f82ca35ccb0e80cde594ddd2",
+      "src_size": [
+        423,
+        640
+      ],
+      "pad": [
+        81,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000564.jpg",
+      "source_sha256": "1f67bf49851ff43dba866f0cd6cc1b6f1d35ee75255a6092483550548584f477",
+      "calib": "0105_000000000564.jpg",
+      "calib_sha256": "ad37797ed001705f51cbeac90ad91231d6b02d13f4940ee2f03fcb96d21300fa",
+      "src_size": [
+        520,
+        640
+      ],
+      "pad": [
+        45,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000569.jpg",
+      "source_sha256": "07655c58e2286ec5e8b74eee71a03841ccf732cbc502d6c380d894a14041ad5f",
+      "calib": "0106_000000000569.jpg",
+      "calib_sha256": "e9f10216c377b55e28ce493c4d5dfda8c7e3299a42c04eefcf468cf184213fbb",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000572.jpg",
+      "source_sha256": "b779e782a66c196373580de6ede5c4faacabf05fb521eab8df4d11b71d8d2770",
+      "calib": "0107_000000000572.jpg",
+      "calib_sha256": "74f7b41acfe5ad16da51f0fa5f9176ef60d341fd240a9a0e4197b60bda3e40fc",
+      "src_size": [
+        427,
+        640
+      ],
+      "pad": [
+        80,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000575.jpg",
+      "source_sha256": "839789fe6192bbd5776761d675aa76017b67810b556f3e25e2f3a31acffd86f3",
+      "calib": "0108_000000000575.jpg",
+      "calib_sha256": "8826a04207d5344f75dcee6d29c5eff0d2f289e76f57c0de7a43e9c124f12531",
+      "src_size": [
+        640,
+        513
+      ],
+      "pad": [
+        0,
+        47
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000581.jpg",
+      "source_sha256": "60ad7a794ae3032c302c4e1d5111099921ce7e8df23df4401f60bdc74dc83bf1",
+      "calib": "0109_000000000581.jpg",
+      "calib_sha256": "45ffa90d35efd49072bfb1456bf74ca35082ec5466e24213071218652fbb8ebf",
+      "src_size": [
+        473,
+        500
+      ],
+      "pad": [
+        13,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000584.jpg",
+      "source_sha256": "f1ae69b71470e4d4e88e342b69fa47187fe5c7a56882eac0e548107075f4716f",
+      "calib": "0110_000000000584.jpg",
+      "calib_sha256": "f925d19454f04ec67b1a78c3a44168587cdac3461888b43b41542cd798873133",
+      "src_size": [
+        640,
+        426
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000589.jpg",
+      "source_sha256": "b028805b2fb2c666ef72d4a7a01677bcf0ed56fb4d14cadc8646acdf379999c7",
+      "calib": "0111_000000000589.jpg",
+      "calib_sha256": "c80ae118dcbd6899cd5465424ae9eb153bec94eccb7cf8a545290149df4fc50f",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000590.jpg",
+      "source_sha256": "dd687875b5ff4fd0a91dcc910690da36858271562ea908ff61661b4cec9b4cee",
+      "calib": "0112_000000000590.jpg",
+      "calib_sha256": "ca9c0131c11141abf6c317a95375aea8c3d653c0c0efc58e58829adc84708882",
+      "src_size": [
+        409,
+        500
+      ],
+      "pad": [
+        43,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000595.jpg",
+      "source_sha256": "8152ff314326c47105e065ec16ef28e1baa9dd640f40475fe385b612d5e65cf1",
+      "calib": "0113_000000000595.jpg",
+      "calib_sha256": "c7d698a5a773cd3130c90dd271a0c5a9bb1fb627cfa090822d26a57ee328f87a",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000597.jpg",
+      "source_sha256": "f611f233ff6657baa61f32f573a213ef1b1af031e892f8b4e287c21a856497e7",
+      "calib": "0114_000000000597.jpg",
+      "calib_sha256": "e9d2ecd4b618dd3949ec6e52cd6d0e3662771b6a17bf4de915817053b9951962",
+      "src_size": [
+        640,
+        248
+      ],
+      "pad": [
+        0,
+        147
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000599.jpg",
+      "source_sha256": "9d924b4353cca7295c149e3659866a18e78234f0dc701df119191152f4a31fec",
+      "calib": "0115_000000000599.jpg",
+      "calib_sha256": "f581b37fec33eb87ea83e5ffd571413f536143493b42d0686794abacab1cc0eb",
+      "src_size": [
+        640,
+        407
+      ],
+      "pad": [
+        0,
+        87
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000605.jpg",
+      "source_sha256": "9135dd0723240d2d4f64ce2173901a0f23a222dea98b72e1259c28f28fa2aab6",
+      "calib": "0116_000000000605.jpg",
+      "calib_sha256": "dc78d025b6c02b631e2d1005bd6fadfeadbb9b61cdba72d6637745f0e0712dde",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000612.jpg",
+      "source_sha256": "9ee977eaa2947ffa1508dfc8b6e3c179a9945ee3a55529f91ede04689f00e667",
+      "calib": "0117_000000000612.jpg",
+      "calib_sha256": "692fb971e8ddd836932644c5e53251a356a9682312b83261f3a6ff6719e8528a",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000620.jpg",
+      "source_sha256": "4c7d0e5b1ac23a287f95640c4aaab93a0e120c384558e3fff70b96f6f1eb80ce",
+      "calib": "0118_000000000620.jpg",
+      "calib_sha256": "43ec67309848e77c48713e399514cb136f7e50fe830b3dbe9f7cab991266cd5d",
+      "src_size": [
+        480,
+        640
+      ],
+      "pad": [
+        60,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000623.jpg",
+      "source_sha256": "c11d16bc49acabc2a52b990174110753dbe3a9a71eb7aa37af8f5fc4c616fb20",
+      "calib": "0119_000000000623.jpg",
+      "calib_sha256": "e7ba12e48d45839f085f8985e7c9fa8f28f6846925508f07f9cb32147aeb2e1b",
+      "src_size": [
+        375,
+        500
+      ],
+      "pad": [
+        60,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000625.jpg",
+      "source_sha256": "0938276afa762c367dac4968bc9a3d4abf9d83db1f4bea67262bff976568e24c",
+      "calib": "0120_000000000625.jpg",
+      "calib_sha256": "a9d8a46b7de6248987bf876680acaedbec87039166a6a64087960cfd68758e02",
+      "src_size": [
+        640,
+        446
+      ],
+      "pad": [
+        0,
+        73
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000626.jpg",
+      "source_sha256": "47b4a3b3fe24c6b1f77a9d89aa2e5d1a3b410b7ba611f54c252c2e13e975afc8",
+      "calib": "0121_000000000626.jpg",
+      "calib_sha256": "e96cc9c0d9f9eba56e9ecedf83de271fb48c0da876029bfeac1f8802fe1a6488",
+      "src_size": [
+        640,
+        480
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000629.jpg",
+      "source_sha256": "be76e3e5bed8c8a9a0d8081844bfca7ce013093e746b66aad13922373644ad32",
+      "calib": "0122_000000000629.jpg",
+      "calib_sha256": "72d741b407154f3f58e5bb51352ecd4eb4872e1d6e2af886a94a590cddd72c46",
+      "src_size": [
+        640,
+        427
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000634.jpg",
+      "source_sha256": "d769636e9b9d22fa6fd4dcc2e683b2c95a5a9c247b3cc95df7367b1dba52f9bc",
+      "calib": "0123_000000000634.jpg",
+      "calib_sha256": "c065bc49833790e4f97526933be36c8829e23efafb5cea748ec02a0b63d0148a",
+      "src_size": [
+        427,
+        640
+      ],
+      "pad": [
+        80,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000636.jpg",
+      "source_sha256": "8e948d6888e7bf449e91883d3a2b0d61804308aada31fbf289add4da4dd978e8",
+      "calib": "0124_000000000636.jpg",
+      "calib_sha256": "3c391672f612000706e2533537dfd3666fa7511c9d5443c19443b423623557db",
+      "src_size": [
+        480,
+        640
+      ],
+      "pad": [
+        60,
+        0
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000641.jpg",
+      "source_sha256": "8eae4239a000d602acb4c58801a3c070e4bf3da608e57e7a3dcbd5ef719895cc",
+      "calib": "0125_000000000641.jpg",
+      "calib_sha256": "d3ac519894b563c425249ce627b058f030a870afd094e6ee21ff9d9eb39d649b",
+      "src_size": [
+        640,
+        428
+      ],
+      "pad": [
+        0,
+        79
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000643.jpg",
+      "source_sha256": "53d61e69ccf08b42a1cefa414c69a1c03d72aba2852e1fde35c4da3df8753b3f",
+      "calib": "0126_000000000643.jpg",
+      "calib_sha256": "3583d3585f38e62f6647cdb5a8d06ab0bed1ac192aafb741ecf4299591171303",
+      "src_size": [
+        500,
+        375
+      ],
+      "pad": [
+        0,
+        60
+      ]
+    },
+    {
+      "source": "/home/yang/rknn232/coco/coco128-seg/images/train2017/000000000650.jpg",
+      "source_sha256": "9bb45795336c1d05189fe51a77e04270cd1da8929d62060926798f3dd2d25204",
+      "calib": "0127_000000000650.jpg",
+      "calib_sha256": "af9d8750081e65de6cffff196aec306ea44f5152e6398469c198bedc96f5216d",
+      "src_size": [
+        640,
+        427
+      ],
+      "pad": [
+        0,
+        80
+      ]
+    }
+  ]
+}

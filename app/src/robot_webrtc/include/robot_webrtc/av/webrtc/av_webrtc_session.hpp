@@ -90,6 +90,7 @@ struct AvViewerStatus
   uint64_t join_order = 0;
   bool track_open = false;
   bool control_open = false;
+  bool perception_open = false;
   bool audio_track_open = false;
   uint64_t frames_sent = 0;
   uint64_t keyframes_sent = 0;
@@ -123,6 +124,11 @@ struct AvWebRtcSessionStatus
   uint64_t send_failures = 0;
   uint64_t control_messages_received = 0;
   uint64_t control_messages_sent = 0;
+  uint64_t perception_channels_open = 0;
+  uint64_t perception_messages_sent = 0;
+  uint64_t perception_bytes_sent = 0;
+  uint64_t perception_messages_replaced = 0;
+  uint64_t perception_messages_dropped = 0;
   uint64_t frame_meta_messages_sent = 0;
   uint64_t media_stats_messages_sent = 0;
   uint64_t connections_established = 0;
@@ -178,6 +184,11 @@ public:
   // Sends an av-control JSON payload to every open control channel.
   void broadcast_control(const std::string & payload);
   bool send_control(const std::string & session_id, const std::string & payload);
+  // Latest-only av-perception binary payload (thread-safe; called from the
+  // perception sink).  The payload is sent to every open av-perception channel
+  // on the next pump(); if another payload arrives before that, the older one
+  // is replaced and counted.  Returns false only for empty input.
+  bool submit_perception(std::vector<uint8_t> payload);
 
   // Drains per-viewer queues and sends complete access units.  Never blocks
   // the capture thread; called from the node's publish loop.

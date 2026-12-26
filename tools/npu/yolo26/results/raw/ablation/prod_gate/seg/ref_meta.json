@@ -1,0 +1,80 @@
+{
+  "model": "/home/cat/work/npu-bench/models/yolo26n-seg-rk3588.rknn",
+  "rows": [
+    {
+      "name": "nyu_1536x864",
+      "nv12": "/home/cat/work/npu-bench/nyu_1536x864.nv12",
+      "output_order": [
+        "det",
+        "proto"
+      ],
+      "lb": [
+        640,
+        360,
+        0,
+        140
+      ],
+      "run_ms": 74.92712800012669
+    },
+    {
+      "name": "coco_000000000139",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg/nv12/coco_000000000139.nv12",
+      "output_order": [
+        "det",
+        "proto"
+      ],
+      "lb": [
+        640,
+        360,
+        0,
+        140
+      ],
+      "run_ms": 65.42426899977727
+    },
+    {
+      "name": "coco_000000001000",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg/nv12/coco_000000001000.nv12",
+      "output_order": [
+        "det",
+        "proto"
+      ],
+      "lb": [
+        640,
+        360,
+        0,
+        140
+      ],
+      "run_ms": 60.641197000222746
+    },
+    {
+      "name": "coco_000000001761",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg/nv12/coco_000000001761.nv12",
+      "output_order": [
+        "det",
+        "proto"
+      ],
+      "lb": [
+        640,
+        360,
+        0,
+        140
+      ],
+      "run_ms": 61.23354000010295
+    },
+    {
+      "name": "coco_000000012576",
+      "nv12": "/home/cat/work/npu-bench/t19-av/prod_gate/seg/nv12/coco_000000012576.nv12",
+      "output_order": [
+        "det",
+        "proto"
+      ],
+      "lb": [
+        640,
+        360,
+        0,
+        140
+      ],
+      "run_ms": 61.97083299775841
+    }
+  ]
+}

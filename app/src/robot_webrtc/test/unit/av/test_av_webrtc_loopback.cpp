@@ -390,16 +390,19 @@ protected:
     std::shared_ptr<rtc::PeerConnection> pc;
     std::shared_ptr<rtc::Track> track;
     std::shared_ptr<rtc::DataChannel> control;
+    std::shared_ptr<rtc::DataChannel> perception;
     std::shared_ptr<rtc::Track> audio_track;
     std::shared_ptr<rtc::RtcpReceivingSession> audio_receive_session;
     mutable std::mutex mutex;
     std::vector<ReceivedFrame> frames;
     std::vector<ReceivedAudio> audio_frames;
     std::vector<std::string> messages;
+    std::vector<std::vector<uint8_t>> perception_messages;
     std::string offer_sdp;
     std::atomic<bool> connected{false};
     std::atomic<bool> track_open{false};
     std::atomic<bool> control_open{false};
+    std::atomic<bool> perception_open{false};
     std::atomic<bool> audio_track_open{false};
   };
 
@@ -574,6 +577,22 @@ protected:
           browser->messages.push_back(std::get<rtc::string>(data));
         }
       });
+    rtc::DataChannelInit perception_init;
+    perception_init.reliability.unordered = true;
+    perception_init.reliability.maxRetransmits = 0;
+    browser->perception =
+      browser->pc->createDataChannel("av-perception", perception_init);
+    browser->perception->onOpen([browser]() {browser->perception_open = true;});
+    browser->perception->onMessage(
+      [browser](rtc::message_variant data) {
+        if (std::holds_alternative<rtc::binary>(data)) {
+          const rtc::binary & payload = std::get<rtc::binary>(data);
+          std::lock_guard<std::mutex> lock(browser->mutex);
+          browser->perception_messages.emplace_back(
+            reinterpret_cast<const uint8_t *>(payload.data()),
+            reinterpret_cast<const uint8_t *>(payload.data()) + payload.size());
+        }
+      });
     browsers_[session_id] = browser;
     browser->pc->setLocalDescription();
     (void)raw;
@@ -668,7 +687,7 @@ protected:
     return wait_for(
       [&browser]() {
         return browser->connected && browser->track_open &&
-        browser->control_open &&
+        browser->control_open && browser->perception_open &&
         (!browser->audio_track || browser->audio_track_open);
       }) &&
            wait_for(
@@ -677,6 +696,7 @@ protected:
         for (const auto & viewer : status.session.viewer_list) {
           if (viewer.session_id == browser->session_id &&
           viewer.track_open && viewer.control_open &&
+          viewer.perception_open &&
           (!browser->audio_track || viewer.audio_track_open))
           {
             return true;
@@ -1537,5 +1557,37 @@ TEST_F(AvLoopbackTest, PrimaryOperatorDrivesLadderAndManualConfigResetsFull)
   EXPECT_EQ(bridge_->status().quality_level, 2);
   advance_time_ms(10'000, 100);
   EXPECT_EQ(bridge_->status().quality_level, 2);
+}
+
+TEST_F(AvLoopbackTest, PerceptionChannelReceivesLatestOnlyBinary)
+{
+  auto browser = create_browser("perception-1", "viewer");
+  ASSERT_TRUE(connect(browser));
+  auto count_messages = [&browser]() {
+      std::lock_guard<std::mutex> lock(browser->mutex);
+      return browser->perception_messages.size();
+    };
+  auto last_message = [&browser]() {
+      std::lock_guard<std::mutex> lock(browser->mutex);
+      return browser->perception_messages.back();
+    };
+  const std::vector<uint8_t> first = {1, 2, 3, 4};
+  EXPECT_TRUE(bridge_->submit_perception(first));
+  ASSERT_TRUE(wait_for([&]() {return count_messages() == 1u;}));
+  EXPECT_EQ(last_message(), first);
+  const auto status = bridge_->status();
+  EXPECT_EQ(status.session.perception_channels_open, 1u);
+  EXPECT_GE(status.session.perception_messages_sent, 1u);
+  EXPECT_GE(status.session.perception_bytes_sent, first.size());
+
+  // Latest-only: two payloads submitted before the next pump; the older one
+  // is replaced and counted instead of being sent.
+  const std::vector<uint8_t> older = {9, 9};
+  const std::vector<uint8_t> newer = {7, 7, 7};
+  EXPECT_TRUE(bridge_->submit_perception(older));
+  EXPECT_TRUE(bridge_->submit_perception(newer));
+  ASSERT_TRUE(wait_for([&]() {return count_messages() == 2u;}));
+  EXPECT_EQ(last_message(), newer);
+  EXPECT_GE(bridge_->status().session.perception_messages_replaced, 1u);
 }
 }  // namespace

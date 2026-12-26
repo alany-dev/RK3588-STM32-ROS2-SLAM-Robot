@@ -1,0 +1,32 @@
+{
+  "frames": [
+    {
+      "name": "nyu_0001",
+      "index": 1,
+      "exact": true,
+      "diff_elems": 0,
+      "max_abs_q": 0,
+      "mean_abs_q": 0.0,
+      "diff_frac": 0.0
+    },
+    {
+      "name": "nyu_0008",
+      "index": 2,
+      "exact": true,
+      "diff_elems": 0,
+      "max_abs_q": 0,
+      "mean_abs_q": 0.0,
+      "diff_frac": 0.0
+    },
+    {
+      "name": "nyu_0013",
+      "index": 3,
+      "exact": true,
+      "diff_elems": 0,
+      "max_abs_q": 0,
+      "mean_abs_q": 0.0,
+      "diff_frac": 0.0
+    }
+  ],
+  "frames_differing": 0
+}

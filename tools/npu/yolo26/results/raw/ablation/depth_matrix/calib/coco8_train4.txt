@@ -1,0 +1,4 @@
+/home/yang/rknn232/t19-depth/coco8/coco8/images/train/000000000009.jpg
+/home/yang/rknn232/t19-depth/coco8/coco8/images/train/000000000025.jpg
+/home/yang/rknn232/t19-depth/coco8/coco8/images/train/000000000030.jpg
+/home/yang/rknn232/t19-depth/coco8/coco8/images/train/000000000034.jpg

@@ -99,6 +99,8 @@ public:
   void set_audio_packet_port(AudioPacketPort * port);
   void set_active_controller(const std::string & session_id);
   void set_ai_branch_metrics(const AiBranchMetrics & metrics);
+  // Latest-only av-perception payload; thread-safe (perception sink thread).
+  bool submit_perception(std::vector<uint8_t> payload);
   MediaStatsSnapshot media_stats() const;
   void start();
   void stop();

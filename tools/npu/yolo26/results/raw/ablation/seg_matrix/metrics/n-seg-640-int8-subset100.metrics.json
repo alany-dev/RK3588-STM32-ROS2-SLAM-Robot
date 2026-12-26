@@ -1,0 +1,14 @@
+{
+  "name": "n-seg-640-int8-subset100",
+  "gt": "/home/yang/rknn232/t19-seg/preds/gt_subset100.json",
+  "pred": "/home/yang/rknn232/t19-seg/preds/n-seg-640-int8-subset100.json",
+  "detections": 11673,
+  "valid_detections": 11673,
+  "images": 100,
+  "mask_AP50": 54.46,
+  "mask_AP": 34.23,
+  "mask_AP75": 37.05,
+  "bbox_AP50": 53.32,
+  "bbox_AP": 32.09,
+  "bbox_AP75": 35.0
+}

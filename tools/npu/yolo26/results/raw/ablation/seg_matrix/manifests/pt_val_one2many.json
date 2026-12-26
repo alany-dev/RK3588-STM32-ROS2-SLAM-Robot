@@ -1,0 +1,12 @@
+{
+  "weights": "/home/yang/rknn232/weights/yolo26n-seg.pt",
+  "data": "/home/yang/rknn232/t19-seg/coco300_yolo/coco300_yolo.yaml",
+  "imgsz": 640,
+  "head": "one2many(default)",
+  "mask_AP50": 0.0,
+  "mask_AP": 0.0,
+  "mask_AP75": 0.0,
+  "bbox_AP50": 0.0,
+  "bbox_AP": 0.0,
+  "bbox_AP75": 0.0
+}

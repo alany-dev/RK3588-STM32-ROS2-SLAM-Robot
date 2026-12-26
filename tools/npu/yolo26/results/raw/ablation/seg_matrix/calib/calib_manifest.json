@@ -1,0 +1,6 @@
+{
+  "name": "calib_coco128_640_128_bgrswap",
+  "src": "/home/yang/rknn232/t19-seg/calib/calib_coco128_640_128",
+  "count": 128,
+  "note": "channel-swapped copy of calib_coco128_640_128 to test RKNN Toolkit calibration color order"
+}

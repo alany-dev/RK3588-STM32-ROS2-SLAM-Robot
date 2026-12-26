@@ -1,0 +1,52 @@
+{
+  "nyu_1536x864": {
+    "det": {
+      "exact": true,
+      "exact_fraction": 1.0
+    },
+    "proto": {
+      "exact": true,
+      "exact_fraction": 1.0
+    }
+  },
+  "coco_000000000139": {
+    "det": {
+      "exact": true,
+      "exact_fraction": 1.0
+    },
+    "proto": {
+      "exact": true,
+      "exact_fraction": 1.0
+    }
+  },
+  "coco_000000001000": {
+    "det": {
+      "exact": true,
+      "exact_fraction": 1.0
+    },
+    "proto": {
+      "exact": true,
+      "exact_fraction": 1.0
+    }
+  },
+  "coco_000000001761": {
+    "det": {
+      "exact": true,
+      "exact_fraction": 1.0
+    },
+    "proto": {
+      "exact": true,
+      "exact_fraction": 1.0
+    }
+  },
+  "coco_000000012576": {
+    "det": {
+      "exact": true,
+      "exact_fraction": 1.0
+    },
+    "proto": {
+      "exact": true,
+      "exact_fraction": 1.0
+    }
+  }
+}

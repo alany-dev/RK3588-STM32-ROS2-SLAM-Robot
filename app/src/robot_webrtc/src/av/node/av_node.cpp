@@ -57,6 +57,10 @@
 #include "robot_webrtc/av/encode/encode_stage.hpp"
 #include "robot_webrtc/av/eis/eis_diagnostics.hpp"
 #include "robot_webrtc/av/eis/eis_stage.hpp"
+#include "robot_webrtc/av/perception/perception_diagnostics.hpp"
+#include "robot_webrtc/av/perception/perception_processor.hpp"
+#include "robot_webrtc/av/perception/perception_stage.hpp"
+#include "robot_webrtc/av/webrtc/media_stats.hpp"
 
 namespace robot_webrtc::av
 {
@@ -72,6 +76,19 @@ builtin_interfaces::msg::Time to_stamp(int64_t ns)
   stamp.sec = static_cast<int32_t>(ns / 1'000'000'000LL);
   stamp.nanosec = static_cast<uint32_t>(ns % 1'000'000'000LL);
   return stamp;
+}
+
+RigidTransform to_rigid_transform(const PoseStamped & pose)
+{
+  RigidTransform out;
+  out.valid = pose.valid;
+  if (pose.valid) {
+    out.translation = Vec3d{
+      pose.translation[0], pose.translation[1], pose.translation[2]};
+    out.rotation = Quatd{
+      pose.rotation[0], pose.rotation[1], pose.rotation[2], pose.rotation[3]};
+  }
+  return out;
 }
 
 std::string seconds_to_string(int64_t ns)
@@ -104,7 +121,8 @@ public:
     const int width = declare_parameter<int>("width", 1920);
     const int height = declare_parameter<int>("height", 1080);
     const int max_fps = declare_parameter<int>("max_fps", 30);
-    const int num_buffers = declare_parameter<int>("num_buffers", 4);
+    // Capture pool headroom for the perception inbox + EIS + encode holds.
+    const int num_buffers = declare_parameter<int>("num_buffers", 8);
     const int watchdog_timeout_ms = declare_parameter<int>("watchdog_timeout_ms", 500);
     const double image_publish_fps = declare_parameter<double>("image_publish_fps", 5.0);
     const bool capture_enabled = declare_parameter<bool>("capture_enabled", true);
@@ -340,7 +358,7 @@ public:
       "eis_calibration_reload_ms", eis_calibration_reload_ms, 0, 3600000,
       static_cast<int>(eis_defaults.calibration_reload_ns / 1'000'000LL));
     const int safe_output_buffers = validated_int(
-      "eis_output_buffers", eis_output_buffers, 1, 8,
+      "eis_output_buffers", eis_output_buffers, 1, 16,
       static_cast<int>(eis_defaults.output_buffers));
     const double safe_budget_ms = validated_double(
       "eis_warp_budget_ms", eis_warp_budget_ms, 1.0, 1000.0,
@@ -364,6 +382,137 @@ public:
     const int safe_encode_max_queue = validated_int(
       "encode_max_queue_bytes", encode_max_queue_bytes, 64 * 1024, 64 * 1024 * 1024,
       static_cast<int>(encode_defaults.max_queue_bytes));
+    // RK3588 has four A76 cores (CPUs 4-7) and four A55 cores (0-3).  RKNN
+    // runs part of both models on the calling thread (depth has three CPU
+    // Resize layers, seg has CPU stages too), and the native output copy is
+    // also on that thread: an AI worker that lands on an A55 core measured
+    // seg 100 ms / depth 70 ms instead of 59 / 39 ms, which breaks the 100 ms
+    // budget.  Pin the model workers to the A76 cores and keep the
+    // dispatcher/joiner (light frame copy + join) on the A55 cores.  Ticket 20
+    // post-processing should also run on A76 (see perception_board_smoke
+    // f7/f8 results in tools/npu/yolo26/results/ablation/perception_stage_smoke.md).
+    // The ticket-20 post-processing/fusion/codec runs on the joiner (control
+    // thread) after join; moving just that control thread to A76 core 5 keeps
+    // model workers on the four A76 cores (4/5/6/7) and avoids the A55
+    // post-processing penalty that pushed 10 Hz publish p95 over 100 ms in
+    // board smoke.  Workers rotate over the list, so the 4 workers map to
+    // CPUs 4,5,6,7.
+    PerceptionStageConfig perception_defaults;
+    perception_defaults.worker_cpus = {4, 5, 6, 7};
+    perception_defaults.control_cpus = {5};
+    const bool perception_enabled = declare_parameter<bool>(
+      "perception_enabled", perception_defaults.enabled);
+    const std::string perception_seg_model = declare_parameter<std::string>(
+      "perception_seg_model", perception_defaults.seg_model_path);
+    const std::string perception_depth_model = declare_parameter<std::string>(
+      "perception_depth_model", perception_defaults.depth_model_path);
+    const int perception_seg_input_width = declare_parameter<int>(
+      "perception_seg_input_width",
+      static_cast<int>(perception_defaults.seg_input_width));
+    const int perception_seg_input_height = declare_parameter<int>(
+      "perception_seg_input_height",
+      static_cast<int>(perception_defaults.seg_input_height));
+    const std::string perception_seg_input_mode = declare_parameter<std::string>(
+      "perception_seg_input_mode",
+      input_mode_name(perception_defaults.seg_input_mode));
+    const int perception_depth_input_width = declare_parameter<int>(
+      "perception_depth_input_width",
+      static_cast<int>(perception_defaults.depth_input_width));
+    const int perception_depth_input_height = declare_parameter<int>(
+      "perception_depth_input_height",
+      static_cast<int>(perception_defaults.depth_input_height));
+    const std::string perception_depth_input_mode = declare_parameter<std::string>(
+      "perception_depth_input_mode",
+      input_mode_name(perception_defaults.depth_input_mode));
+    const int perception_letterbox_value = declare_parameter<int>(
+      "perception_letterbox_value",
+      static_cast<int>(perception_defaults.letterbox_value));
+    const std::string perception_seg_cores = declare_parameter<std::string>(
+      "perception_seg_cores", perception_defaults.seg_cores);
+    const std::string perception_depth_cores = declare_parameter<std::string>(
+      "perception_depth_cores", perception_defaults.depth_cores);
+    const int perception_seg_workers = declare_parameter<int>(
+      "perception_seg_workers",
+      static_cast<int>(perception_defaults.seg_workers));
+    const int perception_depth_workers = declare_parameter<int>(
+      "perception_depth_workers",
+      static_cast<int>(perception_defaults.depth_workers));
+    const bool perception_depth_enabled = declare_parameter<bool>(
+      "perception_depth_enabled", perception_defaults.depth_enabled);
+    const bool perception_dup_context = declare_parameter<bool>(
+      "perception_dup_context", perception_defaults.dup_context);
+    const int perception_ring_capacity = declare_parameter<int>(
+      "perception_ring_capacity",
+      static_cast<int>(perception_defaults.ring_capacity));
+    const int perception_in_flight_window = declare_parameter<int>(
+      "perception_in_flight_window",
+      static_cast<int>(perception_defaults.in_flight_window));
+    const int perception_join_timeout_ms = declare_parameter<int>(
+      "perception_join_timeout_ms",
+      static_cast<int>(perception_defaults.join_timeout_ns / 1'000'000LL));
+    const int perception_result_ttl_ms = declare_parameter<int>(
+      "perception_result_ttl_ms",
+      static_cast<int>(perception_defaults.result_ttl_ns / 1'000'000LL));
+    const int safe_perception_result_ttl_ms = validated_int(
+      "perception_result_ttl_ms", perception_result_ttl_ms, 1, 60'000,
+      static_cast<int>(perception_defaults.result_ttl_ns / 1'000'000LL));
+    const int perception_input_fps = declare_parameter<int>(
+      "perception_input_fps",
+      static_cast<int>(perception_defaults.ladder.input_fps));
+    const int perception_target_fps = declare_parameter<int>(
+      "perception_target_fps",
+      static_cast<int>(perception_defaults.ladder.target_fps));
+    const int perception_min_fps = declare_parameter<int>(
+      "perception_min_fps",
+      static_cast<int>(perception_defaults.ladder.min_fps));
+    const int perception_max_fps = declare_parameter<int>(
+      "perception_max_fps",
+      static_cast<int>(perception_defaults.ladder.max_fps));
+    const bool perception_adaptive = declare_parameter<bool>(
+      "perception_adaptive", perception_defaults.adaptive_enabled);
+    const int perception_max_rga_concurrency = declare_parameter<int>(
+      "perception_max_rga_concurrency",
+      static_cast<int>(perception_defaults.max_rga_concurrency));
+    const std::string perception_worker_cpus = declare_parameter<std::string>(
+      "perception_worker_cpus",
+      format_cpu_list(perception_defaults.worker_cpus));
+    const std::string perception_control_cpus = declare_parameter<std::string>(
+      "perception_control_cpus",
+      format_cpu_list(perception_defaults.control_cpus));
+    PerceptionProcessorConfig perception_processor_defaults;
+    const double perception_fx = declare_parameter<double>(
+      "perception_fx", perception_processor_defaults.fallback_fx);
+    const double perception_fy = declare_parameter<double>(
+      "perception_fy", perception_processor_defaults.fallback_fy);
+    const double perception_cx = declare_parameter<double>(
+      "perception_cx", perception_processor_defaults.fallback_cx);
+    const double perception_cy = declare_parameter<double>(
+      "perception_cy", perception_processor_defaults.fallback_cy);
+    const int perception_grid_scale = declare_parameter<int>(
+      "perception_grid_scale", perception_processor_defaults.grid_scale);
+    const bool perception_publish_masks = declare_parameter<bool>(
+      "perception_publish_masks", perception_processor_defaults.publish_masks);
+    const int perception_max_objects = declare_parameter<int>(
+      "perception_max_objects",
+      static_cast<int>(perception_processor_defaults.max_publish_objects));
+    const double safe_perception_fx = validated_double(
+      "perception_fx", perception_fx, 0.0, 20'000.0,
+      perception_processor_defaults.fallback_fx);
+    const double safe_perception_fy = validated_double(
+      "perception_fy", perception_fy, 0.0, 20'000.0,
+      perception_processor_defaults.fallback_fy);
+    const double safe_perception_cx = validated_double(
+      "perception_cx", perception_cx, 0.0, 20'000.0,
+      perception_processor_defaults.fallback_cx);
+    const double safe_perception_cy = validated_double(
+      "perception_cy", perception_cy, 0.0, 20'000.0,
+      perception_processor_defaults.fallback_cy);
+    const int safe_perception_grid_scale = validated_int(
+      "perception_grid_scale", perception_grid_scale, 1, 16,
+      perception_processor_defaults.grid_scale);
+    const int safe_perception_max_objects = validated_int(
+      "perception_max_objects", perception_max_objects, 0, 1024,
+      static_cast<int>(perception_processor_defaults.max_publish_objects));
     int safe_encode_width = encode_width;
     int safe_encode_height = encode_height;
     if ((safe_encode_width == 0) != (safe_encode_height == 0) ||
@@ -385,6 +534,102 @@ public:
         "eis_lookahead_frames=%d is not supported (default 0); forcing 0",
         eis_lookahead_frames);
     }
+    auto parse_input_mode = [this](
+      const std::string & text, const char * name, InputMode fallback) {
+        if (text == "letterbox") {
+          return InputMode::kLetterbox;
+        }
+        if (text == "stretch") {
+          return InputMode::kStretch;
+        }
+        RCLCPP_WARN(
+          get_logger(), "%s=%s unknown; using %s", name, text.c_str(),
+          input_mode_name(fallback));
+        return fallback;
+      };
+    const int safe_letterbox_value = validated_int(
+      "perception_letterbox_value", perception_letterbox_value, 0, 255,
+      static_cast<int>(perception_defaults.letterbox_value));
+    PerceptionStageConfig perception_config;
+    perception_config.enabled = perception_enabled;
+    perception_config.seg_model_path = perception_seg_model;
+    perception_config.depth_model_path = perception_depth_model;
+    perception_config.seg_input_width = static_cast<uint32_t>(
+      std::max(0, perception_seg_input_width));
+    perception_config.seg_input_height = static_cast<uint32_t>(
+      std::max(0, perception_seg_input_height));
+    perception_config.seg_input_mode = parse_input_mode(
+      perception_seg_input_mode, "perception_seg_input_mode",
+      perception_defaults.seg_input_mode);
+    perception_config.depth_input_width = static_cast<uint32_t>(
+      std::max(0, perception_depth_input_width));
+    perception_config.depth_input_height = static_cast<uint32_t>(
+      std::max(0, perception_depth_input_height));
+    perception_config.depth_input_mode = parse_input_mode(
+      perception_depth_input_mode, "perception_depth_input_mode",
+      perception_defaults.depth_input_mode);
+    perception_config.letterbox_value =
+      static_cast<uint8_t>(safe_letterbox_value);
+    perception_config.seg_cores = perception_seg_cores;
+    perception_config.depth_cores = perception_depth_cores;
+    perception_config.seg_workers = static_cast<size_t>(
+      std::max(0, perception_seg_workers));
+    perception_config.depth_workers = static_cast<size_t>(
+      std::max(0, perception_depth_workers));
+    perception_config.depth_enabled = perception_depth_enabled;
+    perception_config.dup_context = perception_dup_context;
+    perception_config.ring_capacity = static_cast<size_t>(
+      std::max(0, perception_ring_capacity));
+    perception_config.in_flight_window = static_cast<size_t>(
+      std::max(0, perception_in_flight_window));
+    perception_config.join_timeout_ns =
+      static_cast<int64_t>(std::max(0, perception_join_timeout_ms)) * 1'000'000LL;
+    perception_config.result_ttl_ns =
+      static_cast<int64_t>(safe_perception_result_ttl_ms) * 1'000'000LL;
+    perception_config.ladder.input_fps = static_cast<uint32_t>(
+      std::max(0, perception_input_fps));
+    perception_config.ladder.target_fps = static_cast<uint32_t>(
+      std::max(0, perception_target_fps));
+    perception_config.ladder.min_fps = static_cast<uint32_t>(
+      std::max(0, perception_min_fps));
+    perception_config.ladder.max_fps = static_cast<uint32_t>(
+      std::max(0, perception_max_fps));
+    perception_config.adaptive_enabled = perception_adaptive;
+    perception_config.max_rga_concurrency = static_cast<size_t>(
+      std::max(0, perception_max_rga_concurrency));
+    std::string cpu_error;
+    if (!parse_cpu_list(
+        perception_worker_cpus, perception_config.worker_cpus, cpu_error) ||
+      !parse_cpu_list(
+        perception_control_cpus, perception_config.control_cpus, cpu_error))
+    {
+      RCLCPP_WARN(
+        get_logger(), "invalid perception CPU affinity list (%s); ignoring affinity",
+        cpu_error.c_str());
+      perception_config.worker_cpus.clear();
+      perception_config.control_cpus.clear();
+    }
+    std::string perception_validation;
+    if (!validate_perception_stage_config(perception_config, perception_validation)) {
+      RCLCPP_WARN(
+        get_logger(), "perception configuration rejected: %s",
+        perception_validation.c_str());
+      perception_config.enabled = false;
+      perception_error_ = perception_validation;
+    }
+    perception_enabled_ = perception_enabled;
+
+    PerceptionProcessorConfig perception_processor_config;
+    perception_processor_config.fallback_fx = safe_perception_fx;
+    perception_processor_config.fallback_fy = safe_perception_fy;
+    perception_processor_config.fallback_cx = safe_perception_cx;
+    perception_processor_config.fallback_cy = safe_perception_cy;
+    perception_processor_config.grid_scale = safe_perception_grid_scale;
+    perception_processor_config.publish_masks = perception_publish_masks;
+    perception_processor_config.max_publish_objects =
+      static_cast<size_t>(safe_perception_max_objects);
+    perception_processor_config.compensation.ttl_ms =
+      static_cast<double>(safe_perception_result_ttl_ms);
 
     webrtc_config_.streaming = streaming;
     webrtc_config_.signaling_url = signaling_url;
@@ -565,6 +810,60 @@ public:
         RCLCPP_WARN(get_logger(), "encode start failed: %s", encode_error_.c_str());
       }
     }
+
+    if (perception_enabled_) {
+      perception_processor_ =
+        std::make_unique<PerceptionProcessor>(perception_processor_config);
+      perception_stage_ = std::make_unique<PerceptionStage>(perception_config);
+      perception_stage_->set_result_sink(
+        [this](PerceptionFrameResult && result, int64_t now_ns) {
+          if (!perception_processor_) {
+            return;
+          }
+          PerceptionPoseInputs poses;
+          if (tf_buffer_) {
+            PoseStamped map_from_base;
+            PoseStamped base_from_camera;
+            lookup_pose(result.meta, map_from_base, base_from_camera);
+            poses.map_from_base_capture = to_rigid_transform(map_from_base);
+            poses.base_from_camera = to_rigid_transform(base_from_camera);
+            PoseStamped latest;
+            lookup_latest_ego(latest);
+            poses.map_from_base_publish = to_rigid_transform(latest);
+          }
+          PerceptionProcessorOutput out;
+          if (perception_processor_->process(
+            std::move(result), poses, now_ns, out) && out.published && webrtc_)
+          {
+            webrtc_->submit_perception(std::move(out.message));
+          }
+        });
+      std::string perception_start_error;
+      if (perception_stage_->start(perception_start_error)) {
+        perception_ok_ = perception_stage_->running();
+        if (perception_ok_) {
+          const PerceptionStageStats perception_stats =
+            perception_stage_->status(monotonic_now_ns()).stats;
+          RCLCPP_INFO(
+            get_logger(),
+            "perception: seg=%s depth=%s target_fps=%.1f stride=%u workers=%u+%u "
+            "ring=%u window=%u",
+            perception_seg_model.c_str(), perception_depth_model.c_str(),
+            perception_stats.current_fps, perception_stats.active_stride,
+            static_cast<unsigned>(perception_config.seg_workers),
+            static_cast<unsigned>(
+              perception_config.depth_enabled ? perception_config.depth_workers : 0),
+            static_cast<unsigned>(perception_config.ring_capacity),
+            static_cast<unsigned>(perception_config.in_flight_window));
+        }
+      } else {
+        perception_error_ = perception_start_error;
+        perception_ok_ = false;
+        RCLCPP_WARN(
+          get_logger(), "perception start failed: %s",
+          perception_start_error.c_str());
+      }
+    }
     eis_stage_->add_consumer(
       [this](const FrameLease & lease, int64_t now_ns) {
         const bool subscribers = debug_enabled_ &&
@@ -577,6 +876,14 @@ public:
         [this](const FrameLease & lease, int64_t now_ns) {
           if (encode_stage_) {
             encode_stage_->offer(lease, now_ns);
+          }
+        });
+    }
+    if (perception_stage_ && perception_ok_) {
+      eis_stage_->add_consumer(
+        [this](const FrameLease & lease, int64_t now_ns) {
+          if (perception_stage_) {
+            perception_stage_->offer(lease, now_ns);
           }
         });
     }
@@ -724,6 +1031,9 @@ public:
     }
     if (eis_stage_) {
       eis_stage_->stop();
+    }
+    if (perception_stage_) {
+      perception_stage_->stop();
     }
     if (publish_thread_.joinable()) {
       publish_thread_.join();
@@ -901,6 +1211,32 @@ private:
     }
   }
 
+  void lookup_latest_ego(PoseStamped & map_from_base)
+  {
+    map_from_base = PoseStamped{};
+    if (!tf_buffer_) {
+      return;
+    }
+    try {
+      const auto transform = tf_buffer_->lookupTransform(
+        "map", "base_link", tf2::TimePointZero);
+      map_from_base.valid = true;
+      map_from_base.target_frame = "map";
+      map_from_base.source_frame = "base_link";
+      map_from_base.stamp_ns =
+        static_cast<int64_t>(transform.header.stamp.sec) * 1'000'000'000LL +
+        static_cast<int64_t>(transform.header.stamp.nanosec);
+      map_from_base.translation[0] = transform.transform.translation.x;
+      map_from_base.translation[1] = transform.transform.translation.y;
+      map_from_base.translation[2] = transform.transform.translation.z;
+      map_from_base.rotation[0] = transform.transform.rotation.x;
+      map_from_base.rotation[1] = transform.transform.rotation.y;
+      map_from_base.rotation[2] = transform.transform.rotation.z;
+      map_from_base.rotation[3] = transform.transform.rotation.w;
+    } catch (const std::exception &) {
+    }
+  }
+
   void publish_diagnostics()
   {
     const int64_t now_ns = monotonic_now_ns();
@@ -916,6 +1252,8 @@ private:
       encode_stage_ ? encode_stage_->status() : EncodeStageStatus{};
     const AvWebRtcRuntimeStatus webrtc_status =
       webrtc_ ? webrtc_->status() : AvWebRtcRuntimeStatus{};
+    const PerceptionStageStatus perception_status =
+      perception_stage_ ? perception_stage_->status(now_ns) : PerceptionStageStatus{};
     FrameMeta meta = pipeline_->last_meta();
     if (eis_status.last_meta.frame_id != 0) {
       meta = eis_status.last_meta;
@@ -975,6 +1313,22 @@ private:
         status.level = diagnostic_msgs::msg::DiagnosticStatus::WARN;
       }
       status.message += "; AV signaling rejected: " + webrtc_status.signaling_state;
+    }
+    if (perception_enabled_ && !perception_ok_) {
+      if (status.level == diagnostic_msgs::msg::DiagnosticStatus::OK) {
+        status.level = diagnostic_msgs::msg::DiagnosticStatus::WARN;
+      }
+      const std::string reason =
+        perception_error_.empty() ? perception_status.error : perception_error_;
+      status.message += "; perception unavailable" +
+        (reason.empty() ? std::string() : ": " + reason);
+    } else if (perception_ok_ && perception_status.stats.degrade_level > 0) {
+      if (status.level == diagnostic_msgs::msg::DiagnosticStatus::OK) {
+        status.level = diagnostic_msgs::msg::DiagnosticStatus::WARN;
+      }
+      status.message += "; perception degraded: ";
+      status.message += degrade_level_name(
+        static_cast<PerceptionDegradeLevel>(perception_status.stats.degrade_level));
     }
     const AudioStatus audio_status = audio_ ? audio_->status() : AudioStatus{};
     if (audio_config_.enabled && !audio_status.available) {
@@ -1061,6 +1415,42 @@ private:
     for (const auto & field : av_webrtc_diagnostics_fields(webrtc_status)) {
       add(field.key, field.value);
     }
+    for (const auto & field : perception_diagnostics_fields(
+        perception_status, perception_error_))
+    {
+      add(field.key, field.value);
+    }
+    if (perception_processor_) {
+      for (const auto & field : perception_processor_diagnostics_fields(
+          perception_processor_->stats()))
+      {
+        add(field.key, field.value);
+      }
+    }
+    if (webrtc_ && perception_processor_) {
+      const PerceptionProcessorStats pps = perception_processor_->stats();
+      auto summary = [](uint64_t count, double p50, double p95) {
+          StageLatencySummary out;
+          out.count = count;
+          out.last_ms = p50;
+          out.mean_ms = p50;
+          out.p50_ms = p50;
+          out.p95_ms = p95;
+          out.p99_ms = 0.0;
+          return out;
+        };
+      AiBranchMetrics ai;
+      ai.available = true;
+      ai.frames = pps.frames_published;
+      ai.seg = summary(pps.frames_published, pps.seg_ms_p50, pps.seg_ms_p95);
+      ai.depth = summary(pps.frames_published, pps.depth_ms_p50, pps.depth_ms_p95);
+      ai.postprocess = summary(
+        pps.frames_published, pps.compensation_ms_p50, pps.compensation_ms_p95);
+      ai.tracking = summary(pps.frames_published, pps.track_ms_p50, pps.track_ms_p95);
+      ai.fusion = summary(pps.frames_published, pps.plane_ms_p50, pps.plane_ms_p95);
+      ai.publish = summary(pps.frames_published, pps.publish_ms_p50, pps.publish_ms_p95);
+      webrtc_->set_ai_branch_metrics(ai);
+    }
     for (const AudioDiagnosticField & field : audio_diagnostics_fields(audio_status)) {
       add(field.key, field.value);
     }
@@ -1123,6 +1513,11 @@ private:
   std::unique_ptr<DebugTap> tap_;
   std::unique_ptr<EisStage> eis_stage_;
   std::unique_ptr<EncodeStage> encode_stage_;
+  std::unique_ptr<PerceptionStage> perception_stage_;
+  std::unique_ptr<PerceptionProcessor> perception_processor_;
+  bool perception_enabled_ = false;
+  bool perception_ok_ = false;
+  std::string perception_error_;
   AudioConfig audio_config_;
   std::unique_ptr<AudioPipeline> audio_;
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr audio_state_pub_;

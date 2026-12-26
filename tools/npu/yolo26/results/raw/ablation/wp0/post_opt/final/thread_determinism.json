@@ -1,0 +1,47 @@
+{
+  "threads_compare": "t1 vs t4 (worker-affinity a76), decode JSON dets exact equality",
+  "cases": [
+    {
+      "fixture_mode": "139_image",
+      "dets": 300,
+      "equal": true,
+      "sha256_t1": "d47eb6dd491428e31f19d60138f63bba3dc39c6cabc501240a969c7a94b97f57",
+      "sha256_t4": "d47eb6dd491428e31f19d60138f63bba3dc39c6cabc501240a969c7a94b97f57"
+    },
+    {
+      "fixture_mode": "139_model",
+      "dets": 300,
+      "equal": true,
+      "sha256_t1": "005f57adda71a41e4b6d0fbf531ff089e6f3d789d2a08d1aadacf9ac597debd4",
+      "sha256_t4": "005f57adda71a41e4b6d0fbf531ff089e6f3d789d2a08d1aadacf9ac597debd4"
+    },
+    {
+      "fixture_mode": "139_proto",
+      "dets": 300,
+      "equal": true,
+      "sha256_t1": "94540300417148aa4c033de534d24bbb9462ed5dd4107d3899ca38ceacbf6372",
+      "sha256_t4": "94540300417148aa4c033de534d24bbb9462ed5dd4107d3899ca38ceacbf6372"
+    },
+    {
+      "fixture_mode": "nyu_image",
+      "dets": 99,
+      "equal": true,
+      "sha256_t1": "adab1a1d63c69ffa4cf7f414d11e6fb5da8988fe7da6e05e6fd739277d929dc9",
+      "sha256_t4": "adab1a1d63c69ffa4cf7f414d11e6fb5da8988fe7da6e05e6fd739277d929dc9"
+    },
+    {
+      "fixture_mode": "nyu_model",
+      "dets": 99,
+      "equal": true,
+      "sha256_t1": "04c21f27110c834eddfe6b07b9b23623f4bca85ea7b6e4f4e93f986f5af1fe92",
+      "sha256_t4": "04c21f27110c834eddfe6b07b9b23623f4bca85ea7b6e4f4e93f986f5af1fe92"
+    },
+    {
+      "fixture_mode": "nyu_proto",
+      "dets": 99,
+      "equal": true,
+      "sha256_t1": "71e0450442d1352be6aea1968728d996e5fdd445bab3161642abb2c1d7e63130",
+      "sha256_t4": "71e0450442d1352be6aea1968728d996e5fdd445bab3161642abb2c1d7e63130"
+    }
+  ]
+}

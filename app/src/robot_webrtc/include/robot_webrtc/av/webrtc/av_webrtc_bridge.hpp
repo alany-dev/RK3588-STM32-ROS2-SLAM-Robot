@@ -116,6 +116,8 @@ public:
   // (Data node). Empty when no controller is active.
   void set_active_controller(const std::string & session_id);
   void set_ai_branch_metrics(const AiBranchMetrics & metrics);
+  // Latest-only av-perception payload; thread-safe (perception sink thread).
+  bool submit_perception(std::vector<uint8_t> payload);
   MediaStatsSnapshot media_stats(int64_t now_ns = 0) const;
   void set_ice_servers(const std::vector<common::IceServerEntry> & servers);
   AvOfferOutcome handle_offer(
