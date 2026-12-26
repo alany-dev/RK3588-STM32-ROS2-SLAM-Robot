@@ -20,6 +20,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <memory>
@@ -227,7 +228,10 @@ TEST_F(NavGoalServiceTest, SinglePoseReachesNavigateToPoseInMapFrame)
   ASSERT_TRUE(wait_for([&]() {return completed(11, result);}));
   EXPECT_TRUE(result.accepted);
   EXPECT_EQ(result.waypoint_count, 1);
-  EXPECT_FALSE(result.active_goal_id.empty());
+  EXPECT_EQ(result.active_goal_id.size(), 32u);
+  EXPECT_TRUE(std::all_of(
+    result.active_goal_id.begin(), result.active_goal_id.end(),
+    [](char ch) {return (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f');}));
   ASSERT_TRUE(wait_for([&]() {return pose_server_->goal_count() == 1;}));
   EXPECT_EQ(through_server_->goal_count(), 0u);
   const auto pose_goals = pose_server_->goal_snapshot();

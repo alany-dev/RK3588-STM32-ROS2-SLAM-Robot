@@ -63,6 +63,21 @@ geometry_msgs::msg::Quaternion quaternion_from_yaw(double yaw)
   quaternion.w = std::cos(yaw / 2.0);
   return quaternion;
 }
+
+// Goal UUIDs are 16 arbitrary bytes internally, but control JSON is UTF-8 text:
+// emitting the raw bytes makes the browser drop the nav_goal_result message.
+// Use the same lowercase 32-character hex form as telemetry-state.nav.goal_id.
+std::string goal_id_hex(const std::string & raw)
+{
+  static const char * hex = "0123456789abcdef";
+  std::string out;
+  out.reserve(raw.size() * 2);
+  for (const unsigned char byte : raw) {
+    out.push_back(hex[(byte >> 4) & 0xF]);
+    out.push_back(hex[byte & 0xF]);
+  }
+  return out;
+}
 }  // namespace
 
 NavGoalService::NavGoalService(
@@ -212,13 +227,14 @@ NavGoalOutcome NavGoalService::dispatch(
       }
       const auto & uuid = goal_handle->get_goal_id();
       const std::string goal_id(uuid.begin(), uuid.end());
+      const std::string wire_goal_id = goal_id_hex(goal_id);
       route_goal_id_ = goal_id;
       tracker_.web_goal_accepted(goal_id);
       current_goal_id_ = goal_id;
       current_state_ = "accepted";
       result.accepted = true;
       result.nav_state = current_state_;
-      result.active_goal_id = goal_id;
+      result.active_goal_id = wire_goal_id;
       if (echo_) {
         std::vector<TelemetryPoint> waypoints;
         waypoints.reserve(route_poses_.size());
@@ -229,7 +245,7 @@ NavGoalOutcome NavGoalService::dispatch(
           point.yaw = pose.yaw;
           waypoints.push_back(point);
         }
-        echo_(waypoints, goal_id);
+        echo_(waypoints, wire_goal_id);
       }
       if (through && index_) {
         index_(0);
@@ -322,7 +338,7 @@ NavCancelOutcome NavGoalService::cancel_now(int64_t now_ns)
 {
   NavCancelOutcome outcome;
   outcome.nav_state = current_state_;
-  outcome.active_goal_id = current_goal_id_;
+  outcome.active_goal_id = current_goal_id_.empty() ? std::string() : goal_id_hex(current_goal_id_);
   if (!navigate_client_ && !through_client_) {
     outcome.reason = "invalid_state";
     outcome.detail = "Nav2 is not available on this robot";
