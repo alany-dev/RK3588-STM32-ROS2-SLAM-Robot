@@ -1,7 +1,20 @@
 #!/usr/bin/env bash
-# Synchronize the robot_webrtc package to an isolated RK3588 workspace, build
-# it there with Jazzy and run the gtest suite. Board audio dev headers/libs
-# (Opus, libwebrtc-audio-processing) are unpacked per-user with no root.
+# Synchronize the robot_webrtc code to an isolated RK3588 workspace, then (by
+# default) build it with Jazzy and run the gtest suite.  This is the canonical
+# code sync script between the VMware checkout and the networked LubanCat-5
+# board; do not upload files one-by-one.
+#
+# Synced trees:
+#   app/src/robot_webrtc/  -> $REMOTE_ROOT/src/robot_webrtc/
+#   web/                   -> $REMOTE_ROOT/web/
+#   tools/webrtc/          -> $REMOTE_ROOT/tools/webrtc/ (acceptance drivers,
+#                             fixtures, results and benchmark tools)
+#
+# Usage:
+#   bash tools/sync_code_to_board.sh                 # sync + build + gtest
+#   bash tools/sync_code_to_board.sh --sync-only     # sync code only
+#   ROBOT_BOARD_WORKSPACE=/home/cat/work/robot-webrtc \
+#     ROBOT_WEBRTC_AUDIO_SOAK_SECONDS=600 bash tools/sync_code_to_board.sh
 #
 # Optional soak: ROBOT_WEBRTC_AUDIO_SOAK_SECONDS=<seconds> runs the real
 # ALSA/Opus/APM full-duplex soak for the ticket 10 acceptance (600 = 10 min).
@@ -13,31 +26,58 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BOARD_HOST="${ROBOT_BOARD_HOST:-192.168.188.6}"
 BOARD_USER="${ROBOT_BOARD_USER:-cat}"
 BOARD_KEY="${ROBOT_BOARD_KEY:-$HOME/.ssh/robot_can_gateway_lubancat_ed25519}"
-REMOTE_ROOT="${ROBOT_BOARD_WORKSPACE:-/home/${BOARD_USER}/work/robot-webrtc-t10}"
+REMOTE_ROOT="${ROBOT_BOARD_WORKSPACE:-/home/${BOARD_USER}/work/robot-webrtc}"
 AUDIO_SOAK="${ROBOT_WEBRTC_AUDIO_SOAK_SECONDS:-0}"
+SYNC_ONLY=0
+
+for arg in "$@"; do
+  case "$arg" in
+    --sync-only) SYNC_ONLY=1 ;;
+    -h|--help)
+      sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'
+      exit 0
+      ;;
+    *) printf 'Unknown argument: %s\n' "$arg" >&2; exit 2 ;;
+  esac
+done
 
 [[ -r "$BOARD_KEY" ]] || { printf 'SSH key is not readable: %s\n' "$BOARD_KEY" >&2; exit 2; }
 [[ -d "$ROOT_DIR/app/src/robot_webrtc" ]] || { printf 'robot_webrtc package not found under %s\n' "$ROOT_DIR" >&2; exit 2; }
+[[ -d "$ROOT_DIR/web" ]] || { printf 'web console directory not found under %s\n' "$ROOT_DIR" >&2; exit 2; }
+[[ -d "$ROOT_DIR/tools/webrtc" ]] || { printf 'tools/webrtc not found under %s\n' "$ROOT_DIR" >&2; exit 2; }
 
 SSH=(ssh -i "$BOARD_KEY" -o BatchMode=yes -o ConnectTimeout=8 -o ServerAliveInterval=20)
 RSYNC=(-e "ssh -i $BOARD_KEY -o BatchMode=yes -o ConnectTimeout=8")
 REMOTE="$BOARD_USER@$BOARD_HOST"
 
-printf '==> sync robot_webrtc to %s:%s\n' "$REMOTE" "$REMOTE_ROOT"
+printf '==> sync robot_webrtc code to %s:%s\n' "$REMOTE" "$REMOTE_ROOT"
 "${SSH[@]}" "$REMOTE" REMOTE_ROOT="$REMOTE_ROOT" bash -s setup <<'BOARD_SCRIPT'
 set -eu
 marker="$REMOTE_ROOT/.dsh-robot-webrtc-workspace"
 if [ ! -e "$REMOTE_ROOT" ]; then
-  mkdir -p "$REMOTE_ROOT/src" "$REMOTE_ROOT/audio-deps"
-  printf '%s\n' 'robot_webrtc board sync workspace v1' > "$marker"
-elif [ ! -f "$marker" ] || [ "$(cat "$marker")" != 'robot_webrtc board sync workspace v1' ]; then
+  mkdir -p "$REMOTE_ROOT/src" "$REMOTE_ROOT/audio-deps" "$REMOTE_ROOT/web" "$REMOTE_ROOT/tools/webrtc"
+  printf '%s\n' 'robot_webrtc board sync workspace v2' > "$marker"
+elif [ ! -f "$marker" ] || [ "$(cat "$marker")" != 'robot_webrtc board sync workspace v2' ]; then
   echo "Refusing to use existing unmarked workspace: $REMOTE_ROOT" >&2
   exit 3
+else
+  mkdir -p "$REMOTE_ROOT/src" "$REMOTE_ROOT/audio-deps" "$REMOTE_ROOT/web" "$REMOTE_ROOT/tools/webrtc"
 fi
 BOARD_SCRIPT
 
 rsync -a --delete "${RSYNC[@]}" \
   "$ROOT_DIR/app/src/robot_webrtc/" "$REMOTE:$REMOTE_ROOT/src/robot_webrtc/"
+rsync -a --delete "${RSYNC[@]}" \
+  "$ROOT_DIR/web/" "$REMOTE:$REMOTE_ROOT/web/"
+rsync -a --delete "${RSYNC[@]}" \
+  "$ROOT_DIR/tools/webrtc/" "$REMOTE:$REMOTE_ROOT/tools/webrtc/"
+
+if (( SYNC_ONLY )); then
+  printf '==> sync-only requested; skipping audio deps, build and tests\n'
+  printf '\nrobot_webrtc code synced to %s (%s): src/robot_webrtc, web, tools/webrtc.\n' \
+    "$REMOTE" "$REMOTE_ROOT"
+  exit 0
+fi
 
 printf '==> prepare board audio dependencies\n'
 "${SSH[@]}" "$REMOTE" REMOTE_ROOT="$REMOTE_ROOT" bash -s deps <<'BOARD_SCRIPT'
@@ -97,4 +137,5 @@ ROBOT_WEBRTC_AUDIO_SOAK_SECONDS="$AUDIO_SOAK" \
 BOARD_SCRIPT
 fi
 
-printf '\nrobot_webrtc synced, built and tested on %s (%s).\n' "$REMOTE" "$REMOTE_ROOT"
+printf '\nrobot_webrtc synced, built and tested on %s (%s): src/robot_webrtc, web, tools/webrtc.\n' \
+  "$REMOTE" "$REMOTE_ROOT"

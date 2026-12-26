@@ -246,6 +246,14 @@ app/src/robot_webrtc/
 - 安装项保持：两个可执行文件到 `lib/robot_webrtc`；头文件按 `include/robot_webrtc/...` 安装；launch/config 到 `share/robot_webrtc`；生成的 `features.hpp` 随公共头安装。
 - 板端与主机都要能构建：新增硬件依赖必须带 `ROBOT_WEBRTC_HAVE_*` 编译期开关或清晰的条件构建，不要破坏 x86 开发环境。
 
+### 8.1 同步代码到板端（`tools/sync_code_to_board.sh`）
+
+- VMware 开发机与 RK3588（LubanCat-5）已组网；**板端运行/验收所需的代码同步统一走 `tools/sync_code_to_board.sh`（本质是 rsync over SSH）**，不要在对话或脚本里用 base64/逐文件 scp 上传源码。
+- 脚本在 VMware 仓库根目录执行，把三块内容同步到板端隔离工作区（默认 `/home/cat/work/robot-webrtc`，可用 `ROBOT_BOARD_WORKSPACE` 覆盖）：`app/src/robot_webrtc/` → `src/robot_webrtc/`、`web/` → `web/`、`tools/webrtc/` → `tools/webrtc/`（验收驱动、感知/媒体夹具、结果 JSON、基准工具）。
+- 默认流程在同步后解包板端音频开发包、用 Jazzy 构建 `robot_webrtc` 并运行音频/能力 gtest；`--sync-only` 只同步代码（改 `web/` 或 `tools/webrtc/` 验收脚本时使用）。`ROBOT_WEBRTC_AUDIO_SOAK_SECONDS=600` 追加 10 分钟 ALSA 浸泡（只验证播放流与管线稳定，不验证可听输出）。
+- 工作区由 `.dsh-robot-webrtc-workspace`（v2）标记，拒绝覆盖未标记目录；SSH 默认使用 `~/.ssh/robot_can_gateway_lubancat_ed25519`（`ROBOT_BOARD_HOST`/`ROBOT_BOARD_USER`/`ROBOT_BOARD_KEY` 可覆盖）；板端 libdatachannel 复用 `/home/cat/local`。
+- 板端验收脚本（如 `tools/webrtc/ticket17/console_acceptance.py`）通过共享模块 `tools/webrtc/common/cdp_console.py` 走 Chromium CDP；从板端同步后的仓库路径运行即可，不要单独拷贝到 `/tmp` 拼装。
+
 ## 9. 测试规范
 
 - 目录镜像源码：`test/unit/common/`、`test/unit/av/`、`test/unit/control/`、`test/integration/av_node/`、`test/integration/data_node/`、`test/launch/`。
@@ -301,6 +309,8 @@ app/src/robot_webrtc/
 本手册由 `robot_webrtc` 的实施和维护共同维护。总规格在 [robot_webrtc 原生音视频与感知全链路规格](../../.scratch/robot-webrtc-spec/spec.md) 的 Implementation Decisions 中引用本手册；后续实现票和评审以本手册为工程规范。允许为避免歧义做不改变分层边界的微调（例如文件拆分、命名细节、辅助脚本位置），但应在本手册留一行版本记录；涉及架构边界、外部契约或行为的变化必须回到总规格和相关实施票决策。
 
 ## 变更记录
+
+- 2026-12-26：明确板端代码同步只走 `tools/sync_code_to_board.sh`（原 `sync_build_robot_webrtc.sh`，改名并覆盖 `web/` 与 `tools/webrtc/`，新增 `--sync-only`、默认工作区 `/home/cat/work/robot-webrtc`）；在 8.1 节写明同步范围、选项、SSH 与工作区标记约定。
 
 - 2026-12-23：第一版。确定单包 `common/`、`av/`、`control/` 分层，薄节点壳，ROS-free 核心库，按节点拆配置，迁移顺序与评审清单；同步在总规格和地图登记。
 - 2026-12-23：基础分层迁移完成（commit `2ea0118`）：目录/命名空间/CMake target/混合头拆分/测试路径已落地；节点拆分、配置拆分和可选依赖隔离留待后续阶段。

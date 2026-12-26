@@ -32,16 +32,19 @@ sudo bash /home/cat/work/robot-can-gateway/rollback_mcp2515_overlay.sh
 
 规则只允许 `systemctl reboot`、移除本项目唯一 overlay 文件，以及三条参数固定的 `can0` down / 500000 bitrate / up 命令；不允许任意 root shell、其他接口配置、发送 CAN 帧或修改 sudoers。其他 root 操作仍需密码。
 
-## 部署 robot_webrtc 到 RK3588
+## 部署 robot_webrtc 到 RK3588（同步代码脚本）
+
+VMware 与 RK3588 已组网；**所有代码同步都必须走 `tools/sync_code_to_board.sh`（或同等的 rsync）**，不要逐个文件 scp/base64 上传。脚本用 rsync 把 `app/src/robot_webrtc/`、`web/`（控制台页面）和 `tools/webrtc/`（验收驱动、夹具、结果与基准工具）同步到板端隔离工作区，默认 `/home/cat/work/robot-webrtc`（可用 `ROBOT_BOARD_WORKSPACE` 覆盖），随后解包音频开发包、用 Jazzy 构建并跑音频 gtest：
 
 ```bash
-# VMware 仓库根目录运行：rsync 到板端隔离工作区 /home/cat/work/robot-webrtc-t10，解包音频开发包，
-# Jazzy 构建并跑音频 gtest；设置 ROBOT_WEBRTC_AUDIO_SOAK_SECONDS=600 追加 10 分钟真实 ALSA 浸泡
-# （板端喇叭接口损坏，只验证播放流与管线稳定，不做发声验证）。
-ROBOT_WEBRTC_AUDIO_SOAK_SECONDS=600 bash tools/sync_build_robot_webrtc.sh
+# VMware 仓库根目录运行：同步 + 构建 + 测试
+ROBOT_WEBRTC_AUDIO_SOAK_SECONDS=600 bash tools/sync_code_to_board.sh
+
+# 只同步代码（不构建、不跑测试；改 web/ 或验收脚本时使用）
+bash tools/sync_code_to_board.sh --sync-only
 ```
 
-板端工作区用 `.dsh-robot-webrtc-workspace` 标记，拒绝覆盖未标记目录；依赖沿用 `~/.ssh/robot_can_gateway_lubancat_ed25519` 与 `/home/cat/local` 的 libdatachannel。
+设置 `ROBOT_WEBRTC_AUDIO_SOAK_SECONDS=600` 追加 10 分钟真实 ALSA 浸泡（板端喇叭接口损坏，只验证播放流与管线稳定，不做发声验证）。板端工作区用 `.dsh-robot-webrtc-workspace` 标记（v2），拒绝覆盖未标记目录；SSH 默认沿用 `~/.ssh/robot_can_gateway_lubancat_ed25519`，板端 libdatachannel 复用 `/home/cat/local`。同步后验收驱动位于板端 `/home/cat/work/robot-webrtc/tools/webrtc/ticketNN/`，共享 CDP 辅助在 `tools/webrtc/common/`。
 
 ## 运行时标定（CAN v6，兼容 v5 标定帧）
 
