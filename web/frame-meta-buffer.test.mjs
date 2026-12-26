@@ -59,6 +59,25 @@ test('matches across the 32-bit rtp wrap', () => {
   assert.equal(buffer.findByRtpTimestamp(0x00000012, 5).frame_id, 11);
 });
 
+test('nearestByRtpTimestamp returns the closest record with its tick distance', () => {
+  const buffer = new FrameMetaRingBuffer();
+  assert.equal(buffer.nearestByRtpTimestamp(90000), null);
+  buffer.push({
+    type: 'frame_meta', frame_id: 1,
+    capture_ts_mono_ns: 1_000_000_000, rtp_timestamp: 90000,
+  });
+  buffer.push({
+    type: 'frame_meta', frame_id: 2,
+    capture_ts_mono_ns: 1_033_333_333, rtp_timestamp: 93000,
+  });
+  const nearest = buffer.nearestByRtpTimestamp(92500);
+  assert.equal(nearest.meta.frame_id, 2);
+  assert.equal(nearest.deltaTicks, 500);
+  const exact = buffer.nearestByRtpTimestamp(90000);
+  assert.equal(exact.meta.frame_id, 1);
+  assert.equal(exact.deltaTicks, 0);
+});
+
 test('rejects non frame_meta payloads', () => {
   const buffer = new FrameMetaRingBuffer();
   assert.equal(buffer.push({ type: 'media_state', rtp_timestamp: 1 }), false);

@@ -418,6 +418,7 @@ test('live overlay hides occluded, out-of-view, no-velocity, stale and uncalibra
       perception: parsed,
       displayFrame: {
         ...FRAME,
+        frame_id: options.frameId ?? FRAME.frame_id,
         capture_ts_mono_ns: options.displayNs ?? publishTsUs * 1000,
         pose: options.pose || FRAME.pose,
       },
@@ -431,14 +432,67 @@ test('live overlay hides occluded, out-of-view, no-velocity, stale and uncalibra
   assert.equal(evalLive({ state: 'lost' }).objects[0].reason, 'lost');
   const stale = evalLive({ predict_valid_until_ts_us: 500_000 });
   assert.equal(stale.objects[0].reason, 'stale');
+  // Missing pose/calibration degrades to the matched capture 2D overlay when
+  // the displayed frame is the perception capture frame (ticket 11 §6).
   const noPose = evalLive({}, {
     pose: { map_from_base: { valid: false }, base_from_camera: { valid: false } },
   });
   assert.equal(noPose.reason, 'no_pose');
+  assert.equal(noPose.degraded, true);
+  assert.equal(noPose.fallback, 'matched');
+  assert.equal(noPose.drawable, true);
+  assert.equal(noPose.drawMasks, true);
+  const noPoseMismatch = evalLive({},
+    { frameId: 99, displayNs: 2_000_000_000, pose: { map_from_base: { valid: false }, base_from_camera: { valid: false } } });
+  assert.equal(noPoseMismatch.degraded, true);
+  assert.equal(noPoseMismatch.fallback, '');
+  assert.equal(noPoseMismatch.drawable, false);
   const noK = evalLive({}, {
     metaOverrides: { k: { valid: false, fx: 0, fy: 0, cx: 0, cy: 0, width: 0, height: 0 } },
   });
   assert.equal(noK.reason, 'no_calibration');
+  assert.equal(noK.degraded, true);
+  assert.equal(noK.fallback, 'matched');
+  const noEis = evalLive({}, {
+    metaOverrides: { eis: { valid: false, virtual_rotation: [1, 0, 0, 0, 1, 0, 0, 0, 1], source_crop: [0, 0, 1536, 864], calibration_version: 'v1' } },
+  });
+  assert.equal(noEis.reason, 'no_eis');
+  assert.equal(noEis.degraded, true);
+  const mismatched = evaluatePerception({
+    perception: parsePerceptionMessage(buildMessage({
+      objects: [defaultObject({ pos_map_capture: [0, 0, 50], predict_valid_until_ts_us: 2_000_000 })],
+    })).message,
+    displayFrame: { ...FRAME, k_stab_version: 'v2' },
+    nowRobotMs: 1000,
+    mode: 'live',
+  });
+  assert.equal(mismatched.reason, 'calibration_mismatch');
+  assert.equal(mismatched.degraded, true);
+  assert.equal(mismatched.fallback, 'matched');
+});
+
+test('nearest frame metadata uncertainty widens the live residual and is reported', () => {
+  const object = defaultObject({ pos_map_capture: [0, 0, 10], moving: true, vel_world: [2, 0, 0] });
+  const parsed = parsePerceptionMessage(buildMessage({
+    objects: [object], publishTsUs: 1_000_000, captureTsUs: 1_000_000,
+  })).message;
+  const exact = evaluatePerception({
+    perception: parsed, displayFrame: FRAME, nowRobotMs: 1000, mode: 'live',
+  });
+  const nearest = evaluatePerception({
+    perception: parsed,
+    displayFrame: { ...FRAME, nearestFrame: true, frameMetaUncertaintyMs: 100 },
+    nowRobotMs: 1000, mode: 'live',
+  });
+  assert.equal(exact.nearestFrame, false);
+  assert.equal(nearest.nearestFrame, true);
+  assert.equal(nearest.frameMetaUncertaintyMs, 100);
+  assert.ok(nearest.objects[0].residualPx > exact.objects[0].residualPx,
+    'nearest frame uncertainty increases the residual');
+  const invalidMode = evaluatePerception({
+    perception: parsed, displayFrame: FRAME, nowRobotMs: 1000, mode: 'bogus',
+  });
+  assert.equal(invalidMode.reason, 'invalid_mode');
 });
 
 test('map prediction decays with tau=0.5 s and stops after 1.0 s', () => {

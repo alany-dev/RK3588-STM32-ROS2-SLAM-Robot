@@ -84,6 +84,30 @@ export class FrameMetaRingBuffer {
     return best.meta;
   }
 
+  // Nearest frame regardless of distance; callers decide whether the nearest
+  // neighbour is close enough for a fallback and report its uncertainty.
+  nearestByRtpTimestamp(rtpTimestamp) {
+    const value = Number(rtpTimestamp);
+    if (!Number.isFinite(value) || this.records.length === 0) return null;
+    const latest = this.records[this.records.length - 1];
+    const targetExtended = latest.extendedRtp +
+      signedRtpDelta(value, latest.rtp);
+    let best = null;
+    let bestDistance = Infinity;
+    for (const record of this.records) {
+      const distance = Math.abs(record.extendedRtp - targetExtended);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = record;
+      }
+    }
+    return best === null ? null : {
+      meta: best.meta,
+      deltaTicks: bestDistance,
+      extendedRtp: best.extendedRtp,
+    };
+  }
+
   findByCaptureTs(captureTsMonoNs) {
     const target = Number(captureTsMonoNs);
     if (!Number.isFinite(target) || this.records.length === 0) return null;

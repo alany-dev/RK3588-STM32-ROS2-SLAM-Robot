@@ -109,12 +109,12 @@ export function telemetryPanels(telemetry) {
 
 export function mapMetaText(snapshot, kindLabel = '地图') {
   if (!snapshot) return `等待${kindLabel}快照…`;
-  const originX = Number(snapshot.originX ?? snapshot.origin_x) || 0;
-  const originY = Number(snapshot.originY ?? snapshot.origin_y) || 0;
+  const originX = Number(snapshot.originX) || 0;
+  const originY = Number(snapshot.originY) || 0;
   const base = `${kindLabel} v${snapshot.version} · ${snapshot.width}×${snapshot.height}` +
     ` @${formatNumber(snapshot.resolution, 3)} m/格 · origin (${formatNumber(originX, 2)}, ${formatNumber(originY, 2)})` +
-    ` · ${snapshot.encoding} · msg ${snapshot.msgId ?? snapshot.msg_id ?? '—'}`;
-  const mapToOdom = snapshot.mapToOdom || snapshot.map_to_odom;
+    ` · ${snapshot.encoding} · msg ${snapshot.msgId ?? '—'}`;
+  const mapToOdom = snapshot.mapToOdom;
   if (mapToOdom && mapToOdom.valid) {
     return `${base} · map←odom (${formatNumber(mapToOdom.x, 2)}, ${formatNumber(mapToOdom.y, 2)},` +
       ` ${formatNumber(mapToOdom.yaw, 2)} rad)`;
@@ -141,9 +141,15 @@ export function perceptionStatusText({ message, overlay, channelOpen = false } =
     ? ` | Δalign ${signedNumber(overlay.alignmentMs, 1)} ms` : '';
   const mode = overlay?.mode ? ` | 模式 ${overlay.mode}` : '';
   const state = overlay ? (overlay.drawable ? '可绘制' : `不画: ${overlay.reason || '—'}`) : '';
+  const degraded = overlay?.degraded
+    ? ` | 降级 ${overlay.degradedReason || 'yes'}` + (overlay.fallback ? ` (${overlay.fallback})` : '')
+    : '';
+  const nearest = overlay?.nearestFrame
+    ? ` | 最近邻帧 ±${formatNumber(overlay.frameMetaUncertaintyMs, 1)} ms`
+    : '';
   return `帧 #${header.frameId} | 对象 ${header.objectCount} | 掩码 ${header.maskCount}` +
     ` | 深度 ${flags.depthValid ? `${message.depthWidth}×${message.depthHeight}` : '无效'}` +
-    ` | ${flags.degraded ? '降级' : '正常'}${age}${align}${mode}${state ? ` | ${state}` : ''}`;
+    ` | ${flags.degraded ? '降级' : '正常'}${age}${align}${mode}${degraded}${nearest}${state ? ` | ${state}` : ''}`;
 }
 
 export function perceptionObjectLines({ message, overlay } = {}) {

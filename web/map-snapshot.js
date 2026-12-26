@@ -128,32 +128,8 @@ export function parseMapChunk(input, { maxPayloadBytes = MAP_MAX_PAYLOAD_BYTES }
   return { ok: true, chunk: { ...parsed.meta, payload: payload.slice() } };
 }
 
-function samePendingMetadata(chunk, pending) {
-  return chunk.msgId === pending.msgId && chunk.version === pending.version &&
-    chunk.kind === pending.kind && chunk.frameId === pending.frameId &&
-    chunk.width === pending.width && chunk.height === pending.height &&
-    chunk.resolution === pending.resolution &&
-    chunk.originX === pending.originX && chunk.originY === pending.originY &&
-    chunk.encoding === pending.encoding &&
-    chunk.totalSize === pending.totalSize &&
-    chunk.chunkCount === pending.chunkCount &&
-    chunk.mapToOdom.x === pending.mapToOdom.x &&
-    chunk.mapToOdom.y === pending.mapToOdom.y &&
-    chunk.mapToOdom.yaw === pending.mapToOdom.yaw &&
-    chunk.mapToOdom.valid === pending.mapToOdom.valid;
-}
-
-function sameBytes(left, right) {
-  if (left.byteLength !== right.byteLength) return false;
-  for (let i = 0; i < left.byteLength; i += 1) {
-    if (left[i] !== right[i]) return false;
-  }
-  return true;
-}
-
-function startPending(state, chunk) {
-  state.pending = {
-    active: true,
+function snapshotMetadata(chunk) {
+  return {
     msgId: chunk.msgId,
     version: chunk.version,
     kind: chunk.kind,
@@ -167,6 +143,25 @@ function startPending(state, chunk) {
     originX: chunk.originX,
     originY: chunk.originY,
     mapToOdom: { ...chunk.mapToOdom },
+  };
+}
+
+function sameMetadata(left, right) {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function sameBytes(left, right) {
+  if (left.byteLength !== right.byteLength) return false;
+  for (let i = 0; i < left.byteLength; i += 1) {
+    if (left[i] !== right[i]) return false;
+  }
+  return true;
+}
+
+function startPending(state, chunk) {
+  state.pending = {
+    active: true,
+    meta: snapshotMetadata(chunk),
     chunks: new Array(chunk.chunkCount),
     received: new Array(chunk.chunkCount).fill(false),
     receivedCount: 0,
@@ -212,12 +207,12 @@ export class MapSnapshotAssembler {
       }
     }
     if (state.pending.active) {
-      if (chunk.version < state.pending.version) {
+      if (chunk.version < state.pending.meta.version) {
         this.stats.stale += 1;
         return { status: 'stale', reason: 'older_than_pending', kind: chunk.kind };
       }
-      if (chunk.version === state.pending.version) {
-        if (chunk.msgId !== state.pending.msgId) {
+      if (chunk.version === state.pending.meta.version) {
+        if (chunk.msgId !== state.pending.meta.msgId) {
           this.stats.stale += 1;
           return { status: 'stale', reason: 'msg_id_mismatch', kind: chunk.kind };
         }
@@ -228,7 +223,8 @@ export class MapSnapshotAssembler {
       startPending(state, chunk);
     }
     const pending = state.pending;
-    if (!samePendingMetadata(chunk, pending)) {
+    const meta = pending.meta;
+    if (!sameMetadata(snapshotMetadata(chunk), meta)) {
       this.stats.rejected += 1;
       this.stats.lastReason = 'metadata_mismatch';
       return { status: 'rejected', reason: 'metadata_mismatch', kind: chunk.kind };
@@ -245,7 +241,7 @@ export class MapSnapshotAssembler {
       this.stats.rejected += 1;
       return { status: 'rejected', reason: 'conflicting_duplicate_chunk', kind: chunk.kind };
     }
-    if (pending.receivedBytes + chunk.payload.byteLength > pending.totalSize) {
+    if (pending.receivedBytes + chunk.payload.byteLength > meta.totalSize) {
       state.pending = { active: false };
       this.stats.rejected += 1;
       return { status: 'rejected', reason: 'payload_overrun', kind: chunk.kind };
@@ -254,39 +250,30 @@ export class MapSnapshotAssembler {
     pending.received[chunk.chunkIndex] = true;
     pending.receivedCount += 1;
     pending.receivedBytes += chunk.payload.byteLength;
-    if (pending.receivedCount < pending.chunkCount) {
+    if (pending.receivedCount < meta.chunkCount) {
       this.stats.needMore += 1;
       return { status: 'need_more', kind: chunk.kind };
     }
-    if (pending.receivedBytes !== pending.totalSize) {
+    if (pending.receivedBytes !== meta.totalSize) {
       state.pending = { active: false };
       this.stats.rejected += 1;
       return { status: 'rejected', reason: 'payload_size_mismatch', kind: chunk.kind };
     }
-    const payload = new Uint8Array(pending.totalSize);
+    const payload = new Uint8Array(meta.totalSize);
     let offset = 0;
     for (const part of pending.chunks) {
       payload.set(part, offset);
       offset += part.byteLength;
     }
     const snapshot = {
-      msgId: pending.msgId,
-      version: pending.version,
-      kind: pending.kind,
-      frameId: pending.frameId,
-      width: pending.width,
-      height: pending.height,
-      resolution: pending.resolution,
-      originX: pending.originX,
-      originY: pending.originY,
-      encoding: pending.encoding,
-      mapToOdom: { ...pending.mapToOdom },
+      ...meta,
+      mapToOdom: { ...meta.mapToOdom },
       payload,
       receivedAtMs: 0,
     };
     state.snapshot = snapshot;
-    state.version = pending.version;
-    state.msgId = pending.msgId;
+    state.version = meta.version;
+    state.msgId = meta.msgId;
     state.hasSnapshot = true;
     state.pending = { active: false };
     this.stats.complete += 1;

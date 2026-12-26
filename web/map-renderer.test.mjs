@@ -97,8 +97,12 @@ test('local map scene converts map-frame pose, path, goal and targets into odom'
   const expectedPose = mapToOdomPoint({ x: 1, y: 2 }, MAP_TO_ODOM);
   assert.ok(Math.abs(scene.pose.x - expectedPose.x) < 1e-9);
   assert.ok(Math.abs(scene.pose.y - expectedPose.y) < 1e-9);
+  // map_to_odom yaw is subtracted when heading is expressed in odom.
+  assert.ok(Math.abs(scene.pose.yaw - (0.5 - 0.1)) < 1e-9);
   const expectedGoal = mapToOdomPoint({ x: 2, y: 3 }, MAP_TO_ODOM);
   assert.ok(Math.abs(scene.goal.x - expectedGoal.x) < 1e-9);
+  assert.ok(Math.abs(scene.goal.yaw - (0.2 - 0.1)) < 1e-9);
+  assert.ok(Math.abs(scene.waypoints[1].yaw - (0.2 - 0.1)) < 1e-9);
   assert.ok(Math.abs(scene.path[1].x - mapToOdomPoint({ x: 1, y: 1 }, MAP_TO_ODOM).x) < 1e-9);
   // Footprint is already odom-frame and stays untouched.
   assert.deepEqual(scene.footprint[0], { x: 0.1, y: 0 });

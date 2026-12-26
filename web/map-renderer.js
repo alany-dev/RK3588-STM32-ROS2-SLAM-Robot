@@ -24,8 +24,8 @@ export function computeMapViewport(snapshot, canvasWidth, canvasHeight,
   const resolution = Number(snapshot?.resolution) || 0;
   const cols = Number(snapshot?.width) || 0;
   const rows = Number(snapshot?.height) || 0;
-  const originX = Number(snapshot?.originX ?? snapshot?.origin_x) || 0;
-  const originY = Number(snapshot?.originY ?? snapshot?.origin_y) || 0;
+  const originX = Number(snapshot?.originX) || 0;
+  const originY = Number(snapshot?.originY) || 0;
   const worldWidth = cols * resolution;
   const worldHeight = rows * resolution;
   if (!(worldWidth > 0) || !(worldHeight > 0)) {
@@ -75,30 +75,33 @@ export function mapImageCanvasRect(viewport) {
   };
 }
 
-export function odomToMapPoint(point, mapToOdom) {
-  if (!finitePoint(point)) return null;
-  if (!mapToOdom || !mapToOdom.valid) return null;
-  const tx = Number(mapToOdom.x) || 0;
-  const ty = Number(mapToOdom.y) || 0;
-  const yaw = Number(mapToOdom.yaw) || 0;
+function rotate2d(x, y, yaw) {
   const cos = Math.cos(yaw);
   const sin = Math.sin(yaw);
-  const x = Number(point.x);
-  const y = Number(point.y);
-  return { x: tx + cos * x - sin * y, y: ty + sin * x + cos * y };
+  return { x: cos * x - sin * y, y: sin * x + cos * y };
+}
+
+function normalizeMapToOdom(value) {
+  if (!value || value.valid === false) return null;
+  if (!finiteNumber(Number(value.x)) || !finiteNumber(Number(value.y)) ||
+    !finiteNumber(Number(value.yaw))) {
+    return null;
+  }
+  return { x: Number(value.x), y: Number(value.y), yaw: Number(value.yaw), valid: true };
+}
+
+export function odomToMapPoint(point, mapToOdom) {
+  const transform = normalizeMapToOdom(mapToOdom);
+  if (!finitePoint(point) || !transform) return null;
+  const rotated = rotate2d(Number(point.x), Number(point.y), transform.yaw);
+  return { x: transform.x + rotated.x, y: transform.y + rotated.y };
 }
 
 export function mapToOdomPoint(point, mapToOdom) {
-  if (!finitePoint(point)) return null;
-  if (!mapToOdom || !mapToOdom.valid) return null;
-  const tx = Number(mapToOdom.x) || 0;
-  const ty = Number(mapToOdom.y) || 0;
-  const yaw = Number(mapToOdom.yaw) || 0;
-  const cos = Math.cos(yaw);
-  const sin = Math.sin(yaw);
-  const dx = Number(point.x) - tx;
-  const dy = Number(point.y) - ty;
-  return { x: cos * dx + sin * dy, y: -sin * dx + cos * dy };
+  const transform = normalizeMapToOdom(mapToOdom);
+  if (!finitePoint(point) || !transform) return null;
+  return rotate2d(
+    Number(point.x) - transform.x, Number(point.y) - transform.y, -transform.yaw);
 }
 
 export function transformPoint(point, fromFrame, toFrame, mapToOdom) {
@@ -115,27 +118,19 @@ export function transformPoint(point, fromFrame, toFrame, mapToOdom) {
   return null;
 }
 
-function normalizeMapToOdom(value) {
-  if (!value) return null;
-  if (value.valid === false) return null;
-  if (!finiteNumber(Number(value.x)) || !finiteNumber(Number(value.y)) ||
-    !finiteNumber(Number(value.yaw))) {
-    return null;
-  }
-  return { x: Number(value.x), y: Number(value.y), yaw: Number(value.yaw), valid: true };
+function resolveMapToOdom(localSnapshot) {
+  // Telemetry does not carry map->odom; without the local snapshot metadata the
+  // frames stay separate.
+  return normalizeMapToOdom(localSnapshot?.mapToOdom || null);
 }
 
-function mapToOdomFromTelemetry(telemetry, localSnapshot) {
-  const fromSnapshot = localSnapshot?.mapToOdom ||
-    (localSnapshot ? {
-      x: localSnapshot.map_to_odom?.x, y: localSnapshot.map_to_odom?.y,
-      yaw: localSnapshot.map_to_odom?.yaw, valid: localSnapshot.map_to_odom?.valid,
-    } : null);
-  const normalized = normalizeMapToOdom(fromSnapshot);
-  if (normalized) return normalized;
-  // Telemetry does not carry map->odom; without the local snapshot metadata
-  // the frames stay separate.
-  void telemetry;
+function transformYaw(yaw, fromFrame, toFrame, mapToOdom) {
+  const current = Number.isFinite(Number(yaw)) ? Number(yaw) : 0;
+  if (!fromFrame || !toFrame || fromFrame === toFrame) return current;
+  const transform = normalizeMapToOdom(mapToOdom);
+  if (!transform) return null;
+  if (fromFrame === 'odom' && toFrame === 'map') return current + transform.yaw;
+  if (fromFrame === 'map' && toFrame === 'odom') return current - transform.yaw;
   return null;
 }
 
@@ -143,12 +138,9 @@ function normalizeSnapshot(snapshot) {
   if (!snapshot) return null;
   return {
     ...snapshot,
-    originX: Number(snapshot.originX ?? snapshot.origin_x) || 0,
-    originY: Number(snapshot.originY ?? snapshot.origin_y) || 0,
-    mapToOdom: snapshot.mapToOdom || (snapshot.map_to_odom ? {
-      x: snapshot.map_to_odom.x, y: snapshot.map_to_odom.y,
-      yaw: snapshot.map_to_odom.yaw, valid: snapshot.map_to_odom.valid,
-    } : null),
+    originX: Number(snapshot.originX) || 0,
+    originY: Number(snapshot.originY) || 0,
+    mapToOdom: normalizeMapToOdom(snapshot.mapToOdom),
   };
 }
 
@@ -159,7 +151,7 @@ export function buildMapScene({
   telemetry = null, perception = null, nowRobotMs = 0, toFrame = 'map',
   mapToOdom = null, policy = null, localMap = null,
 } = {}) {
-  const transform = normalizeMapToOdom(mapToOdom) || mapToOdomFromTelemetry(telemetry, localMap);
+  const transform = normalizeMapToOdom(mapToOdom) || resolveMapToOdom(localMap);
   const scene = {
     pose: null, footprint: [], path: [], goal: null, waypoints: [],
     currentIndex: 0, navState: '', navSource: '', navGoalId: '',
@@ -170,12 +162,14 @@ export function buildMapScene({
   const poseX = Number(pose.x);
   const poseY = Number(pose.y);
   if (Number.isFinite(poseX) && Number.isFinite(poseY)) {
+    const poseFrame = pose.frame_id || 'map';
     const converted = transformPoint(
-      { x: poseX, y: poseY }, pose.frame_id || 'map', toFrame, transform);
-    if (converted) {
+      { x: poseX, y: poseY }, poseFrame, toFrame, transform);
+    const convertedYaw = transformYaw(pose.yaw_rad, poseFrame, toFrame, transform);
+    if (converted && convertedYaw !== null) {
       scene.pose = {
         x: converted.x, y: converted.y,
-        yaw: Number(pose.yaw_rad) || 0, frame: toFrame,
+        yaw: convertedYaw, frame: toFrame,
         vx: Number(pose.vx_mps) || 0, wz: Number(pose.wz_radps) || 0,
       };
     }
@@ -197,8 +191,9 @@ export function buildMapScene({
   scene.waypoints = (Array.isArray(nav.waypoints) ? nav.waypoints : [])
     .map((point) => {
       const converted = transformPoint(point, 'map', toFrame, transform);
-      return converted ? {
-        x: converted.x, y: converted.y, yaw: Number(point.yaw) || 0,
+      const convertedYaw = transformYaw(point.yaw, 'map', toFrame, transform);
+      return converted && convertedYaw !== null ? {
+        x: converted.x, y: converted.y, yaw: convertedYaw,
       } : null;
     })
     .filter(Boolean);
@@ -208,8 +203,9 @@ export function buildMapScene({
       nav.state !== 'unknown');
   if (goalPresent && goal) {
     const converted = transformPoint(goal, 'map', toFrame, transform);
-    if (converted) {
-      scene.goal = { x: converted.x, y: converted.y, yaw: Number(goal.yaw) || 0 };
+    const convertedYaw = transformYaw(goal.yaw, 'map', toFrame, transform);
+    if (converted && convertedYaw !== null) {
+      scene.goal = { x: converted.x, y: converted.y, yaw: convertedYaw };
     }
   }
 

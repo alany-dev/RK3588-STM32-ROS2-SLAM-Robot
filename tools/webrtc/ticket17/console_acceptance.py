@@ -19,134 +19,12 @@ from datetime import datetime, timezone
 import websockets
 
 
-def utc_now():
-    return datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
+from pathlib import Path
 
-
-class Cdp:
-    def __init__(self, ws_url):
-        self.ws_url = ws_url
-        self.ws = None
-        self.next_id = 1
-        self.pending = {}
-        self.sessions = {}
-
-    async def connect(self):
-        self.ws = await websockets.connect(self.ws_url, max_size=None)
-        self.reader = asyncio.create_task(self._reader())
-
-    async def _reader(self):
-        try:
-            async for raw in self.ws:
-                message = json.loads(raw)
-                if 'id' in message:
-                    future = self.pending.pop(message['id'], None)
-                    if future is None or future.done():
-                        continue
-                    if 'error' in message:
-                        future.set_exception(RuntimeError(f"CDP error: {message['error']}"))
-                    else:
-                        future.set_result(message.get('result', {}))
-                    continue
-                ctx = self.sessions.get(message.get('sessionId'))
-                if ctx is None:
-                    continue
-                method = message.get('method')
-                params = message.get('params', {})
-                if method == 'Runtime.exceptionThrown':
-                    details = params.get('exceptionDetails', {})
-                    ctx['errors'].append({
-                        'kind': 'exception',
-                        'text': details.get('text', '') + ' ' +
-                            (details.get('exception') or {}).get('description', ''),
-                    })
-                elif method == 'Runtime.consoleAPICalled' and params.get('type') in ('error', 'assert'):
-                    text = ' '.join(str(arg.get('value', arg.get('description', '')))
-                                    for arg in params.get('args', []))
-                    ctx['errors'].append({'kind': 'console.' + params['type'], 'text': text})
-                elif method == 'Log.entryAdded' and params.get('entry', {}).get('level') == 'error':
-                    ctx['errors'].append({'kind': 'log.error', 'text': params['entry'].get('text', '')})
-        except Exception as error:
-            for future in self.pending.values():
-                if not future.done():
-                    future.set_exception(RuntimeError(f'CDP reader stopped: {error}'))
-
-    async def send(self, method, params=None, session_id=None, timeout=20):
-        message_id = self.next_id
-        self.next_id += 1
-        future = asyncio.get_running_loop().create_future()
-        self.pending[message_id] = future
-        payload = {'id': message_id, 'method': method, 'params': params or {}}
-        if session_id:
-            payload['sessionId'] = session_id
-        await self.ws.send(json.dumps(payload))
-        try:
-            return await asyncio.wait_for(future, timeout)
-        except asyncio.TimeoutError:
-            self.pending.pop(message_id, None)
-            raise RuntimeError(f'{method}: timeout')
-
-
-async def open_target(cdp, name, url):
-    created = await cdp.send('Target.createTarget', {'url': 'about:blank'})
-    attached = await cdp.send('Target.attachToTarget', {
-        'targetId': created['targetId'], 'flatten': True,
-    })
-    ctx = {
-        'name': name, 'target_id': created['targetId'],
-        'session_id': attached['sessionId'], 'errors': [],
-    }
-    cdp.sessions[ctx['session_id']] = ctx
-    await cdp.send('Runtime.enable', {}, ctx['session_id'])
-    await cdp.send('Log.enable', {}, ctx['session_id'])
-    await cdp.send('Page.enable', {}, ctx['session_id'])
-    await cdp.send('Page.navigate', {'url': url}, ctx['session_id'])
-    return ctx
-
-
-async def evaluate(cdp, ctx, expression, timeout=15):
-    response = await cdp.send('Runtime.evaluate', {
-        'expression': expression, 'awaitPromise': True, 'returnByValue': True,
-    }, ctx['session_id'], timeout)
-    if 'exceptionDetails' in response:
-        details = response['exceptionDetails']
-        raise RuntimeError(f"evaluate failed: {details.get('text')} {(details.get('exception') or {}).get('description', '')}")
-    return response.get('result', {}).get('value')
-
-
-async def wait_for(cdp, ctx, expression, timeout_s, label, interval_s=0.25):
-    start = time.monotonic()
-    last = None
-    while time.monotonic() - start < timeout_s:
-        try:
-            last = await evaluate(cdp, ctx, expression)
-            if last:
-                return last
-        except Exception as error:
-            last = str(error)
-        await asyncio.sleep(interval_s)
-    raise RuntimeError(f'timeout waiting for {label} (last={last!r})')
-
-
-async def snapshot(cdp, ctx):
-    return await evaluate(cdp, ctx, 'window.__robotConsole ? window.__robotConsole.snapshot() : null')
-
-
-async def click(cdp, ctx, element_id):
-    return await evaluate(cdp, ctx, f"(() => {{ const n = document.getElementById({json.dumps(element_id)}); if (!n) return false; n.click(); return true; }})()")
-
-
-async def bring_to_front(cdp, ctx):
-    await cdp.send('Page.bringToFront', {}, ctx['session_id'])
-    await wait_for(cdp, ctx, "document.visibilityState === 'visible'", 5, f"{ctx['name']} visible")
-    await asyncio.sleep(0.2)
-
-
-def check(condition, message, details=None):
-    if not condition:
-        suffix = '' if details is None else ' (' + json.dumps(details, ensure_ascii=False)[:600] + ')'
-        raise RuntimeError(f'check failed: {message}{suffix}')
-
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'common'))
+from cdp_console import (
+    Cdp, open_target, evaluate, wait_for, snapshot, click, bring_to_front, check, utc_now,
+)
 
 def varint(value):
     out = []
@@ -422,9 +300,13 @@ async def run(options):
         await wait_for(cdp, operator, "(() => { const s = window.__robotConsole?.snapshot(); return !!(s && s.role === 'operator' && s.data && s.data.authenticated && s.av && s.av.controlOpen && s.av.videoTrack && s.av.audioTrack); })()", 30, 'operator console ready')
         await wait_for(cdp, operator, "window.__robotConsole.snapshot().telemetry !== null", 15, 'operator telemetry')
         await wait_for(cdp, operator, "(() => { const m = window.__robotConsole.snapshot().maps; return !!(m.global && m.global.imageReady && m.local && m.local.imageReady); })()", 20, 'operator maps decoded')
+        # The perception fixtures are stamped from the av-control clock offset;
+        # wait until ping/pong convergence before building their timestamps.
+        await wait_for(cdp, operator, "window.__robotConsole.snapshot().av.clock.valid === true", 10, 'av-control clock converged')
         step('verify map rendering and local version replacement')
         first_maps = (await snapshot(cdp, operator))['maps']
-        await asyncio.sleep(1.6)
+        initial_local_version = first_maps['local']['version']
+        await wait_for(cdp, operator, f"(() => {{ const m = window.__robotConsole.snapshot().maps; return !!(m.local && m.local.version > {initial_local_version}); }})()", 8, 'local map version replacement')
         second_snap = await snapshot(cdp, operator)
         second_maps = second_snap['maps']
         pixels = await evaluate(cdp, operator, CANVAS_PIXELS)
@@ -458,6 +340,7 @@ async def run(options):
             navGoalDom: document.getElementById('nav-goal').textContent,
             navRouteDom: document.getElementById('nav-route').textContent,
             hasHealth: Boolean(health),
+            seq: t.seq,
             pose: pose, nav: nav, vehicle: vehicle,
             degradedReason: t.degraded_reason || '',
           };
@@ -469,7 +352,7 @@ async def run(options):
         check(('x ' + expected_x) in panel['poseText'], 'pose panel matches telemetry x', panel['poseText'])
         check('control p95' in panel['latencyText'] and 'arbiter p95' in panel['latencyText'], 'latency panel shows both p95', panel['latencyText'])
         check(panel['servicesText'].startswith('av='), 'services panel shows health services', panel['servicesText'])
-        check(str((second_snap.get('telemetry') or {}).get('seq')) in panel['telemetryText'] or 'seq ' in panel['telemetryText'], 'telemetry seq shown')
+        check(f"seq {panel['seq']}" in panel['telemetryText'], 'telemetry seq shown', panel['telemetryText'])
         result['steps']['telemetry_panels'] = {
             'pose': panel['poseText'], 'nav': panel['navText'], 'health': panel['healthText'],
             'services': panel['servicesText'], 'latency': panel['latencyText'],
@@ -493,9 +376,9 @@ async def run(options):
         check(matched_overlay['objects'][0]['drawable'] is True, 'matched object drawable', matched_overlay)
         check('#3 person' in matched_list, 'perception list shows object id/class', matched_list)
         check('模式 matched' in matched_status or 'matched' in matched_status, 'perception status shows mode', matched_status)
+        await evaluate(cdp, operator, "window.__robotConsole.redraw()")
         pixels_on = await evaluate(cdp, operator, CANVAS_PIXELS)
-        await evaluate(cdp, operator, "window.__robotConsole.setPerceptionMode('off')")
-        await asyncio.sleep(0.35)
+        await evaluate(cdp, operator, "(() => { window.__robotConsole.setPerceptionMode('off'); window.__robotConsole.redraw(); return true; })()")
         pixels_off = await evaluate(cdp, operator, CANVAS_PIXELS)
         check(pixels_on['osd']['bright'] > pixels_off['osd']['bright'], 'matched overlay draws onto the video OSD canvas', {'on': pixels_on['osd'], 'off': pixels_off['osd']})
         result['steps']['matched_overlay'] = {
@@ -506,7 +389,6 @@ async def run(options):
 
         step('TTL expiry')
         await evaluate(cdp, operator, "window.__robotConsole.setPerceptionMode('matched')")
-        await asyncio.sleep(0.45)
         await wait_for(cdp, operator, "(() => { const o = window.__robotConsole.snapshot().perception.overlay; return !!(o && o.expired && !o.drawable); })()", 3, 'perception TTL expiry')
         expired_overlay = (await snapshot(cdp, operator))['perception']['overlay']
         result['steps']['ttl'] = {'expired': expired_overlay['expired'], 'reason': expired_overlay['reason'], 'age_ms': expired_overlay['ageMs']}
@@ -525,8 +407,7 @@ async def run(options):
         await feed_fixture(cdp, operator, frame2, warn_bytes)
         await wait_for(cdp, operator, "(() => { const o = window.__robotConsole.snapshot().perception.overlay; return !!(o && o.mode === 'live' && o.objects[0] && o.objects[0].drawable && o.objects[0].gate === 'warn'); })()", 5, 'live warn gate')
         warn_overlay = (await snapshot(cdp, operator))['perception']['overlay']
-        await asyncio.sleep(0.05)
-        now3 = await robot_now_ms(cdp, operator)
+        now3 = max(await robot_now_ms(cdp, operator), now2 + 0.05)
         frame3 = build_frame_meta(42, int(now3 * 1_000_000))
         hide_obj = default_object({
             'pos_map_capture': [0, 0, 5], 'pos_cam_capture': [0, 0, 5],
@@ -551,6 +432,7 @@ async def run(options):
         await evaluate(cdp, operator, "window.__robotConsole.rebuildData()")
         await wait_for(cdp, operator, f"""(() => {{ const s = window.__robotConsole.snapshot(); const m = s.maps; return !!(s.data.pcState === 'connected' && s.data.authenticated && s.telemetry && m.global && m.global.imageReady && m.local && m.local.imageReady && m.stats.complete > {complete_before}); }})()""", 25, 'reconnect snapshot')
         after_reconnect = await snapshot(cdp, operator)
+        await evaluate(cdp, operator, "window.__robotConsole.redraw()")
         pixels_after = await evaluate(cdp, operator, CANVAS_PIXELS)
         check(pixels_after['global']['bright'] > 1000 and pixels_after['local']['colored'] > 1000, 'maps re-rendered after reconnect', pixels_after)
         result['steps']['reconnect'] = {
@@ -598,7 +480,7 @@ async def run(options):
         check(viewer_ui['viewerNoteHidden'] is False, 'viewer read-only note shown', viewer_ui)
         check(viewer_ui['roleBadge'].startswith('viewer'), 'role badge switches immediately', viewer_ui)
         check('只读' in viewer_ui['motionReason'], 'read-only reason shown', viewer_ui)
-        rejected = await evaluate(cdp, operator, "window.__robotConsole.rawRequest('estop_request', { reason: 'role_revoked_test' }).then((r) => ({ accepted: r.accepted, reason: r.reason, type: r.type }))", 15)
+        rejected = await evaluate(cdp, operator, "window.__robotConsole.rawRequest('estop_request', { reason: 'role_revoked_test' }).then((r) => ({ accepted: r.accepted, reason: r.reason, type: r.type }))")
         check(rejected['accepted'] is False and rejected['reason'] == 'forbidden', 'Data node rejects revoked viewer request', rejected)
         after_rejected = await snapshot(cdp, operator)
         check(after_rejected['control']['estop_latched'] is False, 'rejected E-stop did not latch', after_rejected['control'])

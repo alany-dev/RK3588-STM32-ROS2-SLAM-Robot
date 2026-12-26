@@ -23,7 +23,7 @@ import {
 } from './map-renderer.js';
 import {
   acceptPerceptionMessage, decodeObjectMask, depthToRgba, evaluatePerception,
-  maskImageRect, parsePerceptionMessage,
+  isPerceptionMode, maskImageRect, parsePerceptionMessage,
 } from './perception.js';
 import {
   describeDegraded, mapMetaText, mediaLatencyText, mediaStateText,
@@ -704,13 +704,27 @@ function registerVideoFrame(video, generation) {
     times.push(now);
     while (times.length > 0 && now - times[0] > 1000) times.shift();
     if (metadata && metadata.rtpTimestamp !== undefined) {
-      const frameMeta = state.av.frameBuffer.findByRtpTimestamp(metadata.rtpTimestamp, 10);
+      let frameMeta = state.av.frameBuffer.findByRtpTimestamp(metadata.rtpTimestamp, 10);
+      let nearestFrame = false;
+      let frameMetaUncertaintyMs = 0;
+      if (!frameMeta) {
+        // No exact frame_meta: fall back to the nearest buffered frame and carry
+        // the RTP distance as a timestamp uncertainty for 3D live projection.
+        const nearest = state.av.frameBuffer.nearestByRtpTimestamp(metadata.rtpTimestamp);
+        if (nearest && nearest.deltaTicks <= 90000 * 0.5) {
+          frameMeta = nearest.meta;
+          nearestFrame = true;
+          frameMetaUncertaintyMs = nearest.deltaTicks / 90;
+        }
+      }
       if (frameMeta) {
         state.av.matchedFrame = {
           meta: frameMeta,
           expectedDisplayTime: Number(metadata.expectedDisplayTime),
           presentationTime: Number(metadata.presentationTime),
           receivedAt: now,
+          nearestFrame,
+          frameMetaUncertaintyMs,
         };
         if (state.av.clock.valid) {
           const captureMs = Number(frameMeta.capture_ts_mono_ns) / 1e6;
@@ -1430,7 +1444,7 @@ function drawPerceptionOverlay(context, width, height, message, overlay) {
   context.save();
   context.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
   context.textBaseline = 'top';
-  if (overlay.mode === 'matched') {
+  if (overlay.drawMasks || overlay.mode === 'matched') {
     for (let index = 0; index < decisions.length; index += 1) {
       const decision = decisions[index];
       const object = message.objects[index];
@@ -2147,7 +2161,7 @@ function roleAllowsButton(roles, role) {
   return roles.includes(role);
 }
 
-function render() {
+function render(overlayArg = null) {
   if (!el.console) return;
   const caps = computeCapabilities();
   state.caps = caps;
@@ -2220,7 +2234,8 @@ function render() {
   setText('nav-route', panels.navRoute);
   setText('global-map-meta', mapMetaText(state.maps.global, '全局地图'));
   setText('local-map-meta', mapMetaText(state.maps.local, '局部代价地图'));
-  const overlay = refreshPerceptionOverlay();
+  const overlay = overlayArg || refreshPerceptionOverlay();
+  state.perception.overlay = overlay;
   setText('perception-status', perceptionStatusText({
     message: state.perception.message,
     overlay,
@@ -2349,7 +2364,7 @@ function render() {
   ensureMotionLoop();
 }
 
-function drawOsd() {
+function drawOsd(overlayArg = null) {
   const canvas = el['video-osd'];
   const video = el['remote-video'];
   if (!canvas || !video) return;
@@ -2369,7 +2384,8 @@ function drawOsd() {
   if (!context) return;
   context.setTransform(dpr, 0, 0, dpr, 0, 0);
   context.clearRect(0, 0, width, height);
-  const overlay = refreshPerceptionOverlay();
+  const overlay = overlayArg || refreshPerceptionOverlay();
+  state.perception.overlay = overlay;
   drawPerceptionOverlay(context, width, height, state.perception.message, overlay);
   const frameTimes = state.av.frameTimes;
   let fps = state.av.linkStats.fps;
@@ -2496,7 +2512,7 @@ function bindEvents() {
   });
   el['overlay-mode']?.addEventListener('change', (event) => {
     const value = event.target.value;
-    if (value === 'matched' || value === 'live' || value === 'off') {
+    if (isPerceptionMode(value)) {
       state.perception.mode = value;
       scheduleRender();
     }
@@ -2548,9 +2564,10 @@ function boot() {
     .catch(() => setText('web-health', '信令服务不可达'));
   readPairingCodeFromUrl(true);
   osdTimer = setInterval(() => {
-    drawOsd();
+    const overlay = refreshPerceptionOverlay();
+    drawOsd(overlay);
     drawMaps();
-    render();
+    render(overlay);
   }, 250);
   showLogin('');
   render();
@@ -2672,6 +2689,13 @@ function boot() {
         dataLink.rebuild('debug');
         return true;
       },
+      redraw: () => {
+        const overlay = refreshPerceptionOverlay();
+        drawOsd(overlay);
+        drawMaps();
+        render(overlay);
+        return true;
+      },
       feedFrameMeta: (meta) => {
         if (!meta || typeof meta !== 'object') return false;
         state.av.lastFrameMeta = meta;
@@ -2686,7 +2710,7 @@ function boot() {
         return true;
       },
       setPerceptionMode: (mode) => {
-        if (mode === 'matched' || mode === 'live' || mode === 'off') {
+        if (isPerceptionMode(mode)) {
           state.perception.mode = mode;
           scheduleRender();
           return true;

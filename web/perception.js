@@ -51,6 +51,12 @@ export const DEFAULT_PERCEPTION_POLICY = {
 const MATCH_TOLERANCE_MS = 33.4; // matches one 30 fps frame interval
 const VELOCITY_USABLE = new Set(['valid', 'preliminary', 'stale']);
 
+export const PERCEPTION_MODES = ['matched', 'live', 'off'];
+
+export function isPerceptionMode(value) {
+  return PERCEPTION_MODES.includes(value);
+}
+
 function isFiniteNumber(value) {
   return typeof value === 'number' && Number.isFinite(value);
 }
@@ -463,6 +469,7 @@ function projectToPixel(pointMap, mapFromBase, baseFromCamera, k, policy) {
 // 2 px / 8 px solid/warn/hide gate.
 export function compensateLiveObject({
   object, meta, mapFromBase, baseFromCamera, displayTsNs, policy,
+  timeUncertaintyS = 0,
 }) {
   const p = { ...DEFAULT_PERCEPTION_POLICY, ...policy };
   if (!object || object.has_3d === false) {
@@ -497,7 +504,7 @@ export function compensateLiveObject({
   const termV = sigmaV * horizon;
   const termA = 0.5 * p.aMaxPriorMps2 * horizon * horizon;
   const termEgo = p.egoPoseSigmaM;
-  const termTime = speed * p.timeSyncSigmaS;
+  const termTime = speed * (p.timeSyncSigmaS + Math.max(0, timeUncertaintyS));
   const residualSigmaM = Math.sqrt(
     termV * termV + termA * termA + termEgo * termEgo + termTime * termTime);
   const projection = projectToPixel(
@@ -551,11 +558,60 @@ function displayPoses(displayFrame, meta) {
   return { mapFromBase, baseFromCamera };
 }
 
+function matchedCaptureDecisions(perception) {
+  const decisions = [];
+  for (const object of perception.objects) {
+    const box = Array.isArray(object.box2d_capture) &&
+      object.box2d_capture.length >= 4 ? object.box2d_capture.map(Number) : null;
+    const boxValid = box && box.every(Number.isFinite) &&
+      box[2] > box[0] && box[3] > box[1];
+    let reason = '';
+    if (object.state && object.state !== 'active') reason = object.state;
+    else if (object.occluded) reason = 'occluded';
+    else if (!boxValid) reason = 'no_box';
+    decisions.push({
+      trackId: object.track_id,
+      className: object.class_name || 'object',
+      confidence: finiteOr(Number(object.confidence), 0),
+      state: object.state || 'active',
+      occluded: Boolean(object.occluded),
+      drawable: reason === '',
+      reason,
+      box: boxValid ? box : null,
+      maskable: Boolean(object.mask),
+      velocityState: object.vel_state || 'none',
+      speedMps: finiteOr(Number(object.speed_mps), 0),
+    });
+  }
+  const depthValid = Boolean(perception.depth && perception.depth.length > 0);
+  return { decisions, depthValid };
+}
+
+// Ticket 11 contract: missing ego pose, EIS validity or mismatched calibration
+// means no 3D live projection; fall back to the matched capture-frame 2D
+// overlay and report degraded.
+function liveProjectionIssue(displayFrame, meta) {
+  if (!meta?.eis || meta.eis.valid === false) return 'no_eis';
+  const kVersion = meta?.k?.calibration_version;
+  const frameKVersion = displayFrame?.k_stab_version;
+  if (kVersion && frameKVersion && kVersion !== frameKVersion) {
+    return 'calibration_mismatch';
+  }
+  const calibration = meta?.k?.calibration_version || meta?.eis?.calibration_version;
+  const frameCalibration = displayFrame?.calibration_version;
+  if (calibration && frameCalibration && calibration !== frameCalibration) {
+    return 'calibration_mismatch';
+  }
+  return '';
+}
+
 // Decides what can be drawn for the current displayed video frame.  Modes:
 //   matched - default; 2D boxes/masks/depth from the capture frame (frame_id or
 //             capture timestamp must match the displayed frame)
 //   live    - gated reprojection onto the latest displayed frame (2/8 px gate,
-//             no masks); requires valid frame pose + calibration
+//             no masks); requires valid frame pose + EIS + calibration.  When
+//             those are missing but the frame matches the capture frame it
+//             degrades to the matched 2D overlay and reports `degraded`.
 //   off     - nothing drawn
 export function evaluatePerception({
   perception, displayFrame = null, nowRobotMs = null, mode = 'matched',
@@ -565,6 +621,9 @@ export function evaluatePerception({
     mode, drawable: false, reason: '', matched: false, alignmentMs: null,
     expired: false, ageMs: 0, ttlRemainingMs: 0, drawMasks: false,
     drawDepth: false, objects: [], frameId: null, publishTsUs: null,
+    degraded: false, degradedReason: '', fallback: '',
+    nearestFrame: Boolean(displayFrame?.nearestFrame),
+    frameMetaUncertaintyMs: 0,
   };
   if (!perception || !perception.header) {
     return { ...empty, reason: 'no_perception' };
@@ -575,49 +634,29 @@ export function evaluatePerception({
     ? displayFrame.capture_ts_mono_ns / 1e6 : publishMs;
   const nowMs = isFiniteNumber(nowRobotMs) ? nowRobotMs : fallbackNowMs;
   const ageMs = Math.max(0, nowMs - publishMs);
+  const alignment = computeAlignment({ perception, displayFrame });
+  const frameUncertaintyMs = Number(displayFrame?.frameMetaUncertaintyMs);
   const base = {
     ...empty,
     frameId: perception.header.frameId,
     publishTsUs: perception.header.publishTsUs,
     ageMs,
     ttlRemainingMs: Math.max(0, p.ttlMs - ageMs),
-    alignmentMs: computeAlignment({ perception, displayFrame }).alignmentMs,
+    alignmentMs: alignment.alignmentMs,
+    matched: alignment.matched,
+    nearestFrame: Boolean(displayFrame?.nearestFrame),
+    frameMetaUncertaintyMs: Number.isFinite(frameUncertaintyMs)
+      ? Math.max(0, frameUncertaintyMs) : 0,
   };
   if (ageMs > p.ttlMs) {
     return { ...base, expired: true, reason: 'expired' };
   }
+  if (!isPerceptionMode(mode)) return { ...base, reason: 'invalid_mode' };
   if (mode === 'off') return { ...base, reason: 'off' };
-  const alignment = computeAlignment({ perception, displayFrame });
-  base.matched = alignment.matched;
-  base.alignmentMs = alignment.alignmentMs;
   if (mode === 'matched') {
     if (!displayFrame) return { ...base, reason: 'no_display_frame' };
     if (!alignment.matched) return { ...base, reason: alignment.reason };
-    const decisions = [];
-    for (const object of perception.objects) {
-      const box = Array.isArray(object.box2d_capture) &&
-        object.box2d_capture.length >= 4 ? object.box2d_capture.map(Number) : null;
-      const boxValid = box && box.every(Number.isFinite) &&
-        box[2] > box[0] && box[3] > box[1];
-      let reason = '';
-      if (object.state && object.state !== 'active') reason = object.state;
-      else if (object.occluded) reason = 'occluded';
-      else if (!boxValid) reason = 'no_box';
-      decisions.push({
-        trackId: object.track_id,
-        className: object.class_name || 'object',
-        confidence: finiteOr(Number(object.confidence), 0),
-        state: object.state || 'active',
-        occluded: Boolean(object.occluded),
-        drawable: reason === '',
-        reason,
-        box: boxValid ? box : null,
-        maskable: Boolean(object.mask),
-        velocityState: object.vel_state || 'none',
-        speedMps: finiteOr(Number(object.speed_mps), 0),
-      });
-    }
-    const depthValid = Boolean(perception.depth && perception.depth.length > 0);
+    const { decisions, depthValid } = matchedCaptureDecisions(perception);
     const drawable = decisions.some((entry) => entry.drawable) || depthValid;
     return {
       ...base,
@@ -630,17 +669,39 @@ export function evaluatePerception({
   }
   // live gated overlay
   if (!displayFrame) return { ...base, reason: 'no_display_frame' };
+  const liveDegraded = (issue) => {
+    if (alignment.matched) {
+      const { decisions, depthValid } = matchedCaptureDecisions(perception);
+      const drawable = decisions.some((entry) => entry.drawable) || depthValid;
+      return {
+        ...base, mode: 'live', degraded: true, degradedReason: issue,
+        fallback: 'matched', drawable, reason: issue,
+        drawMasks: drawable, drawDepth: drawable && depthValid,
+        objects: decisions,
+      };
+    }
+    return {
+      ...base, mode: 'live', degraded: true, degradedReason: issue,
+      fallback: '', drawable: false, reason: issue, objects: [],
+    };
+  };
+  const projectionIssue = liveProjectionIssue(displayFrame, perception.meta);
+  if (projectionIssue) return liveDegraded(projectionIssue);
   const { mapFromBase, baseFromCamera } = displayPoses(displayFrame, perception.meta);
-  if (!mapFromBase || !baseFromCamera) {
-    return { ...base, reason: 'no_pose' };
+  if (!mapFromBase || !baseFromCamera) return liveDegraded('no_pose');
+  const k = perception.meta && perception.meta.k;
+  if (!k || k.valid === false || !(Number(k.fx) > 0) || !(Number(k.fy) > 0) ||
+    !(Number(k.width) > 0) || !(Number(k.height) > 0)) {
+    return liveDegraded('no_calibration');
   }
   const displayTsNs = isFiniteNumber(displayFrame.capture_ts_mono_ns)
     ? displayFrame.capture_ts_mono_ns : nowMs * 1e6;
+  const timeUncertaintyS = base.frameMetaUncertaintyMs / 1000;
   const decisions = [];
   for (const object of perception.objects) {
     const result = compensateLiveObject({
       object, meta: perception.meta, mapFromBase, baseFromCamera,
-      displayTsNs, policy: p,
+      displayTsNs, policy: p, timeUncertaintyS,
     });
     decisions.push({
       trackId: object.track_id,
@@ -670,7 +731,6 @@ export function evaluatePerception({
     objects: decisions,
   };
 }
-
 // Colorizes the <=192x108 uint16 millimetre depth grid for the matched-frame
 // overlay.  0 means missing.  Returns RGBA bytes (row-major).
 export function depthToRgba(depth, width, height) {
