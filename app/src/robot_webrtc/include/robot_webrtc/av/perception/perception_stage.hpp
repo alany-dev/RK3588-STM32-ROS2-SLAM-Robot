@@ -45,12 +45,13 @@ struct PerceptionStageConfig
   // stretch FP16 baseline.  Paths point at the deployed model directory; the
   // AV node can override them from parameters.
   std::string seg_model_path = "/opt/robot_webrtc/models/yolo26n-seg-rk3588.rknn";
-  std::string depth_model_path = "/opt/robot_webrtc/models/yolo26n-depth-rk3588.rknn";
+  std::string depth_model_path =
+    "/opt/robot_webrtc/models/yolo26n-depth-640x480-int8.rknn";
   uint32_t seg_input_width = 640;
   uint32_t seg_input_height = 640;
   InputMode seg_input_mode = InputMode::kLetterbox;
-  uint32_t depth_input_width = 768;
-  uint32_t depth_input_height = 768;
+  uint32_t depth_input_width = 640;
+  uint32_t depth_input_height = 480;
   InputMode depth_input_mode = InputMode::kStretch;
   uint8_t letterbox_value = 114;
   // Per-worker RKNN core masks: "auto,auto", "0,1", "7,7", ...

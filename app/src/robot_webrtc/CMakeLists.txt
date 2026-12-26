@@ -243,7 +243,18 @@ add_library(robot_webrtc_av_core STATIC
   src/av/perception/perception_stage.cpp
   src/av/perception/perception_diagnostics.cpp
   src/av/perception/rknn_model.cpp
+  src/av/perception/seg_decode.cpp
+  src/av/perception/depth_decode.cpp
+  src/av/perception/perception_postprocess.cpp
+  src/av/perception/perception_compensation.cpp
+  src/av/perception/byte_track.cpp
+  src/av/perception/av_perception_codec.cpp
+  src/av/perception/perception_processor.cpp
 )
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
+  set_source_files_properties(src/av/perception/seg_decode.cpp PROPERTIES
+    COMPILE_OPTIONS "-march=armv8.2-a+fp16")
+endif()
 target_include_directories(robot_webrtc_av_core PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>
@@ -469,6 +480,9 @@ if(BUILD_TESTING)
       robot_webrtc_av_core)
     robot_webrtc_add_gtest(
       test_perception_stage test/unit/av/test_perception_stage.cpp
+      robot_webrtc_av_core)
+    robot_webrtc_add_gtest(
+      test_perception_processor test/unit/av/test_perception_processor.cpp
       robot_webrtc_av_core)
     set_tests_properties(test_perception_stage PROPERTIES TIMEOUT 120)
 

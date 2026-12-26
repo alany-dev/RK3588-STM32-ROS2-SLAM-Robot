@@ -124,7 +124,7 @@ Data 节点在同一个 Data PeerConnection 上向已认证会话推送两条遥
 `av/perception/` 实现 ROS-free 的 `PerceptionStage`：EIS 稳定帧消费者 `offer()` 非阻塞保留一个最新帧到 inbox；
 dispatcher 按 `frame_id` + 自适应 stride（默认 30 fps 输入、10 fps 目标 → stride=3）选中候选帧，把 NV12 像素复制到 AI 自己拥有的
 有界共享帧环（默认 4 槽），再同时投给 seg/depth 两个独立 WorkerPool；每个模型 worker 独占一个 RKNN context、各自独立 IO mem
-（`dup_context` 默认 **false**：WP0 实测 RKNN 2.3.2 的 `rknn_dup_context` 与零拷贝 native 输出组合下 dup context 不写 native 输出，启用前需逐模型验证契约），`prepareInput()` 做 RGA letterbox（seg 640，灰边 114）或 stretch（depth 768）直写 RKNN 输入 mem，
+（`dup_context` 默认 **false**：WP0 实测 RKNN 2.3.2 的 `rknn_dup_context` 与零拷贝 native 输出组合下 dup context 不写 native 输出，启用前需逐模型验证契约），`prepareInput()` 做 RGA letterbox（seg 640，灰边 114）或 stretch（depth 640×480 INT8）直写 RKNN 输入 mem，
 `run()` 阻塞推理并把 `RKNN_QUERY_NATIVE_NHWC_OUTPUT_ATTR` 紧凑输出（FP16/INT8）复制为 `RawTensor`；join 线程按 `frame_id` 顺序等
 同帧两模型完成（超时/单模型失败也可发布 partial），超过 TTL 的结果丢弃计数，通过 `set_result_sink` 交给票 20 的后处理与
 `av-perception` 发布。降级梯级为 10 Hz → 5 Hz → 关深度 → 停 AI（持续压力窗口 + 稳定恢复窗口的迟滞），RGA 并发有界（默认 2）。
@@ -141,10 +141,13 @@ dispatcher 按 `frame_id` + 自适应 stride（默认 30 fps 输入、10 fps 目
   `perception_input_fps`、`perception_target_fps`、`perception_min_fps`、`perception_max_fps`、`perception_adaptive`、
   `perception_max_rga_concurrency`、`perception_worker_cpus`、`perception_control_cpus`。核心掩码写法：`auto,auto`、`0,1`、`7,7`、`0+1,2`。
   输入尺寸必须为 32 的倍数；非法配置记录告警并关闭感知，不阻塞媒体。
-  **CPU 亲和默认值（RK3588）**：`perception_worker_cpus` 默认 `4,5,6,7`（A76）、`perception_control_cpus` 默认 `0,1,2,3`（A55）。
+  **CPU 亲和默认值（RK3588，票 20 调整后）**：`perception_worker_cpus` 默认 `4,5,6,7`（A76）、`perception_control_cpus` 默认 `5`（A76 的 joiner/dispatcher；dispatcher/joiner 都落 5）。
   原因：RKNN 在 `rknn_run()` 内执行 CPU 算子（n-depth 640×480 有 3 个 CPU Resize，seg 也有 CPU 阶段）和 native 输出拷贝，
   都跑在 worker 线程上；worker 落 A55 时整进程 taskset 对照 2+2 stage p95 108.1 ms、seg run p50 100 ms、depth run p50 69.8 ms，
   落 A76 时为 p95 65.2 ms、60.6 ms、40.1 ms（`tools/npu/yolo26/results/ablation/perception_stage_smoke.md` §6）。
+  票 19 时 control 默认在 A55（`0,1,2,3`）；票 20 把 post-processing/融合/编码放在 joiner 线程后，joiner 也必须落 A76（独立核 5），
+  否则 1080p EIS-bypass 几何下 publish p95 会从 ~89 ms 涨到 ~110 ms（含视频并发、SOF 回填），见
+  `tools/npu/yolo26/results/ablation/perception_system_smoke.md`。
 - **诊断**：`perception.*` 键（`perception_diagnostics_fields`）包含队列/环水位、drop/TTL/超时/迟到/单模型失败计数、
   `perception.model_max_ms_{p50,p95,p99,max}`、`perception.join_ms_*`、`perception.system_ms_*`（采集 SOF→join 完成）、
   seg/depth 的 RGA prepare 与 run 分位、stride/fps 与 `perception.degrade.*`。
@@ -171,6 +174,19 @@ dispatcher 按 `frame_id` + 自适应 stride（默认 30 fps 输入、10 fps 目
     优于参考 44 ms（`tools/npu/yolo26/results/ablation/seg_postprocess_opt.md`）。
   - **结论**：绑 A76 后阶段级 p95 64–69 ms、10 分钟 stage 长跑 0 丢帧；但采集 DQ（16.4 ms）+ EIS（1.9 ms）+ CPU 后处理（~4.6 ms）+
     3D/跟踪/发布仍需计入，典型拼装约 93–97 ms、**无余量**；完整 `av-perception` 发布 gate 归票 20 系统联调，当前未实测证明满足、不关闭票 19。
+## 感知后处理、2D/3D 融合、位姿补偿与 av-perception（票 20）
+
+- **模块**：`av/perception/` 新增 ROS-free `PerceptionProcessor`（`perception_processor.*`），组合：`seg_decode.*`（票 19 生产 seg 2D decode，Model mask）、`byte_track.*`（两阶段 ByteTrack，低分检测仍更新既有轨迹，0.5 s lost buffer，实际时间戳 dt）、`depth_decode.*`（640×480 INT8/FP16 深度反量化 → 融合网格双线性下采样 → ≤192×108 uint16 mm 发布深度）、`perception_postprocess.*`（ticket 05 移植：路面 RANSAC、mask 中位深度、框底 contact hybrid、`r` 推回、Theil–Sen 世界速度）、`perception_compensation.*`（发布/显示时 ego 位姿 + 目标 CV 预测、τ=0.5 s 衰减、1.0 s 停止预测、2 px/8 px 门控与 0.2 m 预算）、`av_perception_codec.*`（长度前缀二进制消息与 RLE mask）；公共类型在 `perception_types.hpp`。
+- **链路口径**：`PerceptionStage` 的 result sink（joiner 线程）把同帧 seg+depth 结果交给 `PerceptionProcessor::process()`：seg decode → ByteTrack（按 capture SOF 时间）→ 深度解码/网格 → 路面平面 + 目标 3D（capture 时刻 map 坐标）→ Theil–Sen 速度（dep 帧真实 SOF 时间戳的世界坐标样本，3 s 窗、≥6 样本、覆盖率 ≥0.8、最大间隔 ≤0.7 s）→ 发布时补偿 → 序列化并调用 `webrtc_->submit_perception()` latest-only 发布。**不做 dep→seg 捕获时对齐补偿**。
+- **坐标/几何**：图像平面为 stabilized 画面；K 优先取 `FrameMeta.eis.k_stab`（EIS 启用/lookahead=0），不可用时用 AV 节点参数 `perception_fx/fy/cx/cy` 回退；融合网格默认 1/4（1536×864 → 384×216，1080p → 480×270）；目标 3D 经 capture 时刻 `map←base_link` 与 `base_link←camera` TF 转 map，深度发布为 uint16 毫米（无效为 0）。
+- **深度缺失**：当前帧无有效深度（推理失败/超时/解码失败/有效像素比 < `min_depth_valid_ratio`）时继续 10 Hz 发 seg-only：`depth_valid=false`、`depth_frame_id=0`、无深度数组，跳过平面/3D/速度，`comp_mode="none"`、`omit_reason="depth_missing"`；不沿用上一帧深度，恢复后清空平面/速度窗并计数 `depth_recovery_resets`。结果在 `PerceptionProcessor` 再次按 `ttl_ms`（默认 300 ms，参数 `perception_result_ttl_ms`）丢弃并计数。
+- **`av-perception` 消息**：4 字节小端长度前缀 + 64 字节固定头（magic/version/flags/frame_id/capture/fusion/publish 时间戳/metadata_bytes/depth_bytes/depth 宽高/object/mask 数量/mask_bytes/payload_bytes）+ JSON 元数据 + 深度（≤192×108 uint16 LE mm）+ RLE mask。元数据含同日帧 `capture_ts_us`、`publish_ts_us`、`depth_valid`、`depth_frame_id`、`depth_age_ms`（采集→发布年龄）、`comp_mode`、`seg` 几何、`k`（含 source/calibration_version）、`eis`（valid/enabled/virtual_rotation/source_crop/lookahead_frames/calibration_version）、`depth` 输入几何/mode、`plane`（n/d0/camera_height_m/inlier_ratio/residual_m/method）、`ego.capture`/`ego.publish`/`base_from_camera`、`comp_policy`（阈值/TTL/τ/max age/velocity_window_s）；每个目标含 `track_id/class_id/class_name/confidence/state/age_ms/time_since_update_ms/hits/box2d_capture/mask{space,x0,y0,w,h,offset,length}/mask_px/r_class_used/has_3d/z_depth_m/surface_method/cut*/pos_cam_capture/pos_map_capture/vel_world/speed_mps/speed_kmh/vel_state/vel_samples/vel_coverage/vel_age_ms/vel_sigma_mps/vel_window_s/vel_last_update_ts_us/moving/moving_threshold_mps/v_max_prior_mps/a_max_prior_mps2/comp_mode/align_target_ts_us/decay_factor/pred_pos_map/pred_pos_base_link/pred_pixel/pred_residual_sigma_m/pred_residual_px/pred_budget_ok/predict_valid_until_ts_us/gate/out_of_fov/occluded/live_draw/omit_reason`。超 64 KB 时按固定顺序显式降级（最低置信 mask → 深度逐半降采样到 ≥24×14 → 最低置信目标）并置 `kPerceptionFlagDegraded` 等 flags、写 `degraded{...}` 与计数。
+- **显示策略数据**：消息已含 capture map 3D、最新 ego（publish）、预测幽灵、2 px/8 px 门控与 omit 原因，Web 可直接渲染；无有效速度/过期/遮挡/截断/出视场分别写 `vel_state`、`decay_factor`、`gate`、`omit_reason`（`no_velocity/stale/lost/truncated/out_of_fov/depth_missing/no_3d/occluded/no_pose/no_calibration`），默认 capture-frame 叠加用 `box2d_capture`/`mask`/`pos_map_capture`。
+- **AV/WebRTC 接线**：`AvWebRtcSession`/`AvWebRtcBridge`/`AvWebRtcRuntime` 增加 `submit_perception()` latest-only（`av-perception` 通道由浏览器以不可靠无序创建，服务端只发；新 payload 覆盖未发送的旧 payload 并计 `perception_messages_replaced`，无通道/发送失败计 dropped，观众状态含 `perception_open` 与计数）；AV 节点 sink 从 TF 查 capture 时刻 `map←base_link`/`base_link←camera` 与最新 `map←base_link`，把结果交给 processor 后发布。Data 节点不订阅、不转发感知，感知不进入 Nav2/控制链。AV 节点新增参数 `perception_fx/fy/cx/cy`（EIS 不可用时的回退内参）、`perception_grid_scale`（默认 4）、`perception_publish_masks`、`perception_max_objects`；默认值来自 `PerceptionProcessorConfig`。
+- **诊断**：`perception.pipeline.*`（`perception_processor_diagnostics_fields`）含 frames in/published/dropped_ttl/invalid、seg/depth 失败与 decode 失败、depth valid/missing/invalid/reset、active/lost/with_3d/compensated/predicted/live_draw/omitted/truncated、消息降级计数与 last/max bytes、last depth age/comp_mode、`publish_ms_{p50,p95,p99,max}`（capture SOF→codec 完成）与 seg/depth/track/plane/target/speed/compensation/codec 分位；AV 节点同时把阶段时延灌入 `media_stats.ai` 的 seg/depth/postprocess/tracking/fusion/publish。
+- **正确性/离线验证**：`tools/perception/src/production_fixture_check.cpp` 直接调用生产后处理代码对比 ticket 05 fixture/NumPy 参考与真值，45 帧 **0 mismatch**，位置/平面/速度最大绝对差 <5e-8，精度与票 05 基线一致（位置 p50 0.327 m / p90 1.144 m / max 1.847 m；速度 p50 0.041 / p90 0.243 m/s；平面 d0 最大误差 2.07 mm），记录在 `tools/perception/results/ticket20_production_check.json`；补偿门控/衰减/停止预测/深度缺失恢复/TTL/消息降级/显示字段由 `test_perception_processor` 10 项与 `test_perception_stage` 覆盖；`test_av_webrtc_loopback` 增补真实 libdatachannel `av-perception` latest-only 二进制测试。
+- **板端验证**：`tools/npu/yolo26/perception_system_smoke.cpp` 在真实 RKNN/RGA `PerceptionStage` + `PerceptionProcessor` + MPP `EncodeStage` 并发下运行（1080p30 合成 NV12 源、10 Hz、2+2、10 分钟；EIS bypass 几何、SOF 回填 16.4 ms V4L2 SOF→DQ 口径）：6000/6000 帧发布、0 丢帧/超时/过期/降级，**SOF→`av-perception` publish p95 93.495 ms / p99 94.617 ms / max 98.603 ms**（≤100 ms 硬门槛）；视频并发编码 18000/18000 帧、丢帧 0、encode p95 6.495 ms（基线 6.767 ms，增量 −0.27 ms）；消息 max 45.5 KB。EIS 元数据/`k_stab` 1536×864（lookahead=0）60 s：600/600 发布、publish p95 93.638 ms；真实 GPU EIS warp 因标定未完成按票 24 后续复测。离线 fixture 生产代码对比：45 帧 0 mismatch、精度与票 05 基线一致（`tools/perception/results/ticket20_production_check.json`）。完整结果与边界见 `tools/npu/yolo26/results/ablation/perception_system_smoke.md`。
+
 ## Web 目标点/巡航点与 RViz 目标仲裁（票 15）
 
 - 协议：`control` 可靠 JSON 新增 `nav_goal_request`（`{request_id, session_id, frame_id:"map", poses:[{x,y,yaw}]}`，请求 ≤4 KB、1–64 点、坐标有限、`yaw` 缺省 0）与 `nav_cancel_request`；结果 `nav_goal_result`/`nav_cancel_result` 带 `request_id`、`accepted`、`reason`、`nav_state`、`active_goal_id`、`waypoint_count`，按请求配对。

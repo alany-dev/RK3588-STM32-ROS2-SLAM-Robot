@@ -181,6 +181,14 @@ void AvWebRtcBridge::set_ai_branch_metrics(const AiBranchMetrics & metrics)
   media_stats_.set_ai_branch_metrics(metrics);
 }
 
+bool AvWebRtcBridge::submit_perception(std::vector<uint8_t> payload)
+{
+  if (!session_) {
+    return false;
+  }
+  return session_->submit_perception(std::move(payload));
+}
+
 int64_t AvWebRtcBridge::now_ns_or_default(int64_t now_ns) const
 {
   if (now_ns > 0) {

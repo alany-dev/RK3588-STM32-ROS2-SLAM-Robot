@@ -19,6 +19,8 @@
 // THE SOFTWARE.
 #include "robot_webrtc/av/perception/perception_diagnostics.hpp"
 
+#include "robot_webrtc/av/perception/perception_processor.hpp"
+
 #include <iomanip>
 #include <sstream>
 #include <string>
@@ -147,6 +149,85 @@ std::vector<PerceptionDiagnosticField> perception_diagnostics_fields(
   add(fields, "perception.depth_run_ms_p95", format_ms(stats.depth_run_ms_p95));
   add(fields, "perception.depth_run_ms_p99", format_ms(stats.depth_run_ms_p99));
   add(fields, "perception.depth_run_ms_max", format_ms(stats.depth_run_ms_max));
+  return fields;
+}
+
+std::vector<PerceptionDiagnosticField> perception_processor_diagnostics_fields(
+  const PerceptionProcessorStats & stats)
+{
+  std::vector<PerceptionDiagnosticField> fields;
+  auto flag = [](bool value) {return std::string(value ? "true" : "false");};
+  add(fields, "perception.pipeline.frames_in", std::to_string(stats.frames_in));
+  add(fields, "perception.pipeline.frames_published", std::to_string(stats.frames_published));
+  add(fields, "perception.pipeline.frames_dropped_ttl", std::to_string(stats.frames_dropped_ttl));
+  add(fields, "perception.pipeline.frames_invalid", std::to_string(stats.frames_invalid));
+  add(
+    fields, "perception.pipeline.serialization_errors",
+    std::to_string(stats.serialization_errors));
+  add(fields, "perception.pipeline.seg_ok_frames", std::to_string(stats.seg_ok_frames));
+  add(fields, "perception.pipeline.seg_decode_failures", std::to_string(stats.seg_decode_failures));
+  add(
+    fields, "perception.pipeline.depth_decode_failures",
+    std::to_string(stats.depth_decode_failures));
+  add(fields, "perception.pipeline.depth_valid_frames", std::to_string(stats.depth_valid_frames));
+  add(
+    fields, "perception.pipeline.depth_missing_frames",
+    std::to_string(stats.depth_missing_frames));
+  add(
+    fields, "perception.pipeline.depth_invalid_frames",
+    std::to_string(stats.depth_invalid_frames));
+  add(
+    fields, "perception.pipeline.depth_recovery_resets",
+    std::to_string(stats.depth_recovery_resets));
+  add(fields, "perception.pipeline.active_objects", std::to_string(stats.active_objects));
+  add(fields, "perception.pipeline.lost_objects", std::to_string(stats.lost_objects));
+  add(fields, "perception.pipeline.objects_with_3d", std::to_string(stats.objects_with_3d));
+  add(fields, "perception.pipeline.objects_compensated", std::to_string(stats.objects_compensated));
+  add(fields, "perception.pipeline.objects_predicted", std::to_string(stats.objects_predicted));
+  add(fields, "perception.pipeline.objects_live_draw", std::to_string(stats.objects_live_draw));
+  add(fields, "perception.pipeline.objects_omitted", std::to_string(stats.objects_omitted));
+  add(fields, "perception.pipeline.objects_truncated", std::to_string(stats.objects_truncated));
+  add(fields, "perception.pipeline.messages_degraded", std::to_string(stats.messages_degraded));
+  add(
+    fields, "perception.pipeline.messages_masks_dropped",
+    std::to_string(stats.messages_masks_dropped));
+  add(
+    fields, "perception.pipeline.messages_objects_dropped",
+    std::to_string(stats.messages_objects_dropped));
+  add(
+    fields, "perception.pipeline.messages_depth_downsampled",
+    std::to_string(stats.messages_depth_downsampled));
+  add(fields, "perception.pipeline.masks_dropped_total", std::to_string(stats.masks_dropped_total));
+  add(
+    fields, "perception.pipeline.objects_dropped_total",
+    std::to_string(stats.objects_dropped_total));
+  add(fields, "perception.pipeline.last_message_bytes", std::to_string(stats.last_message_bytes));
+  add(fields, "perception.pipeline.max_message_bytes", std::to_string(stats.max_message_bytes));
+  add(fields, "perception.pipeline.last_depth_valid", flag(stats.last_depth_valid));
+  add(fields, "perception.pipeline.last_depth_frame_id", std::to_string(stats.last_depth_frame_id));
+  add(fields, "perception.pipeline.last_depth_age_ms", format_ms(stats.last_depth_age_ms));
+  add(fields, "perception.pipeline.last_comp_mode", stats.last_comp_mode);
+  add(fields, "perception.pipeline.last_compensation_ms", format_ms(stats.last_compensation_ms));
+  add(fields, "perception.pipeline.publish_ms_p50", format_ms(stats.publish_ms_p50));
+  add(fields, "perception.pipeline.publish_ms_p95", format_ms(stats.publish_ms_p95));
+  add(fields, "perception.pipeline.publish_ms_p99", format_ms(stats.publish_ms_p99));
+  add(fields, "perception.pipeline.publish_ms_max", format_ms(stats.publish_ms_max));
+  add(fields, "perception.pipeline.seg_ms_p50", format_ms(stats.seg_ms_p50));
+  add(fields, "perception.pipeline.seg_ms_p95", format_ms(stats.seg_ms_p95));
+  add(fields, "perception.pipeline.depth_ms_p50", format_ms(stats.depth_ms_p50));
+  add(fields, "perception.pipeline.depth_ms_p95", format_ms(stats.depth_ms_p95));
+  add(fields, "perception.pipeline.track_ms_p50", format_ms(stats.track_ms_p50));
+  add(fields, "perception.pipeline.track_ms_p95", format_ms(stats.track_ms_p95));
+  add(fields, "perception.pipeline.plane_ms_p50", format_ms(stats.plane_ms_p50));
+  add(fields, "perception.pipeline.plane_ms_p95", format_ms(stats.plane_ms_p95));
+  add(fields, "perception.pipeline.target_ms_p50", format_ms(stats.target_ms_p50));
+  add(fields, "perception.pipeline.target_ms_p95", format_ms(stats.target_ms_p95));
+  add(fields, "perception.pipeline.speed_ms_p50", format_ms(stats.speed_ms_p50));
+  add(fields, "perception.pipeline.speed_ms_p95", format_ms(stats.speed_ms_p95));
+  add(fields, "perception.pipeline.compensation_ms_p50", format_ms(stats.compensation_ms_p50));
+  add(fields, "perception.pipeline.compensation_ms_p95", format_ms(stats.compensation_ms_p95));
+  add(fields, "perception.pipeline.codec_ms_p50", format_ms(stats.codec_ms_p50));
+  add(fields, "perception.pipeline.codec_ms_p95", format_ms(stats.codec_ms_p95));
   return fields;
 }
 }  // namespace robot_webrtc::av

@@ -58,7 +58,9 @@
 #include "robot_webrtc/av/eis/eis_diagnostics.hpp"
 #include "robot_webrtc/av/eis/eis_stage.hpp"
 #include "robot_webrtc/av/perception/perception_diagnostics.hpp"
+#include "robot_webrtc/av/perception/perception_processor.hpp"
 #include "robot_webrtc/av/perception/perception_stage.hpp"
+#include "robot_webrtc/av/webrtc/media_stats.hpp"
 
 namespace robot_webrtc::av
 {
@@ -74,6 +76,19 @@ builtin_interfaces::msg::Time to_stamp(int64_t ns)
   stamp.sec = static_cast<int32_t>(ns / 1'000'000'000LL);
   stamp.nanosec = static_cast<uint32_t>(ns % 1'000'000'000LL);
   return stamp;
+}
+
+RigidTransform to_rigid_transform(const PoseStamped & pose)
+{
+  RigidTransform out;
+  out.valid = pose.valid;
+  if (pose.valid) {
+    out.translation = Vec3d{
+      pose.translation[0], pose.translation[1], pose.translation[2]};
+    out.rotation = Quatd{
+      pose.rotation[0], pose.rotation[1], pose.rotation[2], pose.rotation[3]};
+  }
+  return out;
 }
 
 std::string seconds_to_string(int64_t ns)
@@ -376,9 +391,15 @@ public:
     // dispatcher/joiner (light frame copy + join) on the A55 cores.  Ticket 20
     // post-processing should also run on A76 (see perception_board_smoke
     // f7/f8 results in tools/npu/yolo26/results/ablation/perception_stage_smoke.md).
+    // The ticket-20 post-processing/fusion/codec runs on the joiner (control
+    // thread) after join; moving just that control thread to A76 core 5 keeps
+    // model workers on the four A76 cores (4/5/6/7) and avoids the A55
+    // post-processing penalty that pushed 10 Hz publish p95 over 100 ms in
+    // board smoke.  Workers rotate over the list, so the 4 workers map to
+    // CPUs 4,5,6,7.
     PerceptionStageConfig perception_defaults;
     perception_defaults.worker_cpus = {4, 5, 6, 7};
-    perception_defaults.control_cpus = {0, 1, 2, 3};
+    perception_defaults.control_cpus = {5};
     const bool perception_enabled = declare_parameter<bool>(
       "perception_enabled", perception_defaults.enabled);
     const std::string perception_seg_model = declare_parameter<std::string>(
@@ -455,6 +476,22 @@ public:
     const std::string perception_control_cpus = declare_parameter<std::string>(
       "perception_control_cpus",
       format_cpu_list(perception_defaults.control_cpus));
+    PerceptionProcessorConfig perception_processor_defaults;
+    const double perception_fx = declare_parameter<double>(
+      "perception_fx", perception_processor_defaults.fallback_fx);
+    const double perception_fy = declare_parameter<double>(
+      "perception_fy", perception_processor_defaults.fallback_fy);
+    const double perception_cx = declare_parameter<double>(
+      "perception_cx", perception_processor_defaults.fallback_cx);
+    const double perception_cy = declare_parameter<double>(
+      "perception_cy", perception_processor_defaults.fallback_cy);
+    const int perception_grid_scale = declare_parameter<int>(
+      "perception_grid_scale", perception_processor_defaults.grid_scale);
+    const bool perception_publish_masks = declare_parameter<bool>(
+      "perception_publish_masks", perception_processor_defaults.publish_masks);
+    const int perception_max_objects = declare_parameter<int>(
+      "perception_max_objects",
+      static_cast<int>(perception_processor_defaults.max_publish_objects));
     int safe_encode_width = encode_width;
     int safe_encode_height = encode_height;
     if ((safe_encode_width == 0) != (safe_encode_height == 0) ||
@@ -561,6 +598,17 @@ public:
     }
     perception_enabled_ = perception_enabled;
 
+    PerceptionProcessorConfig perception_processor_config;
+    perception_processor_config.fallback_fx = perception_fx;
+    perception_processor_config.fallback_fy = perception_fy;
+    perception_processor_config.fallback_cx = perception_cx;
+    perception_processor_config.fallback_cy = perception_cy;
+    perception_processor_config.grid_scale = std::max(1, perception_grid_scale);
+    perception_processor_config.publish_masks = perception_publish_masks;
+    perception_processor_config.max_publish_objects = static_cast<size_t>(
+      std::max(0, perception_max_objects));
+    perception_processor_config.compensation.ttl_ms = static_cast<double>(
+      std::max(0, perception_result_ttl_ms));
 
     webrtc_config_.streaming = streaming;
     webrtc_config_.signaling_url = signaling_url;
@@ -743,11 +791,31 @@ public:
     }
 
     if (perception_enabled_) {
+      perception_processor_ =
+        std::make_unique<PerceptionProcessor>(perception_processor_config);
       perception_stage_ = std::make_unique<PerceptionStage>(perception_config);
       perception_stage_->set_result_sink(
-        [](PerceptionFrameResult &&, int64_t) {
-          // Ticket 20 attaches post-processing and the av-perception publisher
-          // to this sink; the inference/join statistics are recorded here.
+        [this](PerceptionFrameResult && result, int64_t now_ns) {
+          if (!perception_processor_) {
+            return;
+          }
+          PerceptionPoseInputs poses;
+          if (tf_buffer_) {
+            PoseStamped map_from_base;
+            PoseStamped base_from_camera;
+            lookup_pose(result.meta, map_from_base, base_from_camera);
+            poses.map_from_base_capture = to_rigid_transform(map_from_base);
+            poses.base_from_camera = to_rigid_transform(base_from_camera);
+            PoseStamped latest;
+            lookup_latest_ego(latest);
+            poses.map_from_base_publish = to_rigid_transform(latest);
+          }
+          PerceptionProcessorOutput out;
+          if (perception_processor_->process(
+            std::move(result), poses, now_ns, out) && out.published && webrtc_)
+          {
+            webrtc_->submit_perception(std::move(out.message));
+          }
         });
       std::string perception_start_error;
       if (perception_stage_->start(perception_start_error)) {
@@ -1122,6 +1190,32 @@ private:
     }
   }
 
+  void lookup_latest_ego(PoseStamped & map_from_base)
+  {
+    map_from_base = PoseStamped{};
+    if (!tf_buffer_) {
+      return;
+    }
+    try {
+      const auto transform = tf_buffer_->lookupTransform(
+        "map", "base_link", tf2::TimePointZero);
+      map_from_base.valid = true;
+      map_from_base.target_frame = "map";
+      map_from_base.source_frame = "base_link";
+      map_from_base.stamp_ns =
+        static_cast<int64_t>(transform.header.stamp.sec) * 1'000'000'000LL +
+        static_cast<int64_t>(transform.header.stamp.nanosec);
+      map_from_base.translation[0] = transform.transform.translation.x;
+      map_from_base.translation[1] = transform.transform.translation.y;
+      map_from_base.translation[2] = transform.transform.translation.z;
+      map_from_base.rotation[0] = transform.transform.rotation.x;
+      map_from_base.rotation[1] = transform.transform.rotation.y;
+      map_from_base.rotation[2] = transform.transform.rotation.z;
+      map_from_base.rotation[3] = transform.transform.rotation.w;
+    } catch (const std::exception &) {
+    }
+  }
+
   void publish_diagnostics()
   {
     const int64_t now_ns = monotonic_now_ns();
@@ -1305,6 +1399,37 @@ private:
     {
       add(field.key, field.value);
     }
+    if (perception_processor_) {
+      for (const auto & field : perception_processor_diagnostics_fields(
+          perception_processor_->stats()))
+      {
+        add(field.key, field.value);
+      }
+    }
+    if (webrtc_ && perception_processor_) {
+      const PerceptionProcessorStats pps = perception_processor_->stats();
+      auto summary = [](uint64_t count, double p50, double p95) {
+          StageLatencySummary out;
+          out.count = count;
+          out.last_ms = p50;
+          out.mean_ms = p50;
+          out.p50_ms = p50;
+          out.p95_ms = p95;
+          out.p99_ms = 0.0;
+          return out;
+        };
+      AiBranchMetrics ai;
+      ai.available = true;
+      ai.frames = pps.frames_published;
+      ai.seg = summary(pps.frames_published, pps.seg_ms_p50, pps.seg_ms_p95);
+      ai.depth = summary(pps.frames_published, pps.depth_ms_p50, pps.depth_ms_p95);
+      ai.postprocess = summary(
+        pps.frames_published, pps.compensation_ms_p50, pps.compensation_ms_p95);
+      ai.tracking = summary(pps.frames_published, pps.track_ms_p50, pps.track_ms_p95);
+      ai.fusion = summary(pps.frames_published, pps.plane_ms_p50, pps.plane_ms_p95);
+      ai.publish = summary(pps.frames_published, pps.publish_ms_p50, pps.publish_ms_p95);
+      webrtc_->set_ai_branch_metrics(ai);
+    }
     for (const AudioDiagnosticField & field : audio_diagnostics_fields(audio_status)) {
       add(field.key, field.value);
     }
@@ -1368,6 +1493,7 @@ private:
   std::unique_ptr<EisStage> eis_stage_;
   std::unique_ptr<EncodeStage> encode_stage_;
   std::unique_ptr<PerceptionStage> perception_stage_;
+  std::unique_ptr<PerceptionProcessor> perception_processor_;
   bool perception_enabled_ = false;
   bool perception_ok_ = false;
   std::string perception_error_;

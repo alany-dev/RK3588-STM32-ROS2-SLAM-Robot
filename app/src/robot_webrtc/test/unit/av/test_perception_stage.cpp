@@ -424,8 +424,8 @@ TEST(PerceptionStage, RunsSameFrameSegAndDepthAtTenHzStride)
     EXPECT_EQ(result.seg_transform.resized_width, 640u);
     EXPECT_EQ(result.seg_transform.resized_height, 480u);
     EXPECT_EQ(result.seg_transform.pad_top, 80);
-    EXPECT_EQ(result.depth_transform.resized_width, 768u);
-    EXPECT_EQ(result.depth_transform.resized_height, 768u);
+    EXPECT_EQ(result.depth_transform.resized_width, 640u);
+    EXPECT_EQ(result.depth_transform.resized_height, 480u);
   }
 }
 

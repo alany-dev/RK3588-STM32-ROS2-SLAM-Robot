@@ -26,6 +26,8 @@
 
 namespace robot_webrtc::av
 {
+struct PerceptionProcessorStats;
+
 struct PerceptionDiagnosticField
 {
   std::string key;
@@ -36,4 +38,9 @@ struct PerceptionDiagnosticField
 // block.  `fallback_error` keeps the startup error when the stage has none.
 std::vector<PerceptionDiagnosticField> perception_diagnostics_fields(
   const PerceptionStageStatus & status, const std::string & fallback_error);
+
+// Key/value formatting for the ticket-20 post-processing/fusion/compensation/
+// av-perception pipeline statistics (perception.pipeline.*).
+std::vector<PerceptionDiagnosticField> perception_processor_diagnostics_fields(
+  const PerceptionProcessorStats & stats);
 }  // namespace robot_webrtc::av

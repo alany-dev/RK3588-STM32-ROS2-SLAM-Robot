@@ -46,6 +46,7 @@ namespace robot_webrtc::av
 namespace
 {
 constexpr const char * kControlLabel = "av-control";
+constexpr const char * kPerceptionLabel = "av-perception";
 constexpr size_t kMaxRemoteCandidatesPerViewer = 64;
 constexpr size_t kMaxQueuedRelays = 1024;
 constexpr size_t kMaxQueuedEvents = 1024;
@@ -223,6 +224,7 @@ public:
     std::shared_ptr<rtc::Track> track;
     std::shared_ptr<AvRtcpReporter> video_reporter;
     std::shared_ptr<rtc::DataChannel> control;
+    std::shared_ptr<rtc::DataChannel> perception;
     std::shared_ptr<rtc::Track> audio_track;
     std::shared_ptr<AvRtcpReporter> audio_reporter;
     bool audio_open = false;
@@ -232,6 +234,7 @@ public:
     std::shared_ptr<EncodedFrameQueue> queue;
     bool track_open = false;
     bool control_open = false;
+    bool perception_open = false;
     bool waiting_first_keyframe = true;
     size_t remote_candidates = 0;
     uint64_t frames_sent = 0;
@@ -248,6 +251,7 @@ public:
   struct Retired
   {
     std::shared_ptr<rtc::DataChannel> control;
+    std::shared_ptr<rtc::DataChannel> perception;
     std::shared_ptr<rtc::Track> audio_track;
     std::shared_ptr<rtc::Track> track;
     std::shared_ptr<rtc::PeerConnection> pc;
@@ -273,6 +277,8 @@ public:
       kControlOpen,
       kControlClosed,
       kControlMessage,
+      kPerceptionOpen,
+      kPerceptionClosed,
       kAudioOpen,
       kAudioClosed,
       kRemoteAudio,
@@ -370,14 +376,16 @@ public:
     std::shared_ptr<rtc::PeerConnection> pc,
     std::shared_ptr<rtc::Track> track,
     std::shared_ptr<rtc::DataChannel> control,
-    std::shared_ptr<rtc::Track> audio_track = nullptr)
+    std::shared_ptr<rtc::Track> audio_track = nullptr,
+    std::shared_ptr<rtc::DataChannel> perception = nullptr)
   {
     Retired item;
     item.control = std::move(control);
+    item.perception = std::move(perception);
     item.audio_track = std::move(audio_track);
     item.track = std::move(track);
     item.pc = std::move(pc);
-    if (!item.control && !item.audio_track && !item.track && !item.pc) {
+    if (!item.control && !item.perception && !item.audio_track && !item.track && !item.pc) {
       return;
     }
     std::lock_guard<std::mutex> lock(mutex_);
@@ -395,6 +403,12 @@ public:
       try {
         if (item.control) {
           item.control->close();
+        }
+      } catch (const std::exception &) {
+      }
+      try {
+        if (item.perception) {
+          item.perception->close();
         }
       } catch (const std::exception &) {
       }
@@ -438,6 +452,7 @@ public:
     std::shared_ptr<rtc::Track> track;
     std::shared_ptr<rtc::Track> audio_track;
     std::shared_ptr<rtc::DataChannel> control;
+    std::shared_ptr<rtc::DataChannel> perception;
     uint64_t output_id = 0;
     {
       std::lock_guard<std::mutex> lock(mutex_);
@@ -453,8 +468,10 @@ public:
       track = std::move(viewer->track);
       audio_track = std::move(viewer->audio_track);
       control = std::move(viewer->control);
+      perception = std::move(viewer->perception);
       viewer->track_open = false;
       viewer->control_open = false;
+      viewer->perception_open = false;
       viewer->audio_open = false;
       viewer->audio_reporter.reset();
       viewer->video_reporter.reset();
@@ -465,7 +482,7 @@ public:
     }
     retire(
       std::move(pc), std::move(track), std::move(control),
-      std::move(audio_track));
+      std::move(audio_track), std::move(perception));
   }
 
   AvOfferOutcome apply_offer(
@@ -522,6 +539,7 @@ public:
     std::shared_ptr<rtc::Track> old_track;
     std::shared_ptr<rtc::Track> old_audio_track;
     std::shared_ptr<rtc::DataChannel> old_control;
+    std::shared_ptr<rtc::DataChannel> old_perception;
     {
       std::lock_guard<std::mutex> lock(mutex_);
       const auto it = viewers_.find(session_id);
@@ -534,11 +552,13 @@ public:
         old_track = std::move(viewer->track);
         old_audio_track = std::move(viewer->audio_track);
         old_control = std::move(viewer->control);
+        old_perception = std::move(viewer->perception);
         if (viewer->queue) {
           viewer->queue->clear();
         }
         viewer->track_open = false;
         viewer->control_open = false;
+        viewer->perception_open = false;
         viewer->audio_open = false;
         viewer->audio_send = false;
         viewer->audio_recv = false;
@@ -560,10 +580,10 @@ public:
         new_viewer = true;
       }
     }
-    if (old_pc || old_track || old_control || old_audio_track) {
+    if (old_pc || old_track || old_control || old_audio_track || old_perception) {
       retire(
         std::move(old_pc), std::move(old_track), std::move(old_control),
-        std::move(old_audio_track));
+        std::move(old_audio_track), std::move(old_perception));
     }
 
     if (new_viewer && sink_.add_output) {
@@ -813,7 +833,9 @@ public:
           if (!channel) {
             return;
           }
-          if (channel->label() != kControlLabel) {
+          const bool is_control = channel->label() == kControlLabel;
+          const bool is_perception = channel->label() == kPerceptionLabel;
+          if (!is_control && !is_perception) {
             channel->close();
             return;
           }
@@ -827,7 +849,11 @@ public:
             std::lock_guard<std::mutex> lock(mutex_);
             const auto it = viewers_.find(session_id);
             if (it != viewers_.end() && it->second->pc == current) {
-              it->second->control = channel;
+              if (is_control) {
+                it->second->control = channel;
+              } else {
+                it->second->perception = channel;
+              }
               active = true;
             }
           }
@@ -835,7 +861,11 @@ public:
             channel->close();
             return;
           }
-          attach_control(session_id, weak_pc, channel);
+          if (is_control) {
+            attach_control(session_id, weak_pc, channel);
+          } else {
+            attach_perception(session_id, weak_pc, channel);
+          }
         });
       {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -848,8 +878,10 @@ public:
         viewer->audio_recv = audio_recv;
         viewer->audio_open = false;
         viewer->control.reset();
+        viewer->perception.reset();
         viewer->track_open = false;
         viewer->control_open = false;
+        viewer->perception_open = false;
         viewer->waiting_first_keyframe = true;
         viewer->remote_candidates = 0;
         viewers_[session_id] = viewer;
@@ -938,6 +970,49 @@ public:
     if (channel->isOpen()) {
       PendingEvent event;
       event.type = PendingEvent::Type::kControlOpen;
+      event.session_id = session_id;
+      event.pc = weak_pc.lock();
+      event.channel = channel;
+      enqueue_event(std::move(event));
+    }
+  }
+
+  void attach_perception(
+    const std::string & session_id,
+    const std::weak_ptr<rtc::PeerConnection> & weak_pc,
+    const std::shared_ptr<rtc::DataChannel> & channel)
+  {
+    std::weak_ptr<rtc::DataChannel> weak_channel = channel;
+    channel->onOpen(
+      [this, session_id, weak_pc, weak_channel]() {
+        const std::shared_ptr<rtc::PeerConnection> pc = weak_pc.lock();
+        const std::shared_ptr<rtc::DataChannel> dc = weak_channel.lock();
+        if (!pc || !dc) {
+          return;
+        }
+        PendingEvent event;
+        event.type = PendingEvent::Type::kPerceptionOpen;
+        event.session_id = session_id;
+        event.pc = pc;
+        event.channel = dc;
+        enqueue_event(std::move(event));
+      });
+    channel->onClosed(
+      [this, session_id, weak_pc, weak_channel]() {
+        const std::shared_ptr<rtc::PeerConnection> pc = weak_pc.lock();
+        if (!pc) {
+          return;
+        }
+        PendingEvent event;
+        event.type = PendingEvent::Type::kPerceptionClosed;
+        event.session_id = session_id;
+        event.pc = pc;
+        event.channel = weak_channel.lock();
+        enqueue_event(std::move(event));
+      });
+    if (channel->isOpen()) {
+      PendingEvent event;
+      event.type = PendingEvent::Type::kPerceptionOpen;
       event.session_id = session_id;
       event.pc = weak_pc.lock();
       event.channel = channel;
@@ -1063,6 +1138,26 @@ public:
             }
             if (active) {
               handle_control_text(event.session_id, role, event.text);
+            }
+            break;
+          }
+        case PendingEvent::Type::kPerceptionOpen: {
+            std::lock_guard<std::mutex> lock(mutex_);
+            const auto it = viewers_.find(event.session_id);
+            if (it != viewers_.end() && it->second->pc == event.pc &&
+              it->second->perception == event.channel)
+            {
+              it->second->perception_open = true;
+            }
+            break;
+          }
+        case PendingEvent::Type::kPerceptionClosed: {
+            std::lock_guard<std::mutex> lock(mutex_);
+            const auto it = viewers_.find(event.session_id);
+            if (it != viewers_.end() && it->second->pc == event.pc &&
+              it->second->perception == event.channel)
+            {
+              it->second->perception_open = false;
             }
             break;
           }
@@ -1473,10 +1568,69 @@ public:
     }
   }
 
+  bool submit_perception(std::vector<uint8_t> payload)
+  {
+    if (payload.empty()) {
+      return false;
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (has_latest_perception_) {
+      stats_.perception_messages_replaced++;
+    }
+    latest_perception_ = std::move(payload);
+    has_latest_perception_ = true;
+    return true;
+  }
+
+  void pump_perception()
+  {
+    std::vector<uint8_t> payload;
+    std::vector<std::shared_ptr<rtc::DataChannel>> channels;
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      if (!has_latest_perception_) {
+        return;
+      }
+      payload.swap(latest_perception_);
+      has_latest_perception_ = false;
+      for (const auto & entry : viewers_) {
+        if (entry.second->perception && entry.second->perception_open) {
+          channels.push_back(entry.second->perception);
+        }
+      }
+    }
+    if (channels.empty()) {
+      std::lock_guard<std::mutex> lock(mutex_);
+      stats_.perception_messages_dropped++;
+      return;
+    }
+    rtc::binary binary(payload.size());
+    for (size_t i = 0; i < payload.size(); ++i) {
+      binary[i] = static_cast<std::byte>(payload[i]);
+    }
+    bool any_sent = false;
+    for (const auto & channel : channels) {
+      try {
+        if (channel->isOpen() && channel->send(binary)) {
+          any_sent = true;
+          std::lock_guard<std::mutex> lock(mutex_);
+          stats_.perception_messages_sent++;
+          stats_.perception_bytes_sent += payload.size();
+        }
+      } catch (const std::exception &) {
+      }
+    }
+    if (!any_sent) {
+      std::lock_guard<std::mutex> lock(mutex_);
+      stats_.perception_messages_dropped++;
+    }
+  }
+
   void pump()
   {
     reap_retired();
     process_events();
+    pump_perception();
     pump_audio();
     std::vector<std::shared_ptr<Viewer>> snapshot;
     {
@@ -1651,6 +1805,7 @@ public:
     out.max_viewers = config_.max_viewers;
     out.viewer_list.clear();
     size_t audio_tracks_open = 0;
+    size_t perception_channels_open = 0;
     for (const auto & entry : viewers_) {
       const Viewer & viewer = *entry.second;
       AvViewerStatus info;
@@ -1659,7 +1814,11 @@ public:
       info.join_order = viewer.join_order;
       info.track_open = viewer.track_open;
       info.control_open = viewer.control_open;
+      info.perception_open = viewer.perception_open;
       info.audio_track_open = viewer.audio_open;
+      if (viewer.perception_open) {
+        perception_channels_open++;
+      }
       info.frames_sent = viewer.frames_sent;
       info.keyframes_sent = viewer.keyframes_sent;
       info.bytes_sent = viewer.bytes_sent;
@@ -1675,6 +1834,7 @@ public:
       out.viewer_list.push_back(std::move(info));
     }
     out.audio_tracks_open = audio_tracks_open;
+    out.perception_channels_open = perception_channels_open;
     return out;
   }
 
@@ -1694,6 +1854,8 @@ public:
   std::vector<Retired> retired_;
   AvMediaState media_state_;
   bool has_media_state_ = false;
+  std::vector<uint8_t> latest_perception_;
+  bool has_latest_perception_ = false;
   AvWebRtcSessionStatus stats_;
   std::atomic<uint32_t> next_ssrc_{1000};
 };
@@ -1765,6 +1927,11 @@ void AvWebRtcSession::broadcast_frame_meta(const FrameMetaRecord & record)
 void AvWebRtcSession::broadcast_control(const std::string & payload)
 {
   impl_->broadcast_control(payload);
+}
+
+bool AvWebRtcSession::submit_perception(std::vector<uint8_t> payload)
+{
+  return impl_->submit_perception(std::move(payload));
 }
 
 bool AvWebRtcSession::send_control(
