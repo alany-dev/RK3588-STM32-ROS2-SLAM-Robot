@@ -153,7 +153,13 @@ input[type="range"] { accent-color: var(--accent); vertical-align: middle; }
 .map-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; }
 .map-box { min-width: 0; display: grid; gap: 6px; }
 .map-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-size: 0.82rem; color: var(--muted); }
-.map-canvas { display: block; width: 100%; border: 1px solid #1c2a36; border-radius: 8px; background: #081016; }
+.map-canvas { display: block; width: 100%; border: 1px solid #1c2a36; border-radius: 8px; background: #081016; cursor: crosshair; }
+.nav-editor { margin-top: 10px; }
+.nav-draft-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.nav-draft-list { margin: 6px 0 10px; padding-left: 20px; max-height: 180px; overflow: auto; }
+.nav-draft-list li { margin: 3px 0; }
+.nav-draft-list li span { margin-right: 6px; }
+.nav-draft-list li button + button { margin-left: 4px; }
 .global-map { height: 380px; }
 .local-map { height: 380px; }
 .perception-list { display: block; margin: 8px 0 0; max-height: 260px; overflow: auto; white-space: pre-wrap; line-height: 1.45; color: #b9c9d7; }

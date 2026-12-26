@@ -52,6 +52,7 @@ test('telemetry panels project pose, vehicle, health, services, network, audio a
   assert.match(panels.audio, /ptt=on speaker_muted=no mic_muted=yes volume=0\.40 degraded=yes/);
   assert.match(panels.latency, /control p95 3\.21 ms \/ arbiter p95 0\.19 ms/);
   assert.match(panels.nav, /navigating \| goal goal-1 \| source web \| waypoints 1 \| index 0 \| path 3 点/);
+  assert.equal(panels.navCurrent, '#1/1 (4.00, 5.00, yaw 1.20)');
   assert.match(panels.telemetry, /seq 42 \| schema 1 \| role operator \| 地图版本 g5\/l8 \| 降级: av=degraded,audio=error/);
   const empty = telemetryPanels(null);
   assert.equal(empty.hasTelemetry, false);

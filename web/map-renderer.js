@@ -149,14 +149,17 @@ function normalizeSnapshot(snapshot) {
 // `mapToOdom` comes from the local costmap snapshot and is map <- odom.
 export function buildMapScene({
   telemetry = null, perception = null, nowRobotMs = 0, toFrame = 'map',
-  mapToOdom = null, policy = null, localMap = null,
+  mapToOdom = null, policy = null, localMap = null, draft = [],
 } = {}) {
   const transform = normalizeMapToOdom(mapToOdom) || resolveMapToOdom(localMap);
   const scene = {
     pose: null, footprint: [], path: [], goal: null, waypoints: [],
     currentIndex: 0, navState: '', navSource: '', navGoalId: '',
-    targets: [], perceptionExpired: false,
+    targets: [], perceptionExpired: false, draft: [],
   };
+  scene.draft = (Array.isArray(draft) ? draft : [])
+    .map((point) => transformPoint(point, 'map', toFrame, transform))
+    .filter(Boolean);
   if (!telemetry) return scene;
   const pose = telemetry.pose || {};
   const poseX = Number(pose.x);
@@ -418,6 +421,19 @@ export function drawMapScene(ctx, {
       drawMarker(ctx, goal.x, goal.y, 8, '#ff8a5c', 'rgba(255, 138, 92, 0.25)');
       drawArrow(ctx, goal.x, goal.y, scene.goal.yaw, 12, 'rgba(255, 138, 92, 0.8)');
       if (showLabels) placeLabel(ctx, 'goal', goal.x + 10, goal.y + 2, '#ffb48e');
+    }
+    if (scene.draft.length > 0) {
+      drawPolyline(ctx, viewport, scene.draft, {
+        stroke: 'rgba(213, 139, 255, 0.75)', width: 1.8, dash: [4, 4],
+      });
+      scene.draft.forEach((point, index) => {
+        const canvasPoint = worldToCanvas(viewport, point.x, point.y);
+        drawMarker(ctx, canvasPoint.x, canvasPoint.y, 6,
+          '#d58bff', 'rgba(213, 139, 255, 0.28)');
+        if (showLabels) {
+          placeLabel(ctx, `${index + 1}`, canvasPoint.x + 8, canvasPoint.y - 4, '#e9c5ff');
+        }
+      });
     }
     for (const target of scene.targets) {
       const canvasPoint = worldToCanvas(viewport, target.x, target.y);

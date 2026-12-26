@@ -30,6 +30,12 @@ import {
   perceptionObjectLines, perceptionStatusText, telemetryPanels,
   withSampledHealth,
 } from './telemetry-view.js';
+import {
+  addNavDraftPoint, clearNavDraft, describeNavDraft, describeNavFailure,
+  describeNavPoint, describeNavReason, describeNavResult, hasActiveNavGoal,
+  mapClickToNavPoint, moveNavDraftPoint, navDraftActionGating,
+  removeNavDraftPoint,
+} from './nav-goals.js';
 
 const ROLE_LABELS = {
   viewer: 'viewer 只读',
@@ -151,6 +157,11 @@ const state = {
     last_transition_reason: '',
   },
   controlToken: 0,
+  nav: {
+    draft: [],
+    busy: '',
+    lastResult: null,
+  },
   telemetry: null,
   lastHealth: null,
   focused: true,
@@ -205,8 +216,10 @@ const IDS = [
   'joystick-base', 'joystick-handle', 'motion-values', 'viewer-readonly-note',
   'ptt-btn', 'full-duplex', 'mic-mute-btn', 'speaker-mute-btn', 'robot-volume',
   'robot-volume-value', 'audio-reason', 'audio-state', 'audio-uplink',
-  'nav-reason', 'nav-state', 'nav-goal', 'nav-route', 'nav-send-placeholder',
-  'nav-cancel-placeholder', 'nav-note',
+  'nav-reason', 'nav-state', 'nav-goal', 'nav-route', 'nav-current-waypoint',
+  'nav-failure', 'nav-result', 'nav-draft-summary', 'nav-draft-list',
+  'nav-edit-reason', 'nav-send-goal-btn', 'nav-send-cruise-btn', 'nav-cancel-btn',
+  'nav-clear-draft-btn', 'nav-cancel-reason',
   'admin-panel', 'admin-status', 'admin-sessions', 'admin-codes',
   'create-operator-code', 'create-viewer-code', 'admin-refresh',
   'media-state', 'media-stats', 'clock-info', 'e2e-info', 'log-list',
@@ -338,6 +351,7 @@ function resetSessionState() {
   state.av.perceptionChannelOpen = false;
   resetMapState();
   resetPerceptionState();
+  resetNavState();
   state.pending.clear();
   state.logs = [];
   renderLogs();
@@ -356,6 +370,12 @@ function resetMapState() {
   state.maps.stale = 0;
   state.maps.lastReject = '';
   state.maps.lastRejectAtMb = 0;
+}
+
+function resetNavState() {
+  state.nav.draft = [];
+  state.nav.busy = '';
+  state.nav.lastResult = null;
 }
 
 function resetPerceptionState() {
@@ -524,6 +544,7 @@ function handleReady(message) {
       // node below so it repeats the role check on its side.
       state.controlToken = 0;
       rejectPending('forbidden');
+      resetNavState();
       triggerSafetyStop('role_changed');
       stopPtt();
       releaseMic();
@@ -989,6 +1010,7 @@ function resetDataConnectionState() {
   state.telemetry = null;
   state.lastHealth = null;
   resetMapState();
+  resetNavState();
   stopPtt();
   rejectPending('reconnecting');
   appendLog('Data 连接重建中…');
@@ -1171,6 +1193,19 @@ function handleControlMessage(message) {
     state.controlToken = 0;
     state.manualStop = true;
     state.deadmanTripped = true;
+  }
+  if (type === 'nav_goal_result' || type === 'nav_cancel_result') {
+    state.nav.lastResult = {
+      type,
+      requestId: message.request_id || '',
+      accepted: Boolean(message.accepted),
+      reason: message.reason || '',
+      detail: message.detail || '',
+      navState: message.nav_state || '',
+      activeGoalId: message.active_goal_id || '',
+      waypointCount: Number(message.waypoint_count) || 0,
+    };
+    appendLog(`导航结果: ${describeNavResult(state.nav.lastResult)}`);
   }
   if (type === 'state' || type === 'status_result') {
     if (state.controlToken) {
@@ -1549,6 +1584,7 @@ function drawMaps() {
       mapToOdom,
       localMap: state.maps.local,
       policy: state.perception.message?.policy || null,
+      draft: state.nav.draft,
     });
     drawMapScene(context, {
       width, height, snapshot, image, scene,
@@ -1668,6 +1704,189 @@ async function requestForceRelease() {
   ensureMotionLoop();
 }
 
+function navActionGating() {
+  const caps = state.caps || computeCapabilities();
+  return navDraftActionGating({
+    caps,
+    draftLength: state.nav.draft.length,
+    busy: Boolean(state.nav.busy),
+  });
+}
+
+function handleMapClick(kind, canvas, clientX, clientY) {
+  const gating = navActionGating();
+  if (!gating.canEdit) {
+    appendLog(`无法添加目标点: ${gating.editReason}`);
+    scheduleRender();
+    return;
+  }
+  const snapshot = state.maps[kind];
+  const rect = canvas && typeof canvas.getBoundingClientRect === 'function'
+    ? canvas.getBoundingClientRect() : null;
+  if (!snapshot || !rect || rect.width < 2 || rect.height < 2) {
+    appendLog('无法添加目标点: 地图快照尚未就绪');
+    scheduleRender();
+    return;
+  }
+  const result = mapClickToNavPoint({
+    kind,
+    canvasX: clientX - rect.left,
+    canvasY: clientY - rect.top,
+    canvasWidth: rect.width,
+    canvasHeight: rect.height,
+    snapshot,
+    mapToOdom: kind === 'local' ? snapshot.mapToOdom : null,
+  });
+  if (!result.ok) {
+    appendLog(`无法添加目标点: ${describeNavReason(result.reason)}`);
+    scheduleRender();
+    return;
+  }
+  const added = addNavDraftPoint(state.nav.draft, result.point);
+  if (!added.ok) {
+    appendLog(`无法添加目标点: ${describeNavReason(added.reason)}`);
+    scheduleRender();
+    return;
+  }
+  state.nav.draft = added.draft;
+  appendLog(`已添加目标点 #${state.nav.draft.length}` +
+    (kind === 'local' ? '（局部代价地图经 map_to_odom 换算）' : '') +
+    `: (${formatNumber(result.point.x, 2)}, ${formatNumber(result.point.y, 2)})`);
+  scheduleRender();
+}
+
+function handleNavDraftAction(action, index = -1) {
+  const gating = navActionGating();
+  if (!gating.canEdit) {
+    appendLog(`无法编辑目标点: ${gating.editReason}`);
+    return;
+  }
+  if (action === 'clear') {
+    state.nav.draft = clearNavDraft();
+    appendLog('已清空目标点草稿');
+    scheduleRender();
+    return;
+  }
+  let result;
+  if (action === 'remove') result = removeNavDraftPoint(state.nav.draft, index);
+  else if (action === 'up') result = moveNavDraftPoint(state.nav.draft, index, -1);
+  else if (action === 'down') result = moveNavDraftPoint(state.nav.draft, index, 1);
+  else return;
+  if (!result.ok) {
+    appendLog(`编辑目标点失败: ${describeNavReason(result.reason)}`);
+    return;
+  }
+  state.nav.draft = result.draft;
+  scheduleRender();
+}
+
+async function requestNavGoal() {
+  const gating = navActionGating();
+  if (!gating.canSendGoal && !gating.canSendCruise) {
+    appendLog(`无法发送目标点: ${gating.sendGoalReason || gating.sendCruiseReason}`);
+    return;
+  }
+  if (state.nav.busy) return;
+  const poses = state.nav.draft.map((point) => ({ x: point.x, y: point.y }));
+  state.nav.busy = 'goal';
+  render();
+  appendLog(`发送${poses.length === 1 ? '目标点' : '巡航'}（${poses.length} 点）…`);
+  try {
+    const reply = await sendControlRequest('nav_goal_request', {
+      frame_id: 'map',
+      poses,
+    }, { timeoutMs: 8000, prefix: 'nav-goal' });
+    if (reply && reply.accepted) {
+      state.nav.draft = clearNavDraft();
+    }
+  } catch (error) {
+    const reason = error.code || 'timeout';
+    state.nav.lastResult = {
+      type: 'nav_goal_result',
+      requestId: '',
+      accepted: false,
+      reason,
+      detail: error.message || '',
+      navState: '',
+      activeGoalId: '',
+      waypointCount: poses.length,
+    };
+    appendLog(`发送目标点失败: ${describeNavResult(state.nav.lastResult)}`);
+  } finally {
+    state.nav.busy = '';
+    render();
+    drawMaps();
+  }
+}
+
+async function requestNavCancel() {
+  const gating = navActionGating();
+  if (!gating.canCancel) {
+    appendLog(`无法取消导航: ${gating.cancelReason}`);
+    return;
+  }
+  if (state.nav.busy) return;
+  state.nav.busy = 'cancel';
+  render();
+  appendLog('取消导航请求…');
+  try {
+    await sendControlRequest('nav_cancel_request', {}, {
+      timeoutMs: 5000,
+      prefix: 'nav-cancel',
+    });
+  } catch (error) {
+    state.nav.lastResult = {
+      type: 'nav_cancel_result',
+      requestId: '',
+      accepted: false,
+      reason: error.code || 'timeout',
+      detail: error.message || '',
+      navState: '',
+      activeGoalId: '',
+      waypointCount: 0,
+    };
+    appendLog(`取消导航失败: ${describeNavResult(state.nav.lastResult)}`);
+  } finally {
+    state.nav.busy = '';
+    render();
+  }
+}
+
+function renderNavDraftList(gating) {
+  const node = el['nav-draft-list'];
+  if (!node) return;
+  const draft = state.nav.draft;
+  const signature = draft.map((point) => `${point.x.toFixed(4)},${point.y.toFixed(4)}`).join('|') +
+    `|${gating.canEdit ? 'edit' : 'locked'}|${draft.length}`;
+  if (node.dataset.signature === signature) return;
+  node.dataset.signature = signature;
+  node.textContent = '';
+  draft.forEach((point, index) => {
+    const item = document.createElement('li');
+    item.dataset.index = String(index);
+    const label = document.createElement('span');
+    label.className = 'mono small';
+    label.textContent = describeNavPoint(point, index);
+    item.appendChild(label);
+    const actions = [
+      ['up', '上移', index === 0],
+      ['down', '下移', index === draft.length - 1],
+      ['remove', '删除', false],
+    ];
+    for (const [action, text, boundary] of actions) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'mini';
+      button.textContent = text;
+      button.dataset.navAction = action;
+      button.dataset.index = String(index);
+      button.disabled = !gating.canEdit || boundary;
+      if (!gating.canEdit) button.title = gating.editReason;
+      item.appendChild(button);
+    }
+    node.appendChild(item);
+  });
+}
 function requestManualStop() {
   sendStopFrame();
   state.controlToken = 0;
@@ -1768,6 +1987,7 @@ function computeCapabilities() {
     sessionId: state.sessionId,
     focused: state.focused,
     visible: state.visible,
+    navGoalActive: hasActiveNavGoal({ telemetry: state.telemetry, control: state.control }),
   });
 }
 
@@ -2317,14 +2537,47 @@ function render(overlayArg = null) {
     setText('audio-state', '等待媒体状态…');
   }
 
-  // Target/cruise section is deliberately separate from direct motion: it
-  // displays the Nav2 state and gating reason, while the map interaction is
-  // delivered by tickets 17/18.
-  setText('nav-reason', caps.canNavCommand
-    ? 'Nav2 目标点/巡航点（AUTO）：地图与状态已显示；选点/巡航编辑/取消交互由票 18 接入'
-    : caps.navReason);
-  setDisabled('nav-send-placeholder', true, '地图选点交互由票 18 接入');
-  setDisabled('nav-cancel-placeholder', true, '取消交互由票 18 接入');
+  // Target/cruise section is deliberately separate from direct motion control.
+  // Draft points are map-frame; sending/canceling uses the ticket 15 control
+  // protocol (`nav_goal_request`/`nav_cancel_request`) on the reliable channel.
+  const navGating = navActionGating();
+  let navHint;
+  if (state.nav.busy) {
+    navHint = `请求中: ${state.nav.busy === 'goal' ? '发送目标点/巡航' : '取消导航'}…`;
+  } else if (!caps.canNavCommand) {
+    navHint = caps.navReason;
+  } else if (state.nav.draft.length === 0) {
+    navHint = '先在地图上添加目标点（全局地图或局部代价地图点选）';
+  } else if (state.nav.draft.length === 1) {
+    navHint = '可发送目标点（1 点）；继续添加第 2 个点后可发送巡航';
+  } else if (state.nav.draft.length <= 64) {
+    navHint = `可发送巡航（${state.nav.draft.length} 点）`;
+  } else {
+    navHint = '目标点数量超过 64 个上限';
+  }
+  setText('nav-reason', navHint);
+  setText('nav-current-waypoint', panels.navCurrent);
+  setText('nav-failure',
+    describeNavFailure({ telemetry: state.telemetry, lastResult: state.nav.lastResult }) || '—');
+  setText('nav-result', describeNavResult(state.nav.lastResult));
+  setDisabled('nav-send-goal-btn', !navGating.canSendGoal, navGating.sendGoalReason);
+  setDisabled('nav-send-cruise-btn', !navGating.canSendCruise, navGating.sendCruiseReason);
+  setDisabled('nav-cancel-btn', !navGating.canCancel, navGating.cancelReason);
+  setDisabled('nav-clear-draft-btn',
+    !navGating.canEdit || state.nav.draft.length === 0,
+    !navGating.canEdit ? navGating.editReason :
+      (state.nav.draft.length === 0 ? '草稿为空' : ''));
+  setText('nav-cancel-reason', navGating.canCancel ? '' : navGating.cancelReason);
+  let navEditHint;
+  if (!navGating.canEdit) navEditHint = navGating.editReason;
+  else if (state.maps.local && !state.maps.local.mapToOdom?.valid) {
+    navEditHint = '局部代价地图缺少有效 map_to_odom，点击局部地图不可用（仍可点击全局地图）';
+  } else {
+    navEditHint = '点击全局地图或局部代价地图添加目标点/巡航点；局部代价地图经 map_to_odom 换算到 map';
+  }
+  setText('nav-edit-reason', navEditHint);
+  setText('nav-draft-summary', describeNavDraft(state.nav.draft));
+  renderNavDraftList(navGating);
 
   // Media panel
   setText('media-state', mediaStateText(state.av.mediaState));
@@ -2517,6 +2770,21 @@ function bindEvents() {
       scheduleRender();
     }
   });
+  el['global-map']?.addEventListener('click', (event) => {
+    handleMapClick('global', event.currentTarget, event.clientX, event.clientY);
+  });
+  el['local-map']?.addEventListener('click', (event) => {
+    handleMapClick('local', event.currentTarget, event.clientX, event.clientY);
+  });
+  el['nav-draft-list']?.addEventListener('click', (event) => {
+    const button = event.target.closest?.('button[data-nav-action]');
+    if (!button) return;
+    handleNavDraftAction(button.dataset.navAction, Number(button.dataset.index));
+  });
+  el['nav-send-goal-btn']?.addEventListener('click', () => { requestNavGoal(); });
+  el['nav-send-cruise-btn']?.addEventListener('click', () => { requestNavGoal(); });
+  el['nav-cancel-btn']?.addEventListener('click', () => { requestNavCancel(); });
+  el['nav-clear-draft-btn']?.addEventListener('click', () => { handleNavDraftAction('clear'); });
   el['create-operator-code']?.addEventListener('click', () => createPairingCode('operator'));
   el['create-viewer-code']?.addEventListener('click', () => createPairingCode('viewer'));
   el['admin-refresh']?.addEventListener('click', () => {
@@ -2668,6 +2936,11 @@ function boot() {
           authReason: state.data.authReason,
         },
         control: { ...state.control },
+        nav: {
+          draft: state.nav.draft.map((point) => ({ ...point })),
+          busy: state.nav.busy,
+          lastResult: state.nav.lastResult ? { ...state.nav.lastResult } : null,
+        },
         controlTokenPresent: Boolean(state.controlToken),
         telemetry: state.telemetry,
         focused: state.focused,

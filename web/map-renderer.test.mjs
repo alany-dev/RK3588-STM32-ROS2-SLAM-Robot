@@ -152,6 +152,27 @@ test('nav goal is omitted while idle and perception targets honour TTL and decay
   assert.equal(impossible.targets[0].predicted, false);
 });
 
+test('draft route follows map_to_odom and is drawn as numbered draft markers', () => {
+  const scene = buildMapScene({
+    telemetry: TELEMETRY, toFrame: 'odom', mapToOdom: MAP_TO_ODOM,
+    draft: [{ x: 1, y: 2 }, { x: 3, y: 4 }],
+  });
+  assert.equal(scene.draft.length, 2);
+  const expected = mapToOdomPoint({ x: 1, y: 2 }, MAP_TO_ODOM);
+  assert.ok(Math.abs(scene.draft[0].x - expected.x) < 1e-9);
+  assert.ok(Math.abs(scene.draft[0].y - expected.y) < 1e-9);
+  const global = buildMapScene({ telemetry: TELEMETRY, draft: [{ x: 2, y: 3 }] });
+  assert.deepEqual(global.draft, [{ x: 2, y: 3 }]);
+  const ctx = recordingContext();
+  drawMapScene(ctx, {
+    width: 480, height: 260, snapshot: SNAPSHOT, image: { width: 100, height: 50 }, scene,
+  });
+  const texts = ctx.calls.filter(([name]) => name === 'fillText').map((call) => call[1]);
+  assert.ok(texts.includes('1'));
+  assert.ok(texts.includes('2'));
+  assert.ok(ctx.calls.some(([name]) => name === 'setLineDash'));
+});
+
 test('decodes raw costmap bytes into RGBA with transparent unknown and cost gradient', () => {
   const snapshot = {
     encoding: 'raw_u8', width: 2, height: 2,

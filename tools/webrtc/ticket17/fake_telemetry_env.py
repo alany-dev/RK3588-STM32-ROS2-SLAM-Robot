@@ -1,4 +1,4 @@
-import math, time
+import math, sys, time
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, DurabilityPolicy, ReliabilityPolicy
@@ -24,7 +24,12 @@ class FakeEnv(Node):
         tf.header.stamp = self.get_clock().now().to_msg()
         tf.header.frame_id = 'map'
         tf.child_frame_id = 'odom'
-        tf.transform.rotation.w = 1.0
+        # Non-identity map <- odom so ticket 18's local-costmap click
+        # conversion actually exercises translation and yaw.
+        tf.transform.translation.x = 0.5
+        tf.transform.translation.y = -0.3
+        tf.transform.rotation.z = math.sin(0.1)
+        tf.transform.rotation.w = math.cos(0.1)
         self.tf_broadcaster.sendTransform(tf)
         self.start = time.monotonic()
         self.publish_global_map()
@@ -33,7 +38,9 @@ class FakeEnv(Node):
         self.create_timer(1.0, self.on_vectors)
         self.create_timer(5.0, self.on_battery)
         self.create_timer(1.5, self.on_goal_once)
-        self.goal_sent = False
+        # ticket 18 gating starts from an idle nav state; --no-goal-pose keeps
+        # the RViz goal echo out of telemetry until the Web goal is sent.
+        self.goal_sent = '--no-goal-pose' in sys.argv
 
     def stamp(self, msg):
         msg.header.stamp = self.get_clock().now().to_msg()

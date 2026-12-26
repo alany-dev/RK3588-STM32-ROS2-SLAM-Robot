@@ -49,6 +49,7 @@ export function telemetryPanels(telemetry) {
       nav: '等待遥测…',
       navGoal: '—',
       navRoute: '—',
+      navCurrent: '—',
       navState: '—',
       telemetry: '等待遥测…',
       degraded: false,
@@ -61,6 +62,17 @@ export function telemetryPanels(telemetry) {
   const audio = telemetry.audio || {};
   const trajectory = Array.isArray(nav.path) ? nav.path : [];
   const waypoints = Array.isArray(nav.waypoints) ? nav.waypoints : [];
+  const waypointIndex = Number(nav.current_index);
+  let navCurrent = '—';
+  if (waypoints.length > 0 && Number.isInteger(waypointIndex) &&
+    waypointIndex >= 0 && waypointIndex < waypoints.length) {
+    const waypoint = waypoints[waypointIndex] || {};
+    navCurrent = `#${waypointIndex + 1}/${waypoints.length} ` +
+      `(${formatNumber(waypoint.x, 2)}, ${formatNumber(waypoint.y, 2)},` +
+      ` yaw ${formatNumber(waypoint.yaw, 2)})`;
+  } else if (waypoints.length > 0) {
+    navCurrent = `index ${nav.current_index ?? '—'} / ${waypoints.length}`;
+  }
   const services = health?.services || {};
   const temperatures = Array.isArray(health?.temperature_c)
     ? health.temperature_c : [];
@@ -98,6 +110,7 @@ export function telemetryPanels(telemetry) {
       `(${formatNumber(nav.goal?.x, 2)}, ${formatNumber(nav.goal?.y, 2)}, ${formatNumber(nav.goal?.yaw, 2)})`,
     navRoute: `waypoints ${waypoints.length} | current_index ${nav.current_index ?? '—'} |` +
       ` distance ${formatNumber(nav.goal_distance_m, 2)} m`,
+    navCurrent,
     navState: nav.state || '—',
     telemetry: `seq ${telemetry.seq ?? '—'} | schema ${telemetry.schema_version ?? '—'}` +
       ` | role ${telemetry.session_role || '—'}` +

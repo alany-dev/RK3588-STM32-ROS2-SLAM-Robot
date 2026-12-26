@@ -69,6 +69,7 @@ export function deriveCapabilities({
   sessionId = '',
   focused = true,
   visible = true,
+  navGoalActive = null,
 } = {}) {
   const normalizedRole = normalizeRole(role);
   // Derive role capability from the same matrix used for wire requests so the
@@ -81,6 +82,10 @@ export function deriveCapabilities({
   const activeController = state.active_controller_id || '';
   const ownsControl = Boolean(sessionId) && activeController === sessionId;
   const navGoalState = state.nav_goal_state || '';
+  // The arbiter's nav_goal_state and telemetry-state.nav.state can observe the
+  // same goal at slightly different times; either saying active blocks a new
+  // dispatch and keeps cancellation available.
+  const activeNavGoal = Boolean(navGoalActive) || !isNavIdle(navGoalState);
 
   const roleGate = () => canControl ? allow() : deny('当前角色只读');
   const dataGate = () => controlReady ? allow() : deny('控制通道未连接或未认证');
@@ -142,11 +147,21 @@ export function deriveCapabilities({
     return allow();
   })();
 
+  const editNav = checkGates([roleGate, dataGate]);
+
   const nav = (() => {
     const gate = checkGates([roleGate, dataGate, estopGate, armedGate]);
     if (!gate.allowed) return gate;
     if (mode !== 'AUTO') return deny('仅在 AUTO 且未接管时可下发目标点');
-    if (!isNavIdle(navGoalState)) return deny('已有活动 Nav2 目标');
+    if (activeNavGoal) return deny('已有活动 Nav2 目标');
+    return allow();
+  })();
+
+  const navCancel = (() => {
+    const gate = checkGates([roleGate, dataGate, estopGate, armedGate]);
+    if (!gate.allowed) return gate;
+    if (mode !== 'AUTO') return deny('仅在 AUTO 且未接管时可取消导航');
+    if (!activeNavGoal) return deny('没有活动 Nav2 目标');
     return allow();
   })();
 
@@ -182,6 +197,10 @@ export function deriveCapabilities({
     forceReleaseReason: forceRelease.reason,
     canNavCommand: nav.allowed,
     navReason: nav.reason,
+    canNavCancel: navCancel.allowed,
+    navCancelReason: navCancel.reason,
+    canEditNav: editNav.allowed,
+    editNavReason: editNav.reason,
     canAudioControl: audioControl.allowed,
     audioReason: audioControl.reason,
   };

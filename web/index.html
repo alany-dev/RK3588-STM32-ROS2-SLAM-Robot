@@ -128,16 +128,29 @@
 
       <section class="panel nav-panel" aria-labelledby="nav-title">
         <h2 id="nav-title">目标点 / 巡航点（Nav2，AUTO）</h2>
-        <p class="muted small">与直接运动控制分区：目标点/巡航点只在 AUTO 下经 control 的 nav_goal_request 下发；全局地图与局部代价地图已在下方的地图面板只读显示，地图点选、巡航编辑与取消交互由票 18 接入。</p>
+        <p class="muted small">与直接运动控制分区：在地图上点选添加目标点/巡航点（单个目标点发送 1 点，巡航发送 2–64 点）；全局地图直接取 map 坐标，局部代价地图经 map_to_odom 换算到 map。仅 operator/admin 可编辑与发送，且需 AUTO、E-stop 已解除、已 re-arm、无活动 Nav2 目标；viewer 只读。</p>
         <p id="nav-reason" class="reason"></p>
         <dl class="kv">
           <div><dt>Nav2 状态</dt><dd id="nav-state">—</dd></div>
           <div><dt>当前目标</dt><dd id="nav-goal" class="mono">—</dd></div>
           <div><dt>路线</dt><dd id="nav-route" class="mono">—</dd></div>
+          <div><dt>当前航点</dt><dd id="nav-current-waypoint" class="mono">—</dd></div>
+          <div><dt>失败原因</dt><dd id="nav-failure" class="mono">—</dd></div>
+          <div><dt>发送/取消结果</dt><dd id="nav-result" class="mono">—</dd></div>
         </dl>
-        <div class="button-row" data-roles="operator admin">
-          <button id="nav-send-placeholder" type="button" disabled>发送目标点/巡航（待票 18 地图交互）</button>
-          <button id="nav-cancel-placeholder" type="button" disabled>取消导航（待票 18 接入）</button>
+        <div class="nav-editor" data-roles="operator admin">
+          <p id="nav-edit-reason" class="muted small"></p>
+          <div class="nav-draft-head">
+            <span id="nav-draft-summary" class="muted small">草稿: 0 点</span>
+            <button id="nav-clear-draft-btn" class="mini" type="button">清空草稿</button>
+          </div>
+          <ol id="nav-draft-list" class="nav-draft-list"></ol>
+          <div class="button-row">
+            <button id="nav-send-goal-btn" type="button">发送目标点（1 点）</button>
+            <button id="nav-send-cruise-btn" type="button">发送巡航（2–64 点）</button>
+            <button id="nav-cancel-btn" class="danger" type="button">取消导航</button>
+          </div>
+          <p id="nav-cancel-reason" class="muted small"></p>
         </div>
       </section>
 

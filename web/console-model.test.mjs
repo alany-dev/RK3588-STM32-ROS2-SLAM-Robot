@@ -113,6 +113,36 @@ test('E-stop latches all motion and needs local release before re-arm', () => {
   assert.equal(deriveCapabilities({ ...base, audioEnabled: false }).canAudioControl, false);
 });
 
+test('nav cancel/edit capability and active-goal input are gated independently', () => {
+  const idle = deriveCapabilities(base);
+  assert.equal(idle.canEditNav, true);
+  assert.equal(idle.canNavCancel, false);
+  assert.equal(idle.navCancelReason, '没有活动 Nav2 目标');
+  const active = deriveCapabilities({
+    ...base,
+    state: { ...base.state, nav_goal_state: 'active' },
+  });
+  assert.equal(active.canNavCommand, false);
+  assert.equal(active.canNavCancel, true);
+  assert.equal(active.navCancelReason, '');
+  const telemetryActive = deriveCapabilities({ ...base, navGoalActive: true });
+  assert.equal(telemetryActive.canNavCommand, false);
+  assert.equal(telemetryActive.canNavCancel, true);
+  const viewer = deriveCapabilities({ ...base, role: 'viewer' });
+  assert.equal(viewer.canEditNav, false);
+  assert.equal(viewer.editNavReason, '当前角色只读');
+  assert.equal(viewer.canNavCancel, false);
+  const remote = deriveCapabilities({
+    ...base, state: { ...base.state, authority_mode: 'REMOTE', active_controller_id: 'sid' },
+  });
+  assert.equal(remote.canEditNav, true);
+  assert.equal(remote.canNavCancel, false);
+  assert.match(remote.navCancelReason, /仅在 AUTO/);
+  const disconnected = deriveCapabilities({ ...base, controlReady: false });
+  assert.equal(disconnected.canEditNav, false);
+  assert.equal(disconnected.editNavReason, '控制通道未连接或未认证');
+});
+
 test('admin force release only applies to a live controller', () => {
   const remote = deriveCapabilities({
     ...base, role: 'admin',
