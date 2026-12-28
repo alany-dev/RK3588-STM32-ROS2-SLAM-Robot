@@ -18,7 +18,7 @@ import { DirectMotionInput } from './input.js';
 import { FrameMetaRingBuffer } from './frame-meta-buffer.js';
 import {
   ClockOffsetFilter, MAX_E2E_SAMPLES_PER_REPORT, audioCaptureMonoMsFromRtp, e2eMs,
-  takeE2eReportSamples,
+  pruneE2eWindow, pushE2eWindowSample, takeE2eReportSamples,
   summarizeLatencySamples, videoCaptureMonoMsFromRtp,
 } from './media-observation.js';
 import { buildLatencyPanel } from './latency-panel.js';
@@ -769,6 +769,11 @@ function registerVideoFrame(video, generation) {
           nearestFrame,
           frameMetaUncertaintyMs,
         };
+      } else {
+        // Keep display frame metadata and its rtpTimestamp from the same
+        // rVFC callback; stale frame metadata must not be paired with a newer
+        // RTP timestamp for Δ_align.
+        state.av.matchedFrame = null;
       }
       if (state.av.clock.valid) {
         // Capture time comes from the exact frame_meta match when available,
@@ -787,11 +792,7 @@ function registerVideoFrame(video, generation) {
             while (state.av.e2ePending.length > MAX_E2E_SAMPLES_PER_REPORT) {
               state.av.e2ePending.shift();
             }
-            state.av.e2eWindow.push({ at: now, ms: e2e });
-            while (state.av.e2eWindow.length > 0 &&
-              now - state.av.e2eWindow[0].at > 5000) {
-              state.av.e2eWindow.shift();
-            }
+            pushE2eWindowSample(state.av.e2eWindow, now, e2e);
           }
         }
       }
@@ -958,10 +959,7 @@ async function sendE2eReport() {
   };
   const reportCount = ++state.av.reportCount;
   const pendingE2e = takeE2eReportSamples(state.av.e2ePending);
-  while (state.av.e2eWindow.length > 0 &&
-    now - state.av.e2eWindow[0].at > 5000) {
-    state.av.e2eWindow.shift();
-  }
+  pruneE2eWindow(state.av.e2eWindow, now);
   state.av.e2eStats = summarizeLatencySamples(
     state.av.e2eWindow.map((entry) => entry.ms));
   const payload = {
@@ -1421,7 +1419,7 @@ function refreshPerceptionOverlay() {
   const overlay = evaluatePerception({
     perception: state.perception.message,
     displayFrame: state.av.matchedFrame?.meta || null,
-    displayRtpTimestamp: state.av.lastRtpTimestamp,
+    displayRtpTimestamp: state.av.matchedFrame?.rtpTimestamp ?? null,
     nowRobotMs: currentRobotNowMs(),
     mode: state.perception.mode,
   });

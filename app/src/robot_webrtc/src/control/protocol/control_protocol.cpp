@@ -116,13 +116,11 @@ bool parse_nav_goal(
     return false;
   }
   JsonArray poses;
-  if (!poses_value.as_array(poses) || poses.overflowed() ||
-    poses.count() > kNavMaxWaypoints)
-  {
+  if (!poses_value.as_array(poses) || poses.overflowed()) {
     failure = fail(kErrInvalidMessage, "poses array is malformed or exceeds 64 waypoints");
     return false;
   }
-  if (poses.count() < kNavMinWaypoints) {
+  if (poses.count() < kNavMinWaypoints || poses.count() > kNavMaxWaypoints) {
     failure = fail(kErrInvalidMessage, "poses must contain 1..64 waypoints");
     return false;
   }

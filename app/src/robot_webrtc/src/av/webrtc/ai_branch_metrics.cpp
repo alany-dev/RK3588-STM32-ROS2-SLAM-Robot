@@ -19,6 +19,9 @@
 // THE SOFTWARE.
 #include "robot_webrtc/av/webrtc/ai_branch_metrics.hpp"
 
+#include "robot_webrtc/av/perception/perception_processor.hpp"
+#include "robot_webrtc/av/perception/perception_stage.hpp"
+
 namespace robot_webrtc::av
 {
 namespace
@@ -73,6 +76,8 @@ AiBranchMetrics ai_branch_metrics_from_stats(
   ai.compensation = window_summary(
     processor.compensation_ms_count, processor.compensation_ms_p50,
     processor.compensation_ms_p95, processor.compensation_ms_p99);
+  // Processor codec_latency covers message serialization (wire "publish");
+  // processor publish_latency covers SOF -> serialized total (wire "total").
   ai.publish = window_summary(
     processor.codec_ms_count, processor.codec_ms_p50,
     processor.codec_ms_p95, processor.codec_ms_p99);

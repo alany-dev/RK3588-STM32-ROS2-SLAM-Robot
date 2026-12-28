@@ -19,12 +19,13 @@
 // THE SOFTWARE.
 #pragma once
 
-#include "robot_webrtc/av/perception/perception_processor.hpp"
-#include "robot_webrtc/av/perception/perception_stage.hpp"
 #include "robot_webrtc/av/webrtc/media_stats.hpp"
 
 namespace robot_webrtc::av
 {
+struct PerceptionProcessorStats;
+struct PerceptionStageStats;
+
 // ROS-free mapping from the perception stage/processor per-window statistics
 // to the AI branch section of media_stats.  Each stage carries its accumulator's
 // actual sampled count and p50/p95/p99; last_ms/mean_ms are not collected for

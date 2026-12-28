@@ -109,7 +109,9 @@ public:
   }
 
 private:
-  static constexpr size_t kMaxSamples = 512;
+  // 5 s at the 240 fps target is 1200 samples; keep headroom so the rolling
+  // window is not truncated at high frame rates.
+  static constexpr size_t kMaxSamples = 2048;
   std::deque<std::pair<int64_t, double>> samples_;
   double last_ms_ = 0.0;
 };

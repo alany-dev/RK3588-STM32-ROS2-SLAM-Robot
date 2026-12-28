@@ -7,6 +7,8 @@ import {
   audioRtpTimestampFromCaptureMonoMs,
   e2eMs,
   e2eWithClockOffsetMs,
+  pruneE2eWindow,
+  pushE2eWindowSample,
   summarizeLatencySamples,
   takeE2eReportSamples,
   videoCaptureMonoMsFromRtp,
@@ -93,4 +95,16 @@ test('e2e report batching keeps a full 240 fps second and caps at 512', () => {
   assert.equal(capped[0], 88);
   assert.equal(capped[511], 599);
   assert.deepEqual(takeE2eReportSamples(null), []);
+});
+
+test('e2e window helper keeps a rolling five second window', () => {
+  const entries = [];
+  pushE2eWindowSample(entries, 1000, 40);
+  pushE2eWindowSample(entries, 6001, 50);
+  assert.deepEqual(entries, [{ at: 6001, ms: 50 }]);
+  pushE2eWindowSample(entries, 11000, 60);
+  assert.deepEqual(entries.map((entry) => entry.ms), [50, 60]);
+  pruneE2eWindow(entries, 16000);
+  assert.deepEqual(entries.map((entry) => entry.ms), [60]);
+  assert.deepEqual(pruneE2eWindow([], 0), []);
 });

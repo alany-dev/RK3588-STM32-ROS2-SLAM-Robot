@@ -50,7 +50,10 @@ struct JsonValue;
 class JsonArray
 {
 public:
-  static constexpr size_t kMaxItems = 512;
+  static constexpr size_t kMaxItems = 64;
+
+  explicit JsonArray(size_t max_items = kMaxItems)
+  : max_items_(max_items) {}
 
   void clear()
   {
@@ -64,6 +67,7 @@ public:
   bool at(size_t index, JsonValue & out) const;
 
 private:
+  size_t max_items_ = kMaxItems;
   std::vector<JsonValue> storage_;
   size_t count_ = 0;
   bool overflowed_ = false;

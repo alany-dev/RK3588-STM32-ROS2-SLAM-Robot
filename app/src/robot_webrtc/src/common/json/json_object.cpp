@@ -347,7 +347,7 @@ bool json_object_field(const JsonValue & object, const std::string & key, JsonVa
 
 void JsonArray::push(JsonValue value)
 {
-  if (count_ >= kMaxItems) {
+  if (count_ >= max_items_) {
     overflowed_ = true;
     return;
   }

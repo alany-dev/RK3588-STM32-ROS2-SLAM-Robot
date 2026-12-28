@@ -23,6 +23,8 @@
 
 #include "robot_webrtc/av/webrtc/media_stats.hpp"
 #include "robot_webrtc/av/webrtc/ai_branch_metrics.hpp"
+#include "robot_webrtc/av/perception/perception_processor.hpp"
+#include "robot_webrtc/av/perception/perception_stage.hpp"
 
 namespace
 {
@@ -133,6 +135,21 @@ TEST(MediaStatsTest, BrowserE2eSamplesUseRollingWindowPercentiles)
   // Six seconds later the five-second window has expired.
   const auto expired = collector.snapshot(base + 6'000'000'000LL);
   EXPECT_EQ(expired.browser_e2e.e2e.count, 0u);
+}
+
+TEST(MediaStatsTest, BrowserE2eKeepsFullFiveSecondWindowAt240Fps)
+{
+  MediaStatsCollector collector;
+  const int64_t base = 30'000'000'000LL;
+  const int64_t period_ns = 1'000'000'000LL / 240;
+  for (int i = 0; i < 1200; ++i) {
+    collector.observe_browser_e2e(
+      50.0 + static_cast<double>(i % 10), base + i * period_ns);
+  }
+  const int64_t last = base + 1199 * period_ns;
+  const auto snapshot = collector.snapshot(last);
+  EXPECT_EQ(snapshot.browser_e2e.e2e.count, 1200u);
+  EXPECT_DOUBLE_EQ(snapshot.browser_e2e.e2e.last_ms, 59.0);
 }
 
 TEST(MediaStatsTest, AiBranchMappingUsesActualWindowCountsAndStages)

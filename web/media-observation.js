@@ -23,6 +23,21 @@ export function takeE2eReportSamples(pending, limit = MAX_E2E_SAMPLES_PER_REPORT
   return taken;
 }
 
+export function pushE2eWindowSample(entries, atMs, ms, windowMs = 5000) {
+  entries.push({ at: atMs, ms });
+  while (entries.length > 0 && atMs - entries[0].at > windowMs) {
+    entries.shift();
+  }
+  return entries;
+}
+
+export function pruneE2eWindow(entries, nowMs, windowMs = 5000) {
+  while (entries.length > 0 && nowMs - entries[0].at > windowMs) {
+    entries.shift();
+  }
+  return entries;
+}
+
 // Minimum-RTT offset filter: keep the last maxSamples ping samples, retain
 // samples whose RTT is <= 1.5 * min_rtt, take the median offset and report
 // min_rtt / 2 + spread as the uncertainty bound.

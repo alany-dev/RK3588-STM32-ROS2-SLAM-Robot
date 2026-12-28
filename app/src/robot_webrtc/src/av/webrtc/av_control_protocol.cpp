@@ -280,7 +280,7 @@ bool parse_av_control_command(
         error = "e2eSamples must be an array";
         return false;
       }
-      JsonArray samples;
+      JsonArray samples(kMaxE2eSamplesPerReport);
       if (!field.as_array(samples)) {
         error = "e2eSamples must be an array";
         return false;
