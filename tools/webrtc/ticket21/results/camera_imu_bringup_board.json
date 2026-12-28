@@ -1,0 +1,43 @@
+{
+  "schema": "ticket21-board-hardware-bringup-v1",
+  "finished_at": "2026-12-28T09:01:30Z",
+  "board": "LubanCat-5 RK3588 (aarch64), Ubuntu 24.04.5 kernel 6.1.172, Chromium 151.0.7922.169",
+  "dtb": {
+    "target": "/boot/firmware/dtbs/rockchip/rk3588-lubancat-5.dtb",
+    "backup": "/home/cat/work/robot-can-gateway/artifacts/cam-imu/pre-cam-imu-20261228-162238/rk3588-lubancat-5.dtb",
+    "overlays_merged": [
+      "rk3588-lubancat-i2c3-m0-overlay.dtbo",
+      "rk3588-lubancat-5-cam0-imx415-1920x1080-60fps-overlay.dtbo",
+      "mpu6050-i2c3-overlay.dtbo",
+      "rk3588-lubancat-5-hdmi0-vp0-overlay.dtbo",
+      "rk3588-lubancat-dp0-vp1-overlay.dtbo",
+      "rk3588-lubancat-5-hdmi1-vp2-overlay.dtbo"
+    ],
+    "note": "U-Boot on this board does not apply uEnv dtoverlay entries; the Dec 21 image update restored the stock DTB with all CSI/DSI/HDMI/DP nodes disabled. Merged offline with fdtoverlay, rebooted once; camera+IMU DTB restore script is targets/lubancat-5/cam-imu/install_cam_imu_dtb.sh."
+  },
+  "camera": {
+    "sensor": "imx415 on i2c-1 0x1a (driver detected imx415 id 0000e0, 4 lanes, 1920x1080 mode)",
+    "video_device": "/dev/video11 (rkisp_mainpath, 1920x1080 NV12)",
+    "v4l2_nodes": "video0..video19 plus media0/media1 registered by rkcif/rkisp",
+    "rkaiq_3A": "active"
+  },
+  "imu": {
+    "device": "/dev/i2c-3 0x68 (root:cat via 98-robot-imu-i2c.rules)",
+    "drivers_blacklisted": "mpu6500_gyro, mpu6500_acc, sensor_dev (direct userspace I2C per ticket 02)",
+    "node_log_rate_hz": [359.252, 364.051, 358.623]
+  },
+  "display": {
+    "drm_card": "/dev/dri/card0 (platform-display-subsystem)",
+    "connectors": {"DP-1": "disconnected", "HDMI-A-1": "disconnected", "HDMI-A-2": "disconnected"},
+    "note": "display-subsystem binds after merging hdmi0-vp0/dp0-vp1/hdmi1-vp2 overlays; no physical monitor/cable attached"
+  },
+  "av_node_smoke": {
+    "command": "source /opt/ros/jazzy/setup.bash; source /home/cat/work/robot-webrtc/install/setup.bash; timeout -s INT 18 ros2 run robot_webrtc robot_webrtc_av --ros-args -p capture_enabled:=true -p streaming:=false -p pose_enabled:=false -p audio_enabled:=false -p perception_enabled:=false -p eis_enabled:=true -p eis_calibration_file:=/home/cat/work/robot-webrtc/tools/webrtc/media/eis_calibration_record.json",
+    "duration_s": 18,
+    "capture": {"accepted": 450, "paced_drop": 450, "fps": 30, "requeue_fail": 0, "pool_quarantined": 0, "pool_overdue": 0},
+    "eis": {"active": false, "bypass_reason": "calibration_incomplete", "bypass_frames": 450},
+    "encode": {"encoder": "mpp", "frames": 450, "keyframes": 25, "drop_in": 0, "drop_put": 0, "p50_ms": 6.03, "p95_ms": 7.446},
+    "optional_dependencies": "rknn=found mpp=found rga=found alsa=found opus=found webrtc_apm=found libdatachannel=found opencv=found ffmpeg=found eis_gpu=found"
+  },
+  "physical_240fps_gap": "No external 240 fps reference camera and no physical monitor attached; cannot record LED+display co-frame 240 fps observations for physical_compare.py."
+}

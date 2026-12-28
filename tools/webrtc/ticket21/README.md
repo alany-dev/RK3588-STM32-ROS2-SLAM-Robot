@@ -24,11 +24,11 @@ ssh cat@192.168.188.6 'cd /home/cat/work/robot-webrtc && source /opt/ros/jazzy/s
 ```
 
 新增/扩展覆盖：
-- `test_media_stats`：35 帧只保留最近 30 帧帧表、send_queue/send 段、browser e2e 样本 5 s 滚动窗口 p50/p95/p99 与过期。
-- `test_av_control_protocol`：`e2eMs/e2eSamples` 解析与畸形拒绝、AI 全分段/total/TTL 丢弃字段、30 帧帧表紧凑编码整条 <8 KB。
+- `test_media_stats`：35 帧只保留最近 30 帧帧表、send_queue/send 段、browser e2e 样本 5 s 滚动窗口 p50/p95/p99 与过期，以及 240 fps 5 s（1200 样本）窗口不被容量截断。
+- `test_av_control_protocol`：`e2eMs/e2eSamples` 解析（512 样本上限接受、513 拒绝）与畸形拒绝、AI 全分段/total/TTL 丢弃字段、30 帧帧表紧凑编码整条 <8 KB。
 - `test_av_webrtc_loopback`：真实 libdatachannel 回环上主操作员上报 `e2eMs/e2eSamples` 后 `media_stats` 携带 `browser_e2e.e2e_ms` 分位、`send`/`send_queue` 与 `frames` 帧表、AI 新分段键。
-- `test_perception_processor`：真实处理链输出的 p99 与 postprocess/fusion 合并段。
-- Web `node --test web/*.test.mjs`：76/76 通过（含新 `latency-panel.test.mjs` 4 项、`media-observation` RTP 回绕反算/样本汇总、`perception` rVFC 直接 Δ_align 与负值钳 0）。
+- `test_perception_processor`：真实处理链输出的 p99、postprocess/fusion 合并段，以及无 3D 融合帧不伪造 fusion 样本。
+- Web `node --test web/*.test.mjs`：78/78 通过（含新 `latency-panel.test.mjs` 4 项、`media-observation` RTP 回绕反算/样本汇总/512 批量回传/5 s 窗口辅助、`perception` rVFC 直接 Δ_align 与负值钳 0）。
 
 ## 2. 合成注入（30 fps, x264, libdatachannel）
 
@@ -49,6 +49,19 @@ ssh cat@192.168.188.6 'cd /home/cat/work/robot-webrtc && source /opt/ros/jazzy/s
 | 100 | 9243 | 137.684 | 137.773 | **−10.478** | −12.107 |
 
 **如实记录边界**：这条 10 分钟 run 在 50/100 ms 档没有通过 ±10 ms。分解显示探针端 `send_ms` 均值 5.982 → 55.690 → 105.688 ms（相对 0 档 +49.708 / +99.706 ms，注入实际均值 50.420 / 100.519 ms，机器人侧注入准确）；偏差来自浏览器侧 `expectedDisplayTime` 显示调度吸收了部分延迟（`send_ms` 到 e2e 的浏览器呈现等待约 42.2 → 22.8 → 32.0 ms，30 fps 与 60 Hz headless 刷新/抖动缓冲相位在长时运行中发生切换）。另一次相同 10 分钟试跑得到同向 −21.4 / −12.2 ms，加/不加 `--disable-dev-shm-usage` 结果相近，不是该开关单独造成。因此：**票 05 的短时阶梯验收与本次 30 fps 短阶梯诊断通过注入误差；10 分钟长时 run 仅作为稳定性/开销/时钟不确定度证据，不能宣称长时注入误差已稳定 ≤±10 ms**；生产链路报告的是同一 e2e 估算口径，真正 30 fps 长时测量需按浏览器呈现调度误差界解释，或改用 240 fps 物理对照。
+
+**60 fps 10 分钟长跑（与 30 fps 同口径、同一阶梯 schedule，`tools/webrtc/results/raw/ticket21_soak60.json` + `.summary.json`）**：viewer 640 s、35,039 个 e2e 样本（rVFC 36,029 / frame_time 38,387），时钟不确定度 **0.633 ms**（min RTT 0.8 ms）；探针注入实际均值 50.309 / 100.343 ms。60 fps 下帧律与 60 Hz 呈现节拍同相，注入延迟被完整量回：
+
+| 注入档 | n | e2e 均值 ms | e2e p50 ms | 相对 0 档均值误差 ms | 相对 0 档中位数误差 ms |
+|---|---|---|---|---|---|
+| 0 | 8152 | 29.793 | 30.036 | — | — |
+| 50 | 10036 | 80.816 | 80.048 | **+1.023** | +0.012 |
+| 100 | 16851 | 131.887 | 130.049 | **+2.095** | +0.013 |
+
+**测量开销（60 fps 10 min）**：`instrumentation_us` mean **199.6 µs/帧 = 0.200 ms/帧 < 0.5 ms/帧**，p50 17 µs、p95 647 µs（同样包含 `sendFrame` 上界）；x264 640×360 单帧 p50 **4.219 ms**。
+
+**第二次同配置 60 fps 10 分钟重复**（`tools/webrtc/results/raw/ticket21_soak60b.json` + `.summary.json`）：viewer 640.0 s、34,194 个 e2e 样本（rVFC 35,166 / frame_time 38,390），时钟不确定度 **0.622 ms**，注入实际均值 50.327 / 100.325 ms；0/50/100 档 e2e 均值 32.790 / 83.058 / 132.872 ms，相对 0 档均值误差 **+0.269 / +0.083 ms**、中位数误差 +0.015 / −0.011 ms，全部 ≤±10 ms；`instrumentation_us` mean 179.4 µs/帧 = 0.179 ms/帧，x264 p50 4.651 ms。
+结论：10 分钟长时合成注入在 60 fps 下两次重复均通过 50/100 ms ±10 ms 验收；30 fps 长时 run 的偏差保留为 headless 显示调度边界记录，不作为通过证据。
 
 **测量开销（10 min，30 fps，probe 两处钩子合计，含 `sendFrame`+入队，上界）**：`instrumentation_us` mean **274.7 µs/帧 = 0.275 ms/帧 < 0.5 ms/帧**，p50 19 µs，p95 916 µs（p95 超 0.5 ms 因钩子包含 `sendFrame` 本身；纯插桩远小于此，与票 05 结论一致）。编码 x264 640×360 单帧 p50 5.013 ms。
 
@@ -90,4 +103,7 @@ g++ -std=c++17 -O2 -Wall -Wextra -I. -I../src \
 
 分析器：`tools/webrtc/latency/physical_compare.py`；自测：`python3 -m unittest tools/webrtc/latency/physical_compare_test.py` **5/5 通过**（N=30 ±1 帧内达标、误差 >1 帧失败、N<30 不通过、曝光/扫描修正量、非法输入拒绝）。输入格式与门限见 `tools/webrtc/latency/README.md` 及分析器 docstring。
 
-**未完成项（硬件缺失）**：板端 RK3588（LubanCat-5）只暴露 `/dev/video-dec0`、`/dev/video-enc0`（硬件编解码），无 camera sensor 注册（I2C 仅 rk8602/rk8603/hym8563/fusb302/pca9535/es8388，无 ov/imx/gc 传感器），设备树 CSI/DSI 节点为 disabled，DRM 显示子系统绑定失败、无显示输出；`lsusb` 无任何 USB 采集设备。2026-12-28 13:33 复核：`sudo -n` 返回“需要密码”，非交互会话无法改设备树/重启；即使启用 CSI/DSI 也需要实际相机 module、显示与固件标定。本机同样没有 240 fps 高速相机、同框屏幕/补光灯同步实拍素材或录像。因此**没有真实 240 fps 观测可用于对照**，不能把分析器自测或合成注入当作物理对照达标；±1 帧（约 ±4.17 ms）的真实物理误差结论与 30 次实拍中位数/IQR 缺失，需要外部 240 fps 相机按票 05 方案实拍后把 `led_event_frame/display_event_frame/estimated_e2e_ms` 输入分析器。真实相机→EIS→MPP→Web/显示硬件延迟同样受无相机/无显示硬件边界限制。
+**硬件状态与仍缺项（2026-12-28 16:22 板端复核）**：
+- 板端相机/IMU 已通过设备树恢复：U-Boot 不应用 uEnv 的 dtoverlay，12-21 镜像更新把 DTB 还原成全部 CSI/DSI/HDMI/DP disabled 的 stock DTB；使用 `targets/lubancat-5/cam-imu/install_cam_imu_dtb.sh` 的离线合并方式（并合并 hdmi0-vp0/dp0-vp1/hdmi1-vp2）写入 `/boot/firmware/dtbs/rockchip/rk3588-lubancat-5.dtb`（备份 `/home/cat/work/robot-can-gateway/artifacts/cam-imu/pre-cam-imu-20261228-162238/`）后重启。IMX415 在 i2c-1 0x1a 被识别（`/dev/video11 rkisp_mainpath`，rkaiq_3A active）；MPU6050 在 i2c-3 0x68 可直读（`/dev/i2c-3` root:cat，mpu6500 内核驱动已黑名单）；display-subsystem 现在可绑定（`/dev/dri/card0`），但 DP-1/HDMI-A-1/HDMI-A-2 均 disconnected（板上没有接显示器）。
+- 真实硬件冒烟（`robot_webrtc_av` 18 s，`streaming=false audio_enabled=false perception_enabled=false`）：capture accepted=450（30 fps）、EIS bypass reason=calibration_incomplete、`imu_hz≈359–364`、MPP 编码 frames=450（key=25，drop_in=0，p50 6.03 ms / p95 7.446 ms）；证据 `tools/webrtc/ticket21/results/camera_imu_bringup_board.json`。
+- **仍未完成**：没有外部 240 fps 高速相机、同框屏幕/补光灯同步实拍素材或录像，且板上无物理显示器输出，因此**没有真实 240 fps 观测可用于物理对照**，不能把分析器自测或合成注入当作物理对照达标；±1 帧（约 ±4.17 ms）的真实物理误差结论与 30 次实拍中位数/IQR 缺失，需要外部 240 fps 相机按票 05 方案实拍后把 `led_event_frame/display_event_frame/estimated_e2e_ms` 输入分析器。

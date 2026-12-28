@@ -1,0 +1,80 @@
+{
+  "ai_ms": 160,
+  "capture_to_send_us": {
+    "max": 111710.0,
+    "mean": 65748.67384897821,
+    "min": 2958.0,
+    "n": 41398,
+    "p50": 56706.0,
+    "p95": 106649.0
+  },
+  "encode_us": {
+    "max": 11332.0,
+    "mean": 4555.72366069272,
+    "min": 2586.0,
+    "n": 41402,
+    "p50": 4219.0,
+    "p95": 6995.0
+  },
+  "fps": 60,
+  "frames_encoded": 41402,
+  "frames_sent": 41398,
+  "height": 360,
+  "inject_actual_us": {
+    "max": 103083.0,
+    "mean": 82681.88168774717,
+    "min": 50135.0,
+    "n": 30597,
+    "p50": 100242.0,
+    "p95": 100582.0
+  },
+  "inject_ms": 0,
+  "instrumentation_us": {
+    "max": 3100.0,
+    "mean": 199.60705098010797,
+    "min": 0.0,
+    "n": 82797,
+    "p50": 17.0,
+    "p95": 647.0
+  },
+  "name": "t21_soak60",
+  "perception_sent": 41394,
+  "schedule": [
+    {
+      "from_ms": 0,
+      "inject_actual_us": null,
+      "inject_ms": 0,
+      "segment": 0
+    },
+    {
+      "from_ms": 180000,
+      "inject_actual_us": {
+        "max": 52621.0,
+        "mean": 50308.89759259259,
+        "min": 50135.0,
+        "n": 10800,
+        "p50": 50254.0,
+        "p95": 50553.0
+      },
+      "inject_ms": 50,
+      "segment": 1
+    },
+    {
+      "from_ms": 360000,
+      "inject_actual_us": {
+        "max": 103083.0,
+        "mean": 100342.54887104107,
+        "min": 100127.0,
+        "n": 19797,
+        "p50": 100268.0,
+        "p95": 100659.0
+      },
+      "inject_ms": 100,
+      "segment": 2
+    }
+  ],
+  "schedule_spec": "0:180,50:180,100:240",
+  "schema": "latency-probe-v1",
+  "seconds": 690.0,
+  "width": 640
+}

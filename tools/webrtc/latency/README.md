@@ -117,4 +117,4 @@ python3 -m unittest tools/webrtc/latency/physical_compare_test.py   # 5 项确�
 
 分析器按 `physical_ms = (display_event_frame − led_event_frame) × 1000/fps + display_offset_ms − led_offset_ms` 计算物理时延，`error_ms = estimated_e2e_ms − physical_ms`；`passed` 要求 N≥30 且 |误差中位数| ≤1 帧（240 fps 为 4.1667 ms），同时报告票 05 的 |中位数| ≤10 ms 且 IQR ≤5 ms 文档门限。曝光时长、卷帘行读出与屏幕扫描输出属于未建模误差，必须在输入中按实测硬件给修正量，分析器不会自动臆造。
 
-**实拍状态（2026-12-28）**：板端 LubanCat-5 无相机/USB 视频设备（仅 `/dev/video-dec0`、`/dev/video-enc0`，`lsusb` 无采集设备），本机也无 240 fps 参考相机与同框实拍素材，因此**没有真实 240 fps 观测数据，不能声称物理对照实测达标**；已交付可复现分析器、自测与明确的缺失项。合成注入的 10 分钟连续运行与浏览器面板验证见票 21 证据。
+**实拍状态（2026-12-28 16:22 复核）**：板端 LubanCat-5 的 IMX415 相机与 MPU6050 已通过合并 DTB 恢复（`/dev/video11 rkisp_mainpath`，`/dev/i2c-3` 0x68；见 `tools/webrtc/ticket21/results/camera_imu_bringup_board.json`），display-subsystem 也可绑定但无显示器接入（DP-1/HDMI-A-1/HDMI-A-2 disconnected）；本机与板端仍无 240 fps 参考相机、同框实拍素材或录像，因此**没有真实 240 fps 观测数据，不能声称物理对照实测达标**；已交付可复现分析器、自测与明确的缺失项。合成注入的 60 fps 10 分钟连续运行与浏览器面板验证见票 21 证据。

@@ -1,6 +1,6 @@
 {
   "schema": "ticket21-latency-panel-acceptance-v1",
-  "started_at": "2026-12-28T06:07:53.448091Z",
+  "started_at": "2026-12-28T09:00:37.298469Z",
   "checks": {
     "warn_250": {
       "e2e": "e2e p50 150.00 / p95 250.00 / p99 270.00 ms (n=150)",
@@ -24,5 +24,5 @@
   "errors": [],
   "console_errors": [],
   "passed": true,
-  "finished_at": "2026-12-28T06:08:14.786193Z"
+  "finished_at": "2026-12-28T09:01:03.752451Z"
 }

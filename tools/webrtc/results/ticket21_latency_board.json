@@ -1,13 +1,13 @@
 {
   "schema": "ticket21-latency-board-evidence-v1",
-  "finished_at": "2026-12-28T06:09:42.362504Z",
+  "finished_at": "2026-12-28T09:22:00Z",
   "board": "LubanCat-5 RK3588 (aarch64), Ubuntu 24.04.5 kernel 6.1.172, Chromium 151.0.7922.169 headless",
   "branch": "ticket-21-latency",
   "host_tests": {
-    "web_node_test": "76/76 pass (web/*.test.mjs)",
+    "web_node_test": "78/78 pass (web/*.test.mjs)",
     "physical_compare_python": "5/5 pass",
-    "board_ctest_targeted": "test_media_stats, test_av_control_protocol, test_perception_processor, test_perception_stage, test_av_webrtc_loopback, test_av_webrtc_runtime: 6/6 pass",
-    "board_full_ctest": "55/57 pass; pre-existing test_eis_calibration isolated-worktree path assumption fails; uncrustify flags 4 pre-existing unchanged lines (av_webrtc_bridge.cpp:94, test_nav_goal_service.cpp, test_av_webrtc_loopback.cpp, test_perception_processor.cpp) while all new/modified lines pass"
+    "board_ctest_targeted": "test_media_stats, test_av_control_protocol, test_perception_processor, test_perception_stage, test_nav_goal_protocol, test_av_webrtc_loopback, test_av_webrtc_runtime: 7/7 pass",
+    "board_full_ctest": "55/57 pass; pre-existing test_eis_calibration isolated-worktree path assumption fails; uncrustify flags 4 pre-existing unchanged files/lines (av_webrtc_bridge.cpp:94, test_nav_goal_service.cpp, test_av_webrtc_loopback.cpp, test_perception_processor.cpp) while all new/modified lines pass"
   },
   "browser_panel": {
     "evidence": "tools/webrtc/ticket21/results/latency_panel_board.json",
@@ -376,6 +376,433 @@
       "p50": 5013.0,
       "p95": 7673.0,
       "max": 15510.0
+    },
+    "ticket21_soak60_10min": {
+      "raw": "tools/webrtc/results/raw/ticket21_soak60.json",
+      "probe": "tools/webrtc/results/raw/ticket21_soak60.summary.json",
+      "fps": 60,
+      "schedule_spec": "0:180,50:180,100:240",
+      "duration_ms": 640001.4,
+      "rvfc_count": 36029,
+      "frame_time_count": 38387,
+      "e2e_sample_count": 35039,
+      "offset_uncertainty_ms": 0.633,
+      "min_rtt_ms": 0.8,
+      "settle_ms": 5000,
+      "inj_changes": [
+        {
+          "inj": 0,
+          "t": 158.1
+        },
+        {
+          "inj": 50,
+          "t": 152568.6
+        },
+        {
+          "inj": 100,
+          "t": 332610.8
+        }
+      ],
+      "inject_actual": [
+        {
+          "from_ms": 0,
+          "inject_actual_us": null,
+          "inject_ms": 0,
+          "segment": 0
+        },
+        {
+          "from_ms": 180000,
+          "inject_actual_us": {
+            "max": 52621.0,
+            "mean": 50308.898,
+            "min": 50135.0,
+            "n": 10800,
+            "p50": 50254.0,
+            "p95": 50553.0
+          },
+          "inject_ms": 50,
+          "segment": 1
+        },
+        {
+          "from_ms": 360000,
+          "inject_actual_us": {
+            "max": 103083.0,
+            "mean": 100342.549,
+            "min": 100127.0,
+            "n": 19797,
+            "p50": 100268.0,
+            "p95": 100659.0
+          },
+          "inject_ms": 100,
+          "segment": 2
+        }
+      ],
+      "levels": {
+        "0": {
+          "n": 8152,
+          "mean_ms": 29.793,
+          "p50_ms": 30.036,
+          "p95_ms": 30.12,
+          "min_ms": 13.193,
+          "max_ms": 30.215
+        },
+        "50": {
+          "n": 10036,
+          "mean_ms": 80.816,
+          "p50_ms": 80.048,
+          "p95_ms": 96.662,
+          "min_ms": 63.213,
+          "max_ms": 96.841,
+          "delta_mean_vs_0_ms": 51.023,
+          "delta_p50_vs_0_ms": 50.012,
+          "error_mean_ms": 1.023,
+          "error_p50_ms": 0.012,
+          "within_10ms_mean": true,
+          "within_10ms_p50": true
+        },
+        "100": {
+          "n": 16851,
+          "mean_ms": 131.887,
+          "p50_ms": 130.049,
+          "p95_ms": 146.794,
+          "min_ms": 113.24,
+          "max_ms": 146.969,
+          "delta_mean_vs_0_ms": 102.095,
+          "delta_p50_vs_0_ms": 100.013,
+          "error_mean_ms": 2.095,
+          "error_p50_ms": 0.013,
+          "within_10ms_mean": true,
+          "within_10ms_p50": true
+        }
+      },
+      "detail": {
+        "0": {
+          "n": 8152,
+          "e2e_ms": {
+            "mean": 29.793,
+            "p50": 30.036,
+            "p95": 30.12,
+            "min": 13.193,
+            "max": 30.215
+          },
+          "send_ms": {
+            "mean": 5.146,
+            "p50": 4.801,
+            "p95": 7.612,
+            "min": 3.103,
+            "max": 11.325
+          },
+          "encode_ms": {
+            "mean": 4.781,
+            "p50": 4.441,
+            "p95": 7.221,
+            "min": 2.824,
+            "max": 10.949
+          },
+          "presentation_ms": {
+            "mean": 30.332,
+            "p50": 30.568,
+            "p95": 30.785,
+            "min": 13.706,
+            "max": 32.504
+          }
+        },
+        "50": {
+          "n": 10036,
+          "e2e_ms": {
+            "mean": 80.816,
+            "p50": 80.048,
+            "p95": 96.662,
+            "min": 63.213,
+            "max": 96.841
+          },
+          "send_ms": {
+            "mean": 54.67,
+            "p50": 54.373,
+            "p95": 57.024,
+            "min": 53.091,
+            "max": 59.438
+          },
+          "encode_ms": {
+            "mean": 4.363,
+            "p50": 4.078,
+            "p95": 6.709,
+            "min": 2.834,
+            "max": 8.021
+          },
+          "presentation_ms": {
+            "mean": 81.255,
+            "p50": 80.48,
+            "p95": 97.088,
+            "min": 63.55,
+            "max": 97.476
+          }
+        },
+        "100": {
+          "n": 16851,
+          "e2e_ms": {
+            "mean": 131.887,
+            "p50": 130.049,
+            "p95": 146.794,
+            "min": 113.24,
+            "max": 146.969
+          },
+          "send_ms": {
+            "mean": 104.803,
+            "p50": 104.478,
+            "p95": 107.236,
+            "min": 102.79,
+            "max": 111.71
+          },
+          "encode_ms": {
+            "mean": 4.457,
+            "p50": 4.138,
+            "p95": 6.878,
+            "min": 2.586,
+            "max": 11.334
+          },
+          "presentation_ms": {
+            "mean": 132.366,
+            "p50": 130.516,
+            "p95": 147.364,
+            "min": 113.588,
+            "max": 147.791
+          }
+        }
+      },
+      "passed": true,
+      "note": "10-min 60fps soak: 30fps-style 60Hz display-scheduling absorption is avoided because source and display rates are phase-locked; both 50/100 ms levels are within +/-10 ms (mean errors +1.023/+2.095 ms, p50 +0.012/+0.013 ms)."
+    },
+    "overhead_10min_60fps": {
+      "raw": "tools/webrtc/results/raw/ticket21_soak60.summary.json",
+      "instrumentation_us": {
+        "n": 82797,
+        "mean": 199.607,
+        "p50": 17.0,
+        "p95": 647.0,
+        "max": 3100.0
+      },
+      "mean_ms_per_frame": 0.1996,
+      "threshold_ms_per_frame": 0.5,
+      "mean_upper_bound_passed": true,
+      "note": "probe hook includes broadcastAu+sendFrameTimes+enqueue (upper bound); p95 includes sendFrame itself.",
+      "encode_us": {
+        "n": 41402,
+        "mean": 4555.724,
+        "p50": 4219.0,
+        "p95": 6995.0,
+        "max": 11332.0
+      }
+    },
+    "ticket21_soak60b_10min": {
+      "raw": "tools/webrtc/results/raw/ticket21_soak60b.json",
+      "probe": "tools/webrtc/results/raw/ticket21_soak60b.summary.json",
+      "fps": 60,
+      "schedule_spec": "0:180,50:180,100:240",
+      "duration_ms": 640001.5,
+      "rvfc_count": 35166,
+      "frame_time_count": 38390,
+      "e2e_sample_count": 34194,
+      "offset_uncertainty_ms": 0.622,
+      "min_rtt_ms": 0.8,
+      "settle_ms": 5000,
+      "inj_changes": [
+        {
+          "inj": 0,
+          "t": 106.1
+        },
+        {
+          "inj": 50,
+          "t": 150568.1
+        },
+        {
+          "inj": 100,
+          "t": 330608.5
+        }
+      ],
+      "inject_actual": [
+        {
+          "from_ms": 0,
+          "inject_actual_us": null,
+          "inject_ms": 0,
+          "segment": 0
+        },
+        {
+          "from_ms": 180000,
+          "inject_actual_us": {
+            "mean": 50326.584,
+            "p50": 50260.0,
+            "min": 50124.0,
+            "max": 52802.0,
+            "n": 10800
+          },
+          "inject_ms": 50,
+          "segment": 1
+        },
+        {
+          "from_ms": 360000,
+          "inject_actual_us": {
+            "mean": 100324.673,
+            "p50": 100261.0,
+            "min": 100145.0,
+            "max": 102716.0,
+            "n": 19797
+          },
+          "inject_ms": 100,
+          "segment": 2
+        }
+      ],
+      "levels": {
+        "0": {
+          "n": 7892,
+          "mean": 32.79,
+          "p50": 33.503,
+          "p95": 33.586,
+          "min": 16.714,
+          "max": 50.181
+        },
+        "50": {
+          "n": 9595,
+          "mean": 83.058,
+          "p50": 83.518,
+          "p95": 83.611,
+          "min": 66.689,
+          "max": 100.252,
+          "delta_mean_vs_0_ms": 50.269,
+          "delta_p50_vs_0_ms": 50.015,
+          "error_mean_ms": 0.269,
+          "error_p50_ms": 0.015,
+          "within_10ms_mean": true,
+          "within_10ms_p50": true
+        },
+        "100": {
+          "n": 16707,
+          "mean": 132.872,
+          "p50": 133.492,
+          "p95": 133.586,
+          "min": 116.657,
+          "max": 150.237,
+          "delta_mean_vs_0_ms": 100.083,
+          "delta_p50_vs_0_ms": 99.989,
+          "error_mean_ms": 0.083,
+          "error_p50_ms": -0.011,
+          "within_10ms_mean": true,
+          "within_10ms_p50": true
+        }
+      },
+      "detail": {
+        "0": {
+          "n": 7892,
+          "e2e_ms": {
+            "mean": 32.79,
+            "p50": 33.503,
+            "p95": 33.586,
+            "min": 16.714,
+            "max": 50.181
+          },
+          "send_ms": {
+            "mean": 5.644,
+            "p50": 5.831,
+            "p95": 7.555,
+            "min": 3.046,
+            "max": 9.817
+          },
+          "encode_ms": {
+            "mean": 5.389,
+            "p50": 5.608,
+            "p95": 7.199,
+            "min": 2.875,
+            "max": 9.396
+          },
+          "presentation_ms": {
+            "mean": 33.197,
+            "p50": 33.904,
+            "p95": 34.083,
+            "min": 16.971,
+            "max": 44.881
+          }
+        },
+        "50": {
+          "n": 9595,
+          "e2e_ms": {
+            "mean": 83.058,
+            "p50": 83.518,
+            "p95": 83.611,
+            "min": 66.689,
+            "max": 100.252
+          },
+          "send_ms": {
+            "mean": 55.075,
+            "p50": 54.889,
+            "p95": 57.346,
+            "min": 52.959,
+            "max": 60.081
+          },
+          "encode_ms": {
+            "mean": 4.748,
+            "p50": 4.539,
+            "p95": 6.965,
+            "min": 2.729,
+            "max": 8.569
+          },
+          "presentation_ms": {
+            "mean": 83.436,
+            "p50": 83.891,
+            "p95": 84.079,
+            "min": 66.944,
+            "max": 94.189
+          }
+        },
+        "100": {
+          "n": 16707,
+          "e2e_ms": {
+            "mean": 132.872,
+            "p50": 133.492,
+            "p95": 133.586,
+            "min": 116.657,
+            "max": 150.237
+          },
+          "send_ms": {
+            "mean": 104.905,
+            "p50": 104.635,
+            "p95": 107.211,
+            "min": 102.998,
+            "max": 110.488
+          },
+          "encode_ms": {
+            "mean": 4.579,
+            "p50": 4.286,
+            "p95": 6.872,
+            "min": 2.704,
+            "max": 10.253
+          },
+          "presentation_ms": {
+            "mean": 133.248,
+            "p50": 133.859,
+            "p95": 134.053,
+            "min": 116.94,
+            "max": 145.438
+          }
+        }
+      },
+      "overhead_us": {
+        "max": 2855.0,
+        "mean": 179.443,
+        "min": 0.0,
+        "n": 82796,
+        "p50": 18.0,
+        "p95": 627.0
+      },
+      "encode_us": {
+        "max": 16581.0,
+        "mean": 4813.198,
+        "min": 2704.0,
+        "n": 41402,
+        "p50": 4651.0,
+        "p95": 7039.0
+      },
+      "passed": true,
+      "note": "Second identical 60fps 10-min 50/100 ms injection soak: both levels within +/-10 ms (mean errors +0.269/+0.083 ms, p50 +0.015/-0.011 ms); demonstrates 10-min repeatability at 60fps."
     }
   },
   "physical_240fps": {
@@ -383,10 +810,19 @@
     "selftest": "tools/webrtc/latency/physical_compare_test.py (5/5 pass; deterministic synthetic fixtures only)",
     "real_capture": false,
     "status": "not_executed_missing_hardware",
-    "missing": "No 240 fps high-speed camera or captured co-frame footage (robot LED event + browser displayed frame) available on board or host; board /dev/video only video-dec0/video-enc0 (hardware codec), no camera sensor/display output; sudo requires password and DT CSI/DSI nodes are disabled, no camera sensor on I2C buses."
+    "missing": "No external 240 fps high-speed camera or co-frame footage (robot LED event + browser displayed frame) available; board camera/IMU restored (imx415 cam0 /dev/video11, mpu6050 /dev/i2c-3) and DRM display-subsystem binds, but DP-1/HDMI-A-1/HDMI-A-2 are all disconnected (no physical monitor attached) and no 240 fps reference capture exists on board or host.",
+    "hardware_state": "2026-12-28 16:22: restored cam0 imx415 + i2c3 mpu6050 + display overlays into active DTB (backup /home/cat/work/robot-can-gateway/artifacts/cam-imu/pre-cam-imu-20261228-162238/); rkaiq_3A active; /dev/video11 rkisp_mainpath; /dev/i2c-3 0x68 direct read; IMU node rate 359-364 Hz; AV node smoke 18s: capture accepted=450 (30fps), EIS bypass calibration_incomplete, MPP encode 450 frames p50 6.03 ms/p95 7.446 ms. See tools/webrtc/ticket21/results/camera_imu_bringup_board.json."
   },
   "boundaries": [
-    "No real camera -> EIS -> MPP -> browser absolute glass-to-glass physical measurement without 240 fps camera.",
-    "Fresh 10-min 30 fps run with long injection stages showed browser display-scheduling variance outside ±10 ms at 50 ms level despite robot-side capture->send tracking injected delay consistently; passing synthetic-injection evidence is ticket05 settled stepped runs (max abs mean error 3.26 ms) and ticket21 short 30fps stepped diagnostic (+4.46 / -3.29 ms mean error)."
-  ]
+    "No real camera -> EIS -> MPP -> browser absolute glass-to-glass physical measurement without an external 240 fps camera, a connected display and co-frame LED+screen footage.",
+    "Fresh 30 fps 10-min injection run showed browser headless display-scheduling variance outside +/-10 ms at the 50 ms level despite robot-side capture->send tracking injected delay consistently; the 30 fps run remains a documented boundary. Two 60 fps 10-min soaks both pass 50/100 ms levels (+1.023/+2.095 ms and +0.269/+0.083 ms mean errors). Passing synthetic-injection evidence is ticket05 settled stepped runs (max abs mean error 3.26 ms), ticket21 short 30fps stepped diagnostic (+4.46/-3.29 ms mean error), and two ticket21 60fps 10-min soaks."
+  ],
+  "board_hardware_bringup": {
+    "evidence": "tools/webrtc/ticket21/results/camera_imu_bringup_board.json",
+    "dtb_installer": "targets/lubancat-5/cam-imu/install_cam_imu_dtb.sh",
+    "camera": "IMX415 cam0 on i2c-1 0x1a -> /dev/video11 rkisp_mainpath",
+    "imu": "MPU6050 I2C3 0x68 -> /dev/i2c-3 direct userspace read (mpu6500 drivers blacklisted)",
+    "display": "display-subsystem binds (/dev/dri/card0), connectors DP-1/HDMI-A-1/HDMI-A-2 disconnected (no monitor attached)",
+    "av_node_smoke": "capture accepted=450/18s (30 fps), eis bypass calibration_incomplete, imu_hz 359-364, mpp encode 450 frames drop_in=0 p50=6.03ms p95=7.446ms"
+  }
 }
