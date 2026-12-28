@@ -1747,11 +1747,19 @@ public:
               unit->meta.encode_done_ts_mono_ns != 0 ?
               unit->meta.encode_done_ts_mono_ns :
               unit->done_ts_mono_ns;
-            stats->observe_video_frame(
-              capture_ts_ns, unit->meta.eis_done_ts_mono_ns,
-              unit->meta.encode_submit_ts_mono_ns, encode_done_ns,
-              send_ns, unit->keyframe, unit->data.size(),
-              frame_key, rtp_timestamp, send_done_ns);
+            VideoFrameDetail frame;
+            frame.frame_id = frame_key;
+            frame.rtp_timestamp = rtp_timestamp;
+            frame.capture_ts_mono_ns = capture_ts_ns;
+            frame.eis_done_ts_mono_ns = unit->meta.eis_done_ts_mono_ns;
+            frame.encode_submit_ts_mono_ns =
+              unit->meta.encode_submit_ts_mono_ns;
+            frame.encode_done_ts_mono_ns = encode_done_ns;
+            frame.send_ts_mono_ns = send_ns;
+            frame.send_done_ts_mono_ns = send_done_ns;
+            frame.keyframe = unit->keyframe;
+            frame.bytes = unit->data.size();
+            stats->observe_video_frame(frame);
           }
         }
         if (!sent) {

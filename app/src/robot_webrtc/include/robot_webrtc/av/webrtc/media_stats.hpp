@@ -237,12 +237,10 @@ public:
   MediaStatsCollector & operator=(const MediaStatsCollector &) = delete;
 
   // Frame timestamps are CLOCK_MONOTONIC nanoseconds; 0 means "stage not
-  // reached" and is ignored rather than producing a bogus latency.
-  void observe_video_frame(
-    int64_t capture_ns, int64_t eis_done_ns, int64_t encode_submit_ns,
-    int64_t encode_done_ns, int64_t send_ns, bool keyframe, size_t bytes,
-    uint64_t frame_id = 0, uint32_t rtp_timestamp = 0,
-    int64_t send_done_ns = 0);
+  // reached" and is ignored rather than producing a bogus latency.  The
+  // value object keeps identity and all stage timestamps together and is
+  // also stored in the recent 30-frame table.
+  void observe_video_frame(const VideoFrameDetail & frame);
   void observe_audio_packet(
     int64_t capture_ns, int64_t encoded_ns, int64_t sent_ns, size_t bytes);
   void observe_audio_remote_packet(size_t bytes);

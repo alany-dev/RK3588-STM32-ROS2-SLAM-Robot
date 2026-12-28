@@ -132,38 +132,36 @@ public:
     RtcpCounters rtcp;
   };
 
-  void observe_video_frame(
-    int64_t capture_ns, int64_t eis_done_ns, int64_t encode_submit_ns,
-    int64_t encode_done_ns, int64_t send_ns, bool keyframe, size_t bytes,
-    uint64_t frame_id, uint32_t rtp_timestamp, int64_t send_done_ns)
+  void observe_video_frame(const VideoFrameDetail & frame)
   {
     std::lock_guard<std::mutex> lock(mutex_);
     video_.frames++;
-    if (keyframe) {
+    if (frame.keyframe) {
       video_.keyframes++;
     }
-    video_.bytes += bytes;
-    capture_to_eis_.add(capture_ns, eis_done_ns, eis_done_ns);
-    eis_to_encode_.add(eis_done_ns, encode_submit_ns, encode_submit_ns);
-    encode_.add(encode_submit_ns, encode_done_ns, encode_done_ns);
-    const int64_t send_end_ns = send_done_ns > 0 ? send_done_ns : send_ns;
-    encode_to_send_.add(encode_done_ns, send_end_ns, send_end_ns);
-    send_queue_.add(encode_done_ns, send_ns, send_ns);
-    if (send_done_ns > 0) {
-      send_.add(send_ns, send_done_ns, send_done_ns);
+    video_.bytes += frame.bytes;
+    capture_to_eis_.add(
+      frame.capture_ts_mono_ns, frame.eis_done_ts_mono_ns,
+      frame.eis_done_ts_mono_ns);
+    eis_to_encode_.add(
+      frame.eis_done_ts_mono_ns, frame.encode_submit_ts_mono_ns,
+      frame.encode_submit_ts_mono_ns);
+    encode_.add(
+      frame.encode_submit_ts_mono_ns, frame.encode_done_ts_mono_ns,
+      frame.encode_done_ts_mono_ns);
+    const int64_t send_end_ns = frame.send_done_ts_mono_ns > 0 ?
+      frame.send_done_ts_mono_ns : frame.send_ts_mono_ns;
+    encode_to_send_.add(
+      frame.encode_done_ts_mono_ns, send_end_ns, send_end_ns);
+    send_queue_.add(
+      frame.encode_done_ts_mono_ns, frame.send_ts_mono_ns,
+      frame.send_ts_mono_ns);
+    if (frame.send_done_ts_mono_ns > 0) {
+      send_.add(
+        frame.send_ts_mono_ns, frame.send_done_ts_mono_ns,
+        frame.send_done_ts_mono_ns);
     }
-    VideoFrameDetail detail;
-    detail.frame_id = frame_id;
-    detail.rtp_timestamp = rtp_timestamp;
-    detail.capture_ts_mono_ns = capture_ns;
-    detail.eis_done_ts_mono_ns = eis_done_ns;
-    detail.encode_submit_ts_mono_ns = encode_submit_ns;
-    detail.encode_done_ts_mono_ns = encode_done_ns;
-    detail.send_ts_mono_ns = send_ns;
-    detail.send_done_ts_mono_ns = send_done_ns;
-    detail.keyframe = keyframe;
-    detail.bytes = bytes;
-    recent_frames_.push_back(detail);
+    recent_frames_.push_back(frame);
     while (recent_frames_.size() > kMaxRecentFrames) {
       recent_frames_.pop_front();
     }
@@ -289,14 +287,9 @@ MediaStatsCollector::MediaStatsCollector()
 
 MediaStatsCollector::~MediaStatsCollector() = default;
 
-void MediaStatsCollector::observe_video_frame(
-  int64_t capture_ns, int64_t eis_done_ns, int64_t encode_submit_ns,
-  int64_t encode_done_ns, int64_t send_ns, bool keyframe, size_t bytes,
-  uint64_t frame_id, uint32_t rtp_timestamp, int64_t send_done_ns)
+void MediaStatsCollector::observe_video_frame(const VideoFrameDetail & frame)
 {
-  impl_->observe_video_frame(
-    capture_ns, eis_done_ns, encode_submit_ns, encode_done_ns, send_ns,
-    keyframe, bytes, frame_id, rtp_timestamp, send_done_ns);
+  impl_->observe_video_frame(frame);
 }
 
 void MediaStatsCollector::observe_audio_packet(

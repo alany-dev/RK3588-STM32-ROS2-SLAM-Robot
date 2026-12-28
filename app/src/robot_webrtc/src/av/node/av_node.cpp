@@ -60,7 +60,7 @@
 #include "robot_webrtc/av/perception/perception_diagnostics.hpp"
 #include "robot_webrtc/av/perception/perception_processor.hpp"
 #include "robot_webrtc/av/perception/perception_stage.hpp"
-#include "robot_webrtc/av/webrtc/media_stats.hpp"
+#include "robot_webrtc/av/webrtc/ai_branch_metrics.hpp"
 
 namespace robot_webrtc::av
 {
@@ -1428,60 +1428,8 @@ private:
       }
     }
     if (webrtc_ && perception_processor_) {
-      const PerceptionProcessorStats pps = perception_processor_->stats();
-      const PerceptionStageStats & stage = perception_status.stats;
-      auto summary = [](
-        uint64_t count, double p50, double p95, double p99) {
-          StageLatencySummary out;
-          out.count = count;
-          out.last_ms = p50;
-          out.mean_ms = p50;
-          out.p50_ms = p50;
-          out.p95_ms = p95;
-          out.p99_ms = p99;
-          return out;
-        };
-      AiBranchMetrics ai;
-      ai.available = true;
-      ai.frames = pps.frames_published;
-      ai.frames_dropped_ttl = pps.frames_dropped_ttl;
-      const uint64_t ai_frames = stage.frames_joined;
-      ai.dispatch_wait = summary(
-        pps.frames_in, pps.dispatch_wait_ms_p50, pps.dispatch_wait_ms_p95,
-        pps.dispatch_wait_ms_p99);
-      ai.seg_prepare = summary(
-        ai_frames, stage.seg_prepare_ms_p50, stage.seg_prepare_ms_p95,
-        stage.seg_prepare_ms_p99);
-      ai.seg = summary(
-        ai_frames, stage.seg_run_ms_p50, stage.seg_run_ms_p95,
-        stage.seg_run_ms_p99);
-      ai.depth_prepare = summary(
-        ai_frames, stage.depth_prepare_ms_p50, stage.depth_prepare_ms_p95,
-        stage.depth_prepare_ms_p99);
-      ai.depth = summary(
-        ai_frames, stage.depth_run_ms_p50, stage.depth_run_ms_p95,
-        stage.depth_run_ms_p99);
-      ai.join_wait = summary(
-        ai_frames, stage.join_ms_p50, stage.join_ms_p95, stage.join_ms_p99);
-      ai.postprocess = summary(
-        pps.frames_published, pps.postprocess_ms_p50, pps.postprocess_ms_p95,
-        pps.postprocess_ms_p99);
-      ai.tracking = summary(
-        pps.frames_published, pps.track_ms_p50, pps.track_ms_p95,
-        pps.track_ms_p99);
-      ai.fusion = summary(
-        pps.frames_published, pps.fusion_ms_p50, pps.fusion_ms_p95,
-        pps.fusion_ms_p99);
-      ai.compensation = summary(
-        pps.frames_published, pps.compensation_ms_p50,
-        pps.compensation_ms_p95, pps.compensation_ms_p99);
-      ai.publish = summary(
-        pps.frames_published, pps.codec_ms_p50, pps.codec_ms_p95,
-        pps.codec_ms_p99);
-      ai.total = summary(
-        pps.frames_published, pps.publish_ms_p50, pps.publish_ms_p95,
-        pps.publish_ms_p99);
-      webrtc_->set_ai_branch_metrics(ai);
+      webrtc_->set_ai_branch_metrics(ai_branch_metrics_from_stats(
+          perception_processor_->stats(), perception_status.stats));
     }
     for (const AudioDiagnosticField & field : audio_diagnostics_fields(audio_status)) {
       add(field.key, field.value);

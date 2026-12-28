@@ -1278,6 +1278,13 @@ PerceptionStageStats PerceptionStage::Impl::stats()
     snapshot.depth_run_ms_p95 = latencies.depth_run.percentile(0.95);
     snapshot.depth_run_ms_p99 = latencies.depth_run.percentile(0.99);
     snapshot.depth_run_ms_max = latencies.depth_run.max();
+    snapshot.model_max_ms_count = latencies.model_max.count();
+    snapshot.join_ms_count = latencies.join.count();
+    snapshot.system_ms_count = latencies.system.count();
+    snapshot.seg_prepare_ms_count = latencies.seg_prepare.count();
+    snapshot.seg_run_ms_count = latencies.seg_run.count();
+    snapshot.depth_prepare_ms_count = latencies.depth_prepare.count();
+    snapshot.depth_run_ms_count = latencies.depth_run.count();
   }
   return snapshot;
 }

@@ -23,7 +23,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'common'))
-from cdp_console import Cdp, open_target, evaluate, wait_for, check, utc_now
+from cdp_console import Cdp, evaluate, wait_for, check, utc_now
 
 
 def stage(p50, p95, p99, count=120):
@@ -172,12 +172,39 @@ async def run(args):
             raise RuntimeError('Chromium DevTools endpoint did not start')
         cdp = Cdp(ws_url)
         await cdp.connect()
-        # Let the freshly started browser finish its renderer/network setup
-        # before creating and navigating the console target.
-        await asyncio.sleep(2.0)
-        ctx = await open_target(
-            cdp, 'latency-panel',
-            f'http://127.0.0.1:{args.http_port}/index.html?debug=1')
+        # A freshly started headless Chromium can reject the first navigation
+        # while its renderer is still coming up.  Retry with short bounded
+        # CDP timeouts instead of sleeping for an arbitrary startup interval.
+        console_url = f'http://127.0.0.1:{args.http_port}/index.html?debug=1'
+        nav_deadline = time.monotonic() + 45
+        ctx = None
+        last_error = None
+        while time.monotonic() < nav_deadline:
+            try:
+                created = await cdp.send(
+                    'Target.createTarget', {'url': 'about:blank'}, timeout=5)
+                attached = await cdp.send('Target.attachToTarget', {
+                    'targetId': created['targetId'], 'flatten': True,
+                }, timeout=5)
+                candidate = {
+                    'name': 'latency-panel',
+                    'target_id': created['targetId'],
+                    'session_id': attached['sessionId'],
+                    'errors': [], 'console': [], 'logs': [],
+                }
+                cdp.sessions[candidate['session_id']] = candidate
+                await cdp.send('Runtime.enable', {}, candidate['session_id'])
+                await cdp.send('Log.enable', {}, candidate['session_id'])
+                await cdp.send('Page.enable', {}, candidate['session_id'])
+                await cdp.send('Page.navigate', {'url': console_url},
+                               candidate['session_id'], timeout=8)
+                ctx = candidate
+                break
+            except Exception as error:
+                last_error = error
+                await asyncio.sleep(0.2)
+        if ctx is None:
+            raise RuntimeError(f'console navigation did not become ready: {last_error}')
         await wait_for(
             cdp, ctx,
             "window.__robotConsole && typeof window.__robotConsole.feedAvControl === 'function'",
@@ -191,7 +218,20 @@ async def run(args):
             await evaluate(
                 cdp, ctx,
                 'window.__robotConsole.feedAvControl(' + json.dumps(stats) + ')')
-            await asyncio.sleep(0.2)
+
+        async def wait_text(element_id, needle, timeout=5):
+            await wait_for(
+                cdp, ctx,
+                f"(document.getElementById({json.dumps(element_id)})?.textContent || '')"
+                f".includes({json.dumps(needle)})",
+                timeout, f'{element_id} contains {needle!r}')
+
+        async def wait_class(element_id, class_name, timeout=5):
+            await wait_for(
+                cdp, ctx,
+                f"(document.getElementById({json.dumps(element_id)})?.className || '')"
+                f".includes({json.dumps(class_name)})",
+                timeout, f'{element_id} has class {class_name}')
 
         async def dom_text(element_id):
             return await evaluate(
@@ -205,6 +245,8 @@ async def run(args):
 
         # 1) yellow: e2e p95=250; AI total=999 must not leak into e2e.
         await feed(media_stats(250.0, ai_total_p95=999.0))
+        await wait_text('latency-e2e', 'p95 250.00')
+        await wait_class('latency-e2e', 'latency-warn')
         text = await dom_text('latency-e2e')
         klass = await dom_class('latency-e2e')
         check('p95 250.00' in text and 'latency-warn' in klass,
@@ -234,6 +276,8 @@ async def run(args):
 
         # 2) red: e2e p95=350.
         await feed(media_stats(350.0))
+        await wait_text('latency-e2e', 'p95 350.00')
+        await wait_class('latency-e2e', 'latency-danger')
         text = await dom_text('latency-e2e')
         klass = await dom_class('latency-e2e')
         check('p95 350.00' in text and 'latency-danger' in klass,
@@ -242,6 +286,8 @@ async def run(args):
 
         # 3) normal: e2e p95=120 -> ok.
         await feed(media_stats(120.0))
+        await wait_text('latency-e2e', 'p95 120.00')
+        await wait_class('latency-e2e', 'latency-ok')
         text = await dom_text('latency-e2e')
         klass = await dom_class('latency-e2e')
         check('p95 120.00' in text and 'latency-ok' in klass,
@@ -253,6 +299,7 @@ async def run(args):
         stats['ai'] = {'available': False, 'frames': 0, 'frames_dropped_ttl': 0,
                        'stages_ms': {}}
         await feed(stats)
+        await wait_text('latency-ai-stages', '未启用或未上报')
         ai = await dom_text('latency-ai-stages')
         check('未启用或未上报' in ai and '不计入视频 e2e' in ai,
               'AI unavailable is explicit and not merged into video e2e', ai)

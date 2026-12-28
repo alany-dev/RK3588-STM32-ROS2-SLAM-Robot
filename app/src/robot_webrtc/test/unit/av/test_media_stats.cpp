@@ -22,29 +22,54 @@
 #include <cstdint>
 
 #include "robot_webrtc/av/webrtc/media_stats.hpp"
+#include "robot_webrtc/av/webrtc/ai_branch_metrics.hpp"
 
 namespace
 {
 using robot_webrtc::av::AdaptiveVideoParams;
+using robot_webrtc::av::ai_branch_metrics_from_stats;
 using robot_webrtc::av::AiBranchMetrics;
 using robot_webrtc::av::AudioMediaState;
 using robot_webrtc::av::BrowserAudioE2eMetrics;
 using robot_webrtc::av::BrowserE2eMetrics;
 using robot_webrtc::av::MediaKind;
 using robot_webrtc::av::MediaStatsCollector;
+using robot_webrtc::av::PerceptionProcessorStats;
+using robot_webrtc::av::PerceptionStageStats;
 using robot_webrtc::av::RtcpKind;
+using robot_webrtc::av::VideoFrameDetail;
+
+VideoFrameDetail make_frame(
+  int64_t capture_ns, int64_t eis_done_ns, int64_t encode_submit_ns,
+  int64_t encode_done_ns, int64_t send_ns, bool keyframe, size_t bytes,
+  uint64_t frame_id = 0, uint32_t rtp_timestamp = 0,
+  int64_t send_done_ns = 0)
+{
+  VideoFrameDetail frame;
+  frame.capture_ts_mono_ns = capture_ns;
+  frame.eis_done_ts_mono_ns = eis_done_ns;
+  frame.encode_submit_ts_mono_ns = encode_submit_ns;
+  frame.encode_done_ts_mono_ns = encode_done_ns;
+  frame.send_ts_mono_ns = send_ns;
+  frame.send_done_ts_mono_ns = send_done_ns;
+  frame.keyframe = keyframe;
+  frame.bytes = bytes;
+  frame.frame_id = frame_id;
+  frame.rtp_timestamp = rtp_timestamp;
+  return frame;
+}
 
 TEST(MediaStatsTest, AggregatesVideoStageLatencies)
 {
   MediaStatsCollector collector;
   const int64_t base = 10'000'000'000LL;
-  collector.observe_video_frame(
+  collector.observe_video_frame(make_frame(
     base, base + 10'000'000LL, base + 20'000'000LL,
-    base + 50'000'000LL, base + 60'000'000LL, false, 1000);
-  collector.observe_video_frame(
+    base + 50'000'000LL, base + 60'000'000LL, false, 1000));
+  collector.observe_video_frame(make_frame(
     base + 1'000'000'000LL, base + 1'030'000'000LL,
     base + 1'040'000'000LL, base + 1'060'000'000LL,
-    base + 1'070'000'000LL, true, 2000);
+    base + 1'070'000'000LL, true, 2000));
   const auto snapshot = collector.snapshot(base + 2'000'000'000LL);
   EXPECT_EQ(snapshot.window_ms, 5000);
   EXPECT_EQ(snapshot.video.frames, 2u);
@@ -68,10 +93,10 @@ TEST(MediaStatsTest, KeepsLastThirtyFramesAndMeasuresSendStage)
   const int64_t base = 10'000'000'000LL;
   for (uint64_t i = 1; i <= 35; ++i) {
     const int64_t t = base + static_cast<int64_t>(i) * 33'333'333LL;
-    collector.observe_video_frame(
+    collector.observe_video_frame(make_frame(
       t, t + 2'000'000LL, t + 3'000'000LL, t + 8'000'000LL,
       t + 9'000'000LL, i == 1, 1000 + i, i, static_cast<uint32_t>(9000 + i),
-      t + 9'500'000LL);
+      t + 9'500'000LL));
   }
   const auto snapshot = collector.snapshot(base + 2'000'000'000LL);
   EXPECT_EQ(snapshot.video.frames, 35u);
@@ -110,13 +135,104 @@ TEST(MediaStatsTest, BrowserE2eSamplesUseRollingWindowPercentiles)
   EXPECT_EQ(expired.browser_e2e.e2e.count, 0u);
 }
 
+TEST(MediaStatsTest, AiBranchMappingUsesActualWindowCountsAndStages)
+{
+  PerceptionProcessorStats processor;
+  processor.frames_in = 100;
+  processor.frames_published = 80;
+  processor.frames_dropped_ttl = 3;
+  processor.dispatch_wait_ms_count = 90;
+  processor.dispatch_wait_ms_p50 = 1.0;
+  processor.dispatch_wait_ms_p95 = 2.0;
+  processor.dispatch_wait_ms_p99 = 3.0;
+  processor.seg_ms_count = 70;
+  processor.seg_ms_p50 = 4.0;
+  processor.seg_ms_p95 = 5.0;
+  processor.seg_ms_p99 = 6.0;
+  processor.depth_ms_count = 60;
+  processor.depth_ms_p50 = 7.0;
+  processor.depth_ms_p95 = 8.0;
+  processor.depth_ms_p99 = 9.0;
+  processor.postprocess_ms_count = 75;
+  processor.postprocess_ms_p50 = 10.0;
+  processor.postprocess_ms_p95 = 11.0;
+  processor.postprocess_ms_p99 = 12.0;
+  processor.track_ms_count = 73;
+  processor.track_ms_p50 = 13.0;
+  processor.track_ms_p95 = 14.0;
+  processor.track_ms_p99 = 15.0;
+  processor.fusion_ms_count = 50;
+  processor.fusion_ms_p50 = 16.0;
+  processor.fusion_ms_p95 = 17.0;
+  processor.fusion_ms_p99 = 18.0;
+  processor.compensation_ms_count = 71;
+  processor.compensation_ms_p50 = 19.0;
+  processor.compensation_ms_p95 = 20.0;
+  processor.compensation_ms_p99 = 21.0;
+  processor.codec_ms_count = 72;
+  processor.codec_ms_p50 = 22.0;
+  processor.codec_ms_p95 = 23.0;
+  processor.codec_ms_p99 = 24.0;
+  processor.publish_ms_count = 69;
+  processor.publish_ms_p50 = 88.0;
+  processor.publish_ms_p95 = 95.0;
+  processor.publish_ms_p99 = 101.0;
+  PerceptionStageStats stage;
+  stage.frames_joined = 85;
+  stage.seg_prepare_ms_count = 68;
+  stage.seg_prepare_ms_p50 = 1.5;
+  stage.seg_prepare_ms_p95 = 2.5;
+  stage.seg_prepare_ms_p99 = 3.5;
+  stage.seg_run_ms_count = 67;
+  stage.seg_run_ms_p50 = 30.0;
+  stage.seg_run_ms_p95 = 40.0;
+  stage.seg_run_ms_p99 = 50.0;
+  stage.depth_prepare_ms_count = 66;
+  stage.depth_prepare_ms_p50 = 4.5;
+  stage.depth_prepare_ms_p95 = 5.5;
+  stage.depth_prepare_ms_p99 = 6.5;
+  stage.depth_run_ms_count = 65;
+  stage.depth_run_ms_p50 = 35.0;
+  stage.depth_run_ms_p95 = 45.0;
+  stage.depth_run_ms_p99 = 55.0;
+  stage.join_ms_count = 64;
+  stage.join_ms_p50 = 70.0;
+  stage.join_ms_p95 = 80.0;
+  stage.join_ms_p99 = 90.0;
+  const AiBranchMetrics ai =
+    ai_branch_metrics_from_stats(processor, stage);
+  EXPECT_TRUE(ai.available);
+  EXPECT_EQ(ai.frames, 80u);
+  EXPECT_EQ(ai.frames_dropped_ttl, 3u);
+  // Counts come from each accumulator, not lifetime frames_in/joined/published.
+  EXPECT_EQ(ai.dispatch_wait.count, 90u);
+  EXPECT_EQ(ai.seg_prepare.count, 68u);
+  EXPECT_EQ(ai.seg.count, 67u);
+  EXPECT_EQ(ai.depth_prepare.count, 66u);
+  EXPECT_EQ(ai.depth.count, 65u);
+  EXPECT_EQ(ai.join_wait.count, 64u);
+  EXPECT_EQ(ai.postprocess.count, 75u);
+  EXPECT_EQ(ai.tracking.count, 73u);
+  EXPECT_EQ(ai.fusion.count, 50u);
+  EXPECT_EQ(ai.compensation.count, 71u);
+  EXPECT_EQ(ai.publish.count, 72u);
+  EXPECT_EQ(ai.total.count, 69u);
+  EXPECT_DOUBLE_EQ(ai.seg.p95_ms, 40.0);
+  EXPECT_DOUBLE_EQ(ai.seg.p99_ms, 50.0);
+  EXPECT_DOUBLE_EQ(ai.fusion.p95_ms, 17.0);
+  EXPECT_DOUBLE_EQ(ai.publish.p95_ms, 23.0);
+  EXPECT_DOUBLE_EQ(ai.total.p99_ms, 101.0);
+  EXPECT_DOUBLE_EQ(ai.total.last_ms, 0.0);
+  EXPECT_DOUBLE_EQ(ai.total.mean_ms, 0.0);
+}
+
 TEST(MediaStatsTest, RollingWindowDropsSamplesOlderThanFiveSeconds)
 {
   MediaStatsCollector collector;
   const int64_t base = 10'000'000'000LL;
-  collector.observe_video_frame(
+  collector.observe_video_frame(make_frame(
     base, base + 10'000'000LL, base + 20'000'000LL,
-    base + 40'000'000LL, base + 50'000'000LL, true, 500);
+    base + 40'000'000LL, base + 50'000'000LL, true, 500));
   // 6 s later the old sample has left the 5 s window.
   const auto expired = collector.snapshot(base + 6'000'000'000LL);
   EXPECT_EQ(expired.video.frames, 1u);
@@ -124,10 +240,10 @@ TEST(MediaStatsTest, RollingWindowDropsSamplesOlderThanFiveSeconds)
   EXPECT_EQ(expired.video.encode.count, 0u);
   EXPECT_DOUBLE_EQ(expired.video.encode.mean_ms, 0.0);
   // A fresh sample brings the stage back.
-  collector.observe_video_frame(
+  collector.observe_video_frame(make_frame(
     base + 6'000'000'000LL, base + 6'010'000'000LL,
     base + 6'020'000'000LL, base + 6'060'000'000LL,
-    base + 6'070'000'000LL, false, 700);
+    base + 6'070'000'000LL, false, 700));
   const auto fresh = collector.snapshot(base + 6'500'000'000LL);
   EXPECT_EQ(fresh.video.frames, 2u);
   EXPECT_EQ(fresh.video.capture_to_eis.count, 1u);
@@ -138,8 +254,7 @@ TEST(MediaStatsTest, RollingWindowDropsSamplesOlderThanFiveSeconds)
 TEST(MediaStatsTest, IgnoresMissingStages)
 {
   MediaStatsCollector collector;
-  collector.observe_video_frame(
-    0, 0, 0, 0, 0, false, 0);
+  collector.observe_video_frame(make_frame(0, 0, 0, 0, 0, false, 0));
   const auto snapshot = collector.snapshot(1'000'000'000LL);
   EXPECT_EQ(snapshot.video.frames, 1u);
   EXPECT_EQ(snapshot.video.capture_to_eis.count, 0u);

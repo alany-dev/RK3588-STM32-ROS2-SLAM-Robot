@@ -597,22 +597,17 @@ std::string quality_level_json(
 
 namespace
 {
-std::string stage_summary_json(const StageLatencySummary & summary)
+// compact=true omits last/mean for the AI branch, whose rolling windows only
+// collect count and p50/p95/p99; the video/audio stage schema keeps them.
+std::string stage_summary_json(
+  const StageLatencySummary & summary, bool compact = false)
 {
   JsonBuilder builder;
   builder.integer("count", static_cast<int64_t>(summary.count));
-  builder.number("last_ms", summary.last_ms);
-  builder.number("mean_ms", summary.mean_ms);
-  builder.number("p50_ms", summary.p50_ms);
-  builder.number("p95_ms", summary.p95_ms);
-  builder.number("p99_ms", summary.p99_ms);
-  return builder.str();
-}
-
-std::string ai_stage_summary_json(const StageLatencySummary & summary)
-{
-  JsonBuilder builder;
-  builder.integer("count", static_cast<int64_t>(summary.count));
+  if (!compact) {
+    builder.number("last_ms", summary.last_ms);
+    builder.number("mean_ms", summary.mean_ms);
+  }
   builder.number("p50_ms", summary.p50_ms);
   builder.number("p95_ms", summary.p95_ms);
   builder.number("p99_ms", summary.p99_ms);
@@ -663,18 +658,18 @@ std::string ai_branch_json(const AiBranchMetrics & ai)
   builder.integer(
     "frames_dropped_ttl", static_cast<int64_t>(ai.frames_dropped_ttl));
   JsonBuilder stages;
-  stages.raw("dispatch_wait", ai_stage_summary_json(ai.dispatch_wait));
-  stages.raw("seg_prepare", ai_stage_summary_json(ai.seg_prepare));
-  stages.raw("seg", ai_stage_summary_json(ai.seg));
-  stages.raw("depth_prepare", ai_stage_summary_json(ai.depth_prepare));
-  stages.raw("depth", ai_stage_summary_json(ai.depth));
-  stages.raw("join_wait", ai_stage_summary_json(ai.join_wait));
-  stages.raw("postprocess", ai_stage_summary_json(ai.postprocess));
-  stages.raw("tracking", ai_stage_summary_json(ai.tracking));
-  stages.raw("fusion", ai_stage_summary_json(ai.fusion));
-  stages.raw("compensation", ai_stage_summary_json(ai.compensation));
-  stages.raw("publish", ai_stage_summary_json(ai.publish));
-  stages.raw("total", ai_stage_summary_json(ai.total));
+  stages.raw("dispatch_wait", stage_summary_json(ai.dispatch_wait, true));
+  stages.raw("seg_prepare", stage_summary_json(ai.seg_prepare, true));
+  stages.raw("seg", stage_summary_json(ai.seg, true));
+  stages.raw("depth_prepare", stage_summary_json(ai.depth_prepare, true));
+  stages.raw("depth", stage_summary_json(ai.depth, true));
+  stages.raw("join_wait", stage_summary_json(ai.join_wait, true));
+  stages.raw("postprocess", stage_summary_json(ai.postprocess, true));
+  stages.raw("tracking", stage_summary_json(ai.tracking, true));
+  stages.raw("fusion", stage_summary_json(ai.fusion, true));
+  stages.raw("compensation", stage_summary_json(ai.compensation, true));
+  stages.raw("publish", stage_summary_json(ai.publish, true));
+  stages.raw("total", stage_summary_json(ai.total, true));
   builder.raw("stages_ms", stages.str());
   return builder.str();
 }

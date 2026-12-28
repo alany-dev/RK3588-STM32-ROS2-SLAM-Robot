@@ -310,7 +310,7 @@ app/src/robot_webrtc/
 
 ## 变更记录
 
-- 2026-12-28：票 21 扩展 `av/webrtc/media_stats`（最近 5 s 窗口的 `send`/`send_queue`、30 帧紧凑帧表、浏览器 e2e 样本窗口）与 `av_control_protocol`（`e2eMs/e2eSamples`、`schema_version`、AI 全分段 p50/p95/p99、`frames`）；`AvWebRtcSession` 记录发送阶段与帧身份，`av_node` 将 PerceptionStage/Processor 真实分段喂入 `media_stats.ai`；Web 新增纯逻辑 `web/latency-panel.js`（时延面板颜色提示与 AI 分段显示）、`media-observation.js` 的 rVFC RTP 反算与样本汇总，`perception.js` 直接由 rVFC `rtpTimestamp` 计算 `Δ_align`；`tools/webrtc/latency/physical_compare.py` 提供 240 fps 物理对照分析器（实拍数据因板端/本机无相机未取得）。
+- 2026-12-28：票 21 扩展 `av/webrtc/media_stats`（最近 5 s 窗口的 `send`/`send_queue`、30 帧紧凑帧表、浏览器 e2e 样本窗口；`observe_video_frame` 改收 `VideoFrameDetail` 值对象）与 `av_control_protocol`（`e2eMs/e2eSamples`、`schema_version`、AI 全分段 p50/p95/p99、`frames`，只有新增 `e2eSamples` 算观测）；新增 ROS-free `av/webrtc/ai_branch_metrics.*` 将 PerceptionStage/Processor 真实分段与各自窗口实际 count 映射到 `media_stats.ai`，`av_node` 只调用映射函数；Web 新增纯逻辑 `web/latency-panel.js`（时延面板颜色提示与 AI 分段显示）、`media-observation.js` 的 rVFC RTP 反算与样本汇总，`perception.js` 直接由 rVFC `rtpTimestamp` 计算 `Δ_align`；`tools/webrtc/latency/physical_compare.py` 提供 240 fps 物理对照分析器（实拍数据因板端/本机无相机未取得）。
 - 2026-12-26：明确板端代码同步只走 `tools/sync_code_to_board.sh`（原 `sync_build_robot_webrtc.sh`，改名并覆盖 `web/` 与 `tools/webrtc/`，新增 `--sync-only`、默认工作区 `/home/cat/work/robot-webrtc`）；在 8.1 节写明同步范围、选项、SSH 与工作区标记约定。
 
 - 2026-12-23：第一版。确定单包 `common/`、`av/`、`control/` 分层，薄节点壳，ROS-free 核心库，按节点拆配置，迁移顺序与评审清单；同步在总规格和地图登记。

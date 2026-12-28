@@ -303,6 +303,7 @@ add_library(robot_webrtc_av_webrtc STATIC
   src/av/webrtc/frame_meta.cpp
   src/av/webrtc/rtp_sync.cpp
   src/av/webrtc/media_stats.cpp
+  src/av/webrtc/ai_branch_metrics.cpp
   src/av/webrtc/adaptive_quality.cpp
   src/av/webrtc/av_control_protocol.cpp
   src/av/webrtc/av_webrtc_session.cpp

@@ -978,9 +978,6 @@ async function sendE2eReport() {
   if (pendingE2e.length > 0) {
     payload.e2eMs = round(pendingE2e[pendingE2e.length - 1], 3);
     payload.e2eSamples = pendingE2e.slice(-64).map((value) => round(value, 3));
-  } else if (Number.isFinite(Number(state.av.e2eMs)) &&
-    state.av.e2eMs !== null) {
-    payload.e2eMs = round(Number(state.av.e2eMs), 3);
   }
   if (state.av.clock.valid) {
     payload.clockOffset = state.av.clock.offset_ms;

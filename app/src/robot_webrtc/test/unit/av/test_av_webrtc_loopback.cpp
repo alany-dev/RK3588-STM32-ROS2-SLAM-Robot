@@ -1303,6 +1303,28 @@ TEST_F(AvLoopbackTest, MediaStatsBroadcastsAllSectionsAtOneHz)
         return bridge_->status().session.pongs_sent > pongs_before_duplicate;
       }));
   EXPECT_EQ(bridge_->status().e2e_reports_primary, 1u);
+  // A later report with only the latest-value e2eMs (no new e2eSamples) must
+  // not re-timestamp or double-count the old value as a fresh observation.
+  send_control(
+    browser,
+    "{\"type\":\"e2e_report\",\"jitterBuffer\":10,\"decode\":5,"
+    "\"videoBuffer\":20,\"totalPlayback\":35,\"rtt\":30,"
+    "\"packetLoss\":0.01,\"fps\":30,\"framesDecoded\":100,"
+    "\"framesDropped\":2,\"reportCount\":8,\"e2eMs\":999.0,"
+    "\"clockOffset\":123.4,\"clockOffsetUncertainty\":0.8,"
+    "\"clockOffsetSamples\":10,"
+    "\"audio\":{\"e2e\":185.0,\"jitterBuffer\":60,\"decode\":12.5,"
+    "\"playout\":20,\"fps\":50,\"packetsReceived\":500,"
+    "\"packetsLost\":1}}");
+  ASSERT_TRUE(
+    wait_for(
+      [&]() {
+        return bridge_->status().e2e_reports_primary >= 2;
+      }));
+  const auto before_audio = bridge_->media_stats();
+  ASSERT_TRUE(before_audio.browser_e2e.valid);
+  EXPECT_EQ(before_audio.browser_e2e.e2e.count, 3u);
+  EXPECT_NEAR(before_audio.browser_e2e.e2e.p95_ms, 95.25, 1e-6);
 
   const int64_t now = fake_now_ns();
   audio_port_.queue_tx_packet(now - 20'000'000LL, now - 5'000'000LL, {1, 2, 3});
@@ -1418,7 +1440,7 @@ TEST_F(AvLoopbackTest, MediaStatsBroadcastsAllSectionsAtOneHz)
   bool e2e_valid = false;
   ASSERT_TRUE(bool_field(browser_e2e, "valid", e2e_valid));
   EXPECT_TRUE(e2e_valid);
-  EXPECT_EQ(number_field(browser_e2e, "report_count"), 7.0);
+  EXPECT_EQ(number_field(browser_e2e, "report_count"), 8.0);
   EXPECT_DOUBLE_EQ(number_field(browser_e2e, "rtt_ms"), 30.0);
   EXPECT_DOUBLE_EQ(number_field(browser_e2e, "packet_loss"), 0.01);
   JsonObject browser_e2e_summary;

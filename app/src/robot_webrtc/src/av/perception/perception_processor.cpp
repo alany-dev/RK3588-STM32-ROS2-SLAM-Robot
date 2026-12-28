@@ -465,6 +465,18 @@ PerceptionProcessorStats PerceptionProcessor::stats() const
   out.dispatch_wait_ms_p50 = impl_->dispatch_wait_latency.percentile(0.50);
   out.dispatch_wait_ms_p95 = impl_->dispatch_wait_latency.percentile(0.95);
   out.dispatch_wait_ms_p99 = impl_->dispatch_wait_latency.percentile(0.99);
+  out.publish_ms_count = impl_->publish_latency.count();
+  out.seg_ms_count = impl_->seg_latency.count();
+  out.depth_ms_count = impl_->depth_latency.count();
+  out.track_ms_count = impl_->track_latency.count();
+  out.plane_ms_count = impl_->plane_latency.count();
+  out.target_ms_count = impl_->target_latency.count();
+  out.speed_ms_count = impl_->speed_latency.count();
+  out.compensation_ms_count = impl_->compensation_latency.count();
+  out.codec_ms_count = impl_->codec_latency.count();
+  out.postprocess_ms_count = impl_->postprocess_latency.count();
+  out.fusion_ms_count = impl_->fusion_latency.count();
+  out.dispatch_wait_ms_count = impl_->dispatch_wait_latency.count();
   return out;
 }
 

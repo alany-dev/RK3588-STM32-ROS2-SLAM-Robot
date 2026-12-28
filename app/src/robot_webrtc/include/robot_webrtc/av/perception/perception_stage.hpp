@@ -154,6 +154,14 @@ struct PerceptionStageStats
   double depth_run_ms_p95 = 0.0;
   double depth_run_ms_p99 = 0.0;
   double depth_run_ms_max = 0.0;
+  // Actual sampled counts of each rolling stage window.
+  uint64_t model_max_ms_count = 0;
+  uint64_t join_ms_count = 0;
+  uint64_t system_ms_count = 0;
+  uint64_t seg_prepare_ms_count = 0;
+  uint64_t seg_run_ms_count = 0;
+  uint64_t depth_prepare_ms_count = 0;
+  uint64_t depth_run_ms_count = 0;
 };
 
 // One joined same-frame result.  Raw seg/depth tensors are owned here and

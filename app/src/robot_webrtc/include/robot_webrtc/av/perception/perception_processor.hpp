@@ -174,6 +174,20 @@ struct PerceptionProcessorStats
   double dispatch_wait_ms_p50 = 0.0;
   double dispatch_wait_ms_p95 = 0.0;
   double dispatch_wait_ms_p99 = 0.0;
+  // Actual sampled counts of each rolling LatencyStats window (not the
+  // lifetime frame counters above); AI media_stats summaries use these.
+  uint64_t publish_ms_count = 0;
+  uint64_t seg_ms_count = 0;
+  uint64_t depth_ms_count = 0;
+  uint64_t track_ms_count = 0;
+  uint64_t plane_ms_count = 0;
+  uint64_t target_ms_count = 0;
+  uint64_t speed_ms_count = 0;
+  uint64_t compensation_ms_count = 0;
+  uint64_t codec_ms_count = 0;
+  uint64_t postprocess_ms_count = 0;
+  uint64_t fusion_ms_count = 0;
+  uint64_t dispatch_wait_ms_count = 0;
 };
 
 struct PerceptionProcessorOutput
