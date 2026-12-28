@@ -193,6 +193,33 @@
           <div><dt>媒体状态</dt><dd id="media-state" class="mono">—</dd></div>
           <div><dt>媒体统计</dt><dd id="media-stats" class="mono">—</dd></div>
         </dl>
+        <div class="latency-panel" id="latency-panel">
+          <div class="latency-card">
+            <h3>端到端时延（采集 SOF → expectedDisplayTime）</h3>
+            <p id="latency-e2e" class="mono latency-value latency-none">等待 media_stats（1 Hz）…</p>
+            <p id="latency-e2e-detail" class="muted small mono">—</p>
+          </div>
+          <div class="latency-card">
+            <h3>机器人端视频分段（p50 / p95 / p99）</h3>
+            <pre id="latency-video-stages" class="latency-lines mono small">—</pre>
+          </div>
+          <div class="latency-card">
+            <h3>AI 分支分段（独立统计，不计入视频 e2e）</h3>
+            <pre id="latency-ai-stages" class="latency-lines mono small">—</pre>
+          </div>
+          <div class="latency-card">
+            <h3>音频（独立口径）</h3>
+            <pre id="latency-audio" class="latency-lines mono small">—</pre>
+          </div>
+          <div class="latency-card">
+            <h3>控制（Data 遥测，独立口径）</h3>
+            <p id="latency-control" class="mono small">等待 Data 遥测…</p>
+          </div>
+        </div>
+        <details class="latency-frames" id="latency-frames-details">
+          <summary>最近 30 帧明细（AV 视频流水线帧表）</summary>
+          <pre id="latency-frames" class="latency-lines mono small">等待 media_stats…</pre>
+        </details>
       </section>
 
       <section class="panel admin-panel" id="admin-panel" data-roles="admin" aria-labelledby="admin-title">

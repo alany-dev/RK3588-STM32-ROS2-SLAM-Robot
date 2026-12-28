@@ -1,0 +1,80 @@
+{
+  "ai_ms": 160,
+  "capture_to_send_us": {
+    "max": 113935.0,
+    "mean": 74732.47307232005,
+    "min": 3054.0,
+    "n": 5849,
+    "p50": 104116.0,
+    "p95": 107746.0
+  },
+  "encode_us": {
+    "max": 13858.0,
+    "mean": 5092.397538882243,
+    "min": 2909.0,
+    "n": 5851,
+    "p50": 4862.0,
+    "p95": 7565.0
+  },
+  "fps": 30,
+  "frames_encoded": 5851,
+  "frames_sent": 5849,
+  "height": 360,
+  "inject_actual_us": {
+    "max": 103137.0,
+    "mean": 87597.97224612736,
+    "min": 50192.0,
+    "n": 4648,
+    "p50": 100353.0,
+    "p95": 101111.0
+  },
+  "inject_ms": 0,
+  "instrumentation_us": {
+    "max": 3369.0,
+    "mean": 264.634188034188,
+    "min": 0.0,
+    "n": 11700,
+    "p50": 19.0,
+    "p95": 1043.0
+  },
+  "name": "t21_diag2",
+  "perception_sent": 5847,
+  "schedule": [
+    {
+      "from_ms": 0,
+      "inject_actual_us": null,
+      "inject_ms": 0,
+      "segment": 0
+    },
+    {
+      "from_ms": 40000,
+      "inject_actual_us": {
+        "max": 52826.0,
+        "mean": 50404.135833333334,
+        "min": 50192.0,
+        "n": 1200,
+        "p50": 50331.0,
+        "p95": 50867.0
+      },
+      "inject_ms": 50,
+      "segment": 1
+    },
+    {
+      "from_ms": 80000,
+      "inject_actual_us": {
+        "max": 103137.0,
+        "mean": 100542.46287703016,
+        "min": 100016.0,
+        "n": 3448,
+        "p50": 100451.0,
+        "p95": 101207.0
+      },
+      "inject_ms": 100,
+      "segment": 2
+    }
+  ],
+  "schedule_spec": "0:40,50:40,100:40",
+  "schema": "latency-probe-v1",
+  "seconds": 195.0,
+  "width": 640
+}

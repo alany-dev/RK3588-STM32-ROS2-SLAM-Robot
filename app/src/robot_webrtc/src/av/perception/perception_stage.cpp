@@ -1266,12 +1266,14 @@ PerceptionStageStats PerceptionStage::Impl::stats()
     snapshot.system_ms_max = latencies.system.max();
     snapshot.seg_prepare_ms_p50 = latencies.seg_prepare.percentile(0.50);
     snapshot.seg_prepare_ms_p95 = latencies.seg_prepare.percentile(0.95);
+    snapshot.seg_prepare_ms_p99 = latencies.seg_prepare.percentile(0.99);
     snapshot.seg_run_ms_p50 = latencies.seg_run.percentile(0.50);
     snapshot.seg_run_ms_p95 = latencies.seg_run.percentile(0.95);
     snapshot.seg_run_ms_p99 = latencies.seg_run.percentile(0.99);
     snapshot.seg_run_ms_max = latencies.seg_run.max();
     snapshot.depth_prepare_ms_p50 = latencies.depth_prepare.percentile(0.50);
     snapshot.depth_prepare_ms_p95 = latencies.depth_prepare.percentile(0.95);
+    snapshot.depth_prepare_ms_p99 = latencies.depth_prepare.percentile(0.99);
     snapshot.depth_run_ms_p50 = latencies.depth_run.percentile(0.50);
     snapshot.depth_run_ms_p95 = latencies.depth_run.percentile(0.95);
     snapshot.depth_run_ms_p99 = latencies.depth_run.percentile(0.99);

@@ -9,6 +9,7 @@
 // monotonic estimate so an audio e2e latency can be reported back.
 
 export const kAudioRtpClockRate = 48000;
+export const kVideoRtpClockRate = 90000;
 
 // Minimum-RTT offset filter: keep the last maxSamples ping samples, retain
 // samples whose RTT is <= 1.5 * min_rtt, take the median offset and report
@@ -97,6 +98,59 @@ export function audioCaptureMonoMsFromRtp(
   const reference32 = referenceTicks >>> 0;
   const delta = ((Number(rtpTimestamp) >>> 0) - reference32) | 0;
   return (referenceTicks + delta) / ticksPerMs;
+}
+
+// Video rtp_ts = (capture_mono_us * 9 / 100) & 0xffffffff, i.e. 90 kHz ticks
+// truncated to 32 bits.  Unwrap near a reference robot-monotonic time (the
+// perception capture time or an estimate from performance.now()+offset) and
+// convert back to robot-monotonic milliseconds.  Used by Web for Δ_align
+// without relying on the frame_meta table or the clock-offset estimate.
+export function videoCaptureMonoMsFromRtp(
+  rtpTimestamp, referenceRobotMonoMs)
+{
+  const ticksPerMs = kVideoRtpClockRate / 1000;
+  const referenceTicks = Math.floor(
+    Number(referenceRobotMonoMs) * ticksPerMs);
+  const reference32 = referenceTicks >>> 0;
+  const delta = ((Number(rtpTimestamp) >>> 0) - reference32) | 0;
+  return (referenceTicks + delta) / ticksPerMs;
+}
+
+export function videoRtpTimestampFromCaptureMonoMs(captureMonoMs) {
+  if (!Number.isFinite(captureMonoMs) || captureMonoMs < 0) return 0;
+  return (Math.floor(captureMonoMs * (kVideoRtpClockRate / 1000))) >>> 0;
+}
+
+// Nearest-rank summary matching the robot's StageLatencySummary (p50/p95/p99
+// use ceil(p*n), 1-based).  Non-finite/negative samples are ignored; an empty
+// input returns zero counts and zero percentiles.
+export function summarizeLatencySamples(values) {
+  const finite = [];
+  for (const value of Array.isArray(values) ? values : []) {
+    const number = Number(value);
+    if (Number.isFinite(number) && number >= 0) finite.push(number);
+  }
+  if (finite.length === 0) {
+    return {
+      count: 0, last_ms: 0, mean_ms: 0, p50_ms: 0, p95_ms: 0, p99_ms: 0,
+    };
+  }
+  const sorted = [...finite].sort((a, b) => a - b);
+  const percentile = (p) => {
+    const index = Math.min(
+      sorted.length,
+      Math.max(1, Math.ceil(p * sorted.length)));
+    return sorted[index - 1];
+  };
+  const sum = finite.reduce((total, value) => total + value, 0);
+  return {
+    count: finite.length,
+    last_ms: finite[finite.length - 1],
+    mean_ms: sum / finite.length,
+    p50_ms: percentile(0.50),
+    p95_ms: percentile(0.95),
+    p99_ms: percentile(0.99),
+  };
 }
 
 // e2e = expected playout/display robot-monotonic ms - capture monotonic ms.

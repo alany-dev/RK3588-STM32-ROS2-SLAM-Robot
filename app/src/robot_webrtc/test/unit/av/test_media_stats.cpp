@@ -57,7 +57,57 @@ TEST(MediaStatsTest, AggregatesVideoStageLatencies)
   EXPECT_NEAR(snapshot.video.eis_to_encode.last_ms, 10.0, 1e-6);
   EXPECT_NEAR(snapshot.video.encode.last_ms, 20.0, 1e-6);
   EXPECT_NEAR(snapshot.video.encode_to_send.last_ms, 10.0, 1e-6);
-  EXPECT_EQ(snapshot.video.send_queue.count, 0u);
+  EXPECT_EQ(snapshot.video.send_queue.count, 2u);
+  EXPECT_NEAR(snapshot.video.send_queue.last_ms, 10.0, 1e-6);
+  EXPECT_EQ(snapshot.video.send.count, 0u);
+}
+
+TEST(MediaStatsTest, KeepsLastThirtyFramesAndMeasuresSendStage)
+{
+  MediaStatsCollector collector;
+  const int64_t base = 10'000'000'000LL;
+  for (uint64_t i = 1; i <= 35; ++i) {
+    const int64_t t = base + static_cast<int64_t>(i) * 33'333'333LL;
+    collector.observe_video_frame(
+      t, t + 2'000'000LL, t + 3'000'000LL, t + 8'000'000LL,
+      t + 9'000'000LL, i == 1, 1000 + i, i, static_cast<uint32_t>(9000 + i),
+      t + 9'500'000LL);
+  }
+  const auto snapshot = collector.snapshot(base + 2'000'000'000LL);
+  EXPECT_EQ(snapshot.video.frames, 35u);
+  ASSERT_EQ(snapshot.frames.size(), 30u);
+  EXPECT_EQ(snapshot.frames.front().frame_id, 6u);
+  EXPECT_EQ(snapshot.frames.back().frame_id, 35u);
+  EXPECT_EQ(snapshot.frames.back().rtp_timestamp, 9035u);
+  EXPECT_EQ(snapshot.frames.back().bytes, 1035u);
+  EXPECT_FALSE(snapshot.frames.back().keyframe);
+  EXPECT_EQ(snapshot.video.send_queue.count, 35u);
+  EXPECT_NEAR(snapshot.video.send_queue.last_ms, 1.0, 1e-6);
+  EXPECT_NEAR(snapshot.video.encode_to_send.last_ms, 1.5, 1e-6);
+  EXPECT_EQ(snapshot.video.encode_to_send.count, 35u);
+  EXPECT_EQ(snapshot.video.send.count, 35u);
+  EXPECT_NEAR(snapshot.video.send.last_ms, 0.5, 1e-6);
+  EXPECT_NEAR(snapshot.video.send.p95_ms, 0.5, 1e-6);
+}
+
+TEST(MediaStatsTest, BrowserE2eSamplesUseRollingWindowPercentiles)
+{
+  MediaStatsCollector collector;
+  const int64_t base = 20'000'000'000LL;
+  for (int i = 1; i <= 100; ++i) {
+    collector.observe_browser_e2e(static_cast<double>(i), base);
+  }
+  collector.observe_browser_e2e(-5.0, base);
+  collector.observe_browser_e2e(6000.0, base);
+  const auto snapshot = collector.snapshot(base + 1'000'000'000LL);
+  EXPECT_EQ(snapshot.browser_e2e.e2e.count, 100u);
+  EXPECT_NEAR(snapshot.browser_e2e.e2e.p50_ms, 50.0, 1e-6);
+  EXPECT_NEAR(snapshot.browser_e2e.e2e.p95_ms, 95.0, 1e-6);
+  EXPECT_NEAR(snapshot.browser_e2e.e2e.p99_ms, 99.0, 1e-6);
+  EXPECT_NEAR(snapshot.browser_e2e.e2e.last_ms, 100.0, 1e-6);
+  // Six seconds later the five-second window has expired.
+  const auto expired = collector.snapshot(base + 6'000'000'000LL);
+  EXPECT_EQ(expired.browser_e2e.e2e.count, 0u);
 }
 
 TEST(MediaStatsTest, RollingWindowDropsSamplesOlderThanFiveSeconds)

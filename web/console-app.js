@@ -16,7 +16,11 @@ import { AvLink } from './av-link.js';
 import { DataLink } from './data-link.js';
 import { DirectMotionInput } from './input.js';
 import { FrameMetaRingBuffer } from './frame-meta-buffer.js';
-import { ClockOffsetFilter, audioCaptureMonoMsFromRtp, e2eMs } from './media-observation.js';
+import {
+  ClockOffsetFilter, audioCaptureMonoMsFromRtp, e2eMs,
+  summarizeLatencySamples, videoCaptureMonoMsFromRtp,
+} from './media-observation.js';
+import { buildLatencyPanel } from './latency-panel.js';
 import { MapSnapshotAssembler } from './map-snapshot.js';
 import {
   buildMapScene, decodeCostmapRgba, drawMapScene,
@@ -95,7 +99,11 @@ const state = {
     frameBuffer: new FrameMetaRingBuffer({ windowMs: 1500, maxRecords: 256 }),
     lastFrameMeta: null,
     matchedFrame: null,
+    lastRtpTimestamp: null,
     e2eMs: null,
+    e2ePending: [],
+    e2eWindow: [],
+    e2eStats: null,
     linkStats: {
       rttMs: 0, jitterMs: 0, packetLoss: 0, fps: 0, bitrateBps: 0,
       framesDecoded: 0, framesDropped: 0, bytesReceived: 0,
@@ -223,6 +231,8 @@ const IDS = [
   'admin-panel', 'admin-status', 'admin-sessions', 'admin-codes',
   'create-operator-code', 'create-viewer-code', 'admin-refresh',
   'media-state', 'media-stats', 'clock-info', 'e2e-info', 'log-list',
+  'latency-e2e', 'latency-e2e-detail', 'latency-video-stages',
+  'latency-ai-stages', 'latency-audio', 'latency-control', 'latency-frames',
   'global-map', 'local-map', 'global-map-meta', 'local-map-meta',
   'overlay-mode', 'perception-status', 'perception-summary', 'perception-list',
 ];
@@ -336,7 +346,11 @@ function resetSessionState() {
   state.av.frameBuffer.clear();
   state.av.lastFrameMeta = null;
   state.av.matchedFrame = null;
+  state.av.lastRtpTimestamp = null;
   state.av.e2eMs = null;
+  state.av.e2ePending = [];
+  state.av.e2eWindow = [];
+  state.av.e2eStats = null;
   state.av.linkStats = {
     rttMs: 0, jitterMs: 0, packetLoss: 0, fps: 0, bitrateBps: 0,
     framesDecoded: 0, framesDropped: 0, bytesReceived: 0,
@@ -666,6 +680,10 @@ function resetAvConnectionState() {
   state.av.audioTrack = false;
   state.av.e2eMs = null;
   state.av.matchedFrame = null;
+  state.av.lastRtpTimestamp = null;
+  state.av.e2ePending = [];
+  state.av.e2eWindow = [];
+  state.av.e2eStats = null;
   state.av.lastFrameMeta = null;
   state.av.frameBuffer.clear();
   state.av.clockFilter.reset();
@@ -725,6 +743,8 @@ function registerVideoFrame(video, generation) {
     times.push(now);
     while (times.length > 0 && now - times[0] > 1000) times.shift();
     if (metadata && metadata.rtpTimestamp !== undefined) {
+      const rtpTimestamp = Number(metadata.rtpTimestamp) >>> 0;
+      state.av.lastRtpTimestamp = rtpTimestamp;
       let frameMeta = state.av.frameBuffer.findByRtpTimestamp(metadata.rtpTimestamp, 10);
       let nearestFrame = false;
       let frameMetaUncertaintyMs = 0;
@@ -741,18 +761,34 @@ function registerVideoFrame(video, generation) {
       if (frameMeta) {
         state.av.matchedFrame = {
           meta: frameMeta,
+          rtpTimestamp,
           expectedDisplayTime: Number(metadata.expectedDisplayTime),
           presentationTime: Number(metadata.presentationTime),
           receivedAt: now,
           nearestFrame,
           frameMetaUncertaintyMs,
         };
-        if (state.av.clock.valid) {
-          const captureMs = Number(frameMeta.capture_ts_mono_ns) / 1e6;
-          const expectedRobot = Number(metadata.expectedDisplayTime) +
-            state.av.clock.offset_ms;
-          if (Number.isFinite(captureMs) && Number.isFinite(expectedRobot)) {
-            state.av.e2eMs = expectedRobot - captureMs;
+      }
+      if (state.av.clock.valid) {
+        // Capture time comes from the exact frame_meta match when available,
+        // otherwise directly from rVFC's RTP timestamp (90 kHz SOF-derived).
+        const captureMs = frameMeta && !nearestFrame
+          ? Number(frameMeta.capture_ts_mono_ns) / 1e6
+          : videoCaptureMonoMsFromRtp(
+            rtpTimestamp, now + state.av.clock.offset_ms);
+        const expectedRobot = Number(metadata.expectedDisplayTime) +
+          state.av.clock.offset_ms;
+        if (Number.isFinite(captureMs) && Number.isFinite(expectedRobot)) {
+          const e2e = expectedRobot - captureMs;
+          state.av.e2eMs = e2e;
+          if (e2e > 0 && e2e < 5000) {
+            state.av.e2ePending.push(e2e);
+            while (state.av.e2ePending.length > 64) state.av.e2ePending.shift();
+            state.av.e2eWindow.push({ at: now, ms: e2e });
+            while (state.av.e2eWindow.length > 0 &&
+              now - state.av.e2eWindow[0].at > 5000) {
+              state.av.e2eWindow.shift();
+            }
           }
         }
       }
@@ -918,6 +954,13 @@ async function sendE2eReport() {
     audioPacketsReceived: audioReceived, videoPacketsReceived: videoReceived,
   };
   const reportCount = ++state.av.reportCount;
+  const pendingE2e = state.av.e2ePending.splice(0);
+  while (state.av.e2eWindow.length > 0 &&
+    now - state.av.e2eWindow[0].at > 5000) {
+    state.av.e2eWindow.shift();
+  }
+  state.av.e2eStats = summarizeLatencySamples(
+    state.av.e2eWindow.map((entry) => entry.ms));
   const payload = {
     type: 'e2e_report',
     timestamp: new Date().toISOString(),
@@ -932,6 +975,13 @@ async function sendE2eReport() {
     framesDropped,
     reportCount,
   };
+  if (pendingE2e.length > 0) {
+    payload.e2eMs = round(pendingE2e[pendingE2e.length - 1], 3);
+    payload.e2eSamples = pendingE2e.slice(-64).map((value) => round(value, 3));
+  } else if (Number.isFinite(Number(state.av.e2eMs)) &&
+    state.av.e2eMs !== null) {
+    payload.e2eMs = round(Number(state.av.e2eMs), 3);
+  }
   if (state.av.clock.valid) {
     payload.clockOffset = state.av.clock.offset_ms;
     payload.clockOffsetUncertainty = state.av.clock.uncertainty_ms;
@@ -940,6 +990,7 @@ async function sendE2eReport() {
   const audioReport = buildAudioE2e(audio, jitterBufferMs);
   if (audioReport) payload.audio = audioReport;
   link.sendControl(payload);
+  scheduleRender();
 }
 
 function buildAudioE2e(audio, audioJitterMs) {
@@ -1370,6 +1421,7 @@ function refreshPerceptionOverlay() {
   const overlay = evaluatePerception({
     perception: state.perception.message,
     displayFrame: state.av.matchedFrame?.meta || null,
+    displayRtpTimestamp: state.av.lastRtpTimestamp,
     nowRobotMs: currentRobotNowMs(),
     mode: state.perception.mode,
   });
@@ -2371,6 +2423,32 @@ function roleAllowsButton(roles, role) {
   return roles.includes(role);
 }
 
+function renderLatencyPanel() {
+  const view = buildLatencyPanel({
+    mediaStats: state.av.mediaStats,
+    telemetry: state.telemetry,
+    localE2e: state.av.e2eStats,
+    clock: state.av.clock,
+  });
+  setText('latency-e2e', view.e2e.text);
+  const e2eNode = el['latency-e2e'];
+  if (e2eNode) {
+    e2eNode.className = `mono latency-value latency-${view.e2e.level}`;
+  }
+  setText('latency-e2e-detail',
+    `颜色提示: ${view.e2e.levelLabel} | ${view.clock.text}` +
+    ` | 滑动窗口 ${view.window_ms} ms`);
+  setText('latency-video-stages',
+    view.videoStages.map((row) => row.text).join('\n'));
+  setText('latency-ai-stages',
+    [view.ai.text, ...view.ai.stages.map((row) => row.text)].join('\n'));
+  setText('latency-audio',
+    [...view.audio.stages.map((row) => row.text), view.audio.browser.text]
+      .join('\n'));
+  setText('latency-control', view.control.text);
+  setText('latency-frames', view.frames.text);
+}
+
 function render(overlayArg = null) {
   if (!el.console) return;
   const caps = computeCapabilities();
@@ -2582,6 +2660,7 @@ function render(overlayArg = null) {
       (state.av.matchedFrame?.meta?.frame_id !== undefined
         ? ` | frame #${state.av.matchedFrame.meta.frame_id}` : '')
     : '匹配采集帧后显示 e2e');
+  renderLatencyPanel();
   setText('link-stats',
     `视频 ${formatNumber(state.av.linkStats.fps, 1)} fps · ` +
     `${formatBitrate(state.av.linkStats.bitrateBps)} · ` +
@@ -2651,8 +2730,10 @@ function drawOsd(overlayArg = null) {
     dataState: state.data.pcState,
   });
   if (state.perception.message && overlay) {
-    const alignment = overlay.alignmentMs === null || overlay.alignmentMs === undefined
-      ? '—' : `${formatNumber(overlay.alignmentMs, 1)} ms`;
+    const shownAlignment = overlay.overlayAlignmentMs ??
+      overlay.alignmentMs;
+    const alignment = shownAlignment === null || shownAlignment === undefined
+      ? '—' : `${formatNumber(shownAlignment, 1)} ms`;
     lines.push(`perception #${overlay.frameId} Δalign ${alignment} | ${overlay.mode}` +
       ` ${overlay.drawable ? 'draw' : (overlay.reason || '—')}`);
   }
@@ -2848,6 +2929,10 @@ function boot() {
           mediaState: state.av.mediaState,
           clock: state.av.clock,
           e2eMs: state.av.e2eMs,
+          e2eStats: state.av.e2eStats,
+          e2eWindowSize: state.av.e2eWindow.length,
+          lastRtpTimestamp: state.av.lastRtpTimestamp,
+          mediaStats: state.av.mediaStats,
           reportCount: state.av.reportCount,
           linkStats: state.av.linkStats,
         },
@@ -2910,6 +2995,8 @@ function boot() {
             expired: state.perception.overlay.expired,
             ageMs: state.perception.overlay.ageMs,
             alignmentMs: state.perception.overlay.alignmentMs,
+            overlayAlignmentMs: state.perception.overlay.overlayAlignmentMs,
+            alignmentSource: state.perception.overlay.alignmentSource,
             drawMasks: state.perception.overlay.drawMasks,
             drawDepth: state.perception.overlay.drawDepth,
             objects: (state.perception.overlay.objects || []).map((entry) => ({
@@ -2947,6 +3034,14 @@ function boot() {
       rawRequest: (type, fields, options) => sendRawControl(type, fields, options),
       feedPerception: (bytes) => { handlePerceptionMessage(bytes); return true; },
       feedMapChunk: (bytes) => { handleMapChunk(bytes); return true; },
+      feedAvControl: (message) => {
+        handleAvControlMessage(message);
+        return true;
+      },
+      feedTelemetryState: (message) => {
+        handleTelemetryState(message);
+        return true;
+      },
       rebuildData: () => {
         if (!dataLink) return false;
         dataLink.rebuild('debug');

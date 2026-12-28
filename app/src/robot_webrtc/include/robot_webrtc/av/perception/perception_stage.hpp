@@ -142,12 +142,14 @@ struct PerceptionStageStats
   double system_ms_max = 0.0;
   double seg_prepare_ms_p50 = 0.0;
   double seg_prepare_ms_p95 = 0.0;
+  double seg_prepare_ms_p99 = 0.0;
   double seg_run_ms_p50 = 0.0;
   double seg_run_ms_p95 = 0.0;
   double seg_run_ms_p99 = 0.0;
   double seg_run_ms_max = 0.0;
   double depth_prepare_ms_p50 = 0.0;
   double depth_prepare_ms_p95 = 0.0;
+  double depth_prepare_ms_p99 = 0.0;
   double depth_run_ms_p50 = 0.0;
   double depth_run_ms_p95 = 0.0;
   double depth_run_ms_p99 = 0.0;

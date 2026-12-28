@@ -100,3 +100,21 @@ g++ -std=c++17 -O2 -Wall -Wextra -o latency_math_test latency_math_test.cpp && .
 - 验收证据是 3 个 settle 后的阶梯 run（6 个注入档），单档 run 与未过滤的早期阶梯 run 只作对照；它们之间的差就是跨 run 偏移漂移与切档残留，别把它们当独立重复。
 - 板端 Chromium headless 启动 + 首帧约 26 s，`--seconds` 必须留足余量，否则会拿到 0 结果并且看不出是 JS 错误。
 - 240 fps 物理对照只给出方案与误差界，尚无实拍数据；票 21 的完整时延测量实现仍在其自身票内。
+
+## 票 21：生产时延链路与 240 fps 物理对照分析
+
+票 21 在现有基准之上把同一套时延口径接入生产链路：AV `media_stats` 1 Hz 广播包含最近 5 s 的视频各段（新增 `send`，`send_queue` 不再占位为 0）、最近 30 帧紧凑帧表、`browser_e2e.e2e_ms` 分位、clock offset±uncertainty、真实 AI 分支分段（dispatch/seg_prepare/seg/depth_prepare/depth/join/postprocess/tracking/fusion/compensation/publish/total）与独立音频/控制口径；Web 控制台用 rVFC `rtpTimestamp` 直接算 `Δ_align`，e2e 面板按 p95 >200 ms 黄、>300 ms 红提示。实现说明和板端证据见 `tools/webrtc/ticket21/README.md` 与 `tools/webrtc/results/ticket21_latency_board.json`。
+
+**物理对照分析器**（实拍数据由外部 240 fps 相机提供；本机/板端无该相机）：
+
+```bash
+# 输入 JSON：{"fps":240,"observations":[{"led_event_frame":100,
+#   "display_event_frame":124,"estimated_e2e_ms":103.0,
+#   "led_offset_ms":0.0,"display_offset_ms":0.0}, ...]}
+python3 tools/webrtc/latency/physical_compare.py observations.json --out result.json
+python3 -m unittest tools/webrtc/latency/physical_compare_test.py   # 5 项确定性自测
+```
+
+分析器按 `physical_ms = (display_event_frame − led_event_frame) × 1000/fps + display_offset_ms − led_offset_ms` 计算物理时延，`error_ms = estimated_e2e_ms − physical_ms`；`passed` 要求 N≥30 且 |误差中位数| ≤1 帧（240 fps 为 4.1667 ms），同时报告票 05 的 |中位数| ≤10 ms 且 IQR ≤5 ms 文档门限。曝光时长、卷帘行读出与屏幕扫描输出属于未建模误差，必须在输入中按实测硬件给修正量，分析器不会自动臆造。
+
+**实拍状态（2026-12-28）**：板端 LubanCat-5 无相机/USB 视频设备（仅 `/dev/video-dec0`、`/dev/video-enc0`，`lsusb` 无采集设备），本机也无 240 fps 参考相机与同框实拍素材，因此**没有真实 240 fps 观测数据，不能声称物理对照实测达标**；已交付可复现分析器、自测与明确的缺失项。合成注入的 10 分钟连续运行与浏览器面板验证见票 21 证据。

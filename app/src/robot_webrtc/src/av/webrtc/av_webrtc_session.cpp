@@ -1711,7 +1711,10 @@ public:
         } catch (const std::exception &) {
           sent = false;
         }
+        const int64_t send_done_ns = config_.now_fn();
         bool observe = false;
+        uint64_t frame_key = unit->frame_id != 0 ?
+          unit->frame_id : unit->meta.frame_id;
         {
           std::lock_guard<std::mutex> lock(mutex_);
           if (sent) {
@@ -1725,8 +1728,6 @@ public:
             if (unit->keyframe) {
               stats_.keyframes_sent++;
             }
-            const uint64_t frame_key = unit->frame_id != 0 ?
-              unit->frame_id : unit->meta.frame_id;
             if (frame_key != 0 &&
               observed_video_frames_.insert(frame_key).second)
             {
@@ -1749,7 +1750,8 @@ public:
             stats->observe_video_frame(
               capture_ts_ns, unit->meta.eis_done_ts_mono_ns,
               unit->meta.encode_submit_ts_mono_ns, encode_done_ns,
-              send_ns, unit->keyframe, unit->data.size());
+              send_ns, unit->keyframe, unit->data.size(),
+              frame_key, rtp_timestamp, send_done_ns);
           }
         }
         if (!sent) {

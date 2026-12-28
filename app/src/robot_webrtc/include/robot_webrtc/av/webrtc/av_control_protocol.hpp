@@ -22,6 +22,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "robot_webrtc/av/audio/audio_types.hpp"
 #include "robot_webrtc/av/webrtc/frame_meta.hpp"
@@ -86,6 +87,12 @@ struct AvE2eReport
   bool has_clock_uncertainty = false;
   double clock_offset_uncertainty_ms = 0.0;
   uint64_t clock_offset_samples = 0;
+  // Optional browser-side capture SOF -> expectedDisplayTime observations.
+  // e2eMs is the latest sample; e2eSamples is the batch collected since the
+  // previous 1 Hz report (at most 64, newest last).
+  bool has_e2e_ms = false;
+  double e2e_ms = 0.0;
+  std::vector<double> e2e_samples_ms;
   AvAudioE2eReport audio;
 };
 

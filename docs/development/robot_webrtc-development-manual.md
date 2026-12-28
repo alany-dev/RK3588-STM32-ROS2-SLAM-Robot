@@ -310,6 +310,7 @@ app/src/robot_webrtc/
 
 ## 变更记录
 
+- 2026-12-28：票 21 扩展 `av/webrtc/media_stats`（最近 5 s 窗口的 `send`/`send_queue`、30 帧紧凑帧表、浏览器 e2e 样本窗口）与 `av_control_protocol`（`e2eMs/e2eSamples`、`schema_version`、AI 全分段 p50/p95/p99、`frames`）；`AvWebRtcSession` 记录发送阶段与帧身份，`av_node` 将 PerceptionStage/Processor 真实分段喂入 `media_stats.ai`；Web 新增纯逻辑 `web/latency-panel.js`（时延面板颜色提示与 AI 分段显示）、`media-observation.js` 的 rVFC RTP 反算与样本汇总，`perception.js` 直接由 rVFC `rtpTimestamp` 计算 `Δ_align`；`tools/webrtc/latency/physical_compare.py` 提供 240 fps 物理对照分析器（实拍数据因板端/本机无相机未取得）。
 - 2026-12-26：明确板端代码同步只走 `tools/sync_code_to_board.sh`（原 `sync_build_robot_webrtc.sh`，改名并覆盖 `web/` 与 `tools/webrtc/`，新增 `--sync-only`、默认工作区 `/home/cat/work/robot-webrtc`）；在 8.1 节写明同步范围、选项、SSH 与工作区标记约定。
 
 - 2026-12-23：第一版。确定单包 `common/`、`av/`、`control/` 分层，薄节点壳，ROS-free 核心库，按节点拆配置，迁移顺序与评审清单；同步在总规格和地图登记。
@@ -324,4 +325,3 @@ app/src/robot_webrtc/
 - 2026-12-24：票 15 在 `control/nav2/nav_goal_tracker` 落地 Web/RViz Nav2 目标跟踪与强制退役策略（纯状态、ROS-free），`control/node/nav_goal_service` 负责两个 Nav2 action client 的目标派发/反馈/取消与当前索引回显，`control/protocol` 增加 `nav_goal_request`/`nav_cancel_request` 解析与结果配对，`control/session` 增加角色/状态/忙碌门控与延迟配对；默认值集中在 `NavGoalServiceConfig`，兼容聚合 YAML 未新增参数。
 - 2026-12-25：票 12 在 `av/webrtc/` 落地 `adaptive_quality`（五档弱网控制器）、`media_stats`（线程安全媒体统计聚合）、`rtp_sync`（90/48 kHz RTP 与 NTP 换算）及私有 `av_media_handlers.hpp`（自定义 RTCP SR reporter 与 RTP/RTCP 计数），`av_control_protocol` 增加 ping/pong、e2e_report 全字段、media_stats 与 quality_level JSON；`av/encode/video_scaler` 增加 RGA/CPU NV12 缩放并接入 `EncodeStage`；`AvWebRtcSession` 增加同一 AV PeerConnection 的 Opus 音频轨（双向）、`AudioPacketPort` 接入与 1 Hz 媒体统计广播；`AvWebRtcBridge` 增加主操作员（`/robot_webrtc/control_state` active_controller 或最早 operator）驱动、手动配置重置基线、缩放重配与媒体统计/诊断；`web/media-observation.js` 增加时钟偏移/音频 e2e 辅助；AV 节点新增 `adaptive_quality_enabled` 参数与 control_state 订阅；修复 `SignalingClient` 在 WebSocket 打开后未发 `hello` 的问题。
 - 2026-12-24：票 10 在 `av/audio/` 落地 ALSA 双向 48 kHz（hw:0,0 → plughw:0,0 回退、20/80 ms、预填充、xrun recover/reopen）、Opus 20 ms 32 kbps、WebRTC APM AEC/NS/AGC、PTT/半双工/静音/音量、`/robot_webrtc/audio_state` 与 `audio.*` 诊断；新增 `robot_webrtc_av_core` 可选依赖探测 `OPUS`/`WEBRTC_APM` 与 `ROBOT_WEBRTC_AUDIO_DEPS_DIR`；`av_webrtc` 的 `av-control` 增加 `audio_control` 与 `media_state.audio`（仅 operator/admin）；兼容聚合 YAML 未新增参数。
-

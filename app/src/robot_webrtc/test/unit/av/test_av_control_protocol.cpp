@@ -45,6 +45,7 @@ using robot_webrtc::av::MediaStatsSnapshot;
 using robot_webrtc::av::pong_json;
 using robot_webrtc::av::quality_level_json;
 using robot_webrtc::av::StageLatencySummary;
+using robot_webrtc::av::VideoFrameDetail;
 using robot_webrtc::av::parse_av_control_command;
 using robot_webrtc::av::resolve_media_config;
 using robot_webrtc::common::JsonObject;
@@ -360,6 +361,7 @@ TEST(AvControlProtocolTest, E2eReportParsesVideoAudioAndClockFields)
       "\"fps\":29.5,\"framesDecoded\":100,\"framesDropped\":3,"
       "\"reportCount\":7,\"clockOffset\":123.4,"
       "\"clockOffsetUncertainty\":0.8,\"clockOffsetSamples\":10,"
+      "\"e2eMs\":88.5,\"e2eSamples\":[80.5,88.5,95.25],"
       "\"audio\":{\"e2e\":185,\"jitterBuffer\":60,\"decode\":12.5,"
       "\"playout\":20,\"fps\":50,\"packetsReceived\":500,"
       "\"packetsLost\":1}}", command, error)) << error;
@@ -381,6 +383,11 @@ TEST(AvControlProtocolTest, E2eReportParsesVideoAudioAndClockFields)
   EXPECT_TRUE(command.e2e.has_clock_uncertainty);
   EXPECT_DOUBLE_EQ(command.e2e.clock_offset_uncertainty_ms, 0.8);
   EXPECT_EQ(command.e2e.clock_offset_samples, 10u);
+  EXPECT_TRUE(command.e2e.has_e2e_ms);
+  EXPECT_DOUBLE_EQ(command.e2e.e2e_ms, 88.5);
+  ASSERT_EQ(command.e2e.e2e_samples_ms.size(), 3u);
+  EXPECT_DOUBLE_EQ(command.e2e.e2e_samples_ms[0], 80.5);
+  EXPECT_DOUBLE_EQ(command.e2e.e2e_samples_ms[2], 95.25);
   ASSERT_TRUE(command.e2e.audio.valid);
   EXPECT_DOUBLE_EQ(command.e2e.audio.e2e_ms, 185.0);
   EXPECT_DOUBLE_EQ(command.e2e.audio.jitter_buffer_ms, 60.0);
@@ -399,6 +406,13 @@ TEST(AvControlProtocolTest, E2eReportParsesVideoAudioAndClockFields)
   EXPECT_FALSE(
     parse_av_control_command(
       "{\"type\":\"e2e_report\",\"framesDropped\":-1}",
+      command, error));
+  EXPECT_FALSE(
+    parse_av_control_command(
+      "{\"type\":\"e2e_report\",\"e2eSamples\":42}", command, error));
+  EXPECT_FALSE(
+    parse_av_control_command(
+      "{\"type\":\"e2e_report\",\"e2eSamples\":[80,\"bad\"]}",
       command, error));
   // Missing fields are allowed and default to zero.
   ASSERT_TRUE(
@@ -444,6 +458,8 @@ TEST(AvControlProtocolTest, MediaStatsJsonCarriesAllSections)
   snapshot.video.eis_to_encode = StageLatencySummary{30, 2, 2, 1, 3, 4};
   snapshot.video.encode = StageLatencySummary{30, 9, 8, 7, 12, 14};
   snapshot.video.encode_to_send = StageLatencySummary{30, 1, 1, 1, 2, 2};
+  snapshot.video.send_queue = StageLatencySummary{30, 1, 1, 1, 2, 2};
+  snapshot.video.send = StageLatencySummary{30, 0.5, 0.5, 0.4, 0.8, 1.0};
   snapshot.audio.packets_encoded = 100;
   snapshot.audio.packets_sent = 99;
   snapshot.audio.bytes_sent = 8000;
@@ -454,6 +470,9 @@ TEST(AvControlProtocolTest, MediaStatsJsonCarriesAllSections)
   snapshot.audio_media.ptt_active = true;
   snapshot.ai.available = false;
   snapshot.ai.seg = StageLatencySummary{0, 0, 0, 0, 0, 0};
+  snapshot.ai.frames_dropped_ttl = 2;
+  snapshot.ai.dispatch_wait = StageLatencySummary{3, 1, 1, 1, 2, 3};
+  snapshot.ai.total = StageLatencySummary{3, 90, 80, 70, 95, 100};
   snapshot.video_rtp.packets_sent = 120;
   snapshot.video_rtp.bytes_sent = 90000;
   snapshot.audio_rtp.packets_sent = 99;
@@ -468,6 +487,7 @@ TEST(AvControlProtocolTest, MediaStatsJsonCarriesAllSections)
   snapshot.browser_e2e.report_count = 9;
   snapshot.browser_e2e.rtt_ms = 30;
   snapshot.browser_e2e.packet_loss = 0.01;
+  snapshot.browser_e2e.e2e = StageLatencySummary{120, 185, 180, 170, 205, 230};
   snapshot.audio_browser_e2e.valid = true;
   snapshot.audio_browser_e2e.e2e_ms = 185;
   snapshot.clock.valid = true;
@@ -490,6 +510,7 @@ TEST(AvControlProtocolTest, MediaStatsJsonCarriesAllSections)
   EXPECT_NE(value.text.find("capture_to_eis"), std::string::npos);
   EXPECT_NE(value.text.find("encode_to_send"), std::string::npos);
   EXPECT_NE(value.text.find("send_queue"), std::string::npos);
+  EXPECT_NE(value.text.find("\"send\":{"), std::string::npos);
   ASSERT_TRUE(root.get("audio", value));
   EXPECT_NE(value.text.find("capture_to_encode"), std::string::npos);
   EXPECT_NE(value.text.find("browser_e2e"), std::string::npos);
@@ -499,6 +520,9 @@ TEST(AvControlProtocolTest, MediaStatsJsonCarriesAllSections)
   EXPECT_NE(value.text.find("postprocess"), std::string::npos);
   EXPECT_NE(value.text.find("fusion"), std::string::npos);
   EXPECT_NE(value.text.find("publish"), std::string::npos);
+  EXPECT_NE(value.text.find("compensation"), std::string::npos);
+  EXPECT_NE(value.text.find("total"), std::string::npos);
+  EXPECT_NE(value.text.find("\"frames_dropped_ttl\":2"), std::string::npos);
   ASSERT_TRUE(root.get("rtp", value));
   EXPECT_NE(value.text.find("\"packets_sent\":120"), std::string::npos);
   ASSERT_TRUE(root.get("rtcp", value));
@@ -507,6 +531,8 @@ TEST(AvControlProtocolTest, MediaStatsJsonCarriesAllSections)
   ASSERT_TRUE(root.get("browser_e2e", value));
   EXPECT_NE(value.text.find("\"rtt_ms\":30.0000"), std::string::npos);
   EXPECT_NE(value.text.find("\"packet_loss_percent\":1.0000"), std::string::npos);
+  EXPECT_NE(value.text.find("\"e2e_ms\":{"), std::string::npos);
+  EXPECT_NE(value.text.find("\"p95_ms\":205.0000"), std::string::npos);
   ASSERT_TRUE(root.get("clock", value));
   EXPECT_NE(value.text.find("\"offset_ms\":123.4000"), std::string::npos);
   EXPECT_NE(value.text.find("\"uncertainty_ms\":0.8000"), std::string::npos);
@@ -520,6 +546,62 @@ TEST(AvControlProtocolTest, MediaStatsJsonCarriesAllSections)
   ASSERT_TRUE(quality.get("level", value));
   EXPECT_DOUBLE_EQ(value.number, 2.0);
   EXPECT_EQ(string_field(quality, "reason"), "bad_window");
+}
+
+TEST(AvControlProtocolTest, MediaStatsFrameTableIsCompactAndUnderEightKilobytes)
+{
+  MediaStatsSnapshot snapshot;
+  snapshot.now_mono_ns = 9'000'000'000LL;
+  snapshot.video.frames = 3000;
+  snapshot.video.capture_to_eis = StageLatencySummary{150, 3, 3, 2, 5, 6};
+  snapshot.video.eis_to_encode = StageLatencySummary{150, 2, 2, 1, 3, 4};
+  snapshot.video.encode = StageLatencySummary{150, 9, 8, 7, 12, 14};
+  snapshot.video.encode_to_send = StageLatencySummary{150, 1, 1, 1, 2, 2};
+  snapshot.video.send_queue = StageLatencySummary{150, 1, 1, 1, 2, 2};
+  snapshot.video.send = StageLatencySummary{150, 0.5, 0.5, 0.4, 0.8, 1.0};
+  snapshot.ai.available = true;
+  snapshot.ai.frames = 600;
+  snapshot.ai.frames_dropped_ttl = 3;
+  for (StageLatencySummary * stage : {
+      &snapshot.ai.dispatch_wait, &snapshot.ai.seg_prepare, &snapshot.ai.seg,
+      &snapshot.ai.depth_prepare, &snapshot.ai.depth, &snapshot.ai.join_wait,
+      &snapshot.ai.postprocess, &snapshot.ai.tracking, &snapshot.ai.fusion,
+      &snapshot.ai.compensation, &snapshot.ai.publish, &snapshot.ai.total})
+  {
+    *stage = StageLatencySummary{600, 12.5, 13.25, 11.75, 20.5, 25.75};
+  }
+  snapshot.browser_e2e.valid = true;
+  snapshot.browser_e2e.session_id = "op-1";
+  snapshot.browser_e2e.e2e = StageLatencySummary{150, 185, 180, 170, 205, 230};
+  snapshot.clock.valid = true;
+  snapshot.clock.offset_ms = 123456.789;
+  snapshot.clock.uncertainty_ms = 0.8;
+  snapshot.clock.samples = 10;
+  for (uint64_t i = 0; i < 30; ++i) {
+    VideoFrameDetail frame;
+    frame.frame_id = 1000 + i;
+    frame.rtp_timestamp = 1234567890u + static_cast<uint32_t>(i) * 3000u;
+    frame.capture_ts_mono_ns = 123456789012345LL + static_cast<int64_t>(i) * 33333333LL;
+    frame.eis_done_ts_mono_ns = frame.capture_ts_mono_ns + 2'500'000LL;
+    frame.encode_submit_ts_mono_ns = frame.capture_ts_mono_ns + 3'500'000LL;
+    frame.encode_done_ts_mono_ns = frame.capture_ts_mono_ns + 9'500'000LL;
+    frame.send_ts_mono_ns = frame.capture_ts_mono_ns + 10'500'000LL;
+    frame.send_done_ts_mono_ns = frame.capture_ts_mono_ns + 11'000'000LL;
+    frame.keyframe = i == 0;
+    frame.bytes = 12345;
+    snapshot.frames.push_back(frame);
+  }
+  const std::string json = media_stats_json(snapshot, 42);
+  EXPECT_LT(json.size(), 8192u);
+  JsonObject root;
+  ASSERT_TRUE(parse_object(json, root)) << json;
+  JsonValue frames;
+  ASSERT_TRUE(root.get("frames", frames));
+  EXPECT_EQ(frames.text.front(), '[');
+  EXPECT_NE(frames.text.find("\"id\":1029"), std::string::npos);
+  EXPECT_NE(frames.text.find("\"rtp\":1234654890"), std::string::npos);
+  EXPECT_NE(frames.text.find("\"cap\":123457755.68"), std::string::npos);
+  EXPECT_NE(frames.text.find("\"s1\":123457766.68"), std::string::npos);
 }
 
 TEST(AvControlProtocolTest, MediaStateCarriesQualityLevel)

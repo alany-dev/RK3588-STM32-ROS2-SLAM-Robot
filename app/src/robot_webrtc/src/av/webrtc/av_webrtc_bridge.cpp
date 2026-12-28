@@ -726,6 +726,13 @@ std::string AvWebRtcBridge::handle_control(
     }
     if (is_primary) {
       media_stats_.set_browser_e2e(browser_metrics, audio_metrics, now_ns);
+      if (!report.e2e_samples_ms.empty()) {
+        for (const double sample_ms : report.e2e_samples_ms) {
+          media_stats_.observe_browser_e2e(sample_ms, now_ns);
+        }
+      } else if (report.has_e2e_ms) {
+        media_stats_.observe_browser_e2e(report.e2e_ms, now_ns);
+      }
       if (report.has_clock_offset) {
         media_stats_.set_clock_offset(
           report.clock_offset_ms,

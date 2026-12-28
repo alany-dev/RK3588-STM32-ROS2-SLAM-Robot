@@ -140,20 +140,40 @@ struct PerceptionProcessorStats
   double publish_ms_max = 0.0;
   double seg_ms_p50 = 0.0;
   double seg_ms_p95 = 0.0;
+  double seg_ms_p99 = 0.0;
   double depth_ms_p50 = 0.0;
   double depth_ms_p95 = 0.0;
+  double depth_ms_p99 = 0.0;
   double track_ms_p50 = 0.0;
   double track_ms_p95 = 0.0;
+  double track_ms_p99 = 0.0;
   double plane_ms_p50 = 0.0;
   double plane_ms_p95 = 0.0;
+  double plane_ms_p99 = 0.0;
   double target_ms_p50 = 0.0;
   double target_ms_p95 = 0.0;
+  double target_ms_p99 = 0.0;
   double speed_ms_p50 = 0.0;
   double speed_ms_p95 = 0.0;
+  double speed_ms_p99 = 0.0;
   double compensation_ms_p50 = 0.0;
   double compensation_ms_p95 = 0.0;
+  double compensation_ms_p99 = 0.0;
   double codec_ms_p50 = 0.0;
   double codec_ms_p95 = 0.0;
+  double codec_ms_p99 = 0.0;
+  // Combined per-frame segments for the AI branch of media_stats:
+  // postprocess = seg decode + depth decode; fusion = plane + target + speed.
+  double postprocess_ms_p50 = 0.0;
+  double postprocess_ms_p95 = 0.0;
+  double postprocess_ms_p99 = 0.0;
+  double fusion_ms_p50 = 0.0;
+  double fusion_ms_p95 = 0.0;
+  double fusion_ms_p99 = 0.0;
+  // Capture SOF -> AI stage submit wait (includes EIS/dispatch latency).
+  double dispatch_wait_ms_p50 = 0.0;
+  double dispatch_wait_ms_p95 = 0.0;
+  double dispatch_wait_ms_p99 = 0.0;
 };
 
 struct PerceptionProcessorOutput

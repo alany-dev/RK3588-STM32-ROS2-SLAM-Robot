@@ -61,8 +61,19 @@ public:
       return;
     }
     const double ms = static_cast<double>(end_ns - start_ns) / 1'000'000.0;
+    add_value(sample_ns > 0 ? sample_ns : end_ns, ms);
+  }
+
+  void add_value(int64_t sample_ns, double ms)
+  {
+    if (!std::isfinite(ms) || ms < 0.0) {
+      return;
+    }
     last_ms_ = ms;
-    samples_.emplace_back(sample_ns > 0 ? sample_ns : end_ns, ms);
+    samples_.emplace_back(sample_ns, ms);
+    while (samples_.size() > kMaxSamples) {
+      samples_.pop_front();
+    }
   }
 
   StageLatencySummary summary(int64_t now_ns) const
@@ -98,6 +109,7 @@ public:
   }
 
 private:
+  static constexpr size_t kMaxSamples = 512;
   std::deque<std::pair<int64_t, double>> samples_;
   double last_ms_ = 0.0;
 };
@@ -122,7 +134,8 @@ public:
 
   void observe_video_frame(
     int64_t capture_ns, int64_t eis_done_ns, int64_t encode_submit_ns,
-    int64_t encode_done_ns, int64_t send_ns, bool keyframe, size_t bytes)
+    int64_t encode_done_ns, int64_t send_ns, bool keyframe, size_t bytes,
+    uint64_t frame_id, uint32_t rtp_timestamp, int64_t send_done_ns)
   {
     std::lock_guard<std::mutex> lock(mutex_);
     video_.frames++;
@@ -133,7 +146,36 @@ public:
     capture_to_eis_.add(capture_ns, eis_done_ns, eis_done_ns);
     eis_to_encode_.add(eis_done_ns, encode_submit_ns, encode_submit_ns);
     encode_.add(encode_submit_ns, encode_done_ns, encode_done_ns);
-    encode_to_send_.add(encode_done_ns, send_ns, send_ns);
+    const int64_t send_end_ns = send_done_ns > 0 ? send_done_ns : send_ns;
+    encode_to_send_.add(encode_done_ns, send_end_ns, send_end_ns);
+    send_queue_.add(encode_done_ns, send_ns, send_ns);
+    if (send_done_ns > 0) {
+      send_.add(send_ns, send_done_ns, send_done_ns);
+    }
+    VideoFrameDetail detail;
+    detail.frame_id = frame_id;
+    detail.rtp_timestamp = rtp_timestamp;
+    detail.capture_ts_mono_ns = capture_ns;
+    detail.eis_done_ts_mono_ns = eis_done_ns;
+    detail.encode_submit_ts_mono_ns = encode_submit_ns;
+    detail.encode_done_ts_mono_ns = encode_done_ns;
+    detail.send_ts_mono_ns = send_ns;
+    detail.send_done_ts_mono_ns = send_done_ns;
+    detail.keyframe = keyframe;
+    detail.bytes = bytes;
+    recent_frames_.push_back(detail);
+    while (recent_frames_.size() > kMaxRecentFrames) {
+      recent_frames_.pop_front();
+    }
+  }
+
+  void observe_browser_e2e(double e2e_ms, int64_t now_ns)
+  {
+    if (!std::isfinite(e2e_ms) || e2e_ms <= 0.0 || e2e_ms >= 5000.0) {
+      return;
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    browser_e2e_latency_.add_value(now_ns, e2e_ms);
   }
 
   void observe_audio_packet(
@@ -219,6 +261,9 @@ public:
   StageAccumulator eis_to_encode_;
   StageAccumulator encode_;
   StageAccumulator encode_to_send_;
+  StageAccumulator send_queue_;
+  StageAccumulator send_;
+  StageAccumulator browser_e2e_latency_;
   StageAccumulator audio_capture_to_encode_;
   StageAccumulator audio_encode_to_send_;
   Streams video_streams_;
@@ -228,11 +273,13 @@ public:
   BrowserE2eMetrics browser_e2e_;
   BrowserAudioE2eMetrics audio_browser_e2e_;
   ClockOffsetMetrics clock_;
+  std::deque<VideoFrameDetail> recent_frames_;
   int64_t browser_e2e_last_ns_ = 0;
   int64_t clock_last_ns_ = 0;
   bool quality_valid_ = false;
   int quality_level_ = 0;
   AdaptiveVideoParams quality_params_;
+  static constexpr size_t kMaxRecentFrames = 30;
 };
 
 MediaStatsCollector::MediaStatsCollector()
@@ -244,11 +291,12 @@ MediaStatsCollector::~MediaStatsCollector() = default;
 
 void MediaStatsCollector::observe_video_frame(
   int64_t capture_ns, int64_t eis_done_ns, int64_t encode_submit_ns,
-  int64_t encode_done_ns, int64_t send_ns, bool keyframe, size_t bytes)
+  int64_t encode_done_ns, int64_t send_ns, bool keyframe, size_t bytes,
+  uint64_t frame_id, uint32_t rtp_timestamp, int64_t send_done_ns)
 {
   impl_->observe_video_frame(
     capture_ns, eis_done_ns, encode_submit_ns, encode_done_ns, send_ns,
-    keyframe, bytes);
+    keyframe, bytes, frame_id, rtp_timestamp, send_done_ns);
 }
 
 void MediaStatsCollector::observe_audio_packet(
@@ -311,6 +359,11 @@ void MediaStatsCollector::set_clock_offset(
   impl_->clock_last_ns_ = now_ns;
 }
 
+void MediaStatsCollector::observe_browser_e2e(double e2e_ms, int64_t now_ns)
+{
+  impl_->observe_browser_e2e(e2e_ms, now_ns);
+}
+
 void MediaStatsCollector::set_quality(
   int level, const AdaptiveVideoParams & params)
 {
@@ -346,6 +399,8 @@ MediaStatsSnapshot MediaStatsCollector::snapshot(int64_t now_ns) const
   out.video.eis_to_encode = impl_->eis_to_encode_.summary(now_ns);
   out.video.encode = impl_->encode_.summary(now_ns);
   out.video.encode_to_send = impl_->encode_to_send_.summary(now_ns);
+  out.video.send_queue = impl_->send_queue_.summary(now_ns);
+  out.video.send = impl_->send_.summary(now_ns);
   out.audio = impl_->audio_;
   out.audio.capture_to_encode =
     impl_->audio_capture_to_encode_.summary(now_ns);
@@ -358,6 +413,7 @@ MediaStatsSnapshot MediaStatsCollector::snapshot(int64_t now_ns) const
   out.video_rtcp = impl_->video_streams_.rtcp;
   out.audio_rtcp = impl_->audio_streams_.rtcp;
   out.browser_e2e = impl_->browser_e2e_;
+  out.browser_e2e.e2e = impl_->browser_e2e_latency_.summary(now_ns);
   if (out.browser_e2e.valid) {
     out.browser_e2e.age_ms = age_ms_int(now_ns, impl_->browser_e2e_last_ns_);
   }
@@ -366,6 +422,7 @@ MediaStatsSnapshot MediaStatsCollector::snapshot(int64_t now_ns) const
   if (out.clock.valid) {
     out.clock.age_ms = age_ms_int(now_ns, impl_->clock_last_ns_);
   }
+  out.frames.assign(impl_->recent_frames_.begin(), impl_->recent_frames_.end());
   out.audio_packets_sent = out.audio.packets_sent;
   out.audio_bytes_sent = out.audio.bytes_sent;
   out.audio_packets_received = out.audio.packets_received;

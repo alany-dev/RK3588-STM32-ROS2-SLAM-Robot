@@ -7,6 +7,7 @@ import {
   depthToRgba, evaluatePerception, maskImageRect, parsePerceptionMessage,
   predictObjectAt,
 } from './perception.js';
+import { videoRtpTimestampFromCaptureMonoMs } from './media-observation.js';
 
 function varint(value) {
   const out = [];
@@ -300,6 +301,50 @@ test('alignment uses frame_id and robot monotonic capture timestamps', () => {
   const late = computeAlignment({ perception: parsed, displayFrame: frameAt(undefined, 1_050_000_000) });
   assert.equal(late.matched, false);
   assert.equal(computeAlignment({ perception: parsed, displayFrame: null }).alignmentMs, null);
+});
+
+test('alignment uses rVFC rtpTimestamp directly and clamps negative overlay delay', () => {
+  const parsed = parsePerceptionMessage(buildMessage({})).message;
+  // Perception capture is 1_000_000 us = 1000 ms.  A displayed frame captured
+  // 50 ms later has rtp_ts derived from 1050 ms; no frame_meta or clock offset
+  // is involved in Δ_align.
+  const later = computeAlignment({
+    perception: parsed,
+    displayFrame: null,
+    displayRtpTimestamp: videoRtpTimestampFromCaptureMonoMs(1050),
+  });
+  assert.equal(later.alignmentSource, 'rvfc_rtp');
+  assert.ok(Math.abs(later.alignmentMs - 50) < 0.02);
+  assert.ok(Math.abs(later.overlayAlignmentMs - 50) < 0.02);
+  assert.equal(later.matched, false);
+  const older = computeAlignment({
+    perception: parsed,
+    displayFrame: { ...FRAME, frame_id: 41 },
+    displayRtpTimestamp: videoRtpTimestampFromCaptureMonoMs(966.666667),
+  });
+  assert.equal(older.alignmentSource, 'rvfc_rtp');
+  assert.ok(Math.abs(older.alignmentMs + 33.333333) < 0.02);
+  assert.equal(older.overlayAlignmentMs, 0);
+  assert.equal(older.matched, false);
+  assert.equal(older.reason, 'frame_mismatch');
+  // 32-bit RTP wrap is unwrapped near t_c.
+  const beforeWrap = (2 ** 32) / 90;
+  const wrapped = computeAlignment({
+    perception: { header: { captureTsUs: beforeWrap * 1000, frameId: 42 } },
+    displayFrame: null,
+    displayRtpTimestamp: videoRtpTimestampFromCaptureMonoMs(beforeWrap - 50),
+  });
+  assert.ok(Math.abs(wrapped.alignmentMs + 50) < 0.02);
+  assert.equal(wrapped.overlayAlignmentMs, 0);
+  const evaluated = evaluatePerception({
+    perception: parsed,
+    displayFrame: FRAME,
+    displayRtpTimestamp: videoRtpTimestampFromCaptureMonoMs(1050),
+    nowRobotMs: 1000,
+  });
+  assert.equal(evaluated.alignmentSource, 'rvfc_rtp');
+  assert.ok(Math.abs(evaluated.alignmentMs - 50) < 0.02);
+  assert.ok(Math.abs(evaluated.overlayAlignmentMs - 50) < 0.02);
 });
 
 test('matched capture overlay is the default and draws boxes, masks and depth', () => {

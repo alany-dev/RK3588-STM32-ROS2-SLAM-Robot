@@ -6,6 +6,9 @@ import {
   audioRtpTimestampFromCaptureMonoMs,
   e2eMs,
   e2eWithClockOffsetMs,
+  summarizeLatencySamples,
+  videoCaptureMonoMsFromRtp,
+  videoRtpTimestampFromCaptureMonoMs,
 } from './media-observation.js';
 
 test('clock offset filter follows the minimum-rtt ticket 14 rule', () => {
@@ -44,4 +47,32 @@ test('e2e helpers use the robot monotonic clock convention', () => {
   assert.equal(e2eMs(1185, 1000), 185);
   assert.ok(Math.abs(e2eWithClockOffsetMs(200, 123.4, 138.4) - 185) < 1e-9);
   assert.equal(e2eMs('bad', 1000), 0);
+});
+
+test('video rtp timestamp maps directly to robot monotonic capture time across wrap', () => {
+  const captureMs = 12345.678;
+  const rtp = videoRtpTimestampFromCaptureMonoMs(captureMs);
+  assert.ok(Math.abs(videoCaptureMonoMsFromRtp(rtp, captureMs) - captureMs) < 0.012);
+  // 2^32 ticks at 90 kHz is about 13.25 h; unwrap near the perception capture.
+  const beforeWrap = (2 ** 32) / 90;
+  const wrapped = videoRtpTimestampFromCaptureMonoMs(beforeWrap + 50);
+  assert.ok(wrapped < 90000);
+  const recovered = videoCaptureMonoMsFromRtp(wrapped, beforeWrap + 50);
+  assert.ok(Math.abs(recovered - (beforeWrap + 50)) < 0.012);
+  const older = videoCaptureMonoMsFromRtp(
+    videoRtpTimestampFromCaptureMonoMs(beforeWrap - 50), beforeWrap);
+  assert.ok(Math.abs(older - (beforeWrap - 50)) < 0.012);
+});
+
+test('latency sample summary uses nearest-rank percentiles like the robot', () => {
+  const summary = summarizeLatencySamples([50, 10, 20, 30, 40, -1, NaN]);
+  assert.equal(summary.count, 5);
+  assert.equal(summary.last_ms, 40);
+  assert.equal(summary.mean_ms, 30);
+  assert.equal(summary.p50_ms, 30);
+  assert.equal(summary.p95_ms, 50);
+  assert.equal(summary.p99_ms, 50);
+  assert.deepEqual(summarizeLatencySamples([]), {
+    count: 0, last_ms: 0, mean_ms: 0, p50_ms: 0, p95_ms: 0, p99_ms: 0,
+  });
 });

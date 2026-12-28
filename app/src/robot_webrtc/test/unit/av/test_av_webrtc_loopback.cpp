@@ -1282,6 +1282,7 @@ TEST_F(AvLoopbackTest, MediaStatsBroadcastsAllSectionsAtOneHz)
     "\"framesDropped\":2,\"reportCount\":7,"
     "\"clockOffset\":123.4,\"clockOffsetUncertainty\":0.8,"
     "\"clockOffsetSamples\":10,"
+    "\"e2eMs\":88.5,\"e2eSamples\":[80.5,88.5,95.25],"
     "\"audio\":{\"e2e\":185.0,\"jitterBuffer\":60,\"decode\":12.5,"
     "\"playout\":20,\"fps\":50,\"packetsReceived\":500,"
     "\"packetsLost\":1}}");
@@ -1355,6 +1356,16 @@ TEST_F(AvLoopbackTest, MediaStatsBroadcastsAllSectionsAtOneHz)
   JsonObject capture_to_eis;
   ASSERT_TRUE(child_object(video_stages, "capture_to_eis", capture_to_eis));
   EXPECT_GE(number_field(capture_to_eis, "count"), 0.0);
+  JsonObject send_queue;
+  ASSERT_TRUE(child_object(video_stages, "send_queue", send_queue));
+  EXPECT_GE(number_field(send_queue, "count"), 1.0);
+  JsonObject send;
+  ASSERT_TRUE(child_object(video_stages, "send", send));
+  EXPECT_GE(number_field(send, "count"), 1.0);
+  JsonValue frames;
+  ASSERT_TRUE(root.get("frames", frames));
+  EXPECT_EQ(frames.text.front(), '[');
+  EXPECT_NE(frames.text.find("\"id\":"), std::string::npos);
 
   JsonObject audio;
   ASSERT_TRUE(child_object(root, "audio", audio));
@@ -1380,6 +1391,9 @@ TEST_F(AvLoopbackTest, MediaStatsBroadcastsAllSectionsAtOneHz)
   JsonObject ai_seg;
   ASSERT_TRUE(child_object(ai_stages, "seg", ai_seg));
   EXPECT_GE(number_field(ai_seg, "count"), 0.0);
+  JsonObject ai_total;
+  ASSERT_TRUE(child_object(ai_stages, "total", ai_total));
+  EXPECT_GE(number_field(ai_total, "count"), 0.0);
 
   JsonObject rtp;
   ASSERT_TRUE(child_object(root, "rtp", rtp));
@@ -1407,6 +1421,12 @@ TEST_F(AvLoopbackTest, MediaStatsBroadcastsAllSectionsAtOneHz)
   EXPECT_EQ(number_field(browser_e2e, "report_count"), 7.0);
   EXPECT_DOUBLE_EQ(number_field(browser_e2e, "rtt_ms"), 30.0);
   EXPECT_DOUBLE_EQ(number_field(browser_e2e, "packet_loss"), 0.01);
+  JsonObject browser_e2e_summary;
+  ASSERT_TRUE(child_object(browser_e2e, "e2e_ms", browser_e2e_summary));
+  EXPECT_EQ(number_field(browser_e2e_summary, "count"), 3.0);
+  EXPECT_DOUBLE_EQ(number_field(browser_e2e_summary, "p50_ms"), 88.5);
+  EXPECT_DOUBLE_EQ(number_field(browser_e2e_summary, "p95_ms"), 95.25);
+  EXPECT_DOUBLE_EQ(number_field(browser_e2e_summary, "p99_ms"), 95.25);
 
   JsonObject clock;
   ASSERT_TRUE(child_object(root, "clock", clock));

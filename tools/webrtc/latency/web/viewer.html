@@ -139,7 +139,11 @@ function onRenderedFrame(m, ft) {
     const e2e = m.meta.expectedDisplayTime + offsetMs - captureMs;
     if (e2e > 0 && e2e < 2000)
       e2eSamples.push({ ms: e2e, capture_us: ft.c, display_ms: m.meta.expectedDisplayTime,
-                        rtp: m.ts32, f: ft.f, inj: ft.inj, t_wall_ms: nowMs() });
+                        rtp: m.ts32, f: ft.f, inj: ft.inj, t_wall_ms: nowMs(),
+                        encode_ms: (ft.e1 - ft.c) / 1000,
+                        send_ms: (ft.s - ft.c) / 1000,
+                        offset_at_ms: offsetMs,
+                        presentation_ms: m.meta.presentationTime + offsetMs - captureMs });
   }
   // Delta_align = t_v - t_c: t_v is the capture time of the displayed frame,
   // t_c is the capture time of the newest perception result available when
@@ -244,6 +248,22 @@ function postResult() {
     align_ms: stats(alignSamples.map((s) => s.align_ms)),
     delta_p_ms: stats(alignSamples.map((s) => s.dp_ms)),
     delta_v_local_ms: stats(alignSamples.map((s) => s.dvl_ms)),
+    // Diagnostic: per-injection breakdown of where the estimated delay lives.
+    // send_ms is probe capture->send (includes the injected delay); encode_ms
+    // is capture->encode_done.  Comparing these against e2e_ms shows whether
+    // an injection error is on the robot side or the browser display side.
+    by_inject_detail: Object.fromEntries(
+      [...new Set(filtered.map((s) => s.inj))].sort((a, b) => a - b).map((inj) => {
+        const rows = filtered.filter((s) => s.inj === inj);
+        return [inj, {
+          n: rows.length,
+          e2e_ms: stats(rows.map((s) => s.ms)),
+          encode_ms: stats(rows.map((s) => s.encode_ms)),
+          send_ms: stats(rows.map((s) => s.send_ms)),
+          offset_at_ms: stats(rows.map((s) => s.offset_at_ms)),
+          presentation_ms: stats(rows.map((s) => s.presentation_ms)),
+        }];
+      })),
     last_frames: filtered.slice(-30),
     started_at: new Date().toISOString(),
     duration_ms: uptime,

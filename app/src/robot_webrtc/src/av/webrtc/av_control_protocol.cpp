@@ -21,6 +21,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <iomanip>
 #include <limits>
 #include <sstream>
@@ -33,6 +34,7 @@ namespace robot_webrtc::av
 namespace
 {
 using common::JsonBuilder;
+using common::JsonArray;
 using common::JsonObject;
 using common::JsonValue;
 
@@ -264,6 +266,39 @@ bool parse_av_control_command(
         object, "clockOffsetSamples", report.clock_offset_samples, error))
     {
       return false;
+    }
+    if (object.get("e2eMs", field)) {
+      if (!field.is_number() || !std::isfinite(field.number)) {
+        error = "e2eMs must be a finite number";
+        return false;
+      }
+      report.has_e2e_ms = true;
+      report.e2e_ms = field.number;
+    }
+    if (object.get("e2eSamples", field)) {
+      if (!field.is_array()) {
+        error = "e2eSamples must be an array";
+        return false;
+      }
+      JsonArray samples;
+      if (!field.as_array(samples)) {
+        error = "e2eSamples must be an array";
+        return false;
+      }
+      if (samples.overflowed()) {
+        error = "e2eSamples must contain at most 64 samples";
+        return false;
+      }
+      for (size_t i = 0; i < samples.count(); ++i) {
+        JsonValue item;
+        if (!samples.at(i, item) || !item.is_number() ||
+          !std::isfinite(item.number))
+        {
+          error = "e2eSamples must contain finite numbers";
+          return false;
+        }
+        report.e2e_samples_ms.push_back(item.number);
+      }
     }
     if (object.get("audio", field)) {
       if (!field.is_object()) {
@@ -574,6 +609,16 @@ std::string stage_summary_json(const StageLatencySummary & summary)
   return builder.str();
 }
 
+std::string ai_stage_summary_json(const StageLatencySummary & summary)
+{
+  JsonBuilder builder;
+  builder.integer("count", static_cast<int64_t>(summary.count));
+  builder.number("p50_ms", summary.p50_ms);
+  builder.number("p95_ms", summary.p95_ms);
+  builder.number("p99_ms", summary.p99_ms);
+  return builder.str();
+}
+
 std::string rtp_counters_json(const RtpCounters & counters)
 {
   JsonBuilder builder;
@@ -615,13 +660,21 @@ std::string ai_branch_json(const AiBranchMetrics & ai)
   JsonBuilder builder;
   builder.boolean("available", ai.available);
   builder.integer("frames", static_cast<int64_t>(ai.frames));
+  builder.integer(
+    "frames_dropped_ttl", static_cast<int64_t>(ai.frames_dropped_ttl));
   JsonBuilder stages;
-  stages.raw("seg", stage_summary_json(ai.seg));
-  stages.raw("depth", stage_summary_json(ai.depth));
-  stages.raw("postprocess", stage_summary_json(ai.postprocess));
-  stages.raw("tracking", stage_summary_json(ai.tracking));
-  stages.raw("fusion", stage_summary_json(ai.fusion));
-  stages.raw("publish", stage_summary_json(ai.publish));
+  stages.raw("dispatch_wait", ai_stage_summary_json(ai.dispatch_wait));
+  stages.raw("seg_prepare", ai_stage_summary_json(ai.seg_prepare));
+  stages.raw("seg", ai_stage_summary_json(ai.seg));
+  stages.raw("depth_prepare", ai_stage_summary_json(ai.depth_prepare));
+  stages.raw("depth", ai_stage_summary_json(ai.depth));
+  stages.raw("join_wait", ai_stage_summary_json(ai.join_wait));
+  stages.raw("postprocess", ai_stage_summary_json(ai.postprocess));
+  stages.raw("tracking", ai_stage_summary_json(ai.tracking));
+  stages.raw("fusion", ai_stage_summary_json(ai.fusion));
+  stages.raw("compensation", ai_stage_summary_json(ai.compensation));
+  stages.raw("publish", ai_stage_summary_json(ai.publish));
+  stages.raw("total", ai_stage_summary_json(ai.total));
   builder.raw("stages_ms", stages.str());
   return builder.str();
 }
@@ -648,6 +701,7 @@ std::string browser_e2e_json(const BrowserE2eMetrics & e2e)
       "frames_dropped", static_cast<int64_t>(e2e.frames_dropped));
     builder.integer(
       "frame_drop_delta", static_cast<int64_t>(e2e.frame_drop_delta));
+    builder.raw("e2e_ms", stage_summary_json(e2e.e2e));
   }
   return builder.str();
 }
@@ -682,6 +736,52 @@ std::string clock_offset_json(const ClockOffsetMetrics & clock)
   }
   return builder.str();
 }
+
+std::string compact_ms_or_null(int64_t ns)
+{
+  if (ns <= 0) {
+    return "null";
+  }
+  char buffer[48];
+  std::snprintf(buffer, sizeof(buffer), "%.2f", static_cast<double>(ns) / 1e6);
+  std::string text(buffer);
+  while (!text.empty() && text.back() == '0') {
+    text.pop_back();
+  }
+  if (!text.empty() && text.back() == '.') {
+    text.pop_back();
+  }
+  return text.empty() ? "0" : text;
+}
+
+// The frame table is the largest part of the 1 Hz media_stats message; keep
+// it compact (short keys, milliseconds, 0.01 ms resolution) so the whole
+// message stays below the 8 KB ticket-14 budget even with 30 frames.
+// Keys: id=frame_id, rtp=rtp_ts, cap=capture_mono, eis=eis_done,
+// e0=encode_start, e1=encode_done, s0=send_mono, s1=send_done.  Timestamps are
+// robot CLOCK_MONOTONIC milliseconds.  keyframe/bytes stay on frame_meta so
+// the 1 Hz frame table fits the 8 KB budget with realistic monotonic clocks.
+std::string frame_table_json(const std::vector<VideoFrameDetail> & frames)
+{
+  std::string out = "[";
+  for (size_t i = 0; i < frames.size(); ++i) {
+    const VideoFrameDetail & frame = frames[i];
+    if (i != 0) {
+      out += ",";
+    }
+    out += "{\"id\":" + std::to_string(frame.frame_id);
+    out += ",\"rtp\":" + std::to_string(frame.rtp_timestamp);
+    out += ",\"cap\":" + compact_ms_or_null(frame.capture_ts_mono_ns);
+    out += ",\"eis\":" + compact_ms_or_null(frame.eis_done_ts_mono_ns);
+    out += ",\"e0\":" + compact_ms_or_null(frame.encode_submit_ts_mono_ns);
+    out += ",\"e1\":" + compact_ms_or_null(frame.encode_done_ts_mono_ns);
+    out += ",\"s0\":" + compact_ms_or_null(frame.send_ts_mono_ns);
+    out += ",\"s1\":" + compact_ms_or_null(frame.send_done_ts_mono_ns);
+    out += "}";
+  }
+  out += "]";
+  return out;
+}
 }  // namespace
 
 std::string media_stats_json(
@@ -689,6 +789,7 @@ std::string media_stats_json(
 {
   JsonBuilder builder;
   builder.string("type", "media_stats");
+  builder.integer("schema_version", 1);
   builder.integer("seq", static_cast<int64_t>(sequence));
   builder.integer("timestamp_mono_ns", snapshot.now_mono_ns);
   builder.integer("window_ms", snapshot.window_ms);
@@ -711,6 +812,7 @@ std::string media_stats_json(
     stages.raw("encode", stage_summary_json(snapshot.video.encode));
     stages.raw("encode_to_send", stage_summary_json(snapshot.video.encode_to_send));
     stages.raw("send_queue", stage_summary_json(snapshot.video.send_queue));
+    stages.raw("send", stage_summary_json(snapshot.video.send));
     video.raw("stages_ms", stages.str());
     builder.raw("video", video.str());
   }
@@ -751,6 +853,7 @@ std::string media_stats_json(
   }
   builder.raw("browser_e2e", browser_e2e_json(snapshot.browser_e2e));
   builder.raw("clock", clock_offset_json(snapshot.clock));
+  builder.raw("frames", frame_table_json(snapshot.frames));
   return builder.str();
 }
 

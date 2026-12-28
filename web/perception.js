@@ -8,6 +8,8 @@
 // whole message is <= 64 KB.  Masks are (varint run, varint value) pairs cropped
 // to the object's box; `space` is image|model|proto.
 
+import { videoCaptureMonoMsFromRtp } from './media-observation.js';
+
 export const PERCEPTION_HEADER_BYTES = 64;
 export const PERCEPTION_MAGIC = 0x50435052; // "RPCP" on the wire
 export const PERCEPTION_SCHEMA_VERSION = 1;
@@ -354,26 +356,82 @@ export function acceptPerceptionMessage(previous, message) {
   return { accepted: true, reason: '' };
 }
 
-export function computeAlignment({ perception, displayFrame }) {
+// Alignment latency is defined in the robot monotonic clock:
+//   Δ_align = t_v − t_c
+// where t_v is the displayed frame's capture time and t_c is the perception
+// capture time.  When rVFC reports metadata.rtpTimestamp, t_v is derived
+// directly from that 90 kHz timestamp (unwrapped near t_c) without using the
+// clock-offset estimate or waiting for a frame_meta table entry.  The
+// frame_meta capture_ts_mono_ns path remains as a fallback for callers/tests
+// that do not have an RTP timestamp.  Negative Δ_align means the displayed
+// frame is older than the perception result; overlayAlignmentMs clamps it to 0
+// so the overlay waits for the matching frame instead of predicting the future.
+export function computeAlignment({
+  perception, displayFrame, displayRtpTimestamp = null,
+}) {
   const tCaptureUs = perception?.header?.captureTsUs;
   const displayTsNs = displayFrame?.capture_ts_mono_ns;
-  if (!isFiniteNumber(tCaptureUs) || !isFiniteNumber(displayTsNs)) {
+  if (!isFiniteNumber(tCaptureUs)) {
     return { matched: false, alignmentMs: null, reason: 'missing_timestamps' };
   }
-  const alignmentMs = (displayTsNs / 1000 - tCaptureUs) / 1000;
+  const tCaptureMs = Number(tCaptureUs) / 1000;
+  let alignmentMs = null;
+  let alignmentSource = '';
+  if (displayRtpTimestamp !== null && displayRtpTimestamp !== undefined &&
+    isFiniteNumber(Number(displayRtpTimestamp))) {
+    alignmentMs = videoCaptureMonoMsFromRtp(
+      Number(displayRtpTimestamp), tCaptureMs) - tCaptureMs;
+    alignmentSource = 'rvfc_rtp';
+  } else if (isFiniteNumber(displayTsNs)) {
+    alignmentMs = Number(displayTsNs) / 1e6 - tCaptureMs;
+    alignmentSource = 'frame_meta';
+  }
+  if (alignmentMs === null) {
+    return { matched: false, alignmentMs: null, reason: 'missing_timestamps' };
+  }
+  const overlayAlignmentMs = Math.max(0, alignmentMs);
   const perceptionFrameId = perception.header.frameId;
   const displayFrameId = displayFrame?.frame_id;
   if (displayFrameId !== undefined && displayFrameId !== null &&
     isFiniteNumber(Number(displayFrameId))) {
     const sameFrame = Number(displayFrameId) === Number(perceptionFrameId);
+    if (sameFrame) {
+      return {
+        matched: true,
+        alignmentMs,
+        overlayAlignmentMs,
+        alignmentSource,
+        reason: '',
+      };
+    }
+    if (alignmentSource === 'rvfc_rtp' && displayFrame?.nearestFrame) {
+      // The nearest frame_meta entry is only a pose/geometry fallback; the
+      // rVFC RTP timestamp remains authoritative for frame matching.
+      const matched = Math.abs(alignmentMs) <= MATCH_TOLERANCE_MS;
+      return {
+        matched,
+        alignmentMs,
+        overlayAlignmentMs,
+        alignmentSource,
+        reason: matched ? '' : 'not_matched_frame',
+      };
+    }
     return {
-      matched: sameFrame,
+      matched: false,
       alignmentMs,
-      reason: sameFrame ? '' : 'frame_mismatch',
+      overlayAlignmentMs,
+      alignmentSource,
+      reason: 'frame_mismatch',
     };
   }
   const matched = Math.abs(alignmentMs) <= MATCH_TOLERANCE_MS;
-  return { matched, alignmentMs, reason: matched ? '' : 'not_matched_frame' };
+  return {
+    matched,
+    alignmentMs,
+    overlayAlignmentMs,
+    alignmentSource,
+    reason: matched ? '' : 'not_matched_frame',
+  };
 }
 
 // --------------------------------------------------------------------------
@@ -615,10 +673,11 @@ function liveProjectionIssue(displayFrame, meta) {
 //   off     - nothing drawn
 export function evaluatePerception({
   perception, displayFrame = null, nowRobotMs = null, mode = 'matched',
-  policy = null,
+  policy = null, displayRtpTimestamp = null,
 }) {
   const empty = {
     mode, drawable: false, reason: '', matched: false, alignmentMs: null,
+    overlayAlignmentMs: null, alignmentSource: '',
     expired: false, ageMs: 0, ttlRemainingMs: 0, drawMasks: false,
     drawDepth: false, objects: [], frameId: null, publishTsUs: null,
     degraded: false, degradedReason: '', fallback: '',
@@ -634,7 +693,9 @@ export function evaluatePerception({
     ? displayFrame.capture_ts_mono_ns / 1e6 : publishMs;
   const nowMs = isFiniteNumber(nowRobotMs) ? nowRobotMs : fallbackNowMs;
   const ageMs = Math.max(0, nowMs - publishMs);
-  const alignment = computeAlignment({ perception, displayFrame });
+  const alignment = computeAlignment({
+    perception, displayFrame, displayRtpTimestamp,
+  });
   const frameUncertaintyMs = Number(displayFrame?.frameMetaUncertaintyMs);
   const base = {
     ...empty,
@@ -643,6 +704,8 @@ export function evaluatePerception({
     ageMs,
     ttlRemainingMs: Math.max(0, p.ttlMs - ageMs),
     alignmentMs: alignment.alignmentMs,
+    overlayAlignmentMs: alignment.overlayAlignmentMs,
+    alignmentSource: alignment.alignmentSource || '',
     matched: alignment.matched,
     nearestFrame: Boolean(displayFrame?.nearestFrame),
     frameMetaUncertaintyMs: Number.isFinite(frameUncertaintyMs)

@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "robot_webrtc/av/audio/audio_types.hpp"
 #include "robot_webrtc/av/webrtc/adaptive_quality.hpp"
@@ -44,11 +45,31 @@ struct VideoLatencyStats
   StageLatencySummary capture_to_eis;
   StageLatencySummary eis_to_encode;
   StageLatencySummary encode;
+  // encode_done -> track->sendFrame() returned (queue wait + send call).
   StageLatencySummary encode_to_send;
-  // Reserved for per-viewer queue telemetry (ticket 21); zero until then.
+  // Sub-segments of encode_to_send: encode_done -> send call start (viewer
+  // queue wait) and the track->sendFrame() call duration itself.
   StageLatencySummary send_queue;
+  StageLatencySummary send;
   uint64_t frames = 0;
   uint64_t keyframes = 0;
+  uint64_t bytes = 0;
+};
+
+// One recent AV video frame for the 1 Hz frame table (ticket 14/21).  All
+// timestamps are robot CLOCK_MONOTONIC nanoseconds; 0 means the stage was not
+// reached and is rendered as null in JSON.
+struct VideoFrameDetail
+{
+  uint64_t frame_id = 0;
+  uint32_t rtp_timestamp = 0;
+  int64_t capture_ts_mono_ns = 0;
+  int64_t eis_done_ts_mono_ns = 0;
+  int64_t encode_submit_ts_mono_ns = 0;
+  int64_t encode_done_ts_mono_ns = 0;
+  int64_t send_ts_mono_ns = 0;
+  int64_t send_done_ts_mono_ns = 0;
+  bool keyframe = false;
   uint64_t bytes = 0;
 };
 
@@ -64,17 +85,26 @@ struct AudioLatencyStats
 };
 
 // AI branch segment timings. available=false keeps the keys present with zero
-// values until the perception stage (tickets 19/20/21) reports them.
+// values until the perception stage (tickets 19/20/21) reports them.  These
+// are deliberately separate from video/audio/control latency: AI backpressure
+// or slow inference never changes the video e2e meaning.
 struct AiBranchMetrics
 {
   bool available = false;
   uint64_t frames = 0;
+  uint64_t frames_dropped_ttl = 0;
+  StageLatencySummary dispatch_wait;
+  StageLatencySummary seg_prepare;
   StageLatencySummary seg;
+  StageLatencySummary depth_prepare;
   StageLatencySummary depth;
+  StageLatencySummary join_wait;
   StageLatencySummary postprocess;
   StageLatencySummary tracking;
   StageLatencySummary fusion;
+  StageLatencySummary compensation;
   StageLatencySummary publish;
+  StageLatencySummary total;
 };
 
 struct RtpCounters
@@ -121,6 +151,9 @@ struct BrowserE2eMetrics
   uint64_t frames_decoded = 0;
   uint64_t frames_dropped = 0;
   uint64_t frame_drop_delta = 0;
+  // capture SOF -> rVFC expectedDisplayTime over the rolling window, computed
+  // from the samples reported by the browser (not from getStats totals).
+  StageLatencySummary e2e;
 };
 
 // Browser-reported audio playback observations (optional "audio" object on
@@ -167,6 +200,8 @@ struct MediaStatsSnapshot
   BrowserE2eMetrics browser_e2e;
   BrowserAudioE2eMetrics audio_browser_e2e;
   ClockOffsetMetrics clock;
+  // Most recent 30 AV video frames (oldest first).
+  std::vector<VideoFrameDetail> frames;
   uint64_t audio_packets_sent = 0;
   uint64_t audio_bytes_sent = 0;
   uint64_t audio_packets_received = 0;
@@ -205,7 +240,9 @@ public:
   // reached" and is ignored rather than producing a bogus latency.
   void observe_video_frame(
     int64_t capture_ns, int64_t eis_done_ns, int64_t encode_submit_ns,
-    int64_t encode_done_ns, int64_t send_ns, bool keyframe, size_t bytes);
+    int64_t encode_done_ns, int64_t send_ns, bool keyframe, size_t bytes,
+    uint64_t frame_id = 0, uint32_t rtp_timestamp = 0,
+    int64_t send_done_ns = 0);
   void observe_audio_packet(
     int64_t capture_ns, int64_t encoded_ns, int64_t sent_ns, size_t bytes);
   void observe_audio_remote_packet(size_t bytes);
@@ -221,6 +258,9 @@ public:
   void set_browser_e2e(
     const BrowserE2eMetrics & metrics, const BrowserAudioE2eMetrics & audio,
     int64_t now_ns);
+  // Feeds one browser-computed capture->expectedDisplayTime sample (ms).
+  // Non-finite or out-of-range samples are ignored.
+  void observe_browser_e2e(double e2e_ms, int64_t now_ns);
   void set_clock_offset(
     double offset_ms, double uncertainty_ms, uint64_t samples, int64_t now_ns);
   void set_quality(int level, const AdaptiveVideoParams & params);

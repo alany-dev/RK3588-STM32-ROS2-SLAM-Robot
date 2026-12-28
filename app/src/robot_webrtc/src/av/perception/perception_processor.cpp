@@ -390,6 +390,9 @@ struct PerceptionProcessor::Impl
   common::LatencyStats speed_latency{512};
   common::LatencyStats compensation_latency{512};
   common::LatencyStats codec_latency{512};
+  common::LatencyStats postprocess_latency{512};
+  common::LatencyStats fusion_latency{512};
+  common::LatencyStats dispatch_wait_latency{512};
 };
 
 PerceptionProcessor::PerceptionProcessor(PerceptionProcessorConfig config)
@@ -416,6 +419,9 @@ void PerceptionProcessor::reset()
   impl_->speed_latency.clear();
   impl_->compensation_latency.clear();
   impl_->codec_latency.clear();
+  impl_->postprocess_latency.clear();
+  impl_->fusion_latency.clear();
+  impl_->dispatch_wait_latency.clear();
 }
 
 PerceptionProcessorStats PerceptionProcessor::stats() const
@@ -428,20 +434,37 @@ PerceptionProcessorStats PerceptionProcessor::stats() const
   out.publish_ms_max = impl_->publish_latency.max();
   out.seg_ms_p50 = impl_->seg_latency.percentile(0.50);
   out.seg_ms_p95 = impl_->seg_latency.percentile(0.95);
+  out.seg_ms_p99 = impl_->seg_latency.percentile(0.99);
   out.depth_ms_p50 = impl_->depth_latency.percentile(0.50);
   out.depth_ms_p95 = impl_->depth_latency.percentile(0.95);
+  out.depth_ms_p99 = impl_->depth_latency.percentile(0.99);
   out.track_ms_p50 = impl_->track_latency.percentile(0.50);
   out.track_ms_p95 = impl_->track_latency.percentile(0.95);
+  out.track_ms_p99 = impl_->track_latency.percentile(0.99);
   out.plane_ms_p50 = impl_->plane_latency.percentile(0.50);
   out.plane_ms_p95 = impl_->plane_latency.percentile(0.95);
+  out.plane_ms_p99 = impl_->plane_latency.percentile(0.99);
   out.target_ms_p50 = impl_->target_latency.percentile(0.50);
   out.target_ms_p95 = impl_->target_latency.percentile(0.95);
+  out.target_ms_p99 = impl_->target_latency.percentile(0.99);
   out.speed_ms_p50 = impl_->speed_latency.percentile(0.50);
   out.speed_ms_p95 = impl_->speed_latency.percentile(0.95);
+  out.speed_ms_p99 = impl_->speed_latency.percentile(0.99);
   out.compensation_ms_p50 = impl_->compensation_latency.percentile(0.50);
   out.compensation_ms_p95 = impl_->compensation_latency.percentile(0.95);
+  out.compensation_ms_p99 = impl_->compensation_latency.percentile(0.99);
   out.codec_ms_p50 = impl_->codec_latency.percentile(0.50);
   out.codec_ms_p95 = impl_->codec_latency.percentile(0.95);
+  out.codec_ms_p99 = impl_->codec_latency.percentile(0.99);
+  out.postprocess_ms_p50 = impl_->postprocess_latency.percentile(0.50);
+  out.postprocess_ms_p95 = impl_->postprocess_latency.percentile(0.95);
+  out.postprocess_ms_p99 = impl_->postprocess_latency.percentile(0.99);
+  out.fusion_ms_p50 = impl_->fusion_latency.percentile(0.50);
+  out.fusion_ms_p95 = impl_->fusion_latency.percentile(0.95);
+  out.fusion_ms_p99 = impl_->fusion_latency.percentile(0.99);
+  out.dispatch_wait_ms_p50 = impl_->dispatch_wait_latency.percentile(0.50);
+  out.dispatch_wait_ms_p95 = impl_->dispatch_wait_latency.percentile(0.95);
+  out.dispatch_wait_ms_p99 = impl_->dispatch_wait_latency.percentile(0.99);
   return out;
 }
 
@@ -470,6 +493,10 @@ bool PerceptionProcessor::process(
     return false;
   }
   const double capture_s = static_cast<double>(capture_ns) * 1e-9;
+  if (frame.submit_ts_mono_ns > capture_ns) {
+    impl_->dispatch_wait_latency.add(
+      ms_between(capture_ns, frame.submit_ts_mono_ns));
+  }
   const int meta_w = static_cast<int>(frame.meta.width);
   const int meta_h = static_cast<int>(frame.meta.height);
   const int grid_scale = std::max(1, config.grid_scale);
@@ -491,7 +518,8 @@ bool PerceptionProcessor::process(
     impl_->seg_detections.clear();
   }
   int64_t t1 = config.now_fn();
-  impl_->seg_latency.add(ms_between(t0, t1));
+  const double seg_decode_ms = ms_between(t0, t1);
+  impl_->seg_latency.add(seg_decode_ms);
   if (seg_ok) {
     S.seg_ok_frames++;
   } else {
@@ -553,7 +581,8 @@ bool PerceptionProcessor::process(
     make_publish_depth_mm(grid_depth, grid_w, grid_h, pw, ph, publish_depth_mm);
   }
   t1 = config.now_fn();
-  impl_->depth_latency.add(ms_between(t0, t1));
+  const double depth_decode_ms = ms_between(t0, t1);
+  impl_->depth_latency.add(depth_decode_ms);
   if (!depth_valid) {
     if (!impl_->depth_missing_latched) {
       impl_->depth_missing_latched = true;
@@ -599,6 +628,9 @@ bool PerceptionProcessor::process(
   std::map<int, Target3D> current_targets;
   std::map<int, SpeedEst> speeds;
   PlaneEstimate plane;
+  double plane_ms = 0.0;
+  double target_ms = 0.0;
+  double speed_ms = 0.0;
   if (can_fuse_3d) {
     GridFrame grid_frame;
     grid_frame.width = grid_w;
@@ -628,7 +660,8 @@ bool PerceptionProcessor::process(
         grid_frame, union_mask, impl_->rng, config.postprocess);
     }
     t1 = config.now_fn();
-    impl_->plane_latency.add(ms_between(t0, t1));
+    plane_ms = ms_between(t0, t1);
+    impl_->plane_latency.add(plane_ms);
     if (plane.valid) {
       S.plane_valid_frames++;
     }
@@ -667,7 +700,8 @@ bool PerceptionProcessor::process(
       }
     }
     t1 = config.now_fn();
-    impl_->target_latency.add(ms_between(t0, t1));
+    target_ms = ms_between(t0, t1);
+    impl_->target_latency.add(target_ms);
     t0 = config.now_fn();
     for (const TrackerOutput & track : track_outputs) {
       const auto info_it = impl_->track_infos.find(track.track_id);
@@ -678,8 +712,11 @@ bool PerceptionProcessor::process(
         info_it->second.samples, capture_s, track.track_id, config.postprocess);
     }
     t1 = config.now_fn();
-    impl_->speed_latency.add(ms_between(t0, t1));
+    speed_ms = ms_between(t0, t1);
+    impl_->speed_latency.add(speed_ms);
   }
+  impl_->postprocess_latency.add(seg_decode_ms + depth_decode_ms);
+  impl_->fusion_latency.add(plane_ms + target_ms + speed_ms);
 
   // ---- message assembly ------------------------------------------------
   const int64_t fusion_ts_ns = config.now_fn();

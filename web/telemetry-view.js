@@ -151,7 +151,8 @@ export function perceptionStatusText({ message, overlay, channelOpen = false } =
       ` (TTL ${formatNumber(message.policy.ttlMs, 0)} ms)` : '';
   const align = overlay && overlay.alignmentMs !== null &&
     overlay.alignmentMs !== undefined
-    ? ` | Δalign ${signedNumber(overlay.alignmentMs, 1)} ms` : '';
+    ? ` | Δalign ${signedNumber(
+      overlay.overlayAlignmentMs ?? overlay.alignmentMs, 1)} ms` : '';
   const mode = overlay?.mode ? ` | 模式 ${overlay.mode}` : '';
   const state = overlay ? (overlay.drawable ? '可绘制' : `不画: ${overlay.reason || '—'}`) : '';
   const degraded = overlay?.degraded
@@ -203,11 +204,16 @@ export function mediaLatencyText(mediaStats) {
     .join(' ');
   const browserE2e = mediaStats.browser_e2e || {};
   const clock = mediaStats.clock || {};
+  const e2e = browserE2e.e2e_ms;
+  const e2eText = e2e && Number(e2e.count) > 0
+    ? ` | e2e p50=${formatNumber(e2e.p50_ms, 2)} p95=${formatNumber(e2e.p95_ms, 2)}` +
+      ` p99=${formatNumber(e2e.p99_ms, 2)} ms (n=${e2e.count})`
+    : '';
   return `window ${mediaStats.window_ms} ms | ${stageText}` +
     ` | AI ${mediaStats.ai?.available ? 'on' : 'off'}` +
     ` | browser totalPlayback ${formatNumber(browserE2e.total_playback_ms, 2)} ms` +
     ` fps ${formatNumber(browserE2e.fps, 1)} loss ${formatNumber(browserE2e.packet_loss_percent, 2)}%` +
-    ` rtt ${formatNumber(browserE2e.rtt_ms, 1)} ms` +
+    ` rtt ${formatNumber(browserE2e.rtt_ms, 1)} ms${e2eText}` +
     ` | clock ${clock.valid ? `${signedNumber(clock.offset_ms, 1)}±${formatNumber(clock.uncertainty_ms, 1)} ms` : '—'}`;
 }
 
@@ -218,4 +224,3 @@ export function mediaStateText(mediaState) {
     ` viewers=${mediaState.viewers}/${mediaState.max_viewers}` +
     ` encoding=${mediaState.encoding}`;
 }
-

@@ -476,6 +476,13 @@ TEST(PerceptionProcessor, FusesSameFrameAndPublishesTenHzMessages)
   EXPECT_GE(stats.objects_with_3d, 10u);
   EXPECT_GT(stats.publish_ms_p95, 40.0);
   EXPECT_LE(stats.publish_ms_p95, 100.0);
+  EXPECT_GE(stats.publish_ms_p99, stats.publish_ms_p95);
+  EXPECT_GE(stats.seg_ms_p99, stats.seg_ms_p95);
+  EXPECT_GE(stats.depth_ms_p99, stats.depth_ms_p95);
+  EXPECT_GE(stats.postprocess_ms_p95, stats.postprocess_ms_p50);
+  EXPECT_GE(stats.postprocess_ms_p99, stats.postprocess_ms_p95);
+  EXPECT_GE(stats.fusion_ms_p95, stats.fusion_ms_p50);
+  EXPECT_GE(stats.fusion_ms_p99, stats.fusion_ms_p95);
   EXPECT_LE(stats.max_message_bytes, 65536u);
 }
 

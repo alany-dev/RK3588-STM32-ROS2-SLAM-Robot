@@ -1,0 +1,28 @@
+{
+  "schema": "ticket21-latency-panel-acceptance-v1",
+  "started_at": "2026-12-28T04:01:26.144933Z",
+  "checks": {
+    "warn_250": {
+      "e2e": "e2e p50 150.00 / p95 250.00 / p99 270.00 ms (n=150)",
+      "class": "mono latency-value latency-warn",
+      "video": "采集→EIS  p50 2.00 / p95 3.00 / p99 4.00 ms (n=120)\nEIS→编码提交  p50 1.00 / p95 2.00 / p99 3.00 ms (n=120)\n编码  p50 8.00 / p95 12.50 / p99 15.00 ms (n=120)\n编码→发送  p50 1.00 / p95 2.00 / p99 3.00 ms (n=120)\n发送队列等待  p50 1.00 / p95 2.00 / p99 3.00 ms (n=120)\n发送  p50 0.40 / p95 0.80 / p99 1.00 ms (n=120)",
+      "ai": "frames 250 | TTL 丢弃 2 | 独立分支，不计入视频 e2e\n调度等待  p50 2.00 / p95 3.00 / p99 4.00 ms (n=120)\nseg 预处理  p50 1.00 / p95 2.00 / p99 3.00 ms (n=120)\nseg 推理  p50 35.00 / p95 50.00 / p99 60.00 ms (n=120)\ndepth 预处理  p50 1.00 / p95 2.00 / p99 3.00 ms (n=120)\ndepth 推理  p50 40.00 / p95 55.00 / p99 65.00 ms (n=120)\n同帧 join 等待  p50 70.00 / p95 85.00 / p99 95.00 ms (n=120)\n后处理(解码)  p50 8.00 / p95 12.00 / p99 15.00 ms (n=120)\n跟踪  p50 1.00 / p95 2.00 / p99 3.00 ms (n=120)\n融合(平面/目标/速度)  p50 2.00 / p95 3.00 / p99 4.00 ms (n=120)\n位姿补偿  p50 0.50 / p95 1.00 / p99 2.00 ms (n=120)\n序列化发布  p50 0.50 / p95 1.00 / p99 2.00 ms (n=120)\n总时延(SOF→发布)  p50 80.00 / p95 999.00 / p99 1009.00 ms (n=120)",
+      "audio": "采集→编码  p50 13.00 / p95 15.00 / p99 18.00 ms (n=99)\n编码→发送  p50 1.00 / p95 2.00 / p99 3.00 ms (n=99)\n浏览器音频 e2e 185.0 ms | jitter 60.0 ms | 丢包 1",
+      "control": "DataChannel→/cmd_vel_selected p95 21.50 ms | arbiter p95 4.25 ms（独立控制口径，不计入媒体 e2e）",
+      "frames_head": "#frame  rtp_ts      capture_ms     c→eis  eis→enc   enc  queue  send  total(ms)\n#100  1234560000  1000.00  2.50  1.00  8"
+    },
+    "danger_350": {
+      "e2e": "e2e p50 150.00 / p95 350.00 / p99 370.00 ms (n=150)",
+      "class": "mono latency-value latency-danger"
+    },
+    "ok_120": {
+      "e2e": "e2e p50 150.00 / p95 120.00 / p99 140.00 ms (n=150)",
+      "class": "mono latency-value latency-ok"
+    },
+    "ai_unavailable": "AI 分支未启用或未上报（不计入视频 e2e）\n调度等待  —\nseg 预处理  —\nseg 推理  —\ndepth 预处理  —\ndepth 推理  —\n同帧 join 等待  —\n后处理(解码)  —\n跟踪  —\n融合(平面/目标/速度)  —\n位姿补偿  —\n序列化发布  —\n总时延(SOF→发布)  —"
+  },
+  "errors": [],
+  "console_errors": [],
+  "passed": true,
+  "finished_at": "2026-12-28T04:01:47.809484Z"
+}
