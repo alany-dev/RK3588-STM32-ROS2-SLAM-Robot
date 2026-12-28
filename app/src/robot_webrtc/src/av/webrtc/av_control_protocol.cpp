@@ -286,7 +286,7 @@ bool parse_av_control_command(
         return false;
       }
       if (samples.overflowed()) {
-        error = "e2eSamples must contain at most 64 samples";
+        error = "e2eSamples exceeds the report limit";
         return false;
       }
       for (size_t i = 0; i < samples.count(); ++i) {

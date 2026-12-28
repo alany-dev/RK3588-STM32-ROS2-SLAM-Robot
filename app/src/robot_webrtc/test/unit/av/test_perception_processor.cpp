@@ -538,6 +538,30 @@ TEST(PerceptionProcessor, DepthMissingPublishesSegOnlyAndRecoveryResetsVelocity)
   EXPECT_EQ(stats.depth_recovery_resets, 1u);
 }
 
+TEST(PerceptionProcessor, FusionStageCountsOnlyFramesWhereFusionRan)
+{
+  PerceptionProcessorConfig config = test_config();
+  int64_t fake_now = 10'000'000'000LL;
+  config.now_fn = [&fake_now]() {return fake_now;};
+  PerceptionProcessor processor(config);
+  PerceptionPoseInputs poses = identity_poses();
+  PerceptionProcessorOutput out;
+  PerceptionFrameResult frame;
+  const int64_t capture_ns = 10'000'000'000LL;
+  fill_seg_frame(frame, 1, capture_ns, 20);
+  // No depth: seg decode still runs, but 3D fusion cannot and must not add a
+  // fabricated zero-duration sample.
+  fake_now = capture_ns + 40'000'000LL;
+  ASSERT_TRUE(processor.process(std::move(frame), poses, fake_now, out));
+  const PerceptionProcessorStats stats = processor.stats();
+  EXPECT_EQ(stats.frames_published, 1u);
+  EXPECT_EQ(stats.postprocess_ms_count, 1u);
+  EXPECT_EQ(stats.fusion_ms_count, 0u);
+  EXPECT_DOUBLE_EQ(stats.fusion_ms_p50, 0.0);
+  EXPECT_DOUBLE_EQ(stats.fusion_ms_p95, 0.0);
+  EXPECT_EQ(stats.publish_ms_count, 1u);
+}
+
 TEST(PerceptionProcessor, PublishesDisplayStrategyAndContractFields)
 {
   PerceptionProcessorConfig config = test_config();

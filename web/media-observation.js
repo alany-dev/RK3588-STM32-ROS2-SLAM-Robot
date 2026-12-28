@@ -10,6 +10,18 @@
 
 export const kAudioRtpClockRate = 48000;
 export const kVideoRtpClockRate = 90000;
+// Must match kMaxE2eSamplesPerReport in av_control_protocol.hpp: at 240 fps a
+// 1 Hz report carries ~240 new displayed-frame samples, so keep 512 to avoid
+// silently dropping older observations before the server window sees them.
+export const MAX_E2E_SAMPLES_PER_REPORT = 512;
+
+// Drains the browser's pending new e2e samples for one av-control report,
+// keeping at most `limit` newest values (the wire protocol rejects more).
+export function takeE2eReportSamples(pending, limit = MAX_E2E_SAMPLES_PER_REPORT) {
+  const taken = Array.isArray(pending) ? pending.splice(0) : [];
+  while (taken.length > limit) taken.shift();
+  return taken;
+}
 
 // Minimum-RTT offset filter: keep the last maxSamples ping samples, retain
 // samples whose RTT is <= 1.5 * min_rtt, take the median offset and report

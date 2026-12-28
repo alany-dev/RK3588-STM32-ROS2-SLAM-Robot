@@ -17,7 +17,8 @@ import { DataLink } from './data-link.js';
 import { DirectMotionInput } from './input.js';
 import { FrameMetaRingBuffer } from './frame-meta-buffer.js';
 import {
-  ClockOffsetFilter, audioCaptureMonoMsFromRtp, e2eMs,
+  ClockOffsetFilter, MAX_E2E_SAMPLES_PER_REPORT, audioCaptureMonoMsFromRtp, e2eMs,
+  takeE2eReportSamples,
   summarizeLatencySamples, videoCaptureMonoMsFromRtp,
 } from './media-observation.js';
 import { buildLatencyPanel } from './latency-panel.js';
@@ -783,7 +784,9 @@ function registerVideoFrame(video, generation) {
           state.av.e2eMs = e2e;
           if (e2e > 0 && e2e < 5000) {
             state.av.e2ePending.push(e2e);
-            while (state.av.e2ePending.length > 64) state.av.e2ePending.shift();
+            while (state.av.e2ePending.length > MAX_E2E_SAMPLES_PER_REPORT) {
+              state.av.e2ePending.shift();
+            }
             state.av.e2eWindow.push({ at: now, ms: e2e });
             while (state.av.e2eWindow.length > 0 &&
               now - state.av.e2eWindow[0].at > 5000) {
@@ -954,7 +957,7 @@ async function sendE2eReport() {
     audioPacketsReceived: audioReceived, videoPacketsReceived: videoReceived,
   };
   const reportCount = ++state.av.reportCount;
-  const pendingE2e = state.av.e2ePending.splice(0);
+  const pendingE2e = takeE2eReportSamples(state.av.e2ePending);
   while (state.av.e2eWindow.length > 0 &&
     now - state.av.e2eWindow[0].at > 5000) {
     state.av.e2eWindow.shift();
@@ -977,7 +980,7 @@ async function sendE2eReport() {
   };
   if (pendingE2e.length > 0) {
     payload.e2eMs = round(pendingE2e[pendingE2e.length - 1], 3);
-    payload.e2eSamples = pendingE2e.slice(-64).map((value) => round(value, 3));
+    payload.e2eSamples = pendingE2e.map((value) => round(value, 3));
   }
   if (state.av.clock.valid) {
     payload.clockOffset = state.av.clock.offset_ms;

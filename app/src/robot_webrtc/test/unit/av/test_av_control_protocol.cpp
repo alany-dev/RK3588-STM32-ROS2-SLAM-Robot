@@ -421,6 +421,33 @@ TEST(AvControlProtocolTest, E2eReportParsesVideoAudioAndClockFields)
   EXPECT_FALSE(command.e2e.audio.valid);
 }
 
+TEST(AvControlProtocolTest, E2eSamplesAcceptUpToReportLimitAndRejectOverflow)
+{
+  auto report_with_samples = [](size_t count) {
+      std::string json = "{\"type\":\"e2e_report\",\"e2eSamples\":[";
+      for (size_t i = 0; i < count; ++i) {
+        if (i != 0) {
+          json += ",";
+        }
+        json += "80.5";
+      }
+      json += "]}";
+      return json;
+    };
+  AvControlCommand command;
+  std::string error;
+  ASSERT_TRUE(parse_av_control_command(
+      report_with_samples(robot_webrtc::av::kMaxE2eSamplesPerReport),
+      command, error)) << error;
+  EXPECT_EQ(
+    command.e2e.e2e_samples_ms.size(),
+    robot_webrtc::av::kMaxE2eSamplesPerReport);
+  EXPECT_EQ(robot_webrtc::av::kMaxE2eSamplesPerReport, 512u);
+  EXPECT_FALSE(parse_av_control_command(
+      report_with_samples(robot_webrtc::av::kMaxE2eSamplesPerReport + 1),
+      command, error));
+}
+
 TEST(AvControlProtocolTest, PingParsesAndPongEchoesTimes)
 {
   AvControlCommand command;

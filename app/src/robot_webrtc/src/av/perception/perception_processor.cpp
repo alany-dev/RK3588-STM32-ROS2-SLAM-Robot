@@ -727,8 +727,12 @@ bool PerceptionProcessor::process(
     speed_ms = ms_between(t0, t1);
     impl_->speed_latency.add(speed_ms);
   }
-  impl_->postprocess_latency.add(seg_decode_ms + depth_decode_ms);
-  impl_->fusion_latency.add(plane_ms + target_ms + speed_ms);
+  if (frame.seg_ok || frame.depth_ok) {
+    impl_->postprocess_latency.add(seg_decode_ms + depth_decode_ms);
+  }
+  if (can_fuse_3d) {
+    impl_->fusion_latency.add(plane_ms + target_ms + speed_ms);
+  }
 
   // ---- message assembly ------------------------------------------------
   const int64_t fusion_ts_ns = config.now_fn();

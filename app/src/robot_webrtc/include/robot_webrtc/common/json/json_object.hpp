@@ -50,7 +50,7 @@ struct JsonValue;
 class JsonArray
 {
 public:
-  static constexpr size_t kMaxItems = 64;
+  static constexpr size_t kMaxItems = 512;
 
   void clear()
   {

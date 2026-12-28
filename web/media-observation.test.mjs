@@ -2,11 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ClockOffsetFilter,
+  MAX_E2E_SAMPLES_PER_REPORT,
   audioCaptureMonoMsFromRtp,
   audioRtpTimestampFromCaptureMonoMs,
   e2eMs,
   e2eWithClockOffsetMs,
   summarizeLatencySamples,
+  takeE2eReportSamples,
   videoCaptureMonoMsFromRtp,
   videoRtpTimestampFromCaptureMonoMs,
 } from './media-observation.js';
@@ -75,4 +77,20 @@ test('latency sample summary uses nearest-rank percentiles like the robot', () =
   assert.deepEqual(summarizeLatencySamples([]), {
     count: 0, last_ms: 0, mean_ms: 0, p50_ms: 0, p95_ms: 0, p99_ms: 0,
   });
+});
+
+test('e2e report batching keeps a full 240 fps second and caps at 512', () => {
+  assert.equal(MAX_E2E_SAMPLES_PER_REPORT, 512);
+  const at240 = Array.from({ length: 240 }, (_, i) => i + 0.5);
+  const taken = takeE2eReportSamples(at240);
+  assert.equal(taken.length, 240);
+  assert.equal(taken[0], 0.5);
+  assert.equal(taken[239], 239.5);
+  assert.equal(at240.length, 0);
+  const overflow = Array.from({ length: 600 }, (_, i) => i);
+  const capped = takeE2eReportSamples(overflow);
+  assert.equal(capped.length, 512);
+  assert.equal(capped[0], 88);
+  assert.equal(capped[511], 599);
+  assert.deepEqual(takeE2eReportSamples(null), []);
 });

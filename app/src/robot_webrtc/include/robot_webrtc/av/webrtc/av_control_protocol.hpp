@@ -30,6 +30,11 @@
 
 namespace robot_webrtc::av
 {
+// Upper bound of browser e2e latency samples packed into one 1 Hz report.
+// 512 covers several seconds at 240 fps so no displayed frame is dropped
+// before the server's rolling window sees it.
+constexpr size_t kMaxE2eSamplesPerReport = 512;
+
 enum class AvControlCommandType
 {
   kMediaConfig,
@@ -88,8 +93,9 @@ struct AvE2eReport
   double clock_offset_uncertainty_ms = 0.0;
   uint64_t clock_offset_samples = 0;
   // Optional browser-side capture SOF -> expectedDisplayTime observations.
-  // e2eMs is the latest sample; e2eSamples is the batch collected since the
-  // previous 1 Hz report (at most 64, newest last).
+  // e2eMs is latest-value metadata; only e2eSamples is a batch of new
+  // observations collected since the previous 1 Hz report (at most
+  // kMaxE2eSamplesPerReport, newest last).
   bool has_e2e_ms = false;
   double e2e_ms = 0.0;
   std::vector<double> e2e_samples_ms;
