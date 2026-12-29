@@ -142,7 +142,7 @@ else()
 endif()
 
 if(PkgConfig_FOUND)
-  pkg_check_modules(AVCODEC QUIET libavcodec)
+  pkg_check_modules(AVCODEC QUIET libavcodec libavutil)
 endif()
 if(AVCODEC_FOUND)
   set(ROBOT_WEBRTC_HAVE_FFMPEG 1)
@@ -180,6 +180,8 @@ configure_file(
 add_library(robot_webrtc_common STATIC
   src/common/capabilities/capabilities.cpp
   src/common/auth/session_token.cpp
+  src/common/fallback/degradation.cpp
+  src/common/fallback/system_service.cpp
   src/common/json/json_object.cpp
   src/common/metrics/latency_stats.cpp
   src/common/time/clock.cpp
@@ -233,6 +235,7 @@ add_library(robot_webrtc_av_core STATIC
   src/av/encode/encode_diagnostics.cpp
   src/av/encode/encode_stage.cpp
   src/av/encode/mpp_video_encoder.cpp
+  src/av/encode/x264_video_encoder.cpp
   src/av/encode/video_scaler.cpp
   src/av/eis/imu.cpp
   src/av/eis/imu_reader.cpp
@@ -292,6 +295,10 @@ endif()
 if(ROBOT_WEBRTC_HAVE_RGA)
   target_include_directories(robot_webrtc_av_core PRIVATE ${RGA_INCLUDE_DIR})
   target_link_libraries(robot_webrtc_av_core PRIVATE ${RGA_LIBRARY})
+endif()
+if(ROBOT_WEBRTC_HAVE_FFMPEG)
+  target_include_directories(robot_webrtc_av_core PRIVATE ${AVCODEC_INCLUDE_DIRS})
+  target_link_libraries(robot_webrtc_av_core PRIVATE ${AVCODEC_LIBRARIES})
 endif()
 
 # Motion authority, control protocol and the browser transport.  These sources
@@ -410,6 +417,9 @@ if(BUILD_TESTING)
     ament_add_gtest(test_signaling_client test/unit/common/test_signaling_client.cpp)
     target_link_libraries(test_signaling_client robot_webrtc_transport)
 
+    robot_webrtc_add_gtest(
+      test_degradation test/unit/common/test_degradation.cpp robot_webrtc_common)
+
     ament_add_gtest(test_frame_meta test/unit/av/test_frame_meta.cpp)
     target_link_libraries(test_frame_meta robot_webrtc_av_core)
 
@@ -441,10 +451,18 @@ if(BUILD_TESTING)
     robot_webrtc_add_gtest(
       test_encode_stage test/unit/av/test_encode_stage.cpp robot_webrtc_av_core)
     set_tests_properties(test_encode_stage PROPERTIES TIMEOUT 120)
+    robot_webrtc_add_gtest(
+      test_encode_fallback test/unit/av/test_encode_fallback.cpp robot_webrtc_av_core)
+    set_tests_properties(test_encode_fallback PROPERTIES TIMEOUT 120)
     if(ROBOT_WEBRTC_HAVE_MPP)
       robot_webrtc_add_gtest(
         test_mpp_encoder test/unit/av/test_mpp_encoder.cpp robot_webrtc_av_core)
       set_tests_properties(test_mpp_encoder PROPERTIES TIMEOUT 1500)
+    endif()
+    if(ROBOT_WEBRTC_HAVE_FFMPEG)
+      robot_webrtc_add_gtest(
+        test_x264_encoder test/unit/av/test_x264_encoder.cpp robot_webrtc_av_core)
+      set_tests_properties(test_x264_encoder PROPERTIES TIMEOUT 120)
     endif()
     if(ROBOT_WEBRTC_HAVE_ALSA AND ROBOT_WEBRTC_HAVE_OPUS AND
       ROBOT_WEBRTC_HAVE_WEBRTC_APM)

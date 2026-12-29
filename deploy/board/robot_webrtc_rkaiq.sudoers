@@ -1,0 +1,4 @@
+# Allow the robot_webrtc AV service user to restart the Rockchip ISP 3A daemon
+# for the isp_3a_unavailable fallback (ticket 22).  Install as
+# /etc/sudoers.d/robot_webrtc_rkaiq with mode 0440 and validate with visudo -c.
+cat ALL=(root) NOPASSWD: /bin/systemctl restart rkaiq_3A.service, /bin/systemctl start rkaiq_3A.service

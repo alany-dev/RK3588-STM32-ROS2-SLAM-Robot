@@ -137,4 +137,10 @@ public:
 // Returns the production H.264 encoder.  Hosts without Rockchip MPP get a
 // null pointer and a human-readable error instead of a build failure.
 std::unique_ptr<VideoEncoder> make_h264_video_encoder(std::string & error);
+
+// Returns the software fallback H.264 encoder (libx264 through FFmpeg
+// libavcodec).  Returns nullptr with an error when the build lacks FFmpeg or
+// the runtime lacks libx264, which deployment validation treats as an error.
+std::unique_ptr<VideoEncoder> make_software_h264_video_encoder(std::string & error);
+bool software_h264_encoder_available();
 }  // namespace robot_webrtc::av

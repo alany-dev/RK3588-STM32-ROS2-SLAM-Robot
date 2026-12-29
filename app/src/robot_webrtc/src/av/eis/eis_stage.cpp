@@ -473,6 +473,9 @@ void EisStage::retry_gpu_if_due(int64_t now_ns)
   if (!config_.enabled) {
     return;
   }
+  if (manual_hold_.load()) {
+    return;
+  }
   if (!config_.gpu_enabled || !backend_) {
     std::lock_guard<std::mutex> lock(state_mutex_);
     gpu_available_ = false;
@@ -529,7 +532,28 @@ EisDecision EisStage::tick(int64_t now_ns)
     now_ns = now_fn_();
   }
   reload_calibration_if_due(now_ns);
+  if (manual_retry_requested_.exchange(false)) {
+    manual_hold_.store(false);
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    last_gpu_attempt_ns_ = 0;
+    if (gpu_available_) {
+      controller_.set_gpu(true, EisBypassReason::kNone, now_ns);
+    }
+  }
+  if (auto_requested_.exchange(false)) {
+    manual_hold_.store(false);
+  }
   retry_gpu_if_due(now_ns);
+  {
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    if (manual_hold_.load()) {
+      controller_.set_gpu(false, EisBypassReason::kManualHold, now_ns);
+    } else if (controller_.status().gpu_reason == EisBypassReason::kManualHold) {
+      controller_.set_gpu(
+        gpu_available_, gpu_available_ ? EisBypassReason::kNone : gpu_reason_,
+        now_ns);
+    }
+  }
   {
     std::lock_guard<std::mutex> lock(output_mutex_);
     if (output_pool_) {
@@ -558,6 +582,41 @@ EisDecision EisStage::tick(int64_t now_ns)
 bool EisStage::poll_imu_once(int64_t now_ns)
 {
   return imu_reader_ ? imu_reader_->poll_once(now_ns) : false;
+}
+
+bool EisStage::apply_manual_action(
+  const std::string & action, std::string & error)
+{
+  error.clear();
+  if (action != "hold" && action != "retry" && action != "auto") {
+    error = "unknown action " + action;
+    return false;
+  }
+  if (action == "auto") {
+    auto_requested_.store(true);
+    manual_retry_requested_.store(false);
+    return true;
+  }
+  bool requested = false;
+  bool active = false;
+  {
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    const EisControllerStatus controller_status = controller_.status();
+    requested = controller_status.requested;
+    active = controller_status.active;
+  }
+  if (!requested || (active && !manual_hold_.load())) {
+    error = "eis is not degraded";
+    return false;
+  }
+  if (action == "hold") {
+    manual_hold_.store(true);
+    manual_retry_requested_.store(false);
+    return true;
+  }
+  manual_hold_.store(false);
+  manual_retry_requested_.store(true);
+  return true;
 }
 
 bool EisStage::process_pending(int64_t now_ns)
@@ -784,6 +843,7 @@ EisStageStatus EisStage::status(int64_t now_ns) const
     status.source_crop = source_crop_;
     status.output_ready = output_ready_;
     status.output_error = output_error_;
+    status.manual_hold = manual_hold_.load();
   }
   {
     std::lock_guard<std::mutex> lock(stats_mutex_);

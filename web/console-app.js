@@ -31,7 +31,7 @@ import {
   isPerceptionMode, maskImageRect, parsePerceptionMessage,
 } from './perception.js';
 import {
-  describeDegraded, mapMetaText, mediaLatencyText, mediaStateText,
+  degradationEntries, describeDegraded, mapMetaText, mediaLatencyText, mediaStateText,
   perceptionObjectLines, perceptionStatusText, telemetryPanels,
   withSampledHealth,
 } from './telemetry-view.js';
@@ -207,6 +207,7 @@ let framesSentRemote = 0;
 let micStream = null;
 let micTrack = null;
 let loginAutoStarted = false;
+let mediaActionStatus = '';
 
 const el = {};
 
@@ -220,6 +221,8 @@ const IDS = [
   'status-pose', 'status-speed', 'status-battery', 'status-latency', 'status-health',
   'status-reject', 'status-transition', 'status-degraded', 'status-services',
   'status-network', 'status-audio', 'status-telemetry',
+  'degradation-list', 'degrade-hold-btn', 'degrade-retry-btn', 'degrade-auto-btn',
+  'degradation-reason',
   'motion-reason', 'takeover-btn', 'release-btn', 'recover-auto-btn',
   'recover-remote-btn', 'rearm-btn', 'force-release-btn', 'estop-btn', 'stop-btn',
   'joystick-base', 'joystick-handle', 'motion-values', 'viewer-readonly-note',
@@ -1753,6 +1756,23 @@ async function requestForceRelease() {
   ensureMotionLoop();
 }
 
+async function requestMediaAction(action) {
+  const labels = { hold: '保持兜底', retry: '重试主路径', auto: '恢复自动' };
+  const label = labels[action] || action;
+  mediaActionStatus = `${label} 请求…`;
+  scheduleRender();
+  const reply = await runAction(`媒体降级 ${label}`, 'media_action_request', {
+    action,
+    target: 'all',
+  });
+  if (reply) {
+    mediaActionStatus = reply.accepted
+      ? `已发送: ${label}`
+      : `被拒绝: ${describeReason(reply.reason || reply.detail)}`;
+  }
+  scheduleRender();
+}
+
 function navActionGating() {
   const caps = state.caps || computeCapabilities();
   return navDraftActionGating({
@@ -2474,6 +2494,33 @@ function render(overlayArg = null) {
   }
   const viewTelemetry = withSampledHealth(state.telemetry, state.lastHealth);
   const degraded = describeDegraded({ telemetry: viewTelemetry });
+  const degradeEntries = degradationEntries(viewTelemetry);
+  if (state.role !== 'none' &&
+    (state.data.pcState !== 'connected' || !state.data.authenticated)) {
+    degradeEntries.push({
+      reason: 'data_offline', code: 'data_offline', service: 'data',
+      since_ts: 0, since_text: '—', last_error: 'Data 通道未连接或未认证',
+      recovery_action: '等待 Data 重连与认证', manual_hold: false,
+    });
+  }
+  setText('degradation-list', degradeEntries.length === 0 ? '无降级' :
+    degradeEntries.map((entry) => {
+      const parts = [`${entry.service ? `${entry.service}=` : ''}${entry.reason}`];
+      if (entry.since_text && entry.since_text !== '—') parts.push(`自 ${entry.since_text}`);
+      if (entry.last_error) parts.push(entry.last_error);
+      if (entry.manual_hold) parts.push('手动保持');
+      if (entry.recovery_action) parts.push(`恢复: ${entry.recovery_action}`);
+      return parts.join(' | ');
+    }).join('\n'));
+  const mediaActionBlocked = !caps.canMediaAction || Boolean(state.busyAction);
+  setDisabled('degrade-hold-btn', mediaActionBlocked || degradeEntries.length === 0,
+    caps.canMediaAction ? (Boolean(state.busyAction) ? '请求中…' : '当前无降级') : caps.mediaActionReason);
+  setDisabled('degrade-retry-btn', mediaActionBlocked || degradeEntries.length === 0,
+    caps.canMediaAction ? (Boolean(state.busyAction) ? '请求中…' : '当前无降级') : caps.mediaActionReason);
+  setDisabled('degrade-auto-btn', mediaActionBlocked,
+    caps.canMediaAction ? (Boolean(state.busyAction) ? '请求中…' : '') : caps.mediaActionReason);
+  setText('degradation-reason', mediaActionStatus ||
+    (caps.canMediaAction ? '' : caps.mediaActionReason));
   const degradedNode = el['degraded-banner'];
   if (degradedNode) {
     degradedNode.hidden = !degraded.degraded;
@@ -2783,6 +2830,9 @@ function bindEvents() {
   el['estop-btn']?.addEventListener('click', () => { requestEstop(); });
   el['stop-btn']?.addEventListener('click', () => { requestManualStop(); });
   el['force-release-btn']?.addEventListener('click', () => { requestForceRelease(); });
+  el['degrade-hold-btn']?.addEventListener('click', () => { requestMediaAction('hold'); });
+  el['degrade-retry-btn']?.addEventListener('click', () => { requestMediaAction('retry'); });
+  el['degrade-auto-btn']?.addEventListener('click', () => { requestMediaAction('auto'); });
   el['keyframe-btn']?.addEventListener('click', () => {
     if (avLink?.sendControl({ type: 'keyframe_request' })) appendLog('已请求关键帧');
   });
@@ -3038,6 +3088,23 @@ function boot() {
       },
       feedTelemetryState: (message) => {
         handleTelemetryState(message);
+        return true;
+      },
+      setDebugRole: (role) => {
+        state.role = normalizeRole(role);
+        if (state.role === 'none') {
+          state.data.authenticated = false;
+        } else {
+          state.sessionId = state.sessionId || 'debug-session';
+          state.data.authenticated = true;
+          state.data.pcState = 'connected';
+          state.data.channels = {
+            ...state.data.channels,
+            control: 'open', motion: 'open',
+            'telemetry-state': 'open', 'telemetry-map': 'open',
+          };
+        }
+        scheduleRender();
         return true;
       },
       rebuildData: () => {

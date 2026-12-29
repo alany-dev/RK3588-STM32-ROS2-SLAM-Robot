@@ -143,6 +143,23 @@ bool DegradationLadder::observe(int64_t now_ns, bool overloaded, double utilisat
   return recover();
 }
 
+bool DegradationLadder::escalate_now()
+{
+  pressure_active_ = false;
+  calm_active_ = false;
+  return escalate();
+}
+
+void DegradationLadder::reset()
+{
+  level_ = PerceptionDegradeLevel::kNormal;
+  stride_ = base_stride_;
+  pressure_active_ = false;
+  calm_active_ = false;
+  pressure_since_ns_ = 0;
+  calm_since_ns_ = 0;
+}
+
 bool DegradationLadder::escalate()
 {
   if (level_ == PerceptionDegradeLevel::kNormal) {

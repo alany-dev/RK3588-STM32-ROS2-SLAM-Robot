@@ -7,8 +7,20 @@ import {
 } from './telemetry-view.js';
 
 const TELEMETRY = {
-  schema_version: 1, seq: 42, ts_mono_ms: 1000, ts_epoch_ms: 2000,
-  session_role: 'operator', degraded_reason: 'av=degraded,audio=error',
+  schema_version: 2, seq: 42, ts_mono_ms: 1000, ts_epoch_ms: 2000,
+  session_role: 'operator',
+  degraded_reason: [
+    {
+      reason: 'encode_sw_fallback', code: 'encode_sw_fallback', service: 'mpp',
+      since_ts: 2000, last_error: 'MPP init failed',
+      recovery_action: 'probe MPP primary', manual_hold: false,
+    },
+    {
+      reason: 'audio_half_duplex', service: 'audio',
+      since_ts: 1500, last_error: 'AEC unavailable',
+      recovery_action: 'retry AEC', manual_hold: true,
+    },
+  ],
   pose: { frame_id: 'map', x: 1.5, y: -2.25, yaw_rad: 0.5, vx_mps: 0.2, wz_radps: -0.1 },
   nav: {
     state: 'navigating', goal_id: 'goal-1', source: 'web', goal_distance_m: 3.25,
@@ -31,7 +43,9 @@ const TELEMETRY = {
     network: { rx_bps: 1000, tx_bps: 2000, rtt_ms: 0 },
     services: {
       av: 'degraded', data: 'ok', rkaiq: 'ok', can0: 'ok',
-      audio: 'error', encoder: 'ok', npu: 'ok',
+      audio: 'degraded', encoder: 'degraded', npu: 'ok',
+      capture: 'ok', isp: 'ok', rga: 'ok', eis: 'ok', mpp: 'degraded',
+      rknn: 'ok', webrtc: 'ok',
     },
     uptime_s: 3600,
   },
@@ -47,13 +61,17 @@ test('telemetry panels project pose, vehicle, health, services, network, audio a
   assert.match(panels.battery, /87\.5% 25\.2 V \| 诊断 ok/);
   assert.match(panels.health, /CPU 35\.5% NPU 12% 内存 1024\/7914 MB 温度 46\/47°C/);
   assert.match(panels.services, /av=degraded/);
-  assert.match(panels.services, /audio=error/);
+  assert.match(panels.services, /audio=degraded/);
+  assert.match(panels.services, /capture=ok/);
+  assert.match(panels.services, /mpp=degraded/);
+  assert.match(panels.services, /webrtc=ok/);
   assert.match(panels.network, /rx 1000 B\/s tx 2000 B\/s rtt 0\.0 ms/);
   assert.match(panels.audio, /ptt=on speaker_muted=no mic_muted=yes volume=0\.40 degraded=yes/);
   assert.match(panels.latency, /control p95 3\.21 ms \/ arbiter p95 0\.19 ms/);
   assert.match(panels.nav, /navigating \| goal goal-1 \| source web \| waypoints 1 \| index 0 \| path 3 点/);
   assert.equal(panels.navCurrent, '#1/1 (4.00, 5.00, yaw 1.20)');
-  assert.match(panels.telemetry, /seq 42 \| schema 1 \| role operator \| 地图版本 g5\/l8 \| 降级: av=degraded,audio=error/);
+  assert.match(panels.telemetry, /seq 42 \| schema 2 \| role operator \| 地图版本 g5\/l8 \| 降级: mpp=encode_sw_fallback/);
+  assert.match(panels.telemetry, /audio=audio_half_duplex/);
   const empty = telemetryPanels(null);
   assert.equal(empty.hasTelemetry, false);
   assert.equal(empty.pose, '等待遥测…');
@@ -72,10 +90,15 @@ test('withSampledHealth keeps the last 1 Hz health across 10 Hz ticks', () => {
 });
 
 test('degraded state comes from degraded_reason or degraded/error services', () => {
-  assert.deepEqual(describeDegraded({ telemetry: TELEMETRY }), {
+  const described = describeDegraded({ telemetry: TELEMETRY });
+  assert.equal(described.degraded, true);
+  assert.match(described.text, /mpp=encode_sw_fallback/);
+  assert.match(described.text, /MPP init failed/);
+  assert.match(described.text, /手动保持/);
+  assert.deepEqual(describeDegraded({ telemetry: { ...TELEMETRY, degraded_reason: 'av=degraded,audio=error' } }), {
     degraded: true, text: '降级: av=degraded,audio=error',
   });
-  const noReason = { ...TELEMETRY, degraded_reason: '' };
+  const noReason = { ...TELEMETRY, degraded_reason: [] };
   assert.equal(describeDegraded({ telemetry: noReason }).degraded, true);
   const healthy = { ...noReason, health: { ...TELEMETRY.health, services: { av: 'ok' } } };
   assert.deepEqual(describeDegraded({ telemetry: healthy }), { degraded: false, text: '' });

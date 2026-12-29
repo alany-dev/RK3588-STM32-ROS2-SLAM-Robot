@@ -23,6 +23,8 @@
 #include <string>
 #include <vector>
 
+#include "robot_webrtc/common/fallback/degradation.hpp"
+
 namespace robot_webrtc::av
 {
 // Single source of defaults for the AV audio pipeline. The node's
@@ -82,6 +84,10 @@ struct AudioConfig
   // Consecutive recovery/open failures before closing and reopening the PCM.
   int max_consecutive_failures = 3;
   int reopen_backoff_ms = 1000;
+  // Ticket 22: probe the primary hw device while on plughw fallback every
+  // 30 s with exponential backoff (30 -> 60 -> ... -> 300 s), requiring two
+  // healthy windows 1 s apart; manual hold pauses automatic probes.
+  common::FallbackConfig recovery;
   // ROS topic on which the AV node publishes audio state JSON for telemetry.
   std::string state_topic = "/robot_webrtc/audio_state";
 };

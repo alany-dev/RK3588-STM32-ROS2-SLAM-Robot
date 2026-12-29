@@ -365,4 +365,86 @@ TEST_F(SessionTest, UnverifiedDevModeCannotExceedOperator)
   EXPECT_NE(local.state().mode, AuthorityMode::kSafeStop);
 }
 
+TEST_F(SessionTest, MediaActionIsForwardedForOperatorAndRejectedForViewer)
+{
+  ControllerSessionConfig config;
+  config.jwt_secret = kJwtSecret;
+  config.robot_id = "robot";
+  std::string seen_action;
+  std::string seen_target;
+  bool handler_ok = true;
+  config.media_action_handler =
+    [&](const std::string & action, const std::string & target, std::string & error) {
+      seen_action = action;
+      seen_target = target;
+      if (!handler_ok) {
+        error = "stage not degraded";
+        return false;
+      }
+      return true;
+    };
+  ControlArbiter local(params_);
+  local.set_motion_armed(true, 0);
+  ControlSessionManager manager(local, config, [this]() {return wall_ns_;});
+  std::vector<std::string> outbox;
+  manager.register_session(
+    "dev", [&outbox](const SessionId &, const std::string & json) {
+      outbox.push_back(json);
+    });
+  manager.handle_control_message(
+    "dev",
+    "{\"type\":\"auth\",\"request_id\":\"a\",\"session_id\":\"dev\","
+    "\"session_token\":\"" + make_jwt("dev", "operator") + "\"}");
+  manager.handle_control_message(
+    "dev",
+    "{\"type\":\"media_action_request\",\"request_id\":\"m1\","
+    "\"session_id\":\"dev\",\"action\":\"hold\",\"target\":\"mpp\"}");
+  EXPECT_EQ(seen_action, "hold");
+  EXPECT_EQ(seen_target, "mpp");
+  std::string last;
+  for (const std::string & entry : outbox) {
+    if (entry.find("media_action_result") != std::string::npos) {
+      last = entry;
+    }
+  }
+  EXPECT_NE(last.find("\"accepted\":true"), std::string::npos) << last;
+  handler_ok = false;
+  manager.handle_control_message(
+    "dev",
+    "{\"type\":\"media_action_request\",\"request_id\":\"m2\","
+    "\"session_id\":\"dev\",\"action\":\"hold\",\"target\":\"mpp\"}");
+  last.clear();
+  for (const std::string & entry : outbox) {
+    if (entry.find("media_action_result") != std::string::npos) {
+      last = entry;
+    }
+  }
+  EXPECT_NE(last.find("\"accepted\":false"), std::string::npos) << last;
+  EXPECT_NE(last.find("stage not degraded"), std::string::npos) << last;
+
+  manager.register_session(
+    "view", [&outbox](const SessionId &, const std::string & json) {
+      outbox.push_back(json);
+    });
+  manager.handle_control_message(
+    "view",
+    "{\"type\":\"auth\",\"request_id\":\"a2\",\"session_id\":\"view\","
+    "\"session_token\":\"" + make_jwt("view", "viewer") + "\"}");
+  seen_action.clear();
+  manager.handle_control_message(
+    "view",
+    "{\"type\":\"media_action_request\",\"request_id\":\"m3\","
+    "\"session_id\":\"view\",\"action\":\"hold\",\"target\":\"mpp\"}");
+  EXPECT_TRUE(seen_action.empty());
+  last.clear();
+  for (const std::string & entry : outbox) {
+    if (entry.find("media_action_result") != std::string::npos &&
+      entry.find("m3") != std::string::npos)
+    {
+      last = entry;
+    }
+  }
+  EXPECT_NE(last.find("forbidden"), std::string::npos) << last;
+}
+
 }  // namespace

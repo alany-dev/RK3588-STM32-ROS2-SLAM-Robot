@@ -120,6 +120,18 @@ ControlNode::ControlNode(const rclcpp::NodeOptions & options)
       }
       return nav_goals_->cancel_now(monotonic_ns());
     };
+  session_config.media_action_handler =
+    [this](const std::string & action, const std::string & target, std::string & error) {
+      if (!degradation_command_pub_) {
+        error = "degradation command publisher unavailable";
+        return false;
+      }
+      std_msgs::msg::String message;
+      message.data = std::string("{\"action\":\"") + action +
+        "\",\"service\":\"" + target + "\"}";
+      degradation_command_pub_->publish(message);
+      return true;
+    };
   sessions_ = std::make_unique<ControlSessionManager>(
     arbiter_, session_config, [this]() {return wall_ns();});
 
@@ -132,6 +144,8 @@ ControlNode::ControlNode(const rclcpp::NodeOptions & options)
   estop_pub_ = create_publisher<std_msgs::msg::Bool>(kEstopTopic, 10);
   telemetry_pub_ = create_publisher<std_msgs::msg::String>(
     "/robot_webrtc/control_state", rclcpp::QoS(1).transient_local());
+  degradation_command_pub_ = create_publisher<std_msgs::msg::String>(
+    "/robot_webrtc/av/degradation_command", rclcpp::QoS(10));
 
   // Nav2's controller_server and behavior_server publish here (upstream
   // remap).  This node is the only consumer that forwards them, and only
@@ -1029,7 +1043,7 @@ void ControlNode::on_diagnostics(
     }
   }
   if (telemetry_) {
-    telemetry_->update_diagnostics(array);
+    telemetry_->update_diagnostics(array, monotonic_ns());
   }
 }
 

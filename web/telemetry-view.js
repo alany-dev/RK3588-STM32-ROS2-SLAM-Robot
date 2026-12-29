@@ -14,9 +14,16 @@ export function withSampledHealth(telemetry, lastHealth = null) {
 }
 
 export function describeDegraded({ telemetry = null } = {}) {
-  const reason = typeof telemetry?.degraded_reason === 'string'
-    ? telemetry.degraded_reason.trim() : '';
-  if (reason) return { degraded: true, text: `降级: ${reason}` };
+  const raw = telemetry?.degraded_reason;
+  if (Array.isArray(raw)) {
+    const entries = degradationEntries(telemetry);
+    if (entries.length > 0) {
+      return { degraded: true, text: `降级: ${entries.map(entryText).join(' ; ')}`, entries };
+    }
+  } else {
+    const reason = typeof raw === 'string' ? raw.trim() : '';
+    if (reason) return { degraded: true, text: `降级: ${reason}` };
+  }
   const services = telemetry?.health?.services;
   if (services && typeof services === 'object') {
     const bad = Object.entries(services)
@@ -27,9 +34,49 @@ export function describeDegraded({ telemetry = null } = {}) {
   return { degraded: false, text: '' };
 }
 
+export function formatSinceTs(sinceTs) {
+  const ms = Number(sinceTs);
+  if (!Number.isFinite(ms) || ms <= 0) return '—';
+  try {
+    return new Date(ms).toISOString().replace('T', ' ').slice(0, 19);
+  } catch {
+    return '—';
+  }
+}
+
+export function degradationEntries(telemetry) {
+  const raw = telemetry?.degraded_reason;
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((entry) => entry && typeof entry === 'object')
+    .map((entry) => ({
+      reason: String(entry.reason ?? entry.code ?? ''),
+      code: String(entry.code ?? entry.reason ?? ''),
+      service: String(entry.service ?? ''),
+      since_ts: Number(entry.since_ts) || 0,
+      since_text: formatSinceTs(entry.since_ts),
+      last_error: String(entry.last_error ?? ''),
+      recovery_action: String(entry.recovery_action ?? ''),
+      manual_hold: Boolean(entry.manual_hold),
+    }));
+}
+
+function entryText(entry) {
+  const label = entry.service ? `${entry.service}=${entry.reason}` : entry.reason;
+  const parts = [label];
+  if (entry.since_text && entry.since_text !== '—') parts.push(`自 ${entry.since_text}`);
+  if (entry.last_error) parts.push(entry.last_error);
+  if (entry.manual_hold) parts.push('手动保持');
+  if (entry.recovery_action) parts.push(`恢复: ${entry.recovery_action}`);
+  return parts.join(' | ');
+}
+
 function servicesText(services) {
   if (!services || typeof services !== 'object') return '—';
-  return ['av', 'data', 'rkaiq', 'can0', 'audio', 'encoder', 'npu']
+  return [
+    'av', 'data', 'rkaiq', 'can0', 'audio', 'encoder', 'npu',
+    'capture', 'isp', 'rga', 'eis', 'mpp', 'rknn', 'webrtc',
+  ]
     .map((name) => `${name}=${services[name] ?? '—'}`)
     .join(' ');
 }

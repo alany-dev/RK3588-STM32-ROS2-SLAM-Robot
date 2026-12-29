@@ -42,6 +42,7 @@ const char * eis_bypass_reason_name(EisBypassReason reason)
     case EisBypassReason::kOutputPoolUnavailable: return "output_pool_unavailable";
     case EisBypassReason::kImuGapInFrame: return "imu_gap_in_frame";
     case EisBypassReason::kRecovering: return "recovering";
+    case EisBypassReason::kManualHold: return "manual_hold";
   }
   return "unknown";
 }

@@ -50,6 +50,7 @@ struct CapturePipelineStats
   uint64_t requeue_failures = 0;
   uint64_t high_priority_dropped = 0;
   uint64_t low_priority_dropped = 0;
+  int64_t last_frame_mono_ns = 0;
 };
 
 // Capture loop core: dequeues frames from a CaptureDevice, paces them to
@@ -88,6 +89,11 @@ public:
   CapturePipeline & operator=(const CapturePipeline &) = delete;
 
   bool start(std::string & error);
+  // Stop the device, replace the capture device configuration (for example
+  // switching V4L2 DMABUF -> MMAP+CPU copy) and start again.  Consumers are
+  // preserved; the caller must ensure old frame leases have drained.
+  bool restart_with_config(
+    const CaptureDeviceConfig & config, std::string & error);
   void stop();
   bool running() const {return running_.load();}
 
@@ -106,6 +112,7 @@ public:
   CapturePipelineStats stats() const;
   // Copy of the most recently accepted frame metadata.
   FrameMeta last_meta() const;
+  int64_t last_frame_mono_ns() const;
 
   // Polls the 500 ms lease watchdog; call periodically from a supervisor.
   void poll_watchdog(int64_t now_ns);

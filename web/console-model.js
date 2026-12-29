@@ -174,6 +174,12 @@ export function deriveCapabilities({
     return allow();
   })();
 
+  const mediaAction = (() => {
+    const gate = checkGates([roleGate, dataGate]);
+    if (!gate.allowed) return gate;
+    return allow();
+  })();
+
   return {
     role: normalizedRole,
     canControl,
@@ -204,6 +210,8 @@ export function deriveCapabilities({
     editNavReason: editNav.reason,
     canAudioControl: audioControl.allowed,
     audioReason: audioControl.reason,
+    canMediaAction: mediaAction.allowed,
+    mediaActionReason: mediaAction.reason,
   };
 }
 
@@ -233,7 +241,8 @@ export function applyTelemetryState(previous, message) {
   if (!message || typeof message !== 'object') {
     return { accepted: false, reason: 'invalid', state: previous };
   }
-  if (message.schema_version !== undefined && Number(message.schema_version) !== 1) {
+  if (message.schema_version !== undefined &&
+    Number(message.schema_version) !== 1 && Number(message.schema_version) !== 2) {
     return { accepted: false, reason: 'unsupported_schema', state: previous };
   }
   const seq = Number(message.seq);

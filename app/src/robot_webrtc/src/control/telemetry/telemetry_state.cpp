@@ -42,6 +42,7 @@ struct Limits
   size_t max_joints = 16;
   size_t max_cores = 16;
   size_t max_temps = 16;
+  size_t max_degraded = 16;
   size_t max_string = 256;
   bool truncated = false;
 };
@@ -109,6 +110,36 @@ std::string numbers_json(const std::vector<double> & values, size_t max_count)
       out.push_back(',');
     }
     out += format_number(values[i]);
+  }
+  out.push_back(']');
+  return out;
+}
+
+std::string degraded_reason_json(
+  const TelemetryDegradedReason & reason, const Limits & limits)
+{
+  JsonBuilder builder;
+  builder.string("reason", truncate_utf8(reason.reason, limits.max_string));
+  builder.string("code", truncate_utf8(reason.reason, limits.max_string));
+  builder.string("service", truncate_utf8(reason.service, limits.max_string));
+  builder.integer("since_ts", static_cast<int64_t>(reason.since_ts));
+  builder.string("last_error", truncate_utf8(reason.last_error, limits.max_string));
+  builder.string(
+    "recovery_action", truncate_utf8(reason.recovery_action, limits.max_string));
+  builder.boolean("manual_hold", reason.manual_hold);
+  return builder.str();
+}
+
+std::string degraded_reasons_json(
+  const std::vector<TelemetryDegradedReason> & reasons, const Limits & limits)
+{
+  std::string out = "[";
+  const size_t count = std::min(reasons.size(), limits.max_degraded);
+  for (size_t i = 0; i < count; ++i) {
+    if (i > 0) {
+      out.push_back(',');
+    }
+    out += degraded_reason_json(reasons[i], limits);
   }
   out.push_back(']');
   return out;
@@ -244,6 +275,13 @@ std::string health_json(const TelemetryHealth & health, const Limits & limits)
     services.string("audio", health.services.audio);
     services.string("encoder", health.services.encoder);
     services.string("npu", health.services.npu);
+    services.string("capture", health.services.capture);
+    services.string("isp", health.services.isp);
+    services.string("rga", health.services.rga);
+    services.string("eis", health.services.eis);
+    services.string("mpp", health.services.mpp);
+    services.string("rknn", health.services.rknn);
+    services.string("webrtc", health.services.webrtc);
     builder.raw("services", services.str());
   }
   builder.number("uptime_s", health.uptime_s);
@@ -270,8 +308,8 @@ std::string build_state_json(const TelemetryState & state, const Limits & limits
   builder.integer("ts_epoch_ms", state.ts_epoch_ms);
   builder.string(
     "session_role", truncate_utf8(state.session_role, limits.max_string));
-  builder.string(
-    "degraded_reason", truncate_utf8(state.degraded_reason, limits.max_string));
+  builder.raw(
+    "degraded_reason", degraded_reasons_json(state.degraded_reasons, limits));
   builder.raw("pose", pose_json(state.pose, limits));
   builder.raw("nav", nav_json(state.nav, limits));
   builder.raw("vehicle", vehicle_json(state.vehicle, limits));
@@ -293,6 +331,7 @@ void halve_limits(Limits & limits)
   limits.max_joints /= 2;
   limits.max_cores /= 2;
   limits.max_temps /= 2;
+  limits.max_degraded /= 2;
   limits.max_string = limits.max_string > 16 ? limits.max_string / 2 : 0;
 }
 }  // namespace
@@ -346,10 +385,21 @@ std::string telemetry_state_json(const TelemetryState & state, size_t max_bytes)
   std::string json = build_state_json(snapshot, limits);
   if (json.size() > limit) {
     limits.truncated = true;
-    if (snapshot.degraded_reason.empty()) {
-      snapshot.degraded_reason = "state_truncated";
-    } else if (snapshot.degraded_reason.find("state_truncated") == std::string::npos) {
-      snapshot.degraded_reason += ";state_truncated";
+    bool has_truncated = false;
+    for (const auto & reason : snapshot.degraded_reasons) {
+      if (reason.reason == "state_truncated") {
+        has_truncated = true;
+        break;
+      }
+    }
+    if (!has_truncated) {
+      TelemetryDegradedReason truncated;
+      truncated.reason = "state_truncated";
+      truncated.service = "data";
+      truncated.since_ts = snapshot.ts_epoch_ms;
+      truncated.last_error = "telemetry state exceeded byte budget";
+      truncated.recovery_action = "reduce payload";
+      snapshot.degraded_reasons.push_back(std::move(truncated));
     }
     for (int attempt = 0; attempt < 12 && json.size() > limit; ++attempt) {
       halve_limits(limits);
@@ -362,6 +412,7 @@ std::string telemetry_state_json(const TelemetryState & state, size_t max_bytes)
       limits.max_joints = 0;
       limits.max_cores = 0;
       limits.max_temps = 0;
+      limits.max_degraded = 0;
       limits.max_string = 0;
       json = build_state_json(snapshot, limits);
     }

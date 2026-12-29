@@ -48,6 +48,7 @@ const char * reply_type_for(ControlEventType type)
     case ControlEventType::kAuth: return "auth_result";
     case ControlEventType::kNavGoal: return "nav_goal_result";
     case ControlEventType::kNavCancel: return "nav_cancel_result";
+    case ControlEventType::kMediaAction: return "media_action_result";
     case ControlEventType::kUnknown: return "error";
   }
   return "error";
@@ -222,6 +223,8 @@ void ControlSessionManager::handle_control_message(
           error_event.type = ControlEventType::kNavGoal;
         } else if (value.text == "nav_cancel_request") {
           error_event.type = ControlEventType::kNavCancel;
+        } else if (value.text == "media_action_request") {
+          error_event.type = ControlEventType::kMediaAction;
         }
       }
     }
@@ -259,6 +262,7 @@ void ControlSessionManager::handle_control_message(
     case ControlEventType::kStatus: handle_status(*session, event, now_ns); break;
     case ControlEventType::kNavGoal: handle_nav_goal(*session, event, now_ns); break;
     case ControlEventType::kNavCancel: handle_nav_cancel(*session, event, now_ns); break;
+    case ControlEventType::kMediaAction: handle_media_action(*session, event); break;
     case ControlEventType::kAuth:
     case ControlEventType::kUnknown:
       fail(*session, event, kErrInvalidMessage);
@@ -652,6 +656,30 @@ void ControlSessionManager::handle_nav_cancel(
   outcome.active_goal_id = cancel.active_goal_id;
   reply(session, nav_reply("nav_cancel_result", event.request_id, session.id, outcome));
   send_state(session, "state");
+}
+
+void ControlSessionManager::handle_media_action(
+  const Session & session, const ControlEvent & event)
+{
+  Reply result;
+  result.type = "media_action_result";
+  result.request_id = event.request_id;
+  result.session_id = session.id;
+  result.has_accepted = true;
+  if (!config_.media_action_handler) {
+    result.accepted = false;
+    result.reason = kErrInvalidState;
+    result.detail = "media action bridge is not configured";
+  } else {
+    std::string error;
+    result.accepted = config_.media_action_handler(
+      event.media_action, event.media_target, error);
+    if (!result.accepted) {
+      result.reason = kErrInvalidState;
+      result.detail = error;
+    }
+  }
+  reply(session, result);
 }
 
 void ControlSessionManager::send_nav_goal_result(

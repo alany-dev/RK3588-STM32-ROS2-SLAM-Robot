@@ -36,6 +36,7 @@ app/src/robot_webrtc/
 │   ├── common/                         # 两个节点共用，不含节点策略
 │   │   ├── auth/session_token.hpp
 │   │   ├── capabilities/capabilities.hpp
+│   │   ├── fallback/degradation.hpp
 │   │   ├── json/json_object.hpp
 │   │   ├── metrics/latency_stats.hpp
 │   │   ├── time/
@@ -136,6 +137,7 @@ app/src/robot_webrtc/
 | 现在 | 迁移到 | 说明 |
 |---|---|---|
 | `capabilities.*` | `common/capabilities/` | 公共能力探测 |
+| `fallback/degradation.*` | `common/fallback/` | 统一降级状态/探针退避/健康窗口回切/人工保持-重试（票 22） |
 | `json_object.*` | `common/json/` | 公共 JSON 层 |
 | `session_token.*` | `common/auth/` | AV/Data 共用会话鉴权 |
 | `signaling_client.*` | `common/transport/` | AV 与 Data 各自的 PeerConnection 都要连信令 |
@@ -249,7 +251,7 @@ app/src/robot_webrtc/
 ### 8.1 同步代码到板端（`tools/sync_code_to_board.sh`）
 
 - 分工以 [开发、板端验证与 GPU 训练环境](DEVELOPMENT-ENVIRONMENTS.md) 为准：**所有代码在本机编写，RK3588（LubanCat-5，`cat@192.168.188.6`）负责同步后的编译/测试/上板验收，GPU（`lj@192.168.188.2`）负责模型训练等实验。** 板端同步统一走 `tools/sync_code_to_board.sh`（rsync over SSH），不在板端单独开发，不用 base64/逐文件 scp 上传源码；凭据不写入仓库。
-- 脚本在本机仓库根目录执行，把三块内容同步到板端隔离工作区（默认 `/home/cat/work/robot-webrtc`，可用 `ROBOT_BOARD_WORKSPACE` 覆盖）：`app/src/robot_webrtc/` → `src/robot_webrtc/`、`web/` → `web/`、`tools/webrtc/` → `tools/webrtc/`（验收驱动、感知/媒体夹具、结果 JSON、基准工具）。worktree、`.scratch/`、Git 元数据和其他包不在同步范围；新增板端包时先扩展工具。
+- 脚本在本机仓库根目录执行，把四块内容同步到板端隔离工作区（默认 `/home/cat/work/robot-webrtc`，可用 `ROBOT_BOARD_WORKSPACE` 覆盖）：`app/src/robot_webrtc/` → `src/robot_webrtc/`、`web/` → `web/`、`tools/webrtc/` → `tools/webrtc/`（验收驱动、感知/媒体夹具、结果 JSON、基准工具）、`deploy/board/` → `deploy/board/`（systemd 单元、包装脚本与部署门禁，票 22）。worktree、`.scratch/`、Git 元数据和其他包不在同步范围；新增板端包时先扩展工具。
 - 默认流程在同步后解包板端音频开发包、用 Jazzy 构建 `robot_webrtc` 并运行音频/能力 gtest；`--sync-only` 只同步代码（改 `web/` 或 `tools/webrtc/` 验收脚本时使用）。`ROBOT_WEBRTC_AUDIO_SOAK_SECONDS=600` 追加 10 分钟 ALSA 浸泡（只验证播放流与管线稳定，不验证可听输出）。
 - 工作区由 `.dsh-robot-webrtc-workspace`（v2）标记，拒绝覆盖未标记目录；SSH 默认使用本机已配置的 `~/.ssh/robot_can_gateway_lubancat_ed25519`（2026-12-27 已验证 `--sync-only` 免密成功；`ROBOT_BOARD_HOST`/`ROBOT_BOARD_USER`/`ROBOT_BOARD_KEY` 可覆盖）；板端 libdatachannel 复用 `/home/cat/local`。GPU 使用独立的 `~/.ssh/robot_gpu_ai3090_ed25519`，具体命令见[环境约定的 SSH 用法](DEVELOPMENT-ENVIRONMENTS.md)。
 - 板端验收脚本（如 `tools/webrtc/ticket17/console_acceptance.py`）通过共享模块 `tools/webrtc/common/cdp_console.py` 走 Chromium CDP；从板端同步后的仓库路径运行即可，不要单独拷贝到 `/tmp` 拼装。
@@ -310,6 +312,7 @@ app/src/robot_webrtc/
 
 ## 变更记录
 
+- 2026-12-29：票 22 新增 `common/fallback/degradation.*` 统一阶段状态/降级原因/30 s 探测与指数退避/健康窗口回切/人工保持-重试；`av/capture/v4l2_capture.*` 增加 V4L2 MMAP+CPU 拷贝兜底；`av/encode/x264_video_encoder.cpp` 增加 FFmpeg libx264 软件编码与 `EncodeStage` 主/备切换（探测用主路径原始帧与配置几何）；`EisStage`/`AudioPipeline`/`PerceptionStage`/`VideoScaler` 接入人工保持/重试与回切；AV 诊断新增 `degrade.*` 字段与 `capture.mode`/`isp.*`/`encode.scaler_*`，Data `telemetry-state` 升到 schema v2（结构化 `degraded_reason[]` 与 `services.{capture,isp,rga,eis,mpp,rknn,audio,webrtc}`，兼容读取 v1）；`control` 通道新增 `media_action_request/result` 与 `/robot_webrtc/av/degradation_command`；Web 状态面板显示降级详情并提供保持/重试/恢复自动按钮；新增 `deploy/board/` systemd 双服务、包装脚本与 `check_ffmpeg_libx264.sh` 部署门禁，同步脚本纳入 `deploy/board/`。
 - 2026-12-28：票 21 扩展 `av/webrtc/media_stats`（最近 5 s 窗口的 `send`/`send_queue`、30 帧紧凑帧表、浏览器 e2e 样本窗口；`observe_video_frame` 改收 `VideoFrameDetail` 值对象）与 `av_control_protocol`（`e2eMs/e2eSamples`、`schema_version`、AI 全分段 p50/p95/p99、`frames`，只有新增 `e2eSamples` 算观测）；新增 ROS-free `av/webrtc/ai_branch_metrics.*` 将 PerceptionStage/Processor 真实分段与各自窗口实际 count 映射到 `media_stats.ai`，`av_node` 只调用映射函数；Web 新增纯逻辑 `web/latency-panel.js`（时延面板颜色提示与 AI 分段显示）、`media-observation.js` 的 rVFC RTP 反算与样本汇总，`perception.js` 直接由 rVFC `rtpTimestamp` 计算 `Δ_align`；`tools/webrtc/latency/physical_compare.py` 提供 240 fps 物理对照分析器（实拍数据因板端/本机无相机未取得）。
 - 2026-12-27：新增 [开发、板端验证与 GPU 训练环境](DEVELOPMENT-ENVIRONMENTS.md)，明确本机是唯一代码编写处、RK3588 通过同步脚本编译验证、GPU 承载模型训练；补充 worktree 不同步及工单回退口径，8.1 节由旧 VMware 表述改为本机入口。随后配置板端/GPU 两把专用 SSH 密钥，记录路径、指纹与用法并验证免密和板端 `--sync-only`。
 - 2026-12-26：明确板端代码同步只走 `tools/sync_code_to_board.sh`（原 `sync_build_robot_webrtc.sh`，改名并覆盖 `web/` 与 `tools/webrtc/`，新增 `--sync-only`、默认工作区 `/home/cat/work/robot-webrtc`）；在 8.1 节写明同步范围、选项、SSH 与工作区标记约定。

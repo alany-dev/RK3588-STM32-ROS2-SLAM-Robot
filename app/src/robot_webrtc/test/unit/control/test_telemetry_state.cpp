@@ -66,7 +66,10 @@ TelemetryState full_state()
   state.ts_mono_ms = 123456;
   state.ts_epoch_ms = 1766556000000LL;
   state.session_role = "viewer";
-  state.degraded_reason = "can0=degraded";
+  state.degraded_reasons.push_back(
+    robot_webrtc::control::TelemetryDegradedReason{
+      "can0_degraded", "can0", 1766556000123LL, "can0=degraded",
+      "inspect diagnostics", false});
   state.has_health = true;
 
   state.pose.frame_id = "map";
@@ -145,7 +148,7 @@ TEST(TelemetryStateTest, JsonContainsTheFullContract)
   const JsonObject root = parse_object(json);
   JsonValue value;
   ASSERT_TRUE(root.get("schema_version", value));
-  EXPECT_DOUBLE_EQ(value.number, 1.0);
+  EXPECT_DOUBLE_EQ(value.number, 2.0);
   ASSERT_TRUE(root.get("seq", value));
   EXPECT_DOUBLE_EQ(value.number, 42.0);
   ASSERT_TRUE(root.get("ts_mono_ms", value));
@@ -155,7 +158,12 @@ TEST(TelemetryStateTest, JsonContainsTheFullContract)
   ASSERT_TRUE(root.get("session_role", value));
   EXPECT_EQ(value.text, "viewer");
   ASSERT_TRUE(root.get("degraded_reason", value));
-  EXPECT_EQ(value.text, "can0=degraded");
+  EXPECT_TRUE(value.is_array());
+  EXPECT_NE(value.text.find("\"reason\":\"can0_degraded\""), std::string::npos);
+  EXPECT_NE(value.text.find("\"service\":\"can0\""), std::string::npos);
+  EXPECT_NE(value.text.find("\"since_ts\":1766556000123"), std::string::npos);
+  EXPECT_NE(value.text.find("\"last_error\":\"can0=degraded\""), std::string::npos);
+  EXPECT_NE(value.text.find("\"recovery_action\":\"inspect diagnostics\""), std::string::npos);
 
   const JsonObject pose = nested_object(root, "pose");
   ASSERT_TRUE(pose.get("frame_id", value));

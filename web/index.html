@@ -87,6 +87,16 @@
           <div><dt>最近拒绝</dt><dd id="status-reject" class="mono">—</dd></div>
           <div><dt>最近迁移</dt><dd id="status-transition" class="mono">—</dd></div>
         </dl>
+        <div class="degradation-card">
+          <h3>媒体降级与人工干预</h3>
+          <pre id="degradation-list" class="degradation-list mono small">无降级</pre>
+          <div class="button-row" data-roles="operator admin">
+            <button id="degrade-hold-btn" class="mini" type="button">保持兜底</button>
+            <button id="degrade-retry-btn" class="mini" type="button">重试主路径</button>
+            <button id="degrade-auto-btn" class="mini" type="button">恢复自动</button>
+          </div>
+          <p id="degradation-reason" class="reason" role="status"></p>
+        </div>
       </section>
 
       <section class="panel control-panel" id="direct-control-panel" aria-labelledby="control-title">

@@ -135,6 +135,39 @@ TEST(ControlProtocolTest, RejectionRepliesArePairedByRequestId)
   EXPECT_NE(json.find("\"reason\":\"busy\""), std::string::npos) << json;
 }
 
+TEST(ControlProtocolTest, MediaActionRequestIsValidatedAndRoleGated)
+{
+  const ControlParseResult parsed = parse(
+    "{\"type\":\"media_action_request\",\"request_id\":\"m1\","
+    "\"session_id\":\"s1\",\"action\":\"retry\",\"target\":\"mpp\"}");
+  ASSERT_TRUE(parsed.ok) << parsed.detail;
+  EXPECT_EQ(parsed.event.type, ControlEventType::kMediaAction);
+  EXPECT_EQ(parsed.event.media_action, "retry");
+  EXPECT_EQ(parsed.event.media_target, "mpp");
+  const ControlParseResult default_target = parse(
+    "{\"type\":\"media_action_request\",\"request_id\":\"m2\","
+    "\"session_id\":\"s1\",\"action\":\"auto\"}");
+  ASSERT_TRUE(default_target.ok) << default_target.detail;
+  EXPECT_EQ(default_target.event.media_target, "all");
+  EXPECT_EQ(
+    parse(
+      "{\"type\":\"media_action_request\",\"request_id\":\"m3\","
+      "\"session_id\":\"s1\"}").error_code, "invalid_message");
+  EXPECT_EQ(
+    parse(
+      "{\"type\":\"media_action_request\",\"request_id\":\"m4\","
+      "\"session_id\":\"s1\",\"action\":\"stop\"}").error_code,
+    "invalid_message");
+  EXPECT_EQ(
+    parse(
+      "{\"type\":\"media_action_request\",\"request_id\":\"m5\","
+      "\"session_id\":\"s1\",\"action\":\"hold\",\"target\":\"can0\"}")
+    .error_code, "invalid_message");
+  EXPECT_FALSE(role_allows(Role::kViewer, ControlEventType::kMediaAction));
+  EXPECT_TRUE(role_allows(Role::kOperator, ControlEventType::kMediaAction));
+  EXPECT_TRUE(role_allows(Role::kAdmin, ControlEventType::kMediaAction));
+}
+
 TEST(ControlProtocolTest, LatencyPercentileUsesTheRecentWindow)
 {
   LatencyStats stats(4);

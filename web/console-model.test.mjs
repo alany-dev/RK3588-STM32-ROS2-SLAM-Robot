@@ -169,7 +169,8 @@ test('control state merge keeps fields absent from replies and telemetry accepts
   assert.equal(applyTelemetryState(first, { ...first, seq: 5 }).accepted, false);
   assert.equal(applyTelemetryState(first, { ...first, seq: 4 }).accepted, false);
   assert.equal(applyTelemetryState(first, { ...first, seq: 6 }).accepted, true);
-  assert.equal(applyTelemetryState(first, { ...first, seq: 7, schema_version: 2 }).accepted, false);
+  assert.equal(applyTelemetryState(first, { ...first, seq: 7, schema_version: 2 }).accepted, true);
+  assert.equal(applyTelemetryState(first, { ...first, seq: 8, schema_version: 3 }).accepted, false);
   assert.equal(applyTelemetryState(first, null).accepted, false);
 });
 

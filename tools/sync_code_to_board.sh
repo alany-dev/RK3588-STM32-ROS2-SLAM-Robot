@@ -10,6 +10,8 @@
 #   web/                   -> $REMOTE_ROOT/web/
 #   tools/webrtc/          -> $REMOTE_ROOT/tools/webrtc/ (acceptance drivers,
 #                             fixtures, results and benchmark tools)
+#   deploy/board/          -> $REMOTE_ROOT/deploy/board/ (systemd units,
+#                             deployment gate scripts and wrapper scripts)
 #
 # Usage:
 #   bash tools/sync_code_to_board.sh                 # sync + build + gtest
@@ -46,6 +48,7 @@ done
 [[ -d "$ROOT_DIR/app/src/robot_webrtc" ]] || { printf 'robot_webrtc package not found under %s\n' "$ROOT_DIR" >&2; exit 2; }
 [[ -d "$ROOT_DIR/web" ]] || { printf 'web console directory not found under %s\n' "$ROOT_DIR" >&2; exit 2; }
 [[ -d "$ROOT_DIR/tools/webrtc" ]] || { printf 'tools/webrtc not found under %s\n' "$ROOT_DIR" >&2; exit 2; }
+[[ -d "$ROOT_DIR/deploy/board" ]] || { printf 'deploy/board not found under %s\n' "$ROOT_DIR" >&2; exit 2; }
 
 SSH=(ssh -i "$BOARD_KEY" -o BatchMode=yes -o ConnectTimeout=8 -o ServerAliveInterval=20)
 RSYNC=(-e "ssh -i $BOARD_KEY -o BatchMode=yes -o ConnectTimeout=8")
@@ -56,13 +59,13 @@ printf '==> sync robot_webrtc code to %s:%s\n' "$REMOTE" "$REMOTE_ROOT"
 set -eu
 marker="$REMOTE_ROOT/.dsh-robot-webrtc-workspace"
 if [ ! -e "$REMOTE_ROOT" ]; then
-  mkdir -p "$REMOTE_ROOT/src" "$REMOTE_ROOT/audio-deps" "$REMOTE_ROOT/web" "$REMOTE_ROOT/tools/webrtc"
+  mkdir -p "$REMOTE_ROOT/src" "$REMOTE_ROOT/audio-deps" "$REMOTE_ROOT/web" "$REMOTE_ROOT/tools/webrtc" "$REMOTE_ROOT/deploy/board"
   printf '%s\n' 'robot_webrtc board sync workspace v2' > "$marker"
 elif [ ! -f "$marker" ] || [ "$(cat "$marker")" != 'robot_webrtc board sync workspace v2' ]; then
   echo "Refusing to use existing unmarked workspace: $REMOTE_ROOT" >&2
   exit 3
 else
-  mkdir -p "$REMOTE_ROOT/src" "$REMOTE_ROOT/audio-deps" "$REMOTE_ROOT/web" "$REMOTE_ROOT/tools/webrtc"
+  mkdir -p "$REMOTE_ROOT/src" "$REMOTE_ROOT/audio-deps" "$REMOTE_ROOT/web" "$REMOTE_ROOT/tools/webrtc" "$REMOTE_ROOT/deploy/board"
 fi
 BOARD_SCRIPT
 
@@ -72,10 +75,12 @@ rsync -a --delete "${RSYNC[@]}" \
   "$ROOT_DIR/web/" "$REMOTE:$REMOTE_ROOT/web/"
 rsync -a --delete "${RSYNC[@]}" \
   "$ROOT_DIR/tools/webrtc/" "$REMOTE:$REMOTE_ROOT/tools/webrtc/"
+rsync -a --delete "${RSYNC[@]}" \
+  "$ROOT_DIR/deploy/board/" "$REMOTE:$REMOTE_ROOT/deploy/board/"
 
 if (( SYNC_ONLY )); then
   printf '==> sync-only requested; skipping audio deps, build and tests\n'
-  printf '\nrobot_webrtc code synced to %s (%s): src/robot_webrtc, web, tools/webrtc.\n' \
+  printf '\nrobot_webrtc code synced to %s (%s): src/robot_webrtc, web, tools/webrtc, deploy/board.\n' \
     "$REMOTE" "$REMOTE_ROOT"
   exit 0
 fi
@@ -138,5 +143,5 @@ ROBOT_WEBRTC_AUDIO_SOAK_SECONDS="$AUDIO_SOAK" \
 BOARD_SCRIPT
 fi
 
-printf '\nrobot_webrtc synced, built and tested on %s (%s): src/robot_webrtc, web, tools/webrtc.\n' \
+printf '\nrobot_webrtc synced, built and tested on %s (%s): src/robot_webrtc, web, tools/webrtc, deploy/board.\n' \
   "$REMOTE" "$REMOTE_ROOT"

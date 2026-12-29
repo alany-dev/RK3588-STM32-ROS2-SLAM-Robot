@@ -1,0 +1,25 @@
+[Unit]
+Description=robot_webrtc AV node (capture, EIS, encode, audio, perception)
+Documentation=file:/opt/robot_webrtc/current/deploy/board/README.md
+After=network-online.target robot_webrtc_data.service
+Wants=network-online.target robot_webrtc_data.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=cat
+Group=cat
+SupplementaryGroups=dialout audio video render
+WorkingDirectory=/opt/robot_webrtc/current
+EnvironmentFile=-/etc/robot_webrtc/robot_webrtc.env
+ExecStartPre=/opt/robot_webrtc/current/bin/check_ffmpeg_libx264.sh
+ExecStart=/opt/robot_webrtc/current/bin/run_av.sh
+Restart=on-failure
+RestartSec=2
+RestartPreventExitStatus=0
+TimeoutStopSec=15
+KillMode=mixed
+
+[Install]
+WantedBy=multi-user.target

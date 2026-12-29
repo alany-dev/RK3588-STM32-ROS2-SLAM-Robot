@@ -44,6 +44,7 @@ enum class ControlEventType
   kStatus,
   kNavGoal,
   kNavCancel,
+  kMediaAction,
   kUnknown,
 };
 
@@ -92,6 +93,9 @@ struct ControlEvent
   // `nav_goal_request` only: the validated frame and ordered waypoints.
   std::string frame_id;
   std::vector<NavPose> poses;
+  // `media_action_request` only: hold|retry|auto on all or one pipeline stage.
+  std::string media_action;
+  std::string media_target = "all";
 };
 
 struct ControlParseResult

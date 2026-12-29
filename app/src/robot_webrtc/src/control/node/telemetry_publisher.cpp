@@ -175,6 +175,60 @@ bool contains(const std::string & haystack, const char * needle)
 {
   return haystack.find(needle) != std::string::npos;
 }
+
+bool parse_int64_text(const std::string & text, int64_t & out)
+{
+  if (text.empty()) {
+    return false;
+  }
+  char * end = nullptr;
+  const int64_t value = static_cast<int64_t>(
+    std::strtoll(text.c_str(), &end, 10));
+  if (end != text.c_str() + text.size()) {
+    return false;
+  }
+  out = static_cast<int64_t>(value);
+  return true;
+}
+
+bool set_service_status(
+  TelemetryServices & services, const std::string & name,
+  const std::string & value)
+{
+  if (name == "capture") {
+    services.capture = value;
+    return true;
+  }
+  if (name == "isp") {
+    services.isp = value;
+    return true;
+  }
+  if (name == "rga") {
+    services.rga = value;
+    return true;
+  }
+  if (name == "eis") {
+    services.eis = value;
+    return true;
+  }
+  if (name == "mpp") {
+    services.mpp = value;
+    return true;
+  }
+  if (name == "rknn") {
+    services.rknn = value;
+    return true;
+  }
+  if (name == "audio") {
+    services.audio = value;
+    return true;
+  }
+  if (name == "webrtc") {
+    services.webrtc = value;
+    return true;
+  }
+  return false;
+}
 }  // namespace
 
 TelemetryPublisher::TelemetryPublisher(TelemetryPublisherConfig config)
@@ -237,35 +291,57 @@ void TelemetryPublisher::refresh_nav_state()
   }
 }
 
-std::string TelemetryPublisher::degraded_reason() const
+void TelemetryPublisher::refresh_degradation(int64_t mono_ns)
 {
-  std::string reason;
-  const auto add = [&reason](const char * name, const std::string & status) {
-      if (status == "degraded" || status == "error") {
-        if (!reason.empty()) {
-          reason += ",";
-        }
-        reason += name;
-        reason += "=";
-        reason += status;
-      }
-    };
-  add("av", services_.av);
-  add("rkaiq", services_.rkaiq);
-  add("can0", services_.can0);
-  add("audio", services_.audio);
-  add("encoder", services_.encoder);
-  add("npu", services_.npu);
-  if (diagnostics_level_ >= diagnostic_msgs::msg::DiagnosticStatus::ERROR &&
-    !diagnostics_summary_.empty())
-  {
-    if (!reason.empty()) {
-      reason += ";";
+  TelemetryState & state = stream_.state();
+  std::vector<TelemetryDegradedReason> reasons = av_degraded_reasons_;
+  const bool av_offline = !seen_av_diagnostics_ ||
+    (mono_ns > 0 && last_av_diag_mono_ns_ > 0 &&
+    mono_ns - last_av_diag_mono_ns_ > config_.av_offline_timeout_ns);
+  if (av_offline) {
+    const std::string offline_service = "av";
+    const std::array<const char *, 8> media_services = {
+      "capture", "isp", "rga", "eis", "mpp", "rknn", "audio", "webrtc"};
+    for (const char * name : media_services) {
+      const std::string key(name);
+      set_service_status(services_, key, "disabled");
     }
-    reason += "diagnostics:";
-    reason += diagnostics_summary_.substr(0, 120);
+    services_.av = "disabled";
+    services_.encoder = "disabled";
+    services_.npu = "disabled";
+    services_.rkaiq = "disabled";
+    TelemetryDegradedReason offline;
+    offline.reason = "av_offline";
+    offline.service = offline_service;
+    offline.since_ts = last_av_diag_mono_ns_ > 0 ?
+      state.ts_epoch_ms - std::max<int64_t>(0, mono_ns - last_av_diag_mono_ns_) /
+      1'000'000LL : state.ts_epoch_ms;
+    offline.last_error = "AV diagnostics stale";
+    offline.recovery_action = "wait for AV diagnostics";
+    reasons.push_back(std::move(offline));
+  } else if (!have_degrade_fields_) {
+    // Legacy diagnostics streams without ticket-22 degrade.* fields still
+    // surface their degraded services as structured entries.
+    const auto add_legacy = [&reasons](
+      const char * service, const std::string & status) {
+        if (status == "degraded" || status == "error") {
+          TelemetryDegradedReason entry;
+          entry.reason = std::string(service) + "_degraded";
+          entry.service = service;
+          entry.last_error = std::string(service) + "=" + status;
+          entry.recovery_action = "inspect diagnostics";
+          reasons.push_back(std::move(entry));
+        }
+      };
+    add_legacy("av", services_.av);
+    add_legacy("rkaiq", services_.rkaiq);
+    add_legacy("can0", services_.can0);
+    add_legacy("audio", services_.audio);
+    add_legacy("encoder", services_.encoder);
+    add_legacy("npu", services_.npu);
   }
-  return reason;
+  state.degraded_reasons = std::move(reasons);
+  state.health.services = services_;
 }
 
 void TelemetryPublisher::update_odom(const nav_msgs::msg::Odometry & odom)
@@ -390,7 +466,7 @@ void TelemetryPublisher::update_joints(const sensor_msgs::msg::JointState & join
 }
 
 void TelemetryPublisher::update_diagnostics(
-  const diagnostic_msgs::msg::DiagnosticArray & diagnostics)
+  const diagnostic_msgs::msg::DiagnosticArray & diagnostics, int64_t mono_ns)
 {
   if (diagnostics.status.empty()) {
     return;
@@ -410,6 +486,8 @@ void TelemetryPublisher::update_diagnostics(
     }
     const std::string name = lower_copy(status.name);
     if (status.name == "robot_webrtc_av") {
+      seen_av_diagnostics_ = true;
+      last_av_diag_mono_ns_ = mono_ns > 0 ? mono_ns : last_tick_mono_ns_;
       services_.av = level_to_service_health(level);
       std::string value;
       if (find_value(status, "encode.available", value)) {
@@ -451,6 +529,51 @@ void TelemetryPublisher::update_diagnostics(
         if (end != value.c_str() && std::isfinite(volume)) {
           audio.volume = std::max(0.0, volume);
         }
+      }
+      bool have_degrade_fields = false;
+      for (const auto & kv : status.values) {
+        const std::string prefix = "degrade.services.";
+        if (kv.key.rfind(prefix, 0) == 0) {
+          set_service_status(
+            services_, kv.key.substr(prefix.size()), kv.value);
+          have_degrade_fields = true;
+        }
+      }
+      if (have_degrade_fields) {
+        if (services_.mpp != "unknown") {services_.encoder = services_.mpp;}
+        if (services_.rknn != "unknown") {services_.npu = services_.rknn;}
+        if (services_.isp != "unknown") {services_.rkaiq = services_.isp;}
+      }
+      std::vector<TelemetryDegradedReason> parsed_reasons;
+      int64_t reason_count = 0;
+      if (find_value(status, "degrade.count", value) &&
+        parse_int64_text(value, reason_count))
+      {
+        have_degrade_fields = true;
+      }
+      reason_count = std::clamp<int64_t>(reason_count, 0, 32);
+      for (int64_t i = 0; i < reason_count; ++i) {
+        const std::string prefix = "degrade." + std::to_string(i) + ".";
+        TelemetryDegradedReason entry;
+        if (!find_value(status, prefix + "reason", entry.reason)) {
+          continue;
+        }
+        find_value(status, prefix + "service", entry.service);
+        std::string since_text;
+        if (find_value(status, prefix + "since_ts", since_text)) {
+          parse_int64_text(since_text, entry.since_ts);
+        }
+        find_value(status, prefix + "last_error", entry.last_error);
+        find_value(status, prefix + "recovery_action", entry.recovery_action);
+        std::string hold_text;
+        if (find_value(status, prefix + "manual_hold", hold_text)) {
+          entry.manual_hold = hold_text == "true";
+        }
+        parsed_reasons.push_back(std::move(entry));
+      }
+      if (have_degrade_fields) {
+        av_degraded_reasons_ = std::move(parsed_reasons);
+        have_degrade_fields_ = true;
       }
       if (have_enabled && !capture_enabled) {
         services_.rkaiq = "disabled";
@@ -704,6 +827,7 @@ void TelemetryPublisher::set_nav_state(const std::string & state)
 void TelemetryPublisher::tick(int64_t mono_ns, int64_t epoch_ns)
 {
   TelemetryState & state = stream_.state();
+  last_tick_mono_ns_ = mono_ns;
   health_due_this_tick_ = stream_.health_due(mono_ns);
   if (health_due_this_tick_) {
     if (board_health_enabled_) {
@@ -723,8 +847,7 @@ void TelemetryPublisher::tick(int64_t mono_ns, int64_t epoch_ns)
     }
     stream_.mark_health_sent(mono_ns);
   }
-  state.health.services = services_;
-  state.degraded_reason = degraded_reason();
+  refresh_degradation(mono_ns);
 
   if (global_map_pending_) {
     maps_.update_global(pending_global_);

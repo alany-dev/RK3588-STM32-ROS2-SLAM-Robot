@@ -45,6 +45,9 @@ struct CaptureDeviceConfig
   std::string ros_frame_id = "mix415_optical_frame";
   std::string camera_model = "imx415_cam0";
   std::string calibration_version;
+  // Ticket 22 fallback: V4L2 MMAP buffers copied into CPU-mapped pool slots
+  // instead of the mainline V4L2_MEMORY_DMABUF zero-copy path.
+  bool mmap_copy = false;
 };
 
 struct CaptureGeometry

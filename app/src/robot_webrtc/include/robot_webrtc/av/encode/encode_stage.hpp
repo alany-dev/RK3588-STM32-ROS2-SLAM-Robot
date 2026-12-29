@@ -24,6 +24,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -34,6 +35,7 @@
 #include "robot_webrtc/av/encode/video_encoder.hpp"
 #include "robot_webrtc/av/encode/video_scaler.hpp"
 #include "robot_webrtc/av/frame/frame_pool.hpp"
+#include "robot_webrtc/common/fallback/degradation.hpp"
 #include "robot_webrtc/common/metrics/latency_stats.hpp"
 #include "robot_webrtc/common/time/clock.hpp"
 
@@ -49,6 +51,17 @@ struct EncodeStageConfig
   size_t max_pending_frames = 2;
   // Default byte budget for each output (viewer) send queue.
   size_t max_queue_bytes = 4 * 1024 * 1024;
+  // Ticket 22 fallback: when MPP fails (init failure, encode timeout or
+  // consecutive put failures) switch to the software libx264 encoder at one
+  // of the bounded profiles (768x432@15 2 Mbps, 640x360@20 1.5 Mbps).
+  bool fallback_enabled = true;
+  std::function<std::unique_ptr<VideoEncoder>(std::string &)> primary_encoder_factory;
+  std::function<std::unique_ptr<VideoEncoder>(std::string &)> fallback_encoder_factory;
+  std::vector<VideoEncoderConfig> software_profiles;
+  int primary_failure_threshold = 3;
+  int64_t primary_encode_timeout_ns = 1'000'000'000LL;
+  double software_degrade_p95_ms = 40.0;
+  common::FallbackConfig recovery;
 };
 
 struct EncodeOutputStatus
@@ -102,6 +115,19 @@ struct EncodeStageStatus
   uint32_t height = 0;
   EncodeStageStats stats;
   VideoEncoderStats encoder;
+  bool fallback_active = false;
+  bool manual_hold = false;
+  std::string primary_error;
+  int software_profile_index = 0;
+  uint64_t fallback_switches = 0;
+  uint64_t primary_recoveries = 0;
+  uint64_t primary_probe_successes = 0;
+  uint64_t primary_probe_failures = 0;
+  // RGA/CPU scaler health (ticket 22).
+  bool scaler_hardware_active = false;
+  bool scaler_fallback = false;
+  bool scaler_manual_hold = false;
+  std::string scaler_error;
 };
 
 struct EncodeOutput
@@ -120,6 +146,12 @@ class EncodeStage
 public:
   EncodeStage(
     EncodeStageConfig config, std::unique_ptr<VideoEncoder> encoder,
+    common::NowFn now_fn = common::monotonic_now_ns,
+    std::unique_ptr<VideoScaler> scaler = nullptr);
+  EncodeStage(
+    EncodeStageConfig config,
+    std::function<std::unique_ptr<VideoEncoder>(std::string &)> primary_factory,
+    std::function<std::unique_ptr<VideoEncoder>(std::string &)> fallback_factory,
     common::NowFn now_fn = common::monotonic_now_ns,
     std::unique_ptr<VideoScaler> scaler = nullptr);
   ~EncodeStage();
@@ -148,6 +180,16 @@ public:
 
   EncodeStageStats stats() const;
   EncodeStageStatus status() const;
+
+  // Manual degradation controls for the encoder (mpp) or scaler (rga).
+  // action is "hold", "retry" or "auto".
+  bool apply_manual_action(
+    const std::string & action, const std::string & service, std::string & error);
+  // Acceptance-only fault injection: force the running primary encoder into
+  // the software fallback on the worker thread (used by the AV node's
+  // fault_injection_enabled debug topic; normal deployments never call it).
+  void force_primary_failure(const std::string & error);
+  void force_scaler_failure(const std::string & error);
 
 private:
   struct PendingFrame
@@ -180,14 +222,58 @@ private:
   void dispatchAccessUnit(VideoAccessUnit unit);
   void target_geometry(
     const FrameLease & lease, uint32_t & width, uint32_t & height) const;
+  bool initEncoders(std::string & error);
+  bool openFallbackEncoder(std::string & error);
+  void switchToFallback(const std::string & error);
+  void pollProbeCandidate(int64_t now_ns);
+  void recordProbeSuccess(int64_t now_ns);
+  void recordProbeFailure(int64_t now_ns, const std::string & error);
+  bool commitPrimary(std::string & error);
+  void applyControlFlags(int64_t now_ns);
+  void maybeDegradeSoftwareProfile(int64_t now_ns);
+  void closeProbeCandidate();
+
+  struct ProbeCandidate
+  {
+    std::unique_ptr<VideoEncoder> encoder;
+    int64_t submit_ns = 0;
+    VideoEncoderConfig config;
+  };
 
   EncodeStageConfig config_;
   std::unique_ptr<VideoEncoder> encoder_;
   std::unique_ptr<VideoScaler> scaler_;
   common::NowFn now_fn_;
+  std::vector<VideoEncoderConfig> software_profiles_;
+  bool encoder_from_factory_ = false;
 
   std::atomic<bool> running_{false};
   bool started_ = false;
+
+  // Cross-thread degradation state (guarded by state_mutex_).
+  mutable std::mutex state_mutex_;
+  bool fallback_active_ = false;
+  bool manual_hold_ = false;
+  bool manual_retry_requested_ = false;
+  bool auto_requested_ = false;
+  bool force_primary_failure_requested_ = false;
+  std::string force_primary_failure_error_;
+  bool probe_waiting_ = false;
+  bool manual_retry_active_ = false;
+  std::string primary_error_;
+  int software_profile_index_ = 0;
+  uint64_t fallback_switches_ = 0;
+  uint64_t primary_recoveries_ = 0;
+  uint64_t primary_probe_successes_ = 0;
+  uint64_t primary_probe_failures_ = 0;
+  int primary_failure_streak_ = 0;
+  int probe_healthy_count_ = 0;
+  int64_t last_probe_healthy_ns_ = 0;
+  int64_t next_probe_ns_ = 0;
+  int64_t probe_backoff_ns_ = 30'000'000'000LL;
+  ProbeCandidate probe_candidate_;
+  int64_t software_window_start_ns_ = 0;
+  std::deque<double> software_window_latency_ms_;
 
   mutable std::mutex input_mutex_;
   std::condition_variable input_cv_;
