@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Synchronize the robot_webrtc code to an isolated RK3588 workspace, then (by
-# default) build it with Jazzy and run the gtest suite.  This is the canonical
-# code sync script between the VMware checkout and the networked LubanCat-5
-# board; do not upload files one-by-one.
+# Synchronize robot_webrtc code from the local workstation checkout to an
+# isolated RK3588 workspace, then (by default) build it with Jazzy and run its
+# smoke gtests. This is the canonical code sync to the networked LubanCat-5
+# board; edit locally, sync with this script, and do not upload files one-by-one.
+# Environment rules: docs/development/DEVELOPMENT-ENVIRONMENTS.md.
 #
 # Synced trees:
 #   app/src/robot_webrtc/  -> $REMOTE_ROOT/src/robot_webrtc/

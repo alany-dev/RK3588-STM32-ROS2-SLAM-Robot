@@ -1,6 +1,6 @@
 # YOLO26 GPU 剪枝 + 蒸馏训练轨（WP5）smoke 记录
 
-本目录是票 19 WP5 的 GPU 服务器（`lj@10.99.16.13` / ai3090）环境、剪枝与蒸馏最小可行 smoke 脚本。
+本目录是票 19 WP5 的 GPU 服务器（ai3090）环境、剪枝与蒸馏最小可行 smoke 脚本。**环境入口与工作规范以 [开发、板端验证与 GPU 训练环境](../../../../docs/development/DEVELOPMENT-ENVIRONMENTS.md) 为准：当前从本机用 `ssh -i ~/.ssh/robot_gpu_ai3090_ed25519 lj@192.168.188.2` 连接，模型训练只在 GPU 执行，凭据不入库。** 下面的环境、测量与路径是 2026-12-24 票 19 的历史记录/smoke 证据，不是票 25 的领域训练结果；票 25 使用独立工作目录，不覆盖 `t19`。
 结果与原始 JSON 在 `../results/ablation/wp5_gpu_readiness.md` 与 `../results/raw/ablation/wp5_gpu_readiness/`。
 
 ## 环境（2026-12-24 实测）
@@ -62,18 +62,18 @@
 ## 复现命令
 
 ```bash
-# 在 vmware 上执行（已同步脚本到 lab /hd_2t/lj/t19/scripts/）
-ssh lj@10.99.16.13 'bash /hd_2t/lj/t19/scripts/run_smoke.sh'
+# 从本机执行（已同步脚本到 GPU 的 /hd_2t/lj/t19/scripts/）
+ssh -i ~/.ssh/robot_gpu_ai3090_ed25519 lj@192.168.188.2 'bash /hd_2t/lj/t19/scripts/run_smoke.sh'
 
 # 单独运行剪枝（例：n-seg 10% 档，plain root scope）
-ssh lj@10.99.16.13 '/hd_2t/lj/t19/venv/bin/python -u /hd_2t/lj/t19/scripts/prune_smoke.py \
+ssh -i ~/.ssh/robot_gpu_ai3090_ed25519 lj@192.168.188.2 '/hd_2t/lj/t19/venv/bin/python -u /hd_2t/lj/t19/scripts/prune_smoke.py \
   --model /hd_2t/lj/t19/weights/yolo26n-seg.pt --ratio 0.25 --imgsz 640 \
   --round-to 16 --min-channels 64 --root-scope plain --device cpu \
   --out /hd_2t/lj/t19/logs/prune_seg_n_p10.json --save /hd_2t/lj/t19/logs/pruned_seg_n_p10.pt'
 
 # 单独运行蒸馏 smoke（GPU，2 iters）
 GPU=3
-ssh lj@10.99.16.13 "CUDA_VISIBLE_DEVICES=$GPU /hd_2t/lj/t19/venv/bin/python -u /hd_2t/lj/t19/scripts/distill_smoke.py \
+ssh -i ~/.ssh/robot_gpu_ai3090_ed25519 lj@192.168.188.2 "CUDA_VISIBLE_DEVICES=$GPU /hd_2t/lj/t19/venv/bin/python -u /hd_2t/lj/t19/scripts/distill_smoke.py \
   --teacher /hd_2t/lj/t19/weights/yolo26m-seg.pt --student /hd_2t/lj/t19/weights/yolo26n-seg.pt \
   --data-root /hd_2t/lj/t19/data/coco16 --imgsz 640 --batch 2 --iters 2 --lr 1e-4 --device cuda:0 \
   --out /hd_2t/lj/t19/logs/distill_seg_m_to_n_gpu.json"

@@ -8,7 +8,7 @@ admin 踢出会话，以及无浏览器控制台报错；并从 `/robot_webrtc/c
 
 ## 运行（板端 + VM）
 
-0. VMware 仓库根目录执行 `bash tools/sync_code_to_board.sh --sync-only` 把 `web/` 与 `tools/webrtc/`
+0. 本机仓库根目录执行 `bash tools/sync_code_to_board.sh --sync-only` 把 `web/` 与 `tools/webrtc/`
    （含本驱动和共享 CDP 辅助 `tools/webrtc/common/cdp_console.py`）同步到板端 `/home/cat/work/robot-webrtc/`；
    板端命令从该工作区运行，不再手工逐文件拷贝。
 1. VM 启动信令（HTTP 给设备用 `ws://192.168.188.5:18000/ws`；浏览器经同 hub 的 Caddy HTTPS

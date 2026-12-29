@@ -10,7 +10,7 @@
 
 ## 运行（板端 + VM）
 
-0. **VMware 仓库根目录同步代码到板端**（统一走同步脚本）：
+0. **本机仓库根目录同步代码到板端**（统一走同步脚本；环境约定见 `docs/development/DEVELOPMENT-ENVIRONMENTS.md`）：
    ```bash
    # 只改 web/tools/验收脚本时
    bash tools/sync_code_to_board.sh --sync-only

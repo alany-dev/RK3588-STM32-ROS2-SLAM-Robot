@@ -3,7 +3,7 @@
 ## 部署代码到 RK3588
 
 ```bash
-# VMware 仓库根目录运行：只同步 CAN gateway 与 MCP2515 overlay 到板端隔离目录，
+# 本机仓库根目录运行：只同步 CAN gateway 与 MCP2515 overlay 到板端隔离目录，
 # 并完成 Jazzy 构建、协议测试和活动 overlay 合并验证。
 bash tools/sync_build_can_gateway.sh
 ```
@@ -34,17 +34,17 @@ sudo bash /home/cat/work/robot-can-gateway/rollback_mcp2515_overlay.sh
 
 ## 部署 robot_webrtc 到 RK3588（同步代码脚本）
 
-VMware 与 RK3588 已组网；**所有代码同步都必须走 `tools/sync_code_to_board.sh`（或同等的 rsync）**，不要逐个文件 scp/base64 上传。脚本用 rsync 把 `app/src/robot_webrtc/`、`web/`（控制台页面）和 `tools/webrtc/`（验收驱动、夹具、结果与基准工具）同步到板端隔离工作区，默认 `/home/cat/work/robot-webrtc`（可用 `ROBOT_BOARD_WORKSPACE` 覆盖），随后解包音频开发包、用 Jazzy 构建并跑音频 gtest：
+代码在本机编写，板端只做同步后的编译、测试和验收；模型训练等 GPU 工作见[开发、板端验证与 GPU 训练环境](../docs/development/DEVELOPMENT-ENVIRONMENTS.md)。**所有板端代码同步都必须走 `tools/sync_code_to_board.sh`（或同等的 rsync）**，不要逐个文件 scp/base64 上传。脚本用 rsync 把 `app/src/robot_webrtc/`、`web/`（控制台页面）和 `tools/webrtc/`（验收驱动、夹具、结果与基准工具）同步到板端隔离工作区，默认 `/home/cat/work/robot-webrtc`（可用 `ROBOT_BOARD_WORKSPACE` 覆盖），随后解包音频开发包、用 Jazzy 构建并跑音频/能力 gtest：
 
 ```bash
-# VMware 仓库根目录运行：同步 + 构建 + 测试
+# 本机仓库根目录运行：同步 + 构建 + smoke gtest
 ROBOT_WEBRTC_AUDIO_SOAK_SECONDS=600 bash tools/sync_code_to_board.sh
 
 # 只同步代码（不构建、不跑测试；改 web/ 或验收脚本时使用）
 bash tools/sync_code_to_board.sh --sync-only
 ```
 
-设置 `ROBOT_WEBRTC_AUDIO_SOAK_SECONDS=600` 追加 10 分钟真实 ALSA 浸泡（板端喇叭接口损坏，只验证播放流与管线稳定，不做发声验证）。板端工作区用 `.dsh-robot-webrtc-workspace` 标记（v2），拒绝覆盖未标记目录；SSH 默认沿用 `~/.ssh/robot_can_gateway_lubancat_ed25519`，板端 libdatachannel 复用 `/home/cat/local`。同步后验收驱动位于板端 `/home/cat/work/robot-webrtc/tools/webrtc/ticketNN/`，共享 CDP 辅助在 `tools/webrtc/common/`。
+设置 `ROBOT_WEBRTC_AUDIO_SOAK_SECONDS=600` 追加 10 分钟真实 ALSA 浸泡（板端喇叭接口损坏，只验证播放流与管线稳定，不做发声验证）。板端工作区用 `.dsh-robot-webrtc-workspace` 标记（v2），拒绝覆盖未标记目录；SSH 使用本机已配置的 `~/.ssh/robot_can_gateway_lubancat_ed25519`（脚本为 `BatchMode=yes`，不接收交互密码；可用 `ROBOT_BOARD_KEY` 覆盖），无需在命令里写密码。板端 libdatachannel 复用 `/home/cat/local`。同步后验收驱动位于板端 `/home/cat/work/robot-webrtc/tools/webrtc/ticketNN/`，共享 CDP 辅助在 `tools/webrtc/common/`。worktree、规格与 Git 元数据不同步；证据需取回本机后才能用于关闭工单。GPU 密钥与命令见[环境约定](../docs/development/DEVELOPMENT-ENVIRONMENTS.md)。
 
 ## 运行时标定（CAN v6，兼容 v5 标定帧）
 

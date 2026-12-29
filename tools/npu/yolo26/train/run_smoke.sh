@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # WP5 GPU readiness / pruning / distillation smoke test runner.
-# Executed from vmware: ssh lj@10.99.16.13 'bash /hd_2t/lj/t19/scripts/run_smoke.sh'
+# Run from local workstation: ssh -i ~/.ssh/robot_gpu_ai3090_ed25519 lj@192.168.188.2 'bash /hd_2t/lj/t19/scripts/run_smoke.sh'
 set -euo pipefail
 BASE=/hd_2t/lj/t19
 PY=$BASE/venv/bin/python
