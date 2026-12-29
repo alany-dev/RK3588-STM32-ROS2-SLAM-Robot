@@ -67,6 +67,11 @@ public:
   // `utilisation` is the current in-flight/ring occupancy in [0, 1].
   // Returns true when the ladder changed level or stride.
   bool observe(int64_t now_ns, bool overloaded, double utilisation);
+  // Force one ladder step down (used after consecutive RKNN failures or a
+  // 2 s inference timeout).  Returns true when the level/stride changed.
+  bool escalate_now();
+  // Reset to the configured normal operating level (manual retry primary).
+  void reset();
 
   PerceptionDegradeLevel level() const {return level_;}
   uint32_t stride() const {return stride_;}

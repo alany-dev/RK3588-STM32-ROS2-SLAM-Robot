@@ -1,0 +1,24 @@
+[Unit]
+Description=robot_webrtc Data node (WebRTC control, arbitration, telemetry)
+Documentation=file:/opt/robot_webrtc/current/deploy/board/README.md
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=cat
+Group=cat
+SupplementaryGroups=dialout audio video render
+WorkingDirectory=/opt/robot_webrtc/current
+EnvironmentFile=-/etc/robot_webrtc/robot_webrtc.env
+ExecStart=/opt/robot_webrtc/current/bin/run_data.sh
+Restart=on-failure
+RestartSec=2
+RestartPreventExitStatus=0
+TimeoutStopSec=15
+KillMode=mixed
+
+[Install]
+WantedBy=multi-user.target

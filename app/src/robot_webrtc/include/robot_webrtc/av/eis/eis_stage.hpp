@@ -58,7 +58,7 @@ struct EisStageConfig
   uint8_t imu_dlpf = 3;
   uint8_t imu_rate_div = 0;
   int64_t recovery_stable_ns = 2'000'000'000;
-  int64_t gpu_retry_ns = 5'000'000'000;
+  int64_t gpu_retry_ns = 30'000'000'000LL;
   int64_t calibration_reload_ns = 5'000'000'000;
   double stabilization_tau_s = 0.5;
   uint32_t warp_rows = 9;
@@ -113,6 +113,7 @@ struct EisStageStatus
   ImuHealth imu;
   bool output_ready = false;
   std::string output_error;
+  bool manual_hold = false;
 };
 
 // Stabilization stage between capture and every downstream consumer
@@ -155,6 +156,8 @@ public:
   EisStageStatus status(int64_t now_ns) const;
   FramePoolStats output_pool_stats() const;
   ImuReader * imu_reader() const {return imu_reader_.get();}
+  // Ticket 22 manual degradation controls: hold|retry|auto.
+  bool apply_manual_action(const std::string & action, std::string & error);
 
 private:
   struct Buffers
@@ -220,6 +223,9 @@ private:
   mutable std::mutex output_mutex_;
 
   std::atomic<bool> running_{false};
+  std::atomic<bool> manual_hold_{false};
+  std::atomic<bool> manual_retry_requested_{false};
+  std::atomic<bool> auto_requested_{false};
   std::thread worker_thread_;
 };
 }  // namespace robot_webrtc::av

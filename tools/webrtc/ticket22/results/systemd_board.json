@@ -1,0 +1,114 @@
+{
+  "schema": "ticket22-systemd-deployment-check-v1",
+  "units_dir": "/home/cat/work/robot-webrtc/deploy/board",
+  "checks": {
+    "data.restart_on_failure": {
+      "key": "Service.Restart",
+      "value": "on-failure",
+      "ok": true
+    },
+    "data.restart_sec_2s": {
+      "key": "Service.RestartSec",
+      "value": "2",
+      "ok": true
+    },
+    "data.start_limit_interval_60s": {
+      "key": "Unit.StartLimitIntervalSec",
+      "value": "60",
+      "ok": true
+    },
+    "data.start_limit_burst_5": {
+      "key": "Unit.StartLimitBurst",
+      "value": "5",
+      "ok": true
+    },
+    "data.exec_start_wrapper": {
+      "key": "Service.ExecStart",
+      "value": "/opt/robot_webrtc/current/bin/run_data.sh",
+      "ok": true
+    },
+    "av.restart_on_failure": {
+      "key": "Service.Restart",
+      "value": "on-failure",
+      "ok": true
+    },
+    "av.restart_sec_2s": {
+      "key": "Service.RestartSec",
+      "value": "2",
+      "ok": true
+    },
+    "av.start_limit_interval_60s": {
+      "key": "Unit.StartLimitIntervalSec",
+      "value": "60",
+      "ok": true
+    },
+    "av.start_limit_burst_5": {
+      "key": "Unit.StartLimitBurst",
+      "value": "5",
+      "ok": true
+    },
+    "av.exec_start_wrapper": {
+      "key": "Service.ExecStart",
+      "value": "/opt/robot_webrtc/current/bin/run_av.sh",
+      "ok": true
+    },
+    "av.ffmpeg_libx264_gate": {
+      "key": "Service.ExecStartPre",
+      "value": "/opt/robot_webrtc/current/bin/check_ffmpeg_libx264.sh",
+      "ok": true
+    },
+    "av.after_includes_data": {
+      "key": "Unit.After",
+      "value": "network-online.target robot_webrtc_data.service",
+      "ok": true
+    },
+    "av.wants_includes_data": {
+      "key": "Unit.Wants",
+      "value": "network-online.target robot_webrtc_data.service",
+      "ok": true
+    },
+    "gate.executable": {
+      "value": "/home/cat/work/robot-webrtc/deploy/board/check_ffmpeg_libx264.sh",
+      "ok": true
+    },
+    "gate.libx264_present": {
+      "exit": 0,
+      "stderr": "",
+      "ok": true
+    },
+    "wrap.run_av.sh": {
+      "exists": true,
+      "syntax": true
+    },
+    "wrap.run_data.sh": {
+      "exists": true,
+      "syntax": true
+    },
+    "live": {
+      "skipped": true,
+      "reason": "run with --live as root"
+    },
+    "user_live": {
+      "start_both": {
+        "data": true,
+        "av": true
+      },
+      "pids": {
+        "data": 73189,
+        "av": 73211
+      },
+      "data_before_av": true,
+      "av_after_data_property": true,
+      "av_auto_restart": {
+        "active": true,
+        "old_pid": 73211,
+        "new_pid": 73290,
+        "data_pid_unchanged": true
+      },
+      "stop_stays_stopped": true,
+      "start_again": true
+    }
+  },
+  "errors": [],
+  "passed": true
+}

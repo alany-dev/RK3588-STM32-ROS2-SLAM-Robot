@@ -185,8 +185,18 @@ public:
       config_.now_fn = common::monotonic_now_ns;
     }
     config_.output_buffers = std::max<size_t>(config_.output_buffers, 2);
+    std::string config_error;
+    if (!common::valid_fallback_config(config_.recovery, config_error)) {
+      config_.recovery = common::FallbackConfig();
+    }
+    config_.failure_threshold = std::max(1, config_.failure_threshold);
+    config_.failure_timeout_ns = std::max<int64_t>(
+      1'000'000LL, config_.failure_timeout_ns);
+    probe_backoff_ns_ = config_.recovery.probe_interval_ns;
 #if ROBOT_WEBRTC_HAVE_RGA
-    hardware_.store(config_.prefer_hardware);
+    hardware_built_ = true;
+    hardware_requested_ = config_.prefer_hardware;
+    hardware_.store(hardware_requested_);
 #else
     hardware_.store(false);
 #endif
@@ -195,6 +205,74 @@ public:
   const char * name() const override
   {
     return hardware_.load() ? "rga" : "software";
+  }
+
+  VideoScalerStatus status() const override
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    VideoScalerStatus out;
+    out.hardware_built = hardware_built_;
+    out.hardware_requested = hardware_requested_;
+    out.hardware_active = hardware_.load() && !fallback_active_;
+    out.fallback_active = fallback_active_;
+    out.manual_hold = manual_hold_;
+    out.error = last_error_;
+    out.rga_failures = rga_failures_;
+    out.fallbacks = fallbacks_;
+    out.recoveries = recoveries_;
+    return out;
+  }
+
+  bool apply_manual_action(
+    const std::string & action, std::string & error) override
+  {
+    error.clear();
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (action == "hold") {
+      if (!fallback_active_) {
+        error = "rga is not degraded";
+        return false;
+      }
+      manual_hold_ = true;
+      manual_retry_active_ = false;
+      return true;
+    }
+    if (action == "retry") {
+      if (!fallback_active_) {
+        error = "rga is not degraded";
+        return false;
+      }
+      manual_hold_ = true;
+      manual_retry_active_ = true;
+      healthy_count_ = 0;
+      last_healthy_ns_ = 0;
+      next_probe_ns_ = config_.now_fn ? config_.now_fn() : 0;
+      return true;
+    }
+    if (action == "auto") {
+      manual_hold_ = false;
+      manual_retry_active_ = false;
+      healthy_count_ = 0;
+      last_healthy_ns_ = 0;
+      probe_backoff_ns_ = config_.recovery.probe_interval_ns;
+      if (fallback_active_ && config_.now_fn) {
+        next_probe_ns_ = config_.now_fn() + probe_backoff_ns_;
+      }
+      return true;
+    }
+    error = "unknown action " + action;
+    return false;
+  }
+
+  void force_fallback_for_test(const std::string & error) override
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (fallback_active_) {
+      return;
+    }
+    const int64_t now_ns = config_.now_fn ? config_.now_fn() : 0;
+    enter_fallback_locked(now_ns, error.empty() ? "injected RGA failure" : error);
+    hardware_.store(false);
   }
 
   bool scale(
@@ -220,6 +298,7 @@ public:
       return false;
     }
     std::lock_guard<std::mutex> lock(mutex_);
+    const int64_t now_ns = config_.now_fn ? config_.now_fn() : 0;
     if (!ensure_geometry_locked(width, height, error)) {
       return false;
     }
@@ -245,13 +324,80 @@ public:
     Slot & slot = slots_.at(lease.slot());
     uint8_t * destination = slot_data(slot);
     bool scaled = false;
-    if (hardware_.load()) {
+    bool attempt_rga = hardware_.load() && !fallback_active_;
+    if (fallback_active_ && hardware_built_ && config_.now_fn &&
+      (!manual_hold_ || manual_retry_active_))
+    {
+      if (manual_retry_active_ || (healthy_count_ > 0 &&
+        now_ns >= next_probe_ns_) ||
+        (healthy_count_ == 0 && now_ns >= next_probe_ns_))
+      {
+        attempt_rga = true;
+      }
+    }
+    if (attempt_rga) {
+      const int64_t start_ns = config_.now_fn ? config_.now_fn() : 0;
       std::string rga_error;
       const int destination_fd = slot.dma.valid() ? slot.dma.fd() : -1;
       scaled = scale_rga_locked(
         source, destination_fd, destination, width, height, rga_error);
+      const int64_t end_ns = config_.now_fn ? config_.now_fn() : 0;
+      const int64_t elapsed_ns = end_ns >= start_ns ? end_ns - start_ns : 0;
+      const bool timed_out = config_.now_fn && elapsed_ns >=
+        config_.failure_timeout_ns;
       if (!scaled) {
-        hardware_.store(false);
+        rga_failures_++;
+        last_error_ = rga_error.empty() ? "RGA scale failed" : rga_error;
+        if (fallback_active_) {
+          healthy_count_ = 0;
+          last_healthy_ns_ = 0;
+          manual_retry_active_ = false;
+          probe_backoff_ns_ = std::min(
+            config_.recovery.probe_max_backoff_ns,
+            probe_backoff_ns_ > config_.recovery.probe_max_backoff_ns / 2 ?
+            config_.recovery.probe_max_backoff_ns : probe_backoff_ns_ * 2);
+          next_probe_ns_ = now_ns + probe_backoff_ns_;
+        } else {
+          failure_streak_++;
+          if (failure_streak_ >= config_.failure_threshold || timed_out) {
+            enter_fallback_locked(now_ns, last_error_);
+            hardware_.store(false);
+          }
+        }
+      } else if (timed_out) {
+        // A completed RGA call over the timeout budget is treated as a failure
+        // for fallback accounting, while the produced frame is still usable.
+        rga_failures_++;
+        last_error_ = "RGA scale timeout";
+        if (!fallback_active_) {
+          failure_streak_++;
+          if (failure_streak_ >= config_.failure_threshold || timed_out) {
+            enter_fallback_locked(now_ns, last_error_);
+            hardware_.store(false);
+          }
+        }
+      } else if (fallback_active_) {
+        if (healthy_count_ == 0 || now_ns - last_healthy_ns_ >=
+          config_.recovery.healthy_window_spacing_ns)
+        {
+          healthy_count_++;
+          last_healthy_ns_ = now_ns;
+        }
+        if (healthy_count_ >= config_.recovery.healthy_windows) {
+          fallback_active_ = false;
+          manual_hold_ = false;
+          manual_retry_active_ = false;
+          healthy_count_ = 0;
+          last_healthy_ns_ = 0;
+          probe_backoff_ns_ = config_.recovery.probe_interval_ns;
+          recoveries_++;
+          hardware_.store(true);
+        } else {
+          next_probe_ns_ = now_ns + std::max<int64_t>(
+            1, config_.recovery.healthy_window_spacing_ns);
+        }
+      } else {
+        failure_streak_ = 0;
       }
     }
     if (!scaled) {
@@ -294,6 +440,18 @@ private:
     return slot.host.empty() ? nullptr : slot.host.data();
   }
 
+  void enter_fallback_locked(int64_t now_ns, const std::string & error)
+  {
+    fallback_active_ = true;
+    failure_streak_ = 0;
+    healthy_count_ = 0;
+    last_healthy_ns_ = 0;
+    probe_backoff_ns_ = config_.recovery.probe_interval_ns;
+    next_probe_ns_ = now_ns + probe_backoff_ns_;
+    fallbacks_++;
+    last_error_ = error;
+  }
+
   bool ensure_geometry_locked(
     uint32_t width, uint32_t height, std::string & error)
   {
@@ -314,7 +472,7 @@ private:
     auto pool = std::make_unique<FramePool>(
       count, "scale", 5'000'000'000LL);
     std::vector<Slot> slots(count);
-    bool hardware = hardware_.load();
+    bool hardware = ROBOT_WEBRTC_HAVE_RGA != 0 && config_.prefer_hardware;
     for (size_t i = 0; i < count; ++i) {
       int fd = -1;
       void * data = nullptr;
@@ -425,7 +583,21 @@ private:
 
   VideoScalerConfig config_;
   std::atomic<bool> hardware_{false};
-  std::mutex mutex_;
+  bool hardware_built_ = false;
+  bool hardware_requested_ = false;
+  bool fallback_active_ = false;
+  bool manual_hold_ = false;
+  bool manual_retry_active_ = false;
+  int failure_streak_ = 0;
+  int healthy_count_ = 0;
+  int64_t last_healthy_ns_ = 0;
+  int64_t next_probe_ns_ = 0;
+  int64_t probe_backoff_ns_ = 30'000'000'000LL;
+  uint64_t rga_failures_ = 0;
+  uint64_t fallbacks_ = 0;
+  uint64_t recoveries_ = 0;
+  std::string last_error_;
+  mutable std::mutex mutex_;
   std::unique_ptr<FramePool> pool_;
   std::vector<Slot> slots_;
   uint32_t width_ = 0;

@@ -56,6 +56,34 @@ std::vector<EncodeDiagnosticField> encode_diagnostics_fields(
   add(
     fields, "encode.error",
     status.error.empty() ? fallback_error : status.error);
+  add(fields, "encode.fallback_active", status.fallback_active ? "true" : "false");
+  add(fields, "encode.manual_hold", status.manual_hold ? "true" : "false");
+  add(fields, "encode.primary_error", status.primary_error);
+  add(
+    fields, "encode.software_profile_index",
+    std::to_string(status.software_profile_index));
+  add(
+    fields, "encode.fallback_switches",
+    std::to_string(status.fallback_switches));
+  add(
+    fields, "encode.primary_recoveries",
+    std::to_string(status.primary_recoveries));
+  add(
+    fields, "encode.primary_probe_successes",
+    std::to_string(status.primary_probe_successes));
+  add(
+    fields, "encode.primary_probe_failures",
+    std::to_string(status.primary_probe_failures));
+  add(
+    fields, "encode.scaler_hardware_active",
+    status.scaler_hardware_active ? "true" : "false");
+  add(
+    fields, "encode.scaler_fallback",
+    status.scaler_fallback ? "true" : "false");
+  add(
+    fields, "encode.scaler_manual_hold",
+    status.scaler_manual_hold ? "true" : "false");
+  add(fields, "encode.scaler_error", status.scaler_error);
   add(fields, "encode.width", std::to_string(status.width));
   add(fields, "encode.height", std::to_string(status.height));
   add(fields, "encode.fps", std::to_string(status.config.fps));

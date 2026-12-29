@@ -198,6 +198,7 @@ struct PerceptionStageStatus
   std::string depth_model_path;
   uint32_t seg_workers = 0;
   uint32_t depth_workers = 0;
+  bool manual_hold = false;
   PerceptionStageStats stats;
 };
 
@@ -243,6 +244,8 @@ public:
 
   PerceptionStageStats stats() const;
   PerceptionStageStatus status(int64_t now_ns) const;
+  // Ticket 22 manual degradation controls: hold|retry|auto.
+  bool apply_manual_action(const std::string & action, std::string & error);
 
 private:
   struct Impl;

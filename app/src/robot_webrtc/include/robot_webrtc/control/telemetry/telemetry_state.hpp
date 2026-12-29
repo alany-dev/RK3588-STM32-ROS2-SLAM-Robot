@@ -30,7 +30,7 @@
 // and JSON serialization: no ROS types, no transport types.
 namespace robot_webrtc::control
 {
-constexpr int kTelemetryStateSchemaVersion = 1;
+constexpr int kTelemetryStateSchemaVersion = 2;
 constexpr size_t kTelemetryStateMaxBytes = 16 * 1024;
 
 struct TelemetryPose
@@ -106,6 +106,24 @@ struct TelemetryServices
   std::string audio = "unknown";
   std::string encoder = "unknown";
   std::string npu = "unknown";
+  // Ticket 22 per-stage status (ok|degraded|disabled).
+  std::string capture = "unknown";
+  std::string isp = "unknown";
+  std::string rga = "unknown";
+  std::string eis = "unknown";
+  std::string mpp = "unknown";
+  std::string rknn = "unknown";
+  std::string webrtc = "unknown";
+};
+
+struct TelemetryDegradedReason
+{
+  std::string reason;
+  std::string service;
+  int64_t since_ts = 0;
+  std::string last_error;
+  std::string recovery_action;
+  bool manual_hold = false;
 };
 
 struct TelemetryHealth
@@ -139,7 +157,7 @@ struct TelemetryState
   int64_t ts_mono_ms = 0;
   int64_t ts_epoch_ms = 0;
   std::string session_role;
-  std::string degraded_reason;
+  std::vector<TelemetryDegradedReason> degraded_reasons;
   TelemetryPose pose;
   TelemetryNav nav;
   TelemetryVehicle vehicle;

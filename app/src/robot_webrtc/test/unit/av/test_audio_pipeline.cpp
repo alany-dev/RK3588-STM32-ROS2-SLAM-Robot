@@ -473,6 +473,64 @@ TEST(AudioPipelineTest, FallsBackToPlughwAndRecoversWhenDeviceAppears)
   EXPECT_EQ(missing->status().encoded_packets, 1u);
 }
 
+TEST(AudioPipelineTest, ProbesPrimaryEveryThirtySecondsAndHonorsManualHold)
+{
+  Harness auto_probe;
+  auto_probe.io->fail_devices = {"hw:0,0"};
+  auto pipeline = auto_probe.make();
+  std::string error;
+  ASSERT_TRUE(pipeline->open(error)) << error;
+  EXPECT_EQ(pipeline->status().device, "plughw:0,0");
+  EXPECT_TRUE(pipeline->status().fallback_active);
+  auto_probe.io->fail_devices.clear();
+  auto_probe.now_ns += 29'000'000'000LL;
+  pipeline->process_period();
+  EXPECT_EQ(pipeline->status().device, "plughw:0,0");
+  auto_probe.now_ns += 1'000'000'000LL;
+  pipeline->process_period();
+  EXPECT_EQ(pipeline->status().device, "hw:0,0");
+  EXPECT_FALSE(pipeline->status().fallback_active);
+  pipeline->close();
+
+  Harness manual;
+  manual.io->fail_devices = {"hw:0,0"};
+  auto held = manual.make();
+  ASSERT_TRUE(held->open(error)) << error;
+  EXPECT_EQ(held->status().device, "plughw:0,0");
+  EXPECT_TRUE(held->apply_manual_action("hold", error)) << error;
+  manual.io->fail_devices.clear();
+  manual.now_ns += 120'000'000'000LL;
+  held->process_period();
+  EXPECT_EQ(held->status().device, "plughw:0,0");
+  EXPECT_TRUE(held->status().fallback_active);
+  EXPECT_TRUE(held->apply_manual_action("retry", error)) << error;
+  held->process_period();
+  held->process_period();
+  EXPECT_EQ(held->status().device, "hw:0,0");
+  EXPECT_FALSE(held->status().fallback_active);
+  EXPECT_TRUE(held->apply_manual_action("auto", error)) << error;
+  held->close();
+
+  Harness released;
+  released.io->fail_devices = {"hw:0,0"};
+  auto auto_held = released.make();
+  ASSERT_TRUE(auto_held->open(error)) << error;
+  EXPECT_TRUE(auto_held->apply_manual_action("hold", error)) << error;
+  released.io->fail_devices.clear();
+  released.now_ns += 60'000'000'000LL;
+  auto_held->process_period();
+  EXPECT_EQ(auto_held->status().device, "plughw:0,0");
+  EXPECT_TRUE(auto_held->apply_manual_action("auto", error)) << error;
+  auto_held->process_period();
+  released.now_ns += 29'000'000'000LL;
+  auto_held->process_period();
+  EXPECT_EQ(auto_held->status().device, "plughw:0,0");
+  released.now_ns += 1'000'000'000LL;
+  auto_held->process_period();
+  EXPECT_EQ(auto_held->status().device, "hw:0,0");
+  auto_held->close();
+}
+
 TEST(AudioPipelineTest, PttGatesBrowserAudioAndFlushesOnRelease)
 {
   Harness harness;

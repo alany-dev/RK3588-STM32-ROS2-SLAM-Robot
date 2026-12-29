@@ -62,6 +62,9 @@ struct TelemetryPublisherConfig
   size_t map_chunk_bytes = kMapChunkMaxBytes;
   double local_map_max_hz = 4.0;
   bool board_health_enabled = true;
+  // AV diagnostics arrive at 1 Hz; after this gap the media stages are
+  // reported disabled with av_offline / av_offline reason.
+  int64_t av_offline_timeout_ns = 3'000'000'000LL;
   // Same default as robot_can_gateway's chassis.track_width_mm calibration.
   double wheel_track_width_m = 0.195;
   // Default ROS topic names (contract: ticket 14 / robot_bringup).
@@ -88,7 +91,9 @@ public:
   void update_tf(const tf2_ros::Buffer & buffer);
   void update_battery(const sensor_msgs::msg::BatteryState & battery);
   void update_joints(const sensor_msgs::msg::JointState & joints);
-  void update_diagnostics(const diagnostic_msgs::msg::DiagnosticArray & diagnostics);
+  void update_diagnostics(
+    const diagnostic_msgs::msg::DiagnosticArray & diagnostics,
+    int64_t mono_ns = 0);
   void update_audio_json(const std::string & payload);
   void update_global_map(const nav_msgs::msg::OccupancyGrid & grid);
   void update_local_map(const nav_msgs::msg::OccupancyGrid & grid);
@@ -173,6 +178,11 @@ private:
   TelemetryServices services_;
   int diagnostics_level_ = 0;
   std::string diagnostics_summary_;
+  std::vector<TelemetryDegradedReason> av_degraded_reasons_;
+  bool have_degrade_fields_ = false;
+  bool seen_av_diagnostics_ = false;
+  int64_t last_av_diag_mono_ns_ = 0;
+  int64_t last_tick_mono_ns_ = 0;
 
   std::string nav_state_ = "idle";
   std::string nav_goal_id_;
@@ -187,6 +197,6 @@ private:
 
   void refresh_nav_state();
   void refresh_pose();
-  std::string degraded_reason() const;
+  void refresh_degradation(int64_t mono_ns);
 };
 }  // namespace robot_webrtc::control

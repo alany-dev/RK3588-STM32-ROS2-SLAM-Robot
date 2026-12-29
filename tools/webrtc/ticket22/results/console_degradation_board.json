@@ -1,0 +1,48 @@
+{
+  "schema": "ticket22-degradation-panel-acceptance-v1",
+  "started_at": "2026-12-29T06:59:59.711025Z",
+  "checks": {
+    "degradation_list": "mpp=encode_sw_fallback | 自 2025-12-24 06:00:00 | MPP init failed | 恢复: probe MPP primary\ncapture=capture_v4l2_mmap | 自 2025-12-24 06:00:01 | DQBUF error | 恢复: probe V4L2 DMABUF primary\naudio=audio_half_duplex | 自 2025-12-24 06:00:02 | AEC unavailable | 手动保持 | 恢复: retry AEC",
+    "banner": "降级: mpp=encode_sw_fallback | 自 2025-12-24 06:00:00 | MPP init failed | 恢复: probe MPP primary ; capture=capture_v4l2_mmap | 自 2025-12-24 06:00:01 | DQBUF error | 恢复: probe V4L2 DMABUF primary ; audio=audio_half_duplex | 自 2025-12-24 06:00:02 | AEC unavailable | 手动保持 | 恢复: retry AEC",
+    "services": "av=degraded data=ok rkaiq=ok can0=ok audio=degraded encoder=degraded npu=ok capture=degraded isp=ok rga=ok eis=ok mpp=degraded rknn=ok webrtc=ok",
+    "operator_caps": {
+      "role": "operator",
+      "canControl": true,
+      "canAdmin": false,
+      "ownsControl": false,
+      "mode": "",
+      "estopLatched": false,
+      "motionArmed": false,
+      "canTakeover": false,
+      "takeoverReason": "运动未重新武装",
+      "canRelease": false,
+      "releaseReason": "运动未重新武装",
+      "canSendMotion": false,
+      "motionReason": "运动未重新武装",
+      "canEstop": true,
+      "estopReason": "",
+      "canRearm": true,
+      "rearmReason": "",
+      "canRecover": false,
+      "recoverReason": "运动未重新武装",
+      "canForceRelease": false,
+      "forceReleaseReason": "仅 admin 可强制释放",
+      "canNavCommand": false,
+      "navReason": "运动未重新武装",
+      "canNavCancel": false,
+      "navCancelReason": "运动未重新武装",
+      "canEditNav": false,
+      "editNavReason": "运动未重新武装",
+      "canAudioControl": false,
+      "audioReason": "AV 控制通道未连接",
+      "canMediaAction": true,
+      "mediaActionReason": ""
+    },
+    "logs_tail": [
+      "[15:00:25] 媒体降级 保持兜底 请求…",
+      "[15:00:25] 媒体降级 保持兜底 失败: disconnected"
+    ]
+  },
+  "errors": [],
+  "finished_at": "2026-12-29T07:00:26.547545Z"
+}

@@ -180,6 +180,7 @@ private:
   rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr steer_pub_;
   rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr estop_pub_;
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr telemetry_pub_;
+  rclcpp::Publisher<std_msgs::msg::String>::SharedPtr degradation_command_pub_;
   rclcpp::TimerBase::SharedPtr tick_timer_;
   rclcpp::TimerBase::SharedPtr telemetry_timer_;
   rclcpp::TimerBase::SharedPtr telemetry_state_timer_;

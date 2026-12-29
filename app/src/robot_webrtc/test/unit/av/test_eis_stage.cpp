@@ -444,6 +444,57 @@ TEST(EisStage, ImuDropoutBypassesAndRecoversAfterStableWindow)
   EXPECT_TRUE(consumer.frames.back().meta.eis.valid);
 }
 
+TEST(EisStage, ManualHoldKeepsBypassUntilAutoReleasesIt)
+{
+  const std::string path = robot_webrtc::av::test::write_temp_file(
+    robot_webrtc::av::test::complete_calibration_json());
+  Clock clock;
+  FakeImuSource * imu = nullptr;
+  FakeWarpBackend * gpu = nullptr;
+  EisStageConfig config = base_config(path);
+  config.recovery_stable_ns = 400'000'000LL;
+  auto stage = make_stage(config, clock, &imu, &gpu);
+  ConsumerCapture consumer;
+  consumer.attach(*stage);
+  RawFrame raw;
+  int64_t sof = 1'500'000'000LL;
+  ASSERT_TRUE(process_frame(*stage, raw, *imu, sof + 20'000'000LL, 1, sof));
+  sof += 500'000'000LL;
+  ASSERT_TRUE(process_frame(*stage, raw, *imu, sof + 20'000'000LL, 2, sof));
+  EXPECT_TRUE(consumer.frames.back().meta.eis.valid);
+
+  imu->silent = true;
+  sof += 400'000'000LL;
+  ASSERT_TRUE(process_frame(*stage, raw, *imu, sof + 20'000'000LL, 3, sof));
+  EXPECT_FALSE(consumer.frames.back().meta.eis.valid);
+  std::string error;
+  EXPECT_TRUE(stage->apply_manual_action("hold", error)) << error;
+  EXPECT_TRUE(stage->status(sof + 20'000'000LL).manual_hold);
+  imu->resume_at(sof + 20'000'000LL);
+  sof += 600'000'000LL;
+  ASSERT_TRUE(process_frame(*stage, raw, *imu, sof + 20'000'000LL, 4, sof));
+  EXPECT_FALSE(consumer.frames.back().meta.eis.valid);
+  EXPECT_EQ(
+    stage->status(sof + 20'000'000LL).last_frame_reason, "manual_hold");
+  sof += 500'000'000LL;
+  ASSERT_TRUE(process_frame(*stage, raw, *imu, sof + 20'000'000LL, 5, sof));
+  EXPECT_FALSE(consumer.frames.back().meta.eis.valid);
+  EXPECT_EQ(
+    stage->status(sof + 20'000'000LL).last_frame_reason, "manual_hold");
+
+  EXPECT_TRUE(stage->apply_manual_action("auto", error)) << error;
+  sof += 100'000'000LL;
+  ASSERT_TRUE(process_frame(*stage, raw, *imu, sof + 20'000'000LL, 6, sof));
+  EXPECT_FALSE(consumer.frames.back().meta.eis.valid);
+  EXPECT_EQ(
+    stage->status(sof + 20'000'000LL).last_frame_reason, "recovering");
+  sof += 450'000'000LL;
+  ASSERT_TRUE(process_frame(*stage, raw, *imu, sof + 20'000'000LL, 7, sof));
+  EXPECT_TRUE(consumer.frames.back().meta.eis.valid);
+  EXPECT_FALSE(stage->status(sof + 20'000'000LL).manual_hold);
+  EXPECT_TRUE(stage->status(sof + 20'000'000LL).controller.active);
+}
+
 TEST(EisStage, CalibrationVersionMismatchBypasses)
 {
   const std::string path = robot_webrtc::av::test::write_temp_file(

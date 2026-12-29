@@ -20,9 +20,11 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <exception>
 #include <iomanip>
 #include <memory>
@@ -44,6 +46,9 @@
 #include <tf2_ros/buffer.hpp>
 
 #include "robot_webrtc/common/capabilities/capabilities.hpp"
+#include "robot_webrtc/common/fallback/degradation.hpp"
+#include "robot_webrtc/common/fallback/system_service.hpp"
+#include "robot_webrtc/common/json/json_object.hpp"
 #include "robot_webrtc/av/audio/audio_config.hpp"
 #include "robot_webrtc/av/audio/audio_diagnostics.hpp"
 #include "robot_webrtc/av/audio/audio_pipeline.hpp"
@@ -105,6 +110,7 @@ std::string fps_to_string(double fps)
   out << std::fixed << std::setprecision(3) << fps;
   return out.str();
 }
+
 }  // namespace
 
 class AvNode : public rclcpp::Node
@@ -126,6 +132,18 @@ public:
     const int watchdog_timeout_ms = declare_parameter<int>("watchdog_timeout_ms", 500);
     const double image_publish_fps = declare_parameter<double>("image_publish_fps", 5.0);
     const bool capture_enabled = declare_parameter<bool>("capture_enabled", true);
+    capture_fallback_enabled_ = declare_parameter<bool>(
+      "capture_fallback_enabled", true);
+    fault_injection_enabled_ = declare_parameter<bool>(
+      "fault_injection_enabled", false);
+    isp_process_name_ = declare_parameter<std::string>(
+      "isp_process_name", "rkaiq_3A_server");
+    isp_service_name_ = declare_parameter<std::string>(
+      "isp_service_name", "rkaiq_3A.service");
+    const int isp_check_interval_ms =
+      declare_parameter<int>("isp_check_interval_ms", 1000);
+    isp_check_interval_ns_ =
+      static_cast<int64_t>(std::max(100, isp_check_interval_ms)) * 1'000'000LL;
     const std::string frame_id =
       declare_parameter<std::string>("frame_id", "mix415_optical_frame");
     const std::string camera_name =
@@ -705,6 +723,7 @@ public:
     config.camera_model = camera_model;
     config.calibration_version = calibration_version;
 
+    capture_config_ = config;
     device_ = std::make_unique<V4L2CaptureDevice>();
     pool_ = std::make_unique<FramePool>(
       config.buffers, "capture", watchdog_timeout_ns);
@@ -777,8 +796,15 @@ public:
         static_cast<size_t>(safe_encode_max_pending);
       encode_config.max_queue_bytes =
         static_cast<size_t>(safe_encode_max_queue);
-      std::string factory_error;
-      auto encoder = make_h264_video_encoder(factory_error);
+      encode_config.fallback_enabled = true;
+      std::function<std::unique_ptr<VideoEncoder>(std::string &)> primary_factory =
+        [](std::string & factory_error) {
+          return make_h264_video_encoder(factory_error);
+        };
+      std::function<std::unique_ptr<VideoEncoder>(std::string &)> fallback_factory =
+        [](std::string & factory_error) {
+          return make_software_h264_video_encoder(factory_error);
+        };
       VideoScalerConfig scaler_config;
       scaler_config.prefer_hardware = true;
       scaler_config.dma_heap = dma_heap;
@@ -786,8 +812,8 @@ public:
       std::string scaler_error;
       auto scaler = make_nv12_video_scaler(scaler_config, scaler_error);
       encode_stage_ = std::make_unique<EncodeStage>(
-        encode_config, std::move(encoder), &monotonic_now_ns,
-        std::move(scaler));
+        encode_config, std::move(primary_factory), std::move(fallback_factory),
+        &monotonic_now_ns, std::move(scaler));
       if (!scaler_error.empty()) {
         RCLCPP_WARN(
           get_logger(), "video scaler init: %s", scaler_error.c_str());
@@ -804,9 +830,6 @@ public:
           encode_config.max_pending_frames, encode_config.max_queue_bytes);
       } else {
         encode_error_ = start_error;
-        if (!factory_error.empty()) {
-          encode_error_ += " (" + factory_error + ")";
-        }
         RCLCPP_WARN(get_logger(), "encode start failed: %s", encode_error_.c_str());
       }
     }
@@ -954,6 +977,24 @@ public:
         webrtc_->set_active_controller(
           active_controller_from_control_state_json(message->data));
       });
+    degradation_command_subscription_ =
+      create_subscription<std_msgs::msg::String>(
+      "/robot_webrtc/av/degradation_command", rclcpp::QoS(10),
+      [this](std_msgs::msg::String::SharedPtr message) {
+        if (message) {
+          handle_degradation_command(message->data);
+        }
+      });
+    if (fault_injection_enabled_) {
+      fault_injection_subscription_ =
+        create_subscription<std_msgs::msg::String>(
+        "/robot_webrtc/av/fault_injection", rclcpp::QoS(10),
+        [this](std_msgs::msg::String::SharedPtr message) {
+          if (message) {
+            handle_fault_injection(message->data);
+          }
+        });
+    }
     AvWebRtcLogSink log_sink;
     log_sink.info = [this](const std::string & message) {
         RCLCPP_INFO(get_logger(), "%s", message.c_str());
@@ -989,10 +1030,44 @@ public:
     if (capture_enabled_) {
       std::string error;
       if (pipeline_->start(error)) {
+        capture_stream_start_ns_ = monotonic_now_ns();
         capture_ok_ = true;
+        capture_mmap_active_ = false;
+        capture_trial_primary_ = false;
+        capture_unavailable_ = false;
+      } else if (capture_fallback_enabled_) {
+        capture_primary_error_ = error;
+        RCLCPP_WARN(
+          get_logger(), "capture primary start failed: %s; trying V4L2 MMAP+CPU fallback",
+          error.c_str());
+        CaptureDeviceConfig fallback_config = capture_config_;
+        fallback_config.mmap_copy = true;
+        std::string fallback_error;
+        if (pipeline_->restart_with_config(fallback_config, fallback_error)) {
+          capture_stream_start_ns_ = monotonic_now_ns();
+          capture_ok_ = true;
+          capture_mmap_active_ = true;
+          capture_unavailable_ = false;
+          capture_last_error_ = error;
+          capture_error_ = error;
+          RCLCPP_WARN(
+            get_logger(), "capture running in V4L2 MMAP+CPU fallback (primary: %s)",
+            error.c_str());
+        } else {
+          capture_error_ = error + "; mmap fallback: " + fallback_error;
+          capture_last_error_ = capture_error_;
+          capture_ok_ = false;
+          capture_unavailable_ = true;
+          capture_mmap_active_ = false;
+          RCLCPP_ERROR(
+            get_logger(), "capture start failed: %s", capture_error_.c_str());
+        }
       } else {
         capture_error_ = error;
+        capture_primary_error_ = error;
+        capture_last_error_ = error;
         capture_ok_ = false;
+        capture_unavailable_ = true;
         RCLCPP_ERROR(get_logger(), "capture start failed: %s", error.c_str());
       }
     } else {
@@ -1013,7 +1088,7 @@ public:
     diag_start_ns_ = monotonic_now_ns();
     running_.store(true);
     publish_thread_ = std::thread([this]() {publish_loop();});
-    if (capture_ok_) {
+    if (capture_enabled_) {
       capture_thread_ = std::thread([this]() {capture_loop();});
     }
     diag_timer_ = create_wall_timer(
@@ -1052,14 +1127,602 @@ public:
   }
 
 private:
+  int64_t epoch_ms() const
+  {
+    return realtime_now_ns() / 1'000'000LL;
+  }
+
+  bool switch_capture_mode(bool mmap_copy, std::string & error)
+  {
+    error.clear();
+    if (!pipeline_ || !pool_) {
+      error = "capture pipeline unavailable";
+      return false;
+    }
+    pipeline_->stop();
+    const int64_t deadline = monotonic_now_ns() + 800'000'000LL;
+    while (pool_->stats().slots_leased > 0 && monotonic_now_ns() < deadline) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    if (pool_->stats().slots_leased > 0) {
+      error = "capture pool leases still active during mode switch";
+      return false;
+    }
+    CaptureDeviceConfig config = capture_config_;
+    config.mmap_copy = mmap_copy;
+    const bool restarted = pipeline_->restart_with_config(config, error);
+    if (restarted) {
+      capture_stream_start_ns_ = monotonic_now_ns();
+    }
+    return restarted;
+  }
+
+  void poll_isp(int64_t now_ns)
+  {
+    std::lock_guard<std::mutex> degradation_lock(degradation_mutex_);
+    if (!capture_enabled_ || isp_process_name_.empty()) {
+      return;
+    }
+    if (now_ns < isp_next_check_ns_) {
+      return;
+    }
+    isp_next_check_ns_ = now_ns + isp_check_interval_ns_;
+    const bool alive = common::process_running_by_name(isp_process_name_);
+    if (alive) {
+      isp_process_ok_.store(true);
+      isp_restart_attempt_.store(0);
+      isp_restart_exhausted_.store(false);
+      isp_next_restart_ns_.store(0);
+      {
+        std::lock_guard<std::mutex> lock(state_error_mutex_);
+        isp_last_error_.clear();
+      }
+      return;
+    }
+    isp_process_ok_.store(false);
+    {
+      std::lock_guard<std::mutex> lock(state_error_mutex_);
+      isp_last_error_ = "process " + isp_process_name_ + " not running";
+    }
+    auto & isp_service = degradation_.service(common::ServiceId::kIsp);
+    const bool held = isp_service.manual_hold();
+    const bool forced = isp_force_retry_.exchange(false);
+    if (held && !forced) {
+      return;
+    }
+    if (isp_restart_exhausted_.load()) {
+      return;
+    }
+    int64_t next_restart = isp_next_restart_ns_.load();
+    if (next_restart == 0) {
+      if (forced) {
+        next_restart = now_ns;
+      } else {
+        next_restart = now_ns + 2'000'000'000LL;
+        isp_next_restart_ns_.store(next_restart);
+      }
+    }
+    if (now_ns < next_restart) {
+      return;
+    }
+    common::restart_system_service_async(isp_service_name_);
+    const int attempt = isp_restart_attempt_.fetch_add(1) + 1;
+    if (attempt >= 3) {
+      isp_restart_exhausted_.store(true);
+      isp_next_restart_ns_.store(0);
+    } else {
+      static constexpr int64_t kDelaysNs[] = {
+        2000000000LL, 5000000000LL, 10000000000LL};
+      const size_t index = static_cast<size_t>(std::min(attempt, 2));
+      isp_next_restart_ns_.store(now_ns + kDelaysNs[index]);
+    }
+  }
+
+  void handle_capture_health(int64_t now_ns, bool dequeued)
+  {
+    std::lock_guard<std::mutex> degradation_lock(degradation_mutex_);
+    if (!capture_enabled_ || !pipeline_ || !capture_fallback_enabled_) {
+      return;
+    }
+    const bool pipeline_running = pipeline_->running();
+    const int err = device_ ? device_->last_dequeue_errno() : 0;
+    if (dequeued) {
+      capture_error_streak_ = 0;
+    } else if (err != 0) {
+      capture_error_streak_++;
+    }
+    const bool fatal = err == ENOENT || err == ENODEV;
+    // Give the sensor a short startup grace after every (re)start before the
+    // 1.0 s no-frame rule applies, so warm-up is not mistaken for a stall.
+    constexpr int64_t kStartupGraceNs = 2'000'000'000LL;
+    const int64_t reference_ns = std::max(
+      pipeline_->last_frame_mono_ns(),
+      capture_stream_start_ns_ + kStartupGraceNs);
+    const bool no_frames = pipeline_running &&
+      now_ns - reference_ns >= 1'000'000'000LL;
+    bool injected_failure = false;
+    if (!capture_mmap_active_.load() && capture_fault_primary_.load()) {
+      capture_fault_primary_.store(false);
+      injected_failure = true;
+    }
+    const bool primary_failed = fatal || capture_error_streak_ >= 3 ||
+      no_frames || injected_failure;
+    const std::string error_text = injected_failure ?
+      "fault injection: capture primary failure" :
+      (err != 0 ? std::strerror(err) :
+      (no_frames ? "no frames for 1.0 s" : "capture failure"));
+    auto & capture_service = degradation_.service(common::ServiceId::kCapture);
+    if (pipeline_running) {
+      if (!capture_mmap_active_.load() && !capture_trial_primary_.load()) {
+        if (primary_failed) {
+          std::string switch_error;
+          if (switch_capture_mode(true, switch_error)) {
+            capture_mmap_active_.store(true);
+            capture_trial_primary_.store(false);
+            capture_unavailable_.store(false);
+            capture_ok_ = true;
+            {
+              std::lock_guard<std::mutex> lock(state_error_mutex_);
+              capture_last_error_ = error_text;
+            }
+            const auto capture_stats = pipeline_->stats();
+            capture_service.mark_degraded(
+              "capture_v4l2_mmap", error_text, "probe V4L2 DMABUF primary",
+              now_ns, epoch_ms());
+            const std::string switch_stats = "dequeued=" +
+              std::to_string(capture_stats.dequeued) + " accepted=" +
+              std::to_string(capture_stats.accepted) + " paced_drop=" +
+              std::to_string(capture_stats.paced_dropped);
+            RCLCPP_WARN(
+              get_logger(),
+              "capture switched to V4L2 MMAP+CPU fallback: %s (%s)",
+              error_text.c_str(), switch_stats.c_str());
+          } else {
+            capture_mmap_active_.store(false);
+            capture_trial_primary_.store(false);
+            capture_unavailable_.store(true);
+            capture_ok_ = false;
+            const std::string combined = error_text +
+              "; mmap fallback: " + switch_error;
+            {
+              std::lock_guard<std::mutex> lock(state_error_mutex_);
+              capture_last_error_ = combined;
+            }
+            capture_service.mark_degraded(
+              "capture_v4l2_mmap", combined, "probe capture primary",
+              common::ServiceStatus::kDisabled, now_ns, epoch_ms());
+            RCLCPP_ERROR(
+              get_logger(), "capture unavailable: %s", combined.c_str());
+          }
+          capture_error_streak_ = 0;
+        }
+      } else if (capture_trial_primary_.load()) {
+        if (primary_failed) {
+          capture_trial_primary_.store(false);
+          capture_service.record_probe_failed(now_ns, error_text);
+          std::string switch_error;
+          if (switch_capture_mode(true, switch_error)) {
+            capture_mmap_active_.store(true);
+            capture_unavailable_.store(false);
+            capture_ok_ = true;
+            std::lock_guard<std::mutex> lock(state_error_mutex_);
+            capture_last_error_ = error_text;
+          } else {
+            capture_mmap_active_.store(false);
+            capture_unavailable_.store(true);
+            capture_ok_ = false;
+            const std::string combined = error_text + "; mmap: " + switch_error;
+            {
+              std::lock_guard<std::mutex> lock(state_error_mutex_);
+              capture_last_error_ = combined;
+            }
+            capture_service.mark_degraded(
+              "capture_v4l2_mmap", combined, "probe capture primary",
+              common::ServiceStatus::kDisabled, now_ns, epoch_ms());
+          }
+          capture_error_streak_ = 0;
+        } else if (capture_service.probe_due(now_ns)) {
+          if (capture_service.record_primary_healthy(now_ns)) {
+            capture_trial_primary_.store(false);
+            capture_mmap_active_.store(false);
+            capture_unavailable_.store(false);
+            capture_ok_ = true;
+            std::lock_guard<std::mutex> lock(state_error_mutex_);
+            capture_last_error_.clear();
+            RCLCPP_INFO(
+              get_logger(), "capture recovered to V4L2 DMABUF primary");
+          }
+        }
+      } else if (capture_mmap_active_.load()) {
+        if (primary_failed) {
+          pipeline_->stop();
+          capture_mmap_active_.store(false);
+          capture_trial_primary_.store(false);
+          capture_unavailable_.store(true);
+          capture_ok_ = false;
+          {
+            std::lock_guard<std::mutex> lock(state_error_mutex_);
+            capture_last_error_ = error_text;
+          }
+          capture_service.mark_degraded(
+            "capture_v4l2_mmap", error_text, "probe capture primary",
+            common::ServiceStatus::kDisabled, now_ns, epoch_ms());
+          RCLCPP_ERROR(
+            get_logger(), "capture unavailable (MMAP fallback failed): %s",
+            error_text.c_str());
+          capture_error_streak_ = 0;
+        } else if (capture_service.probe_due(now_ns)) {
+          std::string primary_error;
+          if (switch_capture_mode(false, primary_error)) {
+            capture_mmap_active_.store(false);
+            capture_trial_primary_.store(true);
+            capture_unavailable_.store(false);
+            capture_ok_ = true;
+            capture_service.mark_degraded(
+              "capture_v4l2_mmap", "probing V4L2 DMABUF primary",
+              "probe V4L2 DMABUF primary", now_ns, epoch_ms());
+            if (capture_service.record_primary_healthy(now_ns)) {
+              capture_trial_primary_.store(false);
+            }
+            RCLCPP_INFO(
+              get_logger(), "capture probing V4L2 DMABUF primary");
+          } else {
+            capture_service.record_probe_failed(now_ns, primary_error);
+            std::string fallback_error;
+            if (switch_capture_mode(true, fallback_error)) {
+              capture_mmap_active_.store(true);
+              capture_unavailable_.store(false);
+              capture_ok_ = true;
+              std::lock_guard<std::mutex> lock(state_error_mutex_);
+              capture_last_error_ = primary_error;
+            } else {
+              capture_mmap_active_.store(false);
+              capture_unavailable_.store(true);
+              capture_ok_ = false;
+              const std::string combined = primary_error +
+                "; mmap: " + fallback_error;
+              {
+                std::lock_guard<std::mutex> lock(state_error_mutex_);
+                capture_last_error_ = combined;
+              }
+              capture_service.mark_degraded(
+                "capture_v4l2_mmap", combined, "probe capture primary",
+                common::ServiceStatus::kDisabled, now_ns, epoch_ms());
+            }
+          }
+          capture_error_streak_ = 0;
+        }
+      }
+    } else if (capture_service.probe_due(now_ns)) {
+      std::string primary_error;
+      if (switch_capture_mode(false, primary_error)) {
+        capture_unavailable_.store(false);
+        capture_mmap_active_.store(false);
+        capture_trial_primary_.store(true);
+        capture_ok_ = true;
+        capture_service.mark_degraded(
+          "capture_v4l2_mmap", "probing V4L2 DMABUF primary",
+          "probe V4L2 DMABUF primary", now_ns, epoch_ms());
+        if (capture_service.record_primary_healthy(now_ns)) {
+          capture_trial_primary_.store(false);
+        }
+        capture_error_streak_ = 0;
+      } else {
+        std::string mmap_error;
+        if (switch_capture_mode(true, mmap_error)) {
+          capture_unavailable_.store(false);
+          capture_mmap_active_.store(true);
+          capture_trial_primary_.store(false);
+          capture_ok_ = true;
+          {
+            std::lock_guard<std::mutex> lock(state_error_mutex_);
+            capture_last_error_ = primary_error;
+          }
+          capture_service.record_probe_failed(now_ns, primary_error);
+          capture_service.mark_degraded(
+            "capture_v4l2_mmap", primary_error, "probe V4L2 DMABUF primary",
+            common::ServiceStatus::kDegraded, now_ns, epoch_ms());
+          RCLCPP_WARN(
+            get_logger(), "capture back in V4L2 MMAP+CPU fallback: %s",
+            primary_error.c_str());
+        } else {
+          const std::string combined = primary_error + "; mmap: " + mmap_error;
+          capture_service.record_probe_failed(now_ns, combined);
+          capture_service.mark_degraded(
+            "capture_v4l2_mmap", combined, "probe capture primary",
+            common::ServiceStatus::kDisabled, now_ns, epoch_ms());
+          std::lock_guard<std::mutex> lock(state_error_mutex_);
+          capture_last_error_ = combined;
+        }
+        capture_error_streak_ = 0;
+      }
+    }
+  }
+
+  void refresh_degradation(int64_t now_ns)
+  {
+    std::lock_guard<std::mutex> degradation_lock(degradation_mutex_);
+    const int64_t epoch = epoch_ms();
+    auto & capture_service = degradation_.service(common::ServiceId::kCapture);
+    std::string capture_error;
+    {
+      std::lock_guard<std::mutex> lock(state_error_mutex_);
+      capture_error = capture_last_error_;
+    }
+    if (!capture_enabled_ || !pipeline_) {
+      capture_service.mark_disabled_clean();
+    } else if (!capture_fallback_enabled_) {
+      capture_service.mark_ok(now_ns);
+    } else if (capture_unavailable_.load() || !capture_ok_) {
+      capture_service.mark_degraded(
+        "capture_v4l2_mmap", capture_error.empty() ? "capture unavailable" : capture_error,
+        "probe capture primary", common::ServiceStatus::kDisabled, now_ns, epoch);
+    } else if (capture_mmap_active_.load() || capture_trial_primary_.load()) {
+      capture_service.mark_degraded(
+        "capture_v4l2_mmap", capture_error.empty() ? "V4L2 MMAP+CPU fallback" :
+        capture_error, "probe V4L2 DMABUF primary", now_ns, epoch);
+    } else {
+      capture_service.mark_ok(now_ns);
+    }
+
+    auto & isp_service = degradation_.service(common::ServiceId::kIsp);
+    if (!capture_enabled_ || isp_process_name_.empty()) {
+      isp_service.mark_disabled_clean();
+    } else if (isp_process_ok_.load()) {
+      isp_service.mark_ok(now_ns);
+    } else {
+      std::string isp_error;
+      {
+        std::lock_guard<std::mutex> lock(state_error_mutex_);
+        isp_error = isp_last_error_;
+      }
+      if (isp_error.empty()) {
+        isp_error = "rkaiq 3A service unavailable";
+      }
+      isp_service.mark_degraded(
+        "isp_3a_unavailable", isp_error,
+        isp_restart_exhausted_.load() ? "manual retry rkaiq service" :
+        "restart rkaiq_3A service", now_ns, epoch);
+    }
+
+    const EncodeStageStatus encode_status =
+      encode_stage_ ? encode_stage_->status() : EncodeStageStatus{};
+    auto & rga_service = degradation_.service(common::ServiceId::kRga);
+    if (encode_stage_ && encode_status.scaler_available) {
+      if (encode_status.scaler_fallback) {
+        rga_service.mark_degraded(
+          "rga_cpu_fallback",
+          encode_status.scaler_error.empty() ? "RGA unavailable" : encode_status.scaler_error,
+          "probe RGA primary", now_ns, epoch);
+      } else if (encode_status.scaler_name == "rga") {
+        rga_service.mark_ok(now_ns);
+      } else {
+        rga_service.mark_disabled_clean();
+      }
+    } else {
+      rga_service.mark_disabled_clean();
+    }
+
+    const EisStageStatus eis_status =
+      eis_stage_ ? eis_stage_->status(now_ns) : EisStageStatus{};
+    auto & eis_service = degradation_.service(common::ServiceId::kEis);
+    if (!eis_status.controller.requested) {
+      eis_service.mark_disabled_clean();
+    } else if (eis_status.controller.active) {
+      eis_service.mark_ok(now_ns);
+    } else {
+      std::string eis_error = eis_bypass_reason_name(eis_status.controller.reason);
+      if (eis_status.manual_hold) {
+        eis_error = "manual_hold";
+      }
+      eis_service.mark_degraded(
+        "eis_bypassed", eis_error, "probe EIS primary", now_ns, epoch);
+    }
+
+    auto & mpp_service = degradation_.service(common::ServiceId::kMpp);
+    if (!encode_enabled_) {
+      mpp_service.mark_disabled_clean();
+    } else if (!encode_stage_) {
+      mpp_service.mark_degraded(
+        "encode_sw_fallback", encode_error_.empty() ? "encoder unavailable" : encode_error_,
+        "probe MPP primary", common::ServiceStatus::kDisabled, now_ns, epoch);
+    } else if (encode_status.fallback_active) {
+      std::string mpp_error = encode_status.primary_error;
+      if (mpp_error.empty()) {
+        mpp_error = encode_status.error;
+      }
+      if (mpp_error.empty()) {
+        mpp_error = "MPP unavailable; x264 fallback active";
+      }
+      mpp_service.mark_degraded(
+        "encode_sw_fallback", mpp_error, "probe MPP primary", now_ns, epoch);
+    } else if (encode_status.available) {
+      mpp_service.mark_ok(now_ns);
+    } else {
+      std::string err = encode_status.error.empty() ? encode_error_ : encode_status.error;
+      mpp_service.mark_degraded(
+        "encode_sw_fallback", err.empty() ? "encoder unavailable" : err,
+        "probe MPP primary", common::ServiceStatus::kDisabled, now_ns, epoch);
+    }
+
+    const PerceptionStageStatus perception_status =
+      perception_stage_ ? perception_stage_->status(now_ns) : PerceptionStageStatus{};
+    auto & rknn_service = degradation_.service(common::ServiceId::kRknn);
+    const bool ai_stopped = !perception_ok_ || !perception_status.available ||
+      perception_status.stats.degrade_level >=
+      static_cast<uint64_t>(PerceptionDegradeLevel::kStopped);
+    if (!perception_enabled_ || !perception_stage_) {
+      rknn_service.mark_disabled_clean();
+    } else if (ai_stopped) {
+      std::string err = perception_error_.empty() ? perception_status.error : perception_error_;
+      if (err.empty()) {
+        err = "AI stopped by degradation ladder";
+      }
+      rknn_service.mark_degraded(
+        "ai_disabled", err, "probe RKNN primary",
+        common::ServiceStatus::kDisabled, now_ns, epoch);
+    } else if (perception_status.stats.degrade_level > 0) {
+      const PerceptionDegradeLevel level =
+        static_cast<PerceptionDegradeLevel>(perception_status.stats.degrade_level);
+      const std::string action = perception_status.manual_hold ?
+        "manual hold" : "wait for calm window or retry";
+      rknn_service.mark_degraded(
+        "ai_degraded", degrade_level_name(level), action, now_ns, epoch);
+    } else {
+      rknn_service.mark_ok(now_ns);
+    }
+
+    const AudioStatus audio_status = audio_ ? audio_->status() : AudioStatus{};
+    auto & audio_service = degradation_.service(common::ServiceId::kAudio);
+    if (!audio_config_.enabled || !audio_) {
+      audio_service.mark_disabled_clean();
+    } else if (!audio_status.available) {
+      audio_service.mark_degraded(
+        "audio_disabled",
+        audio_status.last_error.empty() ? "audio unavailable" : audio_status.last_error,
+        "reopen audio", common::ServiceStatus::kDisabled, now_ns, epoch);
+    } else if (audio_status.fallback_active) {
+      audio_service.mark_degraded(
+        "audio_plughw",
+        audio_status.last_error.empty() ? "plughw fallback active" : audio_status.last_error,
+        "probe hw primary", now_ns, epoch);
+    } else if (!audio_status.aec_available) {
+      audio_service.mark_degraded(
+        "audio_half_duplex",
+        audio_status.aec_error.empty() ? "AEC unavailable" : audio_status.aec_error,
+        "retry AEC", now_ns, epoch);
+    } else {
+      audio_service.mark_ok(now_ns);
+    }
+
+    const AvWebRtcRuntimeStatus webrtc_status =
+      webrtc_ ? webrtc_->status() : AvWebRtcRuntimeStatus{};
+    auto & webrtc_service = degradation_.service(common::ServiceId::kWebrtc);
+    const bool signaling_rejected =
+      webrtc_status.signaling_state.rfind("rejected", 0) == 0;
+    const bool signaling_failed = signaling_rejected ||
+      !webrtc_status.signaling_error.empty();
+    if (!webrtc_status.streaming || !webrtc_) {
+      webrtc_service.mark_disabled_clean();
+    } else if (signaling_failed) {
+      webrtc_service.mark_degraded(
+        "webrtc_degraded",
+        !webrtc_status.signaling_error.empty() ?
+        webrtc_status.signaling_error : webrtc_status.signaling_state,
+        "retry signaling", now_ns, epoch);
+    } else {
+      webrtc_service.mark_ok(now_ns);
+    }
+  }
+
+  void handle_degradation_command(const std::string & payload)
+  {
+    std::lock_guard<std::mutex> degradation_lock(degradation_mutex_);
+    common::DegradationActionCommand command;
+    if (!common::parse_degradation_command(payload, command)) {
+      return;
+    }
+    const std::string & action = command.action;
+    const std::string & target = command.target;
+    common::ServiceId target_id = common::ServiceId::kCount;
+    if (target != "all") {
+      common::parse_service_id(target, target_id);
+    }
+    const int64_t now_ns = monotonic_now_ns();
+    std::string action_error;
+    const bool supervisor_ok = degradation_.apply_action(
+      action, target_id, now_ns, action_error);
+    auto apply_stage = [&](const std::string & name) {
+        std::string stage_error;
+        bool stage_ok = true;
+        if (name == "rga" && encode_stage_) {
+          stage_ok = encode_stage_->apply_manual_action(action, "rga", stage_error);
+        } else if (name == "mpp" && encode_stage_) {
+          stage_ok = encode_stage_->apply_manual_action(action, "mpp", stage_error);
+        } else if (name == "eis" && eis_stage_) {
+          stage_ok = eis_stage_->apply_manual_action(action, stage_error);
+        } else if (name == "rknn" && perception_stage_) {
+          stage_ok = perception_stage_->apply_manual_action(action, stage_error);
+        } else if (name == "audio" && audio_) {
+          stage_ok = audio_->apply_manual_action(action, stage_error);
+        } else if (name == "isp") {
+          if (action == "retry") {
+            isp_restart_attempt_.store(0);
+            isp_restart_exhausted_.store(false);
+            isp_next_restart_ns_.store(0);
+            isp_force_retry_.store(true);
+          } else if (action == "auto") {
+            isp_restart_attempt_.store(0);
+            isp_restart_exhausted_.store(false);
+            isp_next_restart_ns_.store(now_ns + 2'000'000'000LL);
+            isp_force_retry_.store(false);
+          }
+        }
+        if (!stage_ok && !stage_error.empty()) {
+          RCLCPP_WARN(
+            get_logger(), "media action %s on %s ignored: %s",
+            action.c_str(), name.c_str(), stage_error.c_str());
+        }
+      };
+    if (target == "all") {
+      for (const char * name : {"capture", "isp", "rga", "eis", "mpp", "rknn", "audio", "webrtc"}) {
+        apply_stage(name);
+      }
+    } else {
+      apply_stage(target);
+    }
+    if (!supervisor_ok && !action_error.empty()) {
+      RCLCPP_WARN(
+        get_logger(), "media action %s target %s rejected: %s",
+        action.c_str(), target.c_str(), action_error.c_str());
+    } else {
+      RCLCPP_INFO(
+        get_logger(), "media action %s target %s applied", action.c_str(), target.c_str());
+    }
+  }
+
+  void handle_fault_injection(const std::string & payload)
+  {
+    if (!fault_injection_enabled_) {
+      return;
+    }
+    common::JsonObject object;
+    std::string parse_error;
+    if (!object.parse(payload.data(), payload.size(), parse_error)) {
+      return;
+    }
+    common::JsonValue value;
+    if (!object.get("target", value) || !value.is_string()) {
+      return;
+    }
+    if (value.text == "mpp" && encode_stage_) {
+      encode_stage_->force_primary_failure("fault injection: mpp failure");
+      RCLCPP_WARN(get_logger(), "fault injection: forced MPP primary failure");
+    } else if (value.text == "capture") {
+      capture_fault_primary_.store(true);
+      RCLCPP_WARN(get_logger(), "fault injection: forced capture DMABUF failure");
+    } else if (value.text == "rga" && encode_stage_) {
+      encode_stage_->force_scaler_failure("fault injection: rga failure");
+      RCLCPP_WARN(get_logger(), "fault injection: forced RGA scaler failure");
+    }
+  }
+
   void capture_loop()
   {
     int64_t last_watchdog_ns = monotonic_now_ns();
     int64_t last_log_ns = last_watchdog_ns;
     while (running_.load() && rclcpp::ok()) {
-      pipeline_->poll(20);
+      const bool pipeline_running = pipeline_ && pipeline_->running();
+      bool dequeued = false;
+      if (pipeline_running) {
+        dequeued = pipeline_->poll(20);
+      } else {
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+      }
       const int64_t now_ns = monotonic_now_ns();
-      if (now_ns - last_watchdog_ns >= 50'000'000LL) {
+      poll_isp(now_ns);
+      handle_capture_health(now_ns, dequeued);
+      if (pipeline_running && now_ns - last_watchdog_ns >= 50'000'000LL) {
         pipeline_->poll_watchdog(now_ns);
         last_watchdog_ns = now_ns;
       }
@@ -1075,6 +1738,8 @@ private:
           "capture: accepted=" + std::to_string(st.accepted) +
           " paced_drop=" + std::to_string(st.paced_dropped) +
           " requeue_fail=" + std::to_string(st.requeue_failures) +
+          " mode=" + (capture_mmap_active_.load() ? "mmap" :
+          (capture_unavailable_.load() ? "unavailable" : "dmabuf")) +
           " | pool driver=" + std::to_string(ps.slots_driver_owned) +
           " leased=" + std::to_string(ps.slots_leased) +
           " quarantined=" + std::to_string(ps.slots_quarantined) +
@@ -1088,6 +1753,7 @@ private:
           " | tap published=" + std::to_string(ts.published) +
           " copied_bytes=" + std::to_string(ts.rgb_bytes_copied) +
           " | encode=" + (enc.available ? enc.encoder_name : std::string("unavailable")) +
+          (enc.fallback_active ? "(fallback)" : "") +
           " frames=" + std::to_string(enc.stats.frames_encoded) +
           " key=" + std::to_string(enc.stats.keyframes) +
           " drop_in=" + std::to_string(enc.stats.frames_dropped_input) +
@@ -1240,6 +1906,7 @@ private:
   void publish_diagnostics()
   {
     const int64_t now_ns = monotonic_now_ns();
+    refresh_degradation(now_ns);
     const auto st = pipeline_->stats();
     const auto ps = pool_->stats();
     const auto hs = pool_->consumer_health();
@@ -1345,6 +2012,19 @@ private:
       }
       status.message += "; audio degraded: half-duplex";
     }
+    bool has_degraded_reasons = false;
+    std::vector<std::pair<std::string, std::string>> degradation_fields;
+    {
+      std::lock_guard<std::mutex> lock(degradation_mutex_);
+      has_degraded_reasons = !degradation_.degraded_reasons().empty();
+      degradation_fields = degradation_.diagnostic_fields();
+    }
+    if (has_degraded_reasons &&
+      status.level == diagnostic_msgs::msg::DiagnosticStatus::OK)
+    {
+      status.level = diagnostic_msgs::msg::DiagnosticStatus::WARN;
+      status.message += "; media degraded";
+    }
 
     auto add = [&status](const std::string & key, const std::string & value) {
         diagnostic_msgs::msg::KeyValue kv;
@@ -1434,6 +2114,26 @@ private:
     for (const AudioDiagnosticField & field : audio_diagnostics_fields(audio_status)) {
       add(field.key, field.value);
     }
+    for (const auto & field : degradation_fields) {
+      add(field.first, field.second);
+    }
+    add(
+      "capture.mode",
+      capture_unavailable_.load() ? "unavailable" :
+      (capture_mmap_active_.load() ? "mmap" :
+      (capture_trial_primary_.load() ? "dmabuf_probe" : "dmabuf")));
+    add("capture.dequeued", std::to_string(st.dequeued));
+    add("capture.paced_dropped", std::to_string(st.paced_dropped));
+    add("capture.metadata_invalid", std::to_string(st.metadata_invalid));
+    add("capture.busy_slot_drops", std::to_string(st.busy_slot_drops));
+    add("capture.requeue_failures", std::to_string(st.requeue_failures));
+    add("isp.process_ok", isp_process_ok_.load() ? "true" : "false");
+    add(
+      "isp.restart_attempts",
+      std::to_string(isp_restart_attempt_.load()));
+    add(
+      "isp.restart_exhausted",
+      isp_restart_exhausted_.load() ? "true" : "false");
     if (meta.frame_id != 0) {
       add("frame.frame_id", std::to_string(meta.frame_id));
       add("frame.sequence", std::to_string(meta.sequence));
@@ -1474,7 +2174,7 @@ private:
   bool encode_ok_ = false;
   std::string encode_error_;
   bool debug_enabled_ = true;
-  bool capture_ok_ = false;
+  std::atomic<bool> capture_ok_{false};
   std::string capture_error_;
   int64_t diag_start_ns_ = 0;
   std::atomic<bool> running_{false};
@@ -1507,6 +2207,32 @@ private:
   rclcpp::Subscription<tf2_msgs::msg::TFMessage>::SharedPtr tf_subscription_;
   rclcpp::Subscription<tf2_msgs::msg::TFMessage>::SharedPtr tf_static_subscription_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr control_state_subscription_;
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr degradation_command_subscription_;
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr fault_injection_subscription_;
+  bool fault_injection_enabled_ = false;
+  std::atomic<bool> capture_fault_primary_{false};
+  bool capture_fallback_enabled_ = true;
+  common::DegradationSupervisor degradation_;
+  mutable std::mutex degradation_mutex_;
+  CaptureDeviceConfig capture_config_;
+  std::atomic<bool> capture_mmap_active_{false};
+  std::atomic<bool> capture_trial_primary_{false};
+  std::atomic<bool> capture_unavailable_{false};
+  int capture_error_streak_ = 0;
+  std::string capture_primary_error_;
+  mutable std::mutex state_error_mutex_;
+  std::string capture_last_error_;
+  std::atomic<bool> isp_process_ok_{true};
+  std::atomic<int> isp_restart_attempt_{0};
+  std::atomic<bool> isp_restart_exhausted_{false};
+  std::atomic<int64_t> isp_next_restart_ns_{0};
+  std::atomic<bool> isp_force_retry_{false};
+  std::string isp_process_name_ = "rkaiq_3A_server";
+  std::string isp_service_name_ = "rkaiq_3A.service";
+  int64_t isp_check_interval_ns_ = 1'000'000'000LL;
+  int64_t isp_next_check_ns_ = 0;
+  std::string isp_last_error_;
+  int64_t capture_stream_start_ns_ = 0;
   std::thread capture_thread_;
   std::thread publish_thread_;
 };

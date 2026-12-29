@@ -389,6 +389,7 @@ struct PerceptionStage::Impl
   void offer(const FrameLease & lease, int64_t now_ns);
   PerceptionStageStats stats();
   PerceptionStageStatus status(int64_t now_ns);
+  bool apply_manual_action(const std::string & action, std::string & error);
 
   void dispatcher_loop();
   void process_candidate(InboxFrame & frame, int64_t now_ns);
@@ -422,6 +423,10 @@ struct PerceptionStage::Impl
   std::mutex ladder_mutex;
   std::unique_ptr<DegradationLadder> ladder;
   std::atomic<bool> running{false};
+  std::atomic<bool> manual_hold{false};
+  std::atomic<uint32_t> consecutive_errors{0};
+  std::mutex worker_error_mutex;
+  std::string last_worker_error;
 
   std::mutex inbox_mutex;
   std::condition_variable inbox_cv;
@@ -770,7 +775,7 @@ void PerceptionStage::Impl::dispatcher_loop()
     }
     const bool overloaded = overload.exchange(false);
     const double utilisation = sample_utilisation();
-    if (config.adaptive_enabled) {
+    if (config.adaptive_enabled && !manual_hold.load()) {
       std::lock_guard<std::mutex> lock(ladder_mutex);
       if (ladder) {
         const PerceptionDegradeLevel before = ladder->level();
@@ -1010,6 +1015,31 @@ void PerceptionStage::Impl::complete(
   }
   if (!ok) {
     counters.worker_errors++;
+  }
+  const bool failed_or_slow = !ok || run_ns >= 2'000'000'000LL;
+  if (failed_or_slow) {
+    if (!error.empty()) {
+      std::lock_guard<std::mutex> lock(worker_error_mutex);
+      last_worker_error = error;
+    }
+    const uint32_t streak = consecutive_errors.fetch_add(1) + 1;
+    if (streak >= 3 && !manual_hold.load()) {
+      consecutive_errors.store(0);
+      bool escalated = false;
+      {
+        std::lock_guard<std::mutex> lock(ladder_mutex);
+        if (ladder) {
+          const PerceptionDegradeLevel before = ladder->level();
+          if (ladder->escalate_now() && ladder->level() > before) {
+            counters.degrade_escalations++;
+            escalated = true;
+          }
+        }
+      }
+      (void)escalated;
+    }
+  } else {
+    consecutive_errors.store(0);
   }
   if (notify) {
     pending_cv.notify_all();
@@ -1305,7 +1335,56 @@ PerceptionStageStatus PerceptionStage::Impl::status(int64_t now_ns)
   out.depth_workers = static_cast<uint32_t>(
     config.depth_enabled ? config.depth_workers : 0);
   out.stats = stats();
+  out.manual_hold = manual_hold.load();
   return out;
+}
+
+bool PerceptionStage::Impl::apply_manual_action(
+  const std::string & action, std::string & error)
+{
+  error.clear();
+  if (action == "auto") {
+    manual_hold.store(false);
+    return true;
+  }
+  if (action != "hold" && action != "retry") {
+    error = "unknown action " + action;
+    return false;
+  }
+  if (!config.enabled || !running.load()) {
+    error = "rknn is not running";
+    return false;
+  }
+  uint64_t degrade_level = 0;
+  {
+    std::lock_guard<std::mutex> lock(ladder_mutex);
+    if (ladder) {
+      degrade_level = static_cast<uint64_t>(ladder->level());
+    }
+  }
+  if (!available || degrade_level > 0 || manual_hold.load()) {
+    // Degraded or manually held: actions are valid.
+  } else {
+    error = "rknn is not degraded";
+    return false;
+  }
+  if (action == "hold") {
+    manual_hold.store(true);
+    return true;
+  }
+  manual_hold.store(false);
+  consecutive_errors.store(0);
+  {
+    std::lock_guard<std::mutex> lock(ladder_mutex);
+    if (ladder) {
+      const PerceptionDegradeLevel before = ladder->level();
+      ladder->reset();
+      if (before != ladder->level()) {
+        counters.degrade_recoveries++;
+      }
+    }
+  }
+  return true;
 }
 
 PerceptionStage::PerceptionStage(
@@ -1364,5 +1443,11 @@ PerceptionStageStats PerceptionStage::stats() const
 PerceptionStageStatus PerceptionStage::status(int64_t now_ns) const
 {
   return impl_->status(now_ns);
+}
+
+bool PerceptionStage::apply_manual_action(
+  const std::string & action, std::string & error)
+{
+  return impl_->apply_manual_action(action, error);
 }
 }  // namespace robot_webrtc::av

@@ -40,6 +40,7 @@ export function roleAllows(role, type) {
     case 'rearm_request':
     case 'nav_goal_request':
     case 'nav_cancel_request':
+    case 'media_action_request':
       return normalized === 'operator' || normalized === 'admin';
     default:
       return false;
@@ -157,6 +158,21 @@ export function buildControlEvent(type, {
       if (JSON.stringify(event).length > NAV_GOAL_MAX_BYTES) {
         throw new Error('nav goal request exceeds 4096 bytes');
       }
+      break;
+    }
+    case 'media_action_request': {
+      if (!['hold', 'retry', 'auto'].includes(extra.action)) {
+        throw new Error('media action must be hold, retry or auto');
+      }
+      const allowedTargets = [
+        'all', 'capture', 'isp', 'rga', 'eis', 'mpp', 'rknn', 'audio', 'webrtc',
+      ];
+      const target = extra.target ?? 'all';
+      if (!allowedTargets.includes(target)) {
+        throw new Error(`unknown media action target ${target}`);
+      }
+      event.action = extra.action;
+      event.target = target;
       break;
     }
     default:

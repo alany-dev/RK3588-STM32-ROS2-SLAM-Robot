@@ -109,6 +109,8 @@ public:
 
   AudioStatus status() const;
   const AudioConfig & config() const {return config_;}
+  // Ticket 22 manual degradation controls: hold|retry|auto.
+  bool apply_manual_action(const std::string & action, std::string & error);
 
 private:
   bool try_open(std::string & error);
@@ -126,6 +128,7 @@ private:
   void push_encoded_packet(EncodedAudioPacket && packet);
   void refresh_effective_mute_locked();
   void sync_config_to_status_locked();
+  void maybe_probe_primary(int64_t now_ns);
 
   AudioConfig config_;
   AudioPipelineDependencies deps_;
@@ -142,6 +145,16 @@ private:
   bool mixer_ok_ = false;
   std::string mixer_error_;
   int64_t next_open_attempt_ns_ = 0;
+  bool manual_hold_ = false;
+  bool manual_retry_active_ = false;
+  bool primary_trial_ = false;
+  int primary_healthy_count_ = 0;
+  int64_t primary_last_healthy_ns_ = 0;
+  int64_t next_primary_probe_ns_ = 0;
+  int64_t primary_probe_backoff_ns_ = 30'000'000'000LL;
+  std::atomic<bool> manual_hold_requested_{false};
+  std::atomic<bool> manual_retry_requested_{false};
+  std::atomic<bool> auto_requested_{false};
 
   std::atomic<bool> worker_running_{false};
   std::atomic<bool> worker_stop_{false};

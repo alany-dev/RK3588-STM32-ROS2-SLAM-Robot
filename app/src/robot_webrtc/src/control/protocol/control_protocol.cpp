@@ -45,6 +45,7 @@ const char * control_event_name(ControlEventType type)
     case ControlEventType::kStatus: return "status_request";
     case ControlEventType::kNavGoal: return "nav_goal_request";
     case ControlEventType::kNavCancel: return "nav_cancel_request";
+    case ControlEventType::kMediaAction: return "media_action_request";
     case ControlEventType::kUnknown: return "unknown";
   }
   return "unknown";
@@ -64,6 +65,7 @@ ControlEventType event_type_from_name(const std::string & name)
   if (name == "status_request") {return ControlEventType::kStatus;}
   if (name == "nav_goal_request") {return ControlEventType::kNavGoal;}
   if (name == "nav_cancel_request") {return ControlEventType::kNavCancel;}
+  if (name == "media_action_request") {return ControlEventType::kMediaAction;}
   return ControlEventType::kUnknown;
 }
 
@@ -232,6 +234,35 @@ ControlParseResult parse_control_event(const char * data, size_t size)
         }
         break;
       }
+    case ControlEventType::kMediaAction: {
+        if (!read_string(object, "action", result.event.media_action)) {
+          return fail(kErrInvalidMessage, "missing action");
+        }
+        if (result.event.media_action != "hold" &&
+          result.event.media_action != "retry" &&
+          result.event.media_action != "auto")
+        {
+          return fail(
+            kErrInvalidMessage, "invalid media action " + result.event.media_action);
+        }
+        std::string target = "all";
+        read_string(object, "target", target);
+        static const char * const kTargets[] = {
+          "all", "capture", "isp", "rga", "eis", "mpp", "rknn", "audio",
+          "webrtc"};
+        bool known = false;
+        for (const char * candidate : kTargets) {
+          if (target == candidate) {
+            known = true;
+            break;
+          }
+        }
+        if (!known) {
+          return fail(kErrInvalidMessage, "unknown media target " + target);
+        }
+        result.event.media_target = target;
+        break;
+      }
     default:
       break;
   }
@@ -279,6 +310,7 @@ bool role_allows(Role role, ControlEventType type)
     case ControlEventType::kRearm:
     case ControlEventType::kNavGoal:
     case ControlEventType::kNavCancel:
+    case ControlEventType::kMediaAction:
       return role == Role::kOperator || role == Role::kAdmin;
     case ControlEventType::kAuth:
       return true;
@@ -336,6 +368,7 @@ Reply make_error_reply(
     case ControlEventType::kAuth: reply.type = "auth_result"; break;
     case ControlEventType::kNavGoal: reply.type = "nav_goal_result"; break;
     case ControlEventType::kNavCancel: reply.type = "nav_cancel_result"; break;
+    case ControlEventType::kMediaAction: reply.type = "media_action_result"; break;
     case ControlEventType::kUnknown: reply.type = "error"; break;
   }
   reply.request_id = event.request_id;

@@ -194,6 +194,9 @@ input[type="range"] { accent-color: var(--accent); vertical-align: middle; }
 .kv dd, .kv .v { margin: 0; text-align: right; overflow-wrap: anywhere; }
 
 .reason { min-height: 1.4em; color: var(--warn); font-size: 0.85rem; }
+.degradation-card { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+.degradation-card h3 { margin: 0 0 6px; }
+.degradation-list { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; color: #ffe1bd; max-height: 180px; overflow: auto; }
 .button-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 .control-body { display: flex; gap: 18px; align-items: center; margin: 12px 0; }
 .joystick-wrap { display: grid; justify-items: center; gap: 6px; }

@@ -371,4 +371,75 @@ TEST(TelemetryPublisherTest, Ticket15NavGoalHooksUpdateTheEcho)
   ASSERT_TRUE(nav.get("waypoints", value));
   EXPECT_TRUE(value.is_array());
 }
+
+TEST(TelemetryPublisherTest, DegradeDiagnosticsFeedStructuredServicesAndAvOffline)
+{
+  TelemetryPublisherConfig config;
+  config.board_health_enabled = false;
+  TelemetryPublisher publisher(config);
+  diagnostic_msgs::msg::DiagnosticArray diagnostics;
+  diagnostic_msgs::msg::DiagnosticStatus status;
+  status.name = "robot_webrtc_av";
+  status.level = diagnostic_msgs::msg::DiagnosticStatus::WARN;
+  auto add = [&status](const char * key, const char * value) {
+      diagnostic_msgs::msg::KeyValue kv;
+      kv.key = key;
+      kv.value = value;
+      status.values.push_back(kv);
+    };
+  add("degrade.services.capture", "ok");
+  add("degrade.services.isp", "ok");
+  add("degrade.services.rga", "degraded");
+  add("degrade.services.eis", "ok");
+  add("degrade.services.mpp", "degraded");
+  add("degrade.services.rknn", "ok");
+  add("degrade.services.audio", "disabled");
+  add("degrade.services.webrtc", "ok");
+  add("degrade.count", "1");
+  add("degrade.0.reason", "encode_sw_fallback");
+  add("degrade.0.service", "mpp");
+  add("degrade.0.since_ts", "1766556000123");
+  add("degrade.0.last_error", "MPP init failed");
+  add("degrade.0.recovery_action", "probe MPP primary");
+  add("degrade.0.manual_hold", "true");
+  diagnostics.status.push_back(status);
+  publisher.update_diagnostics(diagnostics, 5'000'000'000LL);
+  publisher.tick(5'000'000'000LL, 1'766'556'000'123LL);
+  const JsonObject root = parse_object(publisher.state_json("operator", true));
+  JsonValue value;
+  ASSERT_TRUE(root.get("degraded_reason", value));
+  EXPECT_TRUE(value.is_array());
+  EXPECT_NE(value.text.find("\"reason\":\"encode_sw_fallback\""), std::string::npos);
+  EXPECT_NE(value.text.find("\"since_ts\":1766556000123"), std::string::npos);
+  EXPECT_NE(value.text.find("\"last_error\":\"MPP init failed\""), std::string::npos);
+  EXPECT_NE(value.text.find("\"recovery_action\":\"probe MPP primary\""), std::string::npos);
+  EXPECT_NE(value.text.find("\"manual_hold\":true"), std::string::npos);
+  const JsonObject health = nested_object(root, "health");
+  const JsonObject services = nested_object(health, "services");
+  ASSERT_TRUE(services.get("rga", value));
+  EXPECT_EQ(value.text, "degraded");
+  ASSERT_TRUE(services.get("mpp", value));
+  EXPECT_EQ(value.text, "degraded");
+  ASSERT_TRUE(services.get("encoder", value));
+  EXPECT_EQ(value.text, "degraded");
+  ASSERT_TRUE(services.get("audio", value));
+  EXPECT_EQ(value.text, "disabled");
+
+  publisher.tick(9'000'000'000LL, 1'766'556'004'000LL);
+  const JsonObject offline_root =
+    parse_object(publisher.state_json("operator", true));
+  ASSERT_TRUE(offline_root.get("degraded_reason", value));
+  EXPECT_NE(value.text.find("\"reason\":\"av_offline\""), std::string::npos);
+  const JsonObject offline_health = nested_object(offline_root, "health");
+  const JsonObject offline_services = nested_object(offline_health, "services");
+  ASSERT_TRUE(offline_services.get("capture", value));
+  EXPECT_EQ(value.text, "disabled");
+
+  publisher.update_diagnostics(diagnostics, 10'000'000'000LL);
+  publisher.tick(10'000'000'000LL, 1'766'556'005'000LL);
+  const JsonObject recovered_root =
+    parse_object(publisher.state_json("operator", true));
+  ASSERT_TRUE(recovered_root.get("degraded_reason", value));
+  EXPECT_EQ(value.text.find("av_offline"), std::string::npos);
+}
 }  // namespace

@@ -57,6 +57,11 @@ AudioPipeline::AudioPipeline(
   if (config_.period_frames <= 0) {
     config_.period_frames = defaults.period_frames;
   }
+  std::string recovery_error;
+  if (!common::valid_fallback_config(config_.recovery, recovery_error)) {
+    config_.recovery = defaults.recovery;
+  }
+  primary_probe_backoff_ns_ = config_.recovery.probe_interval_ns;
   ptt_mode_.store(config_.ptt_mode);
   volume_.store(std::clamp(config_.volume_percent / 100.0, 0.0, 1.0));
   const size_t period = static_cast<size_t>(config_.period_frames);
@@ -132,6 +137,139 @@ bool AudioPipeline::open(std::string & error)
   next_open_attempt_ns_ =
     deps_.now_fn() + ms_to_ns(config_.reopen_backoff_ms);
   return false;
+}
+
+bool AudioPipeline::apply_manual_action(
+  const std::string & action, std::string & error)
+{
+  error.clear();
+  if (action == "auto") {
+    auto_requested_.store(true);
+    return true;
+  }
+  if (action != "hold" && action != "retry") {
+    error = "unknown action " + action;
+    return false;
+  }
+  AudioStatus snapshot;
+  {
+    std::lock_guard<std::mutex> lock(status_mutex_);
+    snapshot = status_;
+  }
+  const bool degraded = !snapshot.available || snapshot.fallback_active ||
+    !snapshot.aec_available;
+  if (!degraded) {
+    error = "audio is not degraded";
+    return false;
+  }
+  if (action == "hold") {
+    manual_hold_requested_.store(true);
+    manual_retry_requested_.store(false);
+  } else {
+    manual_retry_requested_.store(true);
+  }
+  return true;
+}
+
+void AudioPipeline::maybe_probe_primary(int64_t now_ns)
+{
+  if (!opened_ || !io_) {
+    return;
+  }
+  if (auto_requested_.exchange(false)) {
+    manual_hold_ = false;
+    manual_retry_active_ = false;
+    primary_probe_backoff_ns_ = config_.recovery.probe_interval_ns;
+    if (device_ != config_.device) {
+      next_primary_probe_ns_ = now_ns + primary_probe_backoff_ns_;
+    }
+  }
+  if (manual_hold_requested_.exchange(false)) {
+    manual_hold_ = true;
+    manual_retry_active_ = false;
+  }
+  if (manual_retry_requested_.exchange(false)) {
+    manual_hold_ = true;
+    manual_retry_active_ = true;
+    primary_healthy_count_ = 0;
+    primary_last_healthy_ns_ = 0;
+    next_primary_probe_ns_ = now_ns;
+    aec_init_attempted_ = false;
+    if (!aec_available_) {
+      aec_disabled_ = false;
+      aec_.reset();
+    }
+    close_io();
+    opened_ = false;
+    return;
+  }
+  if (device_ == config_.device) {
+    if (primary_trial_ || manual_retry_active_) {
+      const bool spacing_elapsed = primary_healthy_count_ > 0 &&
+        now_ns - primary_last_healthy_ns_ >=
+        config_.recovery.healthy_window_spacing_ns;
+      if (primary_healthy_count_ == 0) {
+        primary_healthy_count_ = 1;
+        primary_last_healthy_ns_ = now_ns;
+        next_primary_probe_ns_ = now_ns +
+          std::max<int64_t>(1, config_.recovery.healthy_window_spacing_ns);
+      } else if (spacing_elapsed) {
+        primary_healthy_count_++;
+        primary_last_healthy_ns_ = now_ns;
+        if (primary_healthy_count_ >= config_.recovery.healthy_windows) {
+          primary_trial_ = false;
+          manual_hold_ = false;
+          manual_retry_active_ = false;
+          primary_healthy_count_ = 0;
+          primary_probe_backoff_ns_ = config_.recovery.probe_interval_ns;
+        } else {
+          next_primary_probe_ns_ = now_ns +
+            std::max<int64_t>(1, config_.recovery.healthy_window_spacing_ns);
+        }
+      }
+    }
+    return;
+  }
+  if (manual_hold_ && !manual_retry_active_) {
+    return;
+  }
+  if (!manual_retry_active_ && now_ns < next_primary_probe_ns_) {
+    return;
+  }
+  close_io();
+  opened_ = false;
+  std::string error;
+  if (try_open(error) && opened_) {
+    if (device_ == config_.device) {
+      primary_trial_ = true;
+      manual_retry_active_ = false;
+      primary_healthy_count_ = 1;
+      primary_last_healthy_ns_ = now_ns;
+      next_primary_probe_ns_ = now_ns +
+        std::max<int64_t>(1, config_.recovery.healthy_window_spacing_ns);
+    } else {
+      primary_trial_ = false;
+      primary_healthy_count_ = 0;
+      primary_last_healthy_ns_ = 0;
+      manual_retry_active_ = false;
+      primary_probe_backoff_ns_ = std::min(
+        config_.recovery.probe_max_backoff_ns,
+        primary_probe_backoff_ns_ > config_.recovery.probe_max_backoff_ns / 2 ?
+        config_.recovery.probe_max_backoff_ns : primary_probe_backoff_ns_ * 2);
+      next_primary_probe_ns_ = now_ns + primary_probe_backoff_ns_;
+    }
+  } else {
+    next_open_attempt_ns_ = now_ns + ms_to_ns(config_.reopen_backoff_ms);
+    primary_trial_ = false;
+    primary_healthy_count_ = 0;
+    primary_last_healthy_ns_ = 0;
+    manual_retry_active_ = false;
+    primary_probe_backoff_ns_ = std::min(
+      config_.recovery.probe_max_backoff_ns,
+      primary_probe_backoff_ns_ > config_.recovery.probe_max_backoff_ns / 2 ?
+      config_.recovery.probe_max_backoff_ns : primary_probe_backoff_ns_ * 2);
+    next_primary_probe_ns_ = now_ns + primary_probe_backoff_ns_;
+  }
 }
 
 bool AudioPipeline::try_open(std::string & error)
@@ -247,6 +385,13 @@ bool AudioPipeline::try_open(std::string & error)
     status_.capture_gain_raw = config_.apply_capture_gain ?
       config_.capture_gain_raw : status_.capture_gain_raw;
     refresh_effective_mute_locked();
+  }
+  if (device_ != config_.device) {
+    primary_trial_ = false;
+    if (next_primary_probe_ns_ == 0) {
+      next_primary_probe_ns_ = deps_.now_fn() +
+        config_.recovery.probe_interval_ns;
+    }
   }
   return true;
 }
@@ -465,8 +610,16 @@ void AudioPipeline::process_period()
         period_start_ns + ms_to_ns(config_.reopen_backoff_ms);
       return;
     }
+    if (device_ != config_.device && next_primary_probe_ns_ == 0) {
+      next_primary_probe_ns_ = period_start_ns +
+        config_.recovery.probe_interval_ns;
+    }
   }
   if (!io_ || !codec_) {
+    return;
+  }
+  maybe_probe_primary(period_start_ns);
+  if (!opened_ || !io_ || !codec_) {
     return;
   }
   AudioIo * io = io_.get();
@@ -799,6 +952,13 @@ void AudioPipeline::reopen_after_failure(const std::string & reason)
     std::lock_guard<std::mutex> lock(status_mutex_);
     if (!reason.empty() && status_.last_error.empty()) {
       status_.last_error = reason;
+    }
+    if (device_ != config_.device) {
+      primary_trial_ = false;
+      primary_healthy_count_ = 0;
+      primary_last_healthy_ns_ = 0;
+      manual_retry_active_ = false;
+      next_primary_probe_ns_ = deps_.now_fn() + primary_probe_backoff_ns_;
     }
     return;
   }

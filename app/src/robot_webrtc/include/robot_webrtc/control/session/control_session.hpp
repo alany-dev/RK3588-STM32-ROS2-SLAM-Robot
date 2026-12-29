@@ -88,6 +88,10 @@ struct ControllerSessionConfig
   std::function<NavGoalOutcome(const NavGoalRequestInfo &, uint64_t token)> start_nav_goal;
   // Issues cancel-all for the current Nav2 goal(s) and reports what happened.
   std::function<NavCancelOutcome()> cancel_nav_goal;
+  // Manual media degradation controls (ticket 22): action hold|retry|auto and
+  // target all|capture|isp|rga|eis|mpp|rknn|audio|webrtc.  Returns false with
+  // an error for an unsupported target or unavailable AV bridge.
+  std::function<bool(const std::string &, const std::string &, std::string &)> media_action_handler;
 };
 
 using WallClockFn = std::function<int64_t()>;
@@ -170,6 +174,7 @@ private:
   void handle_status(const Session & session, const ControlEvent & event, int64_t now_ns);
   void handle_nav_goal(const Session & session, const ControlEvent & event, int64_t now_ns);
   void handle_nav_cancel(const Session & session, const ControlEvent & event, int64_t now_ns);
+  void handle_media_action(const Session & session, const ControlEvent & event);
   void send_nav_goal_result(
     const Session & session, const std::string & request_id, const NavGoalOutcome & outcome);
   bool session_owns_authority(const Session & session) const;

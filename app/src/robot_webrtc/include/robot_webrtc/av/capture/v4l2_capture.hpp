@@ -47,15 +47,31 @@ public:
   bool requeue(uint32_t slot) override;
 
   int device_fd() const {return fd_;}
+  bool using_mmap_copy() const {return using_mmap_copy_;}
+  // 0 after a clean dequeue/timeout, otherwise the errno or EIO for a
+  // driver-reported bad frame.  The capture supervisor uses this to trigger
+  // the MMAP + CPU copy fallback after the configured failure threshold.
+  int last_dequeue_errno() const {return last_dequeue_errno_;}
 
 private:
   bool queue_buffer(uint32_t slot, std::string & error);
+  bool start_dmabuf(const CaptureDeviceConfig & config, std::string & error);
+  bool start_mmap_copy(const CaptureDeviceConfig & config, std::string & error);
+  bool configure_format(const CaptureDeviceConfig & config, std::string & error);
   void close_device();
+  void release_mmaps();
 
   int fd_ = -1;
   bool streaming_ = false;
+  bool using_mmap_copy_ = false;
+  int last_dequeue_errno_ = 0;
   CaptureGeometry geometry_;
   uint32_t buffer_count_ = 0;
   std::vector<DmaHeapBuffer> buffers_;
+  std::vector<std::vector<uint8_t>> host_buffers_;
+  std::vector<void *> mmap_buffers_;
+  std::vector<size_t> mmap_lengths_;
+  std::vector<uint32_t> free_copy_slots_;
+  std::string dma_heap_;
 };
 }  // namespace robot_webrtc::av

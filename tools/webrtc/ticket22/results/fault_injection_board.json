@@ -1,0 +1,209 @@
+{
+  "schema": "ticket22-fault-injection-acceptance-v1",
+  "started_at": "2026-12-29T07:20:34Z",
+  "checks": {},
+  "profiles": {
+    "audio_plughw": {
+      "ok": true,
+      "reason": {
+        "reason": "audio_plughw",
+        "service": "audio",
+        "since_ts": 1798529450082,
+        "last_error": "plughw fallback active",
+        "recovery_action": "probe hw primary",
+        "manual_hold": false
+      },
+      "services": {
+        "capture": "disabled",
+        "isp": "disabled",
+        "rga": "disabled",
+        "eis": "disabled",
+        "mpp": "disabled",
+        "rknn": "disabled",
+        "audio": "degraded",
+        "webrtc": "disabled"
+      },
+      "manual_hold": true,
+      "auto_release": true
+    },
+    "audio_disabled": {
+      "ok": true,
+      "reason": {
+        "reason": "audio_disabled",
+        "service": "audio",
+        "since_ts": 1798529453554,
+        "last_error": "hw:99,1 capture open: Invalid argument",
+        "recovery_action": "reopen audio",
+        "manual_hold": false
+      },
+      "services": {
+        "capture": "disabled",
+        "isp": "disabled",
+        "rga": "disabled",
+        "eis": "disabled",
+        "mpp": "disabled",
+        "rknn": "disabled",
+        "audio": "disabled",
+        "webrtc": "disabled"
+      },
+      "manual_hold": true,
+      "auto_release": true
+    },
+    "isp": {
+      "ok": true,
+      "reason": {
+        "reason": "isp_3a_unavailable",
+        "service": "isp",
+        "since_ts": 1798529457135,
+        "last_error": "process missing_rkaiq_t22 not running",
+        "recovery_action": "restart rkaiq_3A service",
+        "manual_hold": false
+      },
+      "services": {
+        "capture": "ok",
+        "isp": "degraded",
+        "rga": "disabled",
+        "eis": "disabled",
+        "mpp": "disabled",
+        "rknn": "disabled",
+        "audio": "disabled",
+        "webrtc": "disabled"
+      },
+      "manual_hold": true,
+      "auto_release": true
+    },
+    "eis": {
+      "ok": true,
+      "reason": {
+        "reason": "eis_bypassed",
+        "service": "eis",
+        "since_ts": 1798529462693,
+        "last_error": "calibration_file_missing",
+        "recovery_action": "probe EIS primary",
+        "manual_hold": false
+      },
+      "services": {
+        "capture": "ok",
+        "isp": "ok",
+        "rga": "disabled",
+        "eis": "degraded",
+        "mpp": "disabled",
+        "rknn": "disabled",
+        "audio": "disabled",
+        "webrtc": "disabled"
+      },
+      "manual_hold": true,
+      "auto_release": true
+    },
+    "rknn": {
+      "ok": true,
+      "reason": {
+        "reason": "ai_disabled",
+        "service": "rknn",
+        "since_ts": 1798529466215,
+        "last_error": "seg model load failed: cannot open model file: /nonexistent/t22-seg.rknn",
+        "recovery_action": "probe RKNN primary",
+        "manual_hold": false
+      },
+      "services": {
+        "capture": "ok",
+        "isp": "ok",
+        "rga": "disabled",
+        "eis": "disabled",
+        "mpp": "disabled",
+        "rknn": "disabled",
+        "audio": "disabled",
+        "webrtc": "disabled"
+      }
+    }
+  },
+  "errors": [],
+  "video_matrix": {
+    "baseline": {
+      "capture": "ok",
+      "rga": "ok",
+      "mpp": "ok",
+      "encoder": "mpp",
+      "frames_encoded": 29
+    },
+    "mpp": {
+      "switch_ms": 999.5,
+      "fallback_first_frame_ms": 1050.3,
+      "encoder": "x264",
+      "width": 768,
+      "height": 432,
+      "fps": 15,
+      "bitrate_bps": 2000000,
+      "reason": {
+        "reason": "encode_sw_fallback",
+        "service": "mpp",
+        "since_ts": 1798528836614,
+        "last_error": "fault injection: mpp failure",
+        "recovery_action": "probe MPP primary",
+        "manual_hold": false
+      },
+      "retry_recovery_ms": 2000.0
+    },
+    "rga": {
+      "switch_ms": 954.1,
+      "fallback_frame_ms": 1978.6,
+      "retry_recovery_ms": 1970.8,
+      "reason": {
+        "reason": "rga_cpu_fallback",
+        "service": "rga",
+        "since_ts": 1798528837614,
+        "last_error": "fault injection: rga failure",
+        "recovery_action": "probe RGA primary",
+        "manual_hold": false
+      }
+    },
+    "capture": {
+      "switch_ms": 1000.2,
+      "fallback_first_frame_ms": 1050.9,
+      "mode": "mmap",
+      "reason": {
+        "reason": "capture_v4l2_mmap",
+        "service": "capture",
+        "since_ts": 1798528843801,
+        "last_error": "fault injection: capture primary failure",
+        "recovery_action": "probe V4L2 DMABUF primary",
+        "manual_hold": false
+      },
+      "retry_recovery_ms": 1999.9
+    },
+    "control_chain": {
+      "control_states_seen": 1,
+      "process_alive": true,
+      "data_alive": true,
+      "data_pid": 83407,
+      "note": "Data/control runs as its own process and keeps the latched control_state during every AV media fault"
+    },
+    "soak": {
+      "seconds": 601.0,
+      "samples": 603,
+      "rss_kb_start": 27872,
+      "rss_kb_end": 27872,
+      "fds_start": 14,
+      "fds_end": 14,
+      "frames_encoded_delta": 18030,
+      "first_sample": [
+        {
+          "rss_kb": 27872,
+          "fds": 14,
+          "t_s": 1.0,
+          "frames_encoded": 402
+        }
+      ],
+      "last_sample": [
+        {
+          "rss_kb": 27872,
+          "fds": 14,
+          "t_s": 601.0,
+          "frames_encoded": 18402
+        }
+      ]
+    },
+    "log_tail": "[INFO] [1798529415.215806838] [robot_webrtc_av]: capture: accepted=17406 paced_drop=17405 requeue_fail=0 mode=dmabuf | pool driver=8 leased=0 quarantined=0 overdue=0 | eis active=false reason=disabled_by_parameter active_frames=0 bypass_frames=17406 imu_hz=0.000 | tap published=0 copied_bytes=0 | encode=mpp frames=17400 key=1159 drop_in=5 drop_put=0 p50_ms=4.888 p95_ms=6.136\n[INFO] [1798529420.215803913] [robot_webrtc_av]: capture: accepted=17556 paced_drop=17555 requeue_fail=0 mode=dmabuf | pool driver=8 leased=0 quarantined=0 overdue=0 | eis active=false reason=disabled_by_parameter active_frames=0 bypass_frames=17556 imu_hz=0.000 | tap published=0 copied_bytes=0 | encode=mpp frames=17550 key=1169 drop_in=5 drop_put=0 p50_ms=4.878 p95_ms=6.158\n[INFO] [1798529425.215846765] [robot_webrtc_av]: capture: accepted=17706 paced_drop=17705 requeue_fail=0 mode=dmabuf | pool driver=8 leased=0 quarantined=0 overdue=0 | eis active=false reason=disabled_by_parameter active_frames=0 bypass_frames=17706 imu_hz=0.000 | tap published=0 copied_bytes=0 | encode=mpp frames=17700 key=1179 drop_in=5 drop_put=0 p50_ms=4.882 p95_ms=6.087\n[INFO] [1798529430.215856064] [robot_webrtc_av]: capture: accepted=17856 paced_drop=17855 requeue_fail=0 mode=dmabuf | pool driver=8 leased=0 quarantined=0 overdue=0 | eis active=false reason=disabled_by_parameter active_frames=0 bypass_frames=17856 imu_hz=0.000 | tap published=0 copied_bytes=0 | encode=mpp frames=17850 key=1189 drop_in=5 drop_put=0 p50_ms=4.879 p95_ms=6.067\n[INFO] [1798529435.232518726] [robot_webrtc_av]: capture: accepted=18007 paced_drop=18005 requeue_fail=0 mode=dmabuf | pool driver=7 leased=1 quarantined=0 overdue=0 | eis active=false reason=disabled_by_parameter active_frames=0 bypass_frames=18006 imu_hz=0.000 | tap published=0 copied_bytes=0 | encode=mpp frames=18000 key=1199 drop_in=5 drop_put=0 p50_ms=4.881 p95_ms=5.939\n[INFO] [1798529440.232551040] [robot_webrtc_av]: capture: accepted=18157 paced_drop=18155 requeue_fail=0 mode=dmabuf | pool driver=7 leased=1 quarantined=0 overdue=0 | eis active=false reason=disabled_by_parameter active_frames=0 bypass_frames=18156 imu_hz=0.000 | tap published=0 copied_bytes=0 | encode=mpp frames=18150 key=1209 drop_in=5 drop_put=0 p50_ms=4.881 p95_ms=6.005\n[INFO] [1798529445.232601424] [robot_webrtc_av]: capture: accepted=18307 paced_drop=18305 requeue_fail=0 mode=dmabuf | pool driver=7 leased=1 quarantined=0 overdue=0 | eis active=false reason=disabled_by_parameter active_frames=0 bypass_frames=18306 imu_hz=0.000 | tap published=0 copied_bytes=0 | encode=mpp frames=18300 key=1219 drop_in=5 drop_put=0 p50_ms=4.894 p95_ms=5.967\n[INFO] [1798529448.618329494] [rclcpp]: signal_handler(SIGINT/SIGTERM)"
+  },
+  "finished_at": "2026-12-29T07:31:06Z"
+}

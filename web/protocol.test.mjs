@@ -58,6 +58,7 @@ test('role gating mirrors the Data node role_allows matrix', () => {
   for (const type of [
     'takeover_request', 'release_request', 'recover_request', 'estop_request',
     'rearm_request', 'nav_goal_request', 'nav_cancel_request',
+    'media_action_request',
   ]) {
     assert.equal(roleAllows('viewer', type), false, `viewer ${type}`);
     assert.equal(roleAllows('operator', type), true, `operator ${type}`);
@@ -87,6 +88,25 @@ test('control events carry common fields and whitelisted payloads', () => {
   }));
   assert.throws(() => buildControlEvent('takeover_request', { sessionId: 'sid' }));
   assert.throws(() => buildControlEvent('takeover_request', { requestId: 'r' }));
+  const media = buildControlEvent('media_action_request', {
+    sessionId: 'sid', requestId: 'm-1', action: 'retry', target: 'mpp',
+  });
+  assert.deepEqual(media, {
+    type: 'media_action_request', request_id: 'm-1', session_id: 'sid',
+    action: 'retry', target: 'mpp',
+  });
+  assert.deepEqual(buildControlEvent('media_action_request', {
+    sessionId: 'sid', requestId: 'm-2', action: 'hold',
+  }), {
+    type: 'media_action_request', request_id: 'm-2', session_id: 'sid',
+    action: 'hold', target: 'all',
+  });
+  assert.throws(() => buildControlEvent('media_action_request', {
+    sessionId: 'sid', requestId: 'm-3', action: 'stop',
+  }));
+  assert.throws(() => buildControlEvent('media_action_request', {
+    sessionId: 'sid', requestId: 'm-4', action: 'hold', target: 'can0',
+  }));
   const auth = buildControlEvent('auth', {
     sessionId: 'sid', requestId: '', session_token: 'jwt-token',
   });

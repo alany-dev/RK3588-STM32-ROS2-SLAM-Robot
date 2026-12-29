@@ -44,6 +44,7 @@ enum class EisBypassReason
   kOutputPoolUnavailable,
   kImuGapInFrame,
   kRecovering,
+  kManualHold,
 };
 
 const char * eis_bypass_reason_name(EisBypassReason reason);

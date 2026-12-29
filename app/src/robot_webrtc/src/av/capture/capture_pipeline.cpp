@@ -93,8 +93,20 @@ bool CapturePipeline::start(std::string & error)
   pacer_.reset();
   next_frame_id_ = 1;
   accepted_since_refresh_ = 0;
+  {
+    std::lock_guard<std::mutex> lock(stats_mutex_);
+    stats_.last_frame_mono_ns = monotonic_now_();
+  }
   running_.store(true);
   return true;
+}
+
+bool CapturePipeline::restart_with_config(
+  const CaptureDeviceConfig & config, std::string & error)
+{
+  stop();
+  config_ = config;
+  return start(error);
 }
 
 void CapturePipeline::stop()
@@ -104,6 +116,14 @@ void CapturePipeline::stop()
   }
   pool_.set_release_callback(nullptr);
   device_.stop();
+  // Reset pool slot ownership so a restart (for example after switching V4L2
+  // DMABUF -> MMAP copy) can re-register every slot as driver-owned.
+  for (size_t i = 0; i < pool_.capacity(); ++i) {
+    const uint32_t slot = static_cast<uint32_t>(i);
+    if (pool_.slot_driver_owned(slot)) {
+      pool_.set_slot_driver_owned(slot, false);
+    }
+  }
 }
 
 void CapturePipeline::add_consumer(
@@ -231,6 +251,7 @@ CapturePipeline::StepResult CapturePipeline::process(CapturedBuffer & buffer, in
   result.meta = meta;
   last_meta_ = meta;
   stats_.accepted++;
+  stats_.last_frame_mono_ns = now_ns;
   accepted_since_refresh_++;
   next_frame_id_++;
 
@@ -280,6 +301,12 @@ FrameMeta CapturePipeline::last_meta() const
 {
   std::lock_guard<std::mutex> lock(stats_mutex_);
   return last_meta_;
+}
+
+int64_t CapturePipeline::last_frame_mono_ns() const
+{
+  std::lock_guard<std::mutex> lock(stats_mutex_);
+  return stats_.last_frame_mono_ns;
 }
 
 void CapturePipeline::poll_watchdog(int64_t now_ns)
