@@ -1,186 +1,211 @@
 # LubanCat-5 IMX415 cam0 + MPU6050 标定操作手册
 
-本手册面向第一次标定的操作者：按顺序执行即可。所有命令在板端执行（SSH 登录 `cat@192.168.0.10`），工作区为 `/home/cat/work/robot-camera`。
+本手册面向第一次标定的操作者：按顺序执行即可。所有命令在板端执行（SSH 登录
+`cat@192.168.188.6`），工作区为同步后的 `/home/cat/work/robot-webrtc`（见
+[`docs/development/DEVELOPMENT-ENVIRONMENTS.md`](../development/DEVELOPMENT-ENVIRONMENTS.md)）。
+相机/IMU 的运行时归属在 `robot_webrtc_av`，标定工具在 `robot_calibration`；旧的
+相机/IMU 运行时节点已退役。
 
 ## 0. 前置检查
 
-1. 确认相机/IMU 设备与驱动已就绪（DTB 已合并 `i2c3-m0` + `cam0 imx415` + `mpu6050`，见 `docs/workflow/evidence/2026-12-17/lubancat-camera-imu-bringup.md`）：
+1. 确认设备与驱动状态（DTB 已合并 `i2c3-m0` + `cam0 imx415` + `mpu6050`；直读 I2C 需
+   先解除 Rockchip sensor-framework 驱动占用）：
 
 ```bash
-ls /dev/video11 /dev/gyrosensor /dev/mma8452_daemon
-lsmod | grep -E 'mpu6500|sensor_dev'
-grep -E 'gsensor|gyro' /proc/bus/input/devices
+ls /dev/video11 /dev/i2c-3 /dev/dma_heap/cma
+lsmod | grep -E 'mpu6500|sensor_dev' || true
+ls /etc/modprobe.d/robot-camera-imu-direct.conf /etc/systemd/system/robot-imu-direct-prepare.service 2>/dev/null
 ```
 
-   `video11` 必须是 `rkisp_mainpath`；若 `eis-live` 旧服务占用了相机，先停掉（已 disable）：`sudo systemctl stop eis-live`。
-   若 `mpu6500_*` 未加载：`sudo modprobe sensor_dev mpu6500_acc mpu6500_gyro`（`/etc/modules-load.d/robot-camera-imu.conf` 已配置开机加载）。
+   `/dev/video11` 必须是 `rkisp_mainpath`；若旧 `eis-live` 服务占用了相机，先停掉：
+   `sudo systemctl stop eis-live`。若尚未配置直读 I2C，使用
+   `ros2 run robot_calibration install_imu_direct.sh`（root；或
+   `targets/lubancat-5/cam-imu/install_imu_direct.sh`）幂等安装 udev 规则、modprobe 黑名单与
+   `robot-imu-direct-prepare` 服务；这些资产也随 `robot_calibration/config/` 与
+   `deploy/board/udev/` 提供。
 
-2. 构建并加载工作区：
+2. 构建工作区（本机修改后先 `bash tools/sync_code_to_board.sh --sync-only`）：
 
 ```bash
 source /opt/ros/jazzy/setup.bash
-cd /home/cat/work/robot-camera
-colcon build --packages-select robot_camera
+cd /home/cat/work/robot-webrtc
+colcon build --base-paths src --packages-select robot_webrtc robot_calibration
 source install/setup.bash
 ```
 
-3. 建议在相机视野正前方放一块刚性平面（墙/桌面），标定时不要移动相机后面的镜头或拆装 IMU，否则外参会失效。
+3. **停止运行时 AV**，避免与标定模式争抢相机/IMU。标定模式就是 `robot_webrtc_av` 自己
+   的调试模式，进程持有独占设备锁（`/tmp/robot_webrtc_av.lock`）；运行时服务没停时再
+   启动标定会明确失败并提示锁被占用，不会两个进程同时打开设备：
+
+```bash
+# 系统级部署：
+sudo systemctl stop robot_webrtc_av.service
+# 用户态/开发工作区：
+systemctl --user stop robot_webrtc_av.service 2>/dev/null || true
+```
 
 ## 1. 打印标定板
 
 ```bash
-ros2 run robot_camera make_checkerboard.py --output /tmp/checkerboard_9x6_25mm.png
+ros2 run robot_calibration make_checkerboard.py --output /tmp/checkerboard_9x6_25mm.png
 ```
 
 - 生成 10×7 方格（内角点 9×6）、25 mm/格、300 dpi 的 PNG。
-- **按 100% 实际大小打印，不要"适合页面"缩放**；打印后用尺子量一个方格的实际边长，后面用 `--square <米>` 传入实测值（例如 24.8 mm → `--square 0.0248`）。
-- 贴在平整硬板上（不要贴在有褶皱的纸上），保证黑白对比清晰、不反光。
+- **按 100% 实际大小打印，不要"适合页面"缩放**；打印后用尺子量一个方格的实际边长，
+  后面用 `--square <米>` 传入实测值（例如 24.8 mm → `--square 0.0248`）。
 
-## 2. 启动相机 + IMU 节点
-
-标定期间先关闭开机自动零偏，避免把原始数据当成已校准：
+## 2. 启动 AV 标定/调试模式
 
 ```bash
 source /opt/ros/jazzy/setup.bash
-source /home/cat/work/robot-camera/install/setup.bash
-ros2 run robot_camera mpu6050_node --ros-args -r __node:=mpu6050 \
-  -p calibrate_on_start:=false -p calibration_file:="" &
-ros2 run robot_camera camera_node --ros-args -r __node:=camera \
-  -p max_fps:=30 -p camera_info_url:="" &
+source /home/cat/work/robot-webrtc/install/setup.bash
+ros2 launch robot_webrtc calibration.launch.py \
+  calibration_file:=/home/cat/robot-calibration/calibration.yaml
 ```
 
-（也可以 `ros2 launch robot_camera camera_imu.launch.py calibrate_on_start:=false calibration_file:="" camera_info_url:=""`，但下面按两个终端分别运行更便于替换参数。）
+`calibration_mode:=true` 时 AV 节点强制关闭编码/感知/音频/WebRTC/EIS，只做采集与调试输出：
 
-快速自检：`ros2 topic hz /image_raw` 应约 30 Hz，`ros2 topic hz /imu` 应约 100 Hz。
+- `/robot_webrtc/av/image_raw`（rgb8，按 `image_publish_fps` 限速，默认 10 fps）；
+- `/robot_webrtc/av/camera_info`（同帧头；加载到标定 YAML 时使用其中 K/D）；
+- `/robot_webrtc/av/imu_debug`（`sensor_msgs/Imu`，rad/s 与 m/s²；**仅标定模式发布**，
+  正常运行时绝不发布）。
+
+快速自检：
+
+```bash
+ros2 topic hz /robot_webrtc/av/image_raw
+ros2 topic hz /robot_webrtc/av/imu_debug
+ros2 topic echo /diagnostics --once | grep -E 'calibration\.(mode|version|complete)'
+```
 
 ## 3. 相机内参标定
 
-保持节点运行，另开终端：
+保持标定模式运行，另开终端：
 
 ```bash
 source /opt/ros/jazzy/setup.bash
-source /home/cat/work/robot-camera/install/setup.bash
+source /home/cat/work/robot-webrtc/install/setup.bash
 mkdir -p ~/robot-calibration
-ros2 run robot_camera calibrate_camera.py --pattern 9x6 --square 0.025 \
+ros2 run robot_calibration calibrate_camera.py --pattern 9x6 --square 0.025 \
   --views 25 --output ~/robot-calibration/camera_info.yaml
 ```
 
 操作要点：
-- 把标定板放在镜头前约 0.3–1.0 m，**缓慢**移动/倾斜（约 30°–45°），覆盖画面的四角和中心；不要只在中间平移。
-- 每个视角停留约 0.5 s，工具会自动抓取 25 个清晰视角（存到 `~/robot-calibration/camera_views/view_XX.png`）。
-- 看到 `RMS reprojection error` 小于 1.0 px 视为合格；若偏大，删掉模糊/反光/未完整入画的视角后重跑，或重录。
-- 输出 YAML 可直接被 `camera_node` 的 `camera_info_url:=file:///home/cat/robot-calibration/camera_info.yaml` 加载。
+- 把标定板放在镜头前约 0.3–1.0 m，**缓慢**移动/倾斜（约 30°–45°），覆盖画面四角和中心；
+  不要只在中间平移。
+- 每个视角停留约 0.5 s，工具会自动抓取 25 个清晰视角（存到
+  `~/robot-calibration/camera_views/view_XX.png`）。
+- 看到 `RMS reprojection error` 小于 1.0 px 视为合格；输出 `camera_info.yaml`（ROS
+  CameraInfo YAML，可给 AV 的 `camera_info_url` 加载）与 `camera_calibration.yaml`
+  （含 RMS，供 `build_calibration_record.py` 使用）。
 
-离线重算（已保存的视角）：
+离线重算与自检：
 
 ```bash
-ros2 run robot_camera calibrate_camera.py --from-images ~/robot-calibration/camera_views \
+ros2 run robot_calibration calibrate_camera.py --from-images ~/robot-calibration/camera_views \
   --pattern 9x6 --square 0.025 --output ~/robot-calibration/camera_info.yaml
+ros2 run robot_calibration calibrate_camera.py --self-test
 ```
 
 ## 4. IMU 零偏与六面标定
 
-### 4.1 静态零偏（必须，静止 30 s）
-
 ```bash
-ros2 run robot_camera calibrate_imu.py --mode static --seconds 30 \
+# 4.1 静态零偏（必须，静止 30 s）
+ros2 run robot_calibration calibrate_imu.py --mode static --seconds 30 \
+  --output ~/robot-calibration/imu_calibration.yaml
+
+# 4.2 六面标定（可选，推荐；修正加速度零偏与比例）
+ros2 run robot_calibration calibrate_imu.py --mode sixpos --seconds 2.5 \
   --output ~/robot-calibration/imu_calibration.yaml
 ```
 
-- 期间把模块**静止**放在桌面，不要碰线。
-- 输出 `gyro_bias_dps`、`gyro_noise_dps`、`accel_mean_mps2`、`accel_norm_mean_mps2`。静止时加速度模长应接近 9.81（±0.3 内）；明显偏离说明安装或量程/标定异常。
-
-### 4.2 六面标定（可选，但推荐；修正加速度零偏与比例）
-
-```bash
-ros2 run robot_camera calibrate_imu.py --mode sixpos --seconds 2.5 \
-  --output ~/robot-calibration/imu_calibration.yaml
-```
-
-工具会依次提示：`X 轴读数 +9.8 → -9.8`、`Y 轴 +9.8 → -9.8`、`Z 轴 +9.8 → -9.8`（单位 m/s²）。按提示把模块翻转，使对应轴朝上/朝下并保持稳定，看到 `recorded ...` 后继续下一个方向。6 个方向完成后写入 `accel_scale`、`accel_bias_mps2`、`gyro_bias_dps`（保留已有的 `axis_rotation`）。
-
-应用标定：启动 IMU 节点时带：
-
-```bash
-ros2 run robot_camera mpu6050_node --ros-args -r __node:=mpu6050 \
-  -p calibrate_on_start:=false \
-  -p calibration_file:=/home/cat/robot-calibration/imu_calibration.yaml
-```
-
-> 注意：`calibrate_imu.py` 读取的是 `/imu` 当前输出。如果节点开着 `calibrate_on_start:=true`，输出已经扣过零偏，标定得到的只是残差。**必须先以 `calibrate_on_start:=false` 且空 `calibration_file` 运行节点再标定**。
+- 工具订阅 `/robot_webrtc/av/imu_debug`（rad/s → 内部换算 dps）；输出 `gyro_bias_dps`、
+  `gyro_noise_dps`、`accel_bias_mps2`、`accel_scale`、`axis_rotation`、`rate_hz`。
+- 静态时加速度模长应接近 9.81（±0.3 内）；六面标定按提示把模块翻转，使对应轴朝上/朝下。
 
 ## 5. 相机–IMU 外参与时间偏移标定
 
-需要标定板 + 相机 + IMU 一起运动，同时把相机画面和 `/imu` 录成 bag。
-
-1. 用上面已加载 `calibration_file` 的 IMU 节点 + 相机节点（`axis_rotation` 保持单位阵，即 `mpu6050_node` 输出芯片原始轴向；`camera_info_url` 用第 3 步结果）。
-2. 录包（另开终端）：
+需要标定板 + 相机 + IMU 一起运动，把标定模式和图像/IMU 录成 bag：
 
 ```bash
-source /opt/ros/jazzy/setup.bash
-source /home/cat/work/robot-camera/install/setup.bash
-ros2 bag record /image_raw /imu -o ~/robot-calibration/cam_imu_bag
+ros2 bag record /robot_webrtc/av/image_raw /robot_webrtc/av/imu_debug \
+  -o ~/robot-calibration/cam_imu_bag
 ```
 
-3. 手持整个相机-IMU 模组，让标定板始终完整出现在画面里，绕三个轴**平滑**来回转动约 15–30 秒（角速度约 0.5–1.5 rad/s，不要猛甩，避免运动模糊）。然后 Ctrl-C 停止录制。
-4. 计算：
+手持整个相机-IMU 模组，让标定板始终完整出现在画面里，绕三个轴**平滑**来回转动约
+15–30 秒（角速度约 0.5–1.5 rad/s，不要猛甩，避免运动模糊），Ctrl-C 停止录制后计算：
 
 ```bash
-ros2 run robot_camera calibrate_camera_imu.py \
+ros2 run robot_calibration calibrate_camera_imu.py \
   --bag ~/robot-calibration/cam_imu_bag \
   --camera-info ~/robot-calibration/camera_info.yaml \
   --pattern 9x6 \
   --output ~/robot-calibration/camera_imu.yaml
+ros2 run robot_calibration calibrate_camera_imu.py --self-test
 ```
 
-输出：
-- `time_offset_sec`：`gyro(t_cam + offset)` 与相机帧 `t_cam` 对齐；填到 `camera_node` 的 `sync_time_offset_sec`。
-- `axis_rotation`：行优先 3×3 旋转矩阵，把当前 `/imu` 向量映射到 `camera_imu_link`（已按 URDF 中 `mix415_optical_joint` 的 rpy `-pi/2 0 -pi/2` 换算）；填到 `mpu6050_node` 的 `axis_rotation`。
-- `R_optical_imu`、`residual_rms_rad_s`、`pairs`：诊断用。`residual_rms_rad_s` 应明显小于 `mean_angular_speed_rad_s`（例如 < 0.2 rad/s）；`pairs` 至少 15。
+输出 `time_offset_sec`、`R_optical_imu`（EIS 运行时使用）、`axis_rotation`、
+`residual_rms_rad_s`、`pairs` 等；`residual_rms_rad_s` 应明显小于
+`mean_angular_speed_rad_s`，`pairs` 至少 15。
 
-## 6. 应用并验证
-
-把参数写进启动命令（或 `config/camera_imu.yaml` 中的 `camera_info_url`、`calibration_file`、`axis_rotation`、`sync_time_offset_sec`）：
+## 6. 合并并加载版本化标定 YAML
 
 ```bash
-ros2 launch robot_camera camera_imu.launch.py \
-  camera_info_url:=file:///home/cat/robot-calibration/camera_info.yaml \
-  calibration_file:=/home/cat/robot-calibration/imu_calibration.yaml \
-  calibrate_on_start:=false \
-  sync_time_offset_sec:=<第5步 time_offset_sec> \
-  # axis_rotation 需写入 config 或单独传参（见下）
+ros2 run robot_calibration build_calibration_record.py \
+  --base-record tools/webrtc/media/eis_calibration_record.json \
+  --camera-info ~/robot-calibration/camera_info.yaml \
+  --camera-calibration ~/robot-calibration/camera_calibration.yaml \
+  --imu ~/robot-calibration/imu_calibration.yaml \
+  --camera-imu ~/robot-calibration/camera_imu.yaml \
+  --output ~/robot-calibration/calibration.yaml
+ros2 run robot_calibration show_calibration.py ~/robot-calibration/calibration.yaml
 ```
 
-`axis_rotation` 是列表参数，直接写入 `config/camera_imu.yaml` 的 `mpu6050.ros__parameters.axis_rotation`（9 个数，行优先）最方便。
+- 输出 schema `robot-calibration-v1`，顶层 `calibration_version` 默认由 UTC 时间 +
+  内容哈希生成，也可 `--version <版本>` 指定。
+- 只读数据/曝光时序仍缺时记录 `complete: false` 并列出 `missing_fields`；这不影响加载
+  与标定版本可见，但 EIS 会按设计保持旁路（完整启用验收见票 24）。
+- 部署时把 `calibration.yaml` 放到持久数据目录
+  `/var/lib/robot_webrtc/calibration/calibration.yaml`（用户态可放
+  `~/robot-calibration/calibration.yaml`）；`run_av.sh` 会在该文件存在时自动传
+  `calibration_file:=...`。重新启动运行时 AV：
 
-验证：
-1. 日志出现 `camera started ... calibrated=true`、`loaded calibration`、`gyro_bias_source=calibration_file`。
-2. `ros2 topic echo /camera_info --once` 的 K/d 与 `camera_info.yaml` 一致。
-3. `ros2 topic hz /camera/imu_sync` 应与 `/image_raw` 同频（30 Hz），且 `ros2 topic echo /camera/imu_sync --once` 的 header.stamp 与对应图像帧相同。
-4. 轴向自检：把模组绕相机光轴（optical z，镜头指向）左右转动，`/imu` 的 `angular_velocity.z` 应为主响应；绕相机 x（右）转，`x` 应为主响应。方向反了说明 axis_rotation 符号/顺序有误，重跑第 5 步。
-5. 若重跑第 5 步：已应用正确 `axis_rotation` 后，工具应输出近似单位阵（残差旋转），`R_optical_imu` 应接近 URDF 的 optical←link 旋转——这可以反过来验证外参。
+```bash
+# 停止标定模式（Ctrl-C），恢复运行时服务
+sudo systemctl start robot_webrtc_av.service
+# 或手工：
+ros2 launch robot_webrtc robot_webrtc.launch.py \
+  calibration_file:=/home/cat/robot-calibration/calibration.yaml
+```
 
-## 7. 时间同步与精度说明
+验证标定版本可见：
 
-- 相机时间戳来自 V4L2 缓冲区内核时间戳（`CLOCK_MONOTONIC`，SOF/曝光起始时刻），节点转换为系统时间后发布；与 DQ 时刻相差约 17 ms（固定偏移，已包含在时间戳语义里，不要另行补偿）。
-- IMU 时间戳来自 evdev 事件时间戳（内核时钟）。`/camera/imu_sync` 在每帧相机时间戳处对 `/imu` 线性插值，发布与图像帧同 stamp 的 IMU 样本。
-- 当前是**软件时间戳对齐**，不是硬件触发同步（没有找到 IMX415/MPU6050 之间的硬件同步信号线）；实测帧间隔抖动约 ±1.5 ms，时间偏移标定分辨率 0.5 ms。微秒级硬件同步需要外部触发/时间戳输入，本硬件未接线，不做承诺。
+- AV `/diagnostics`：`calibration.mode`、`calibration.loaded`、`calibration.complete`、
+  `calibration.version`、`calibration.missing_fields`、`frame.calibration_version`；
+- Data `telemetry-state`（Web 遥测）：`health.calibration_version`；
+- 标定模式下 `camera_info` 使用标定 YAML 的 K/D；EIS 启用时使用 `K_stab`。
 
-## 8. 常见问题
+## 7. 常见问题
 
 | 现象 | 原因/处理 |
 |---|---|
-| `VIDIOC_S_FMT NV12 failed` / 设备忙 | 旧 `eis-live` 或其它进程占用 `/dev/video11`；`sudo systemctl stop eis-live` 后重试 |
-| `DMA_HEAP_IOCTL_ALLOC failed` | `/dev/dma_heap/cma` 不存在或被占满；检查 `ls /dev/dma_heap`、`dmesg` |
-| `RGA convert failed` | 检查分辨率/stride 与 RGA 支持；`dmesg` 查看 rga 报错 |
-| IMU 话题无数据 | `lsmod` 是否加载 `mpu6500_acc/mpu6500_gyro`；`/dev/input/event5,6` 是否可读（video 组）；`calibrate_on_start` 默认需要 100 个样本静止标定，启动后等约 1 s |
+| 启动 AV 报 `device lock is held by another process` | 运行时 AV 或另一标定进程还在运行；先停 `robot_webrtc_av.service` 或结束旧进程 |
+| `VIDIOC_S_FMT NV12 failed` / 设备忙 | 旧 `eis-live` 或其它进程占用 `/dev/video11` |
+| `calibration.imu_debug_published=0` | `/dev/i2c-3` 权限/驱动未就绪，或 `imu_debug` 无订阅者；检查 `calibration.imu_debug_topic` |
 | `calibrate_camera.py` 抓不到视角 | 光照不足/反光/标定板未完整入画/`--square` 或 `--pattern` 不对 |
 | `calibrate_camera_imu.py` 报 `only N checkerboard poses` | 录包时标定板没有一直完整可见，或转动过快模糊；重录 |
-| 外参旋转残差大 | 确认 `/imu` 已加载 bias 标定且 `axis_rotation` 为单位阵（首次）；确认相机帧和 IMU 帧来自同一时刻/同一模组 |
+| `calibration.complete=false` | 看 `calibration.missing_fields`；`per_frame_exposure_time` 缺失时 EIS 保持旁路 |
+| 外参旋转残差大 | 确认标定时 IMU 无其它进程争用（标定模式独占），转动平滑且标定板完整可见 |
 
-## 9. 硬件/驱动层可继续优化的空间（已评估，未实施）
+## 8. 硬件/驱动层已知边界（未实施）
 
-- **采集链路**：已用 V4L2 multi-planar DMABUF（`/dev/dma_heap/cma`）+ RGA 硬件 NV12→RGB888，V4L2 到 RGA 零拷贝；ROS `sensor_msgs/Image` 发布仍需一次 CPU 拷贝（消息内存归 ROS 所有）。rkisp mainpath 的 `VIDIOC_EXPBUF` 不支持（返回 EINVAL），但 DMABUF import 正常，不影响当前链路。
-- **ISP/3A**：`rkaiq_3A_server` 使用 IQ 文件 `imx415_CMK-OT2022-PX1_IR0147-50IRC-8M-F20-1080p.json`；V4L2 mainpath 只暴露 Image Processing Controls，手动曝光/增益/3A 模式切换需走 rkaiq/ISP 参数 ioctl，目前未改，保持自动 3A。传感器模式由 DTB overlay 决定（当前 1080p60，实测 ISP 出帧 60 fps）；`max_fps` 可在节点侧限 30/60。
-- **IMU 驱动**：Rockchip `sensor-dev` 在 probe 末尾把 `poll_delay_ms` 固定为 30 ms，且 `sensor_reset_rate(rate)` 实际延迟为 `rate-4`；实测 `rate=14`(10 ms) 时 accel≈73 Hz、gyro≈13 Hz，`rate=8`(4 ms) 时两者≈100 Hz。节点已用 `poll_delay_ms=4` 获得稳定 100 Hz。若需更高/更稳采样，需要重构该内核驱动（当前未改内核）。
-- **同步**：软件时间戳 + 离线偏移标定；硬件微秒级同步需额外触发线/硬件时间戳支持，当前硬件未提供。
+- **采集链路**：V4L2 multi-planar DMABUF（`/dev/dma_heap/cma`）+ RGA；V4L2 到 RGA 零拷贝，
+  调试图像发布仍需一次 CPU 拷贝。
+- **ISP/3A**：`rkaiq_3A_server` 使用 IQ 文件；V4L2 mainpath 只暴露 Image Processing
+  Controls，手动曝光/3A 切换需走 rkaiq/ISP 参数 ioctl，当前保持自动 3A。
+- **IMU 驱动**：Rockchip `sensor-dev` 在 probe 末尾固定 `poll_delay_ms`；AV 直读
+  `/dev/i2c-3`（1 kHz ODR、DLPF 42 Hz、±500 dps、±2 g），实测约 588 Hz。
+- **同步**：软件时间戳 + 离线偏移标定；硬件微秒级同步需额外触发线/硬件时间戳支持。
+- **逐帧曝光时间**：`/dev/v4l-subdev2` 的 `V4L2_CID_EXPOSURE` 在流式采集时被 rkaiq AE
+  覆盖，非特权 AV 进程拿不到逐帧曝光元数据；在票 24 接入 rkaiq/ISP 3A 或手动曝光模式前，
+  `per_frame_exposure_time` 保持缺失、EIS 保持旁路。

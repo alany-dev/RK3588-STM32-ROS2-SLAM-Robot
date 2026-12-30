@@ -1,0 +1,287 @@
+{
+  "schema": "ticket23-calibration-acceptance-v1",
+  "workspace": "/home/cat/work/robot-webrtc",
+  "calibration_version": "t23-20261230T030757Z",
+  "calibration_file": "/home/cat/robot-calibration/calibration.yaml",
+  "calibration_summary": {
+    "schema_version": "robot-calibration-v1",
+    "calibration_version": "t23-20261230T030757Z",
+    "complete": false,
+    "missing_fields": [
+      "camera_intrinsics.K",
+      "camera_intrinsics.D",
+      "K_stab",
+      "R_optical_imu",
+      "time_offset_sec",
+      "readout_time_ms",
+      "readout_direction",
+      "per_frame_exposure_time"
+    ]
+  },
+  "imu_calibration": {
+    "gyro_bias_dps": [
+      -6.302924873441117,
+      -4.675883432329633,
+      -0.25385017414956595
+    ],
+    "gyro_noise_dps": [
+      0.03708836452088893,
+      0.04106770464073976,
+      0.040718973570699146
+    ],
+    "accel_bias_mps2": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "accel_scale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "axis_rotation": [
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "accel_mean_mps2": [
+      -9.030284943721998,
+      0.2195522406948385,
+      1.0742158274774956
+    ],
+    "accel_noise_mps2": [
+      0.015289051156767645,
+      0.014320609346335137,
+      0.019604289209004176
+    ],
+    "accel_norm_mean_mps2": 9.096603156959716,
+    "mode": "static",
+    "samples": 2001,
+    "rate_hz": 200.0096802628263
+  },
+  "checks": {
+    "calibration_mode_started": {
+      "ok": true,
+      "detail": ""
+    },
+    "calibration_mode_flag": {
+      "ok": true,
+      "detail": "true"
+    },
+    "calibration_uncalibrated_version": {
+      "ok": true,
+      "detail": "uncalibrated"
+    },
+    "image_raw_published": {
+      "ok": true,
+      "detail": "30 frames in 3 s"
+    },
+    "imu_debug_published": {
+      "ok": true,
+      "detail": "601 samples in 3 s"
+    },
+    "camera_info_published": {
+      "ok": true,
+      "detail": "{\"width\": 1920, \"height\": 1080, \"k\": [1920.0, 0.0, 960.0, 0.0, 1920.0, 540.0, 0.0, 0.0, 1.0], \"d\": [0.0, 0.0, 0.0, 0.0, 0.0], \"frame_id\": \"mix415_optical_frame\"}"
+    },
+    "imu_debug_rate": {
+      "ok": true,
+      "detail": "200.0 Hz"
+    },
+    "calibrate_camera_self_test": {
+      "ok": true,
+      "detail": " checkerboard\n  skip synthetic_07: no checkerboard\n  skip synthetic_10: no checkerboard\ncalibrated with 15 views, image size 1280x720\nRMS reprojection error: 0.1134 px (mean per-view 0.1052, max 0.1693)\nfx=904.765 fy=905.700 cx=656.387 cy=368.891\ndistortion k1,k2,p1,p2,k3 = -0.052274 0.084067 0.003619 0.002810 -0.088668\nwrote /tmp/t23-calibration-cgl7immi/robot-calibration/camera_info.yaml\nwrote /tmp/t23-calibration-cgl7immi/robot-calibration/camera_calibration.yaml\nself-test focal error: 0.53%\nmpp[27157]: mpp_platform: client 12 driver is not ready!\n"
+    },
+    "calibrate_camera_imu_self_test": {
+      "ok": true,
+      "detail": "self-test: offset_true=0.0123 recovered=0.0125 rotation_error=0.0076 deg rms=0.00081 pairs=280\nmpp[27168]: mpp_platform: client 12 driver is not ready!\n"
+    },
+    "calibrate_imu_static": {
+      "ok": true,
+      "detail": "keep the module still for 10 s ...\ngyro bias (dps): -6.3029 -4.6759 -0.2539\ngyro noise std (dps): [0.03708836 0.0410677  0.04071897]\naccel mean (m/s2): [-9.03028494  0.21955224  1.07421583] norm=9.097\nsample rate: 200.0 Hz\nwrote /tmp/t23-calibration-cgl7immi/robot-calibration/imu_calibration.yaml\n"
+    },
+    "imu_calibration_yaml": {
+      "ok": true,
+      "detail": "{\"gyro_bias_dps\": [-6.302924873441117, -4.675883432329633, -0.25385017414956595], \"gyro_noise_dps\": [0.03708836452088893, 0.04106770464073976, 0.040718973570699146], \"accel_bias_mps2\": [0.0, 0.0, 0.0], \"accel_scale\": [1.0, 1.0, 1.0], \"axis_rotation\": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0], \"accel_mean_mps2\": [-9.030284943721998, 0.2195522406948385, 1.0742158274774956], \"accel_noise_mps2\": [0.015289051156767645, 0.014320609346335137, 0.019604289209004176], \"accel_norm_mean_mps2\": 9.096603156959716, \"mode\": \"static\", \"samples\": 2001, \"rate_hz\": 200.0096802628263}"
+    },
+    "imu_calibration_rate": {
+      "ok": true,
+      "detail": "200.0 Hz"
+    },
+    "build_calibration_record": {
+      "ok": true,
+      "detail": "wrote /tmp/t23-calibration-cgl7immi/robot-calibration/calibration.yaml\ncalibration_version: t23-20261230T030757Z\ncomplete: false\nmissing_fields: camera_intrinsics.K, camera_intrinsics.D, K_stab, R_optical_imu, time_offset_sec, readout_time_ms, readout_direction, per_frame_exposure_time\n"
+    },
+    "calibration_yaml_version": {
+      "ok": true,
+      "detail": "{\"schema_version\": \"robot-calibration-v1\", \"calibration_version\": \"t23-20261230T030757Z\", \"complete\": false, \"missing_fields\": [\"camera_intrinsics.K\", \"camera_intrinsics.D\", \"K_stab\", \"R_optical_imu\", \"time_offset_sec\", \"readout_time_ms\", \"readout_direction\", \"per_frame_exposure_time\"]}"
+    },
+    "calibration_yaml_incomplete_expected": {
+      "ok": true,
+      "detail": "[\"camera_intrinsics.K\", \"camera_intrinsics.D\", \"K_stab\", \"R_optical_imu\", \"time_offset_sec\", \"readout_time_ms\", \"readout_direction\", \"per_frame_exposure_time\"]"
+    },
+    "calibration_persisted": {
+      "ok": true,
+      "detail": "/home/cat/robot-calibration"
+    },
+    "calibration_yaml_imu_overlay": {
+      "ok": true,
+      "detail": "{\"gyro_bias_dps\": [-6.302924873441117, -4.675883432329633, -0.25385017414956595], \"gyro_noise_dps\": [0.03708836452088893, 0.04106770464073976, 0.040718973570699146], \"accel_bias_mps2\": [0.0, 0.0, 0.0], \"accel_scale\": [1.0, 1.0, 1.0], \"axis_rotation\": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0], \"rate_hz\": 200.0096802628263}"
+    },
+    "device_lock_rejects_second_av": {
+      "ok": true,
+      "detail": "exit=1 stderr=mpp[27198]: mpp_platform: client 12 driver is not ready!\n[ERROR] [1798600079.283814932] [robot_webrtc_av]: startup failed: robot_webrtc_av device lock is held by another process: /tmp/robot_webrtc_av.lock\n"
+    },
+    "calibration_av_stopped_before_restart": {
+      "ok": true,
+      "detail": "{\"lock_free\": true, \"imu_debug_publishers\": 0}"
+    },
+    "calibration_record_loaded": {
+      "ok": true,
+      "detail": "loaded=true version=t23-20261230T030757Z error="
+    },
+    "calibration_version_visible": {
+      "ok": true,
+      "detail": "t23-20261230T030757Z"
+    },
+    "calibration_missing_fields_visible": {
+      "ok": true,
+      "detail": "camera_intrinsics.K,camera_intrinsics.D,K_stab,R_optical_imu,time_offset_sec,readout_time_ms,readout_direction,per_frame_exposure_time"
+    },
+    "calibration_record_mode_image": {
+      "ok": true,
+      "detail": "20 frames"
+    },
+    "calibration_av_stopped_before_runtime": {
+      "ok": true,
+      "detail": "{\"lock_free\": true, \"imu_debug_publishers\": 0}"
+    },
+    "runtime_mode_started": {
+      "ok": true,
+      "detail": ""
+    },
+    "runtime_no_imu_debug_publisher": {
+      "ok": true,
+      "detail": "publishers=0"
+    },
+    "runtime_calibration_version_param": {
+      "ok": true,
+      "detail": "uncalibrated"
+    }
+  },
+  "commands": [
+    {
+      "command": [
+        "ros2",
+        "run",
+        "robot_calibration",
+        "calibrate_camera.py",
+        "--self-test",
+        "--output",
+        "/tmp/t23-calibration-cgl7immi/robot-calibration/camera_info.yaml"
+      ],
+      "exit_code": 0,
+      "stdout": "  skip synthetic_06: no checkerboard\n  skip synthetic_07: no checkerboard\n  skip synthetic_10: no checkerboard\ncalibrated with 15 views, image size 1280x720\nRMS reprojection error: 0.1134 px (mean per-view 0.1052, max 0.1693)\nfx=904.765 fy=905.700 cx=656.387 cy=368.891\ndistortion k1,k2,p1,p2,k3 = -0.052274 0.084067 0.003619 0.002810 -0.088668\nwrote /tmp/t23-calibration-cgl7immi/robot-calibration/camera_info.yaml\nwrote /tmp/t23-calibration-cgl7immi/robot-calibration/camera_calibration.yaml\nself-test focal error: 0.53%\n",
+      "stderr": "mpp[27157]: mpp_platform: client 12 driver is not ready!\n",
+      "duration_s": 4.29
+    },
+    {
+      "command": [
+        "ros2",
+        "run",
+        "robot_calibration",
+        "calibrate_camera_imu.py",
+        "--self-test"
+      ],
+      "exit_code": 0,
+      "stdout": "self-test: offset_true=0.0123 recovered=0.0125 rotation_error=0.0076 deg rms=0.00081 pairs=280\n",
+      "stderr": "mpp[27168]: mpp_platform: client 12 driver is not ready!\n",
+      "duration_s": 1.47
+    },
+    {
+      "command": [
+        "ros2",
+        "run",
+        "robot_calibration",
+        "calibrate_imu.py",
+        "--mode",
+        "static",
+        "--seconds",
+        "10.0",
+        "--output",
+        "/tmp/t23-calibration-cgl7immi/robot-calibration/imu_calibration.yaml"
+      ],
+      "exit_code": 0,
+      "stdout": "keep the module still for 10 s ...\ngyro bias (dps): -6.3029 -4.6759 -0.2539\ngyro noise std (dps): [0.03708836 0.0410677  0.04071897]\naccel mean (m/s2): [-9.03028494  0.21955224  1.07421583] norm=9.097\nsample rate: 200.0 Hz\nwrote /tmp/t23-calibration-cgl7immi/robot-calibration/imu_calibration.yaml\n",
+      "stderr": "",
+      "duration_s": 11.24
+    },
+    {
+      "command": [
+        "ros2",
+        "run",
+        "robot_calibration",
+        "build_calibration_record.py",
+        "--base-record",
+        "/home/cat/work/robot-webrtc/tools/webrtc/media/eis_calibration_record.json",
+        "--imu",
+        "/tmp/t23-calibration-cgl7immi/robot-calibration/imu_calibration.yaml",
+        "--version",
+        "t23-20261230T030757Z",
+        "--output",
+        "/tmp/t23-calibration-cgl7immi/robot-calibration/calibration.yaml"
+      ],
+      "exit_code": 0,
+      "stdout": "wrote /tmp/t23-calibration-cgl7immi/robot-calibration/calibration.yaml\ncalibration_version: t23-20261230T030757Z\ncomplete: false\nmissing_fields: camera_intrinsics.K, camera_intrinsics.D, K_stab, R_optical_imu, time_offset_sec, readout_time_ms, readout_direction, per_frame_exposure_time\n",
+      "stderr": "",
+      "duration_s": 0.47
+    },
+    {
+      "command": [
+        "ros2",
+        "run",
+        "robot_calibration",
+        "show_calibration.py",
+        "/tmp/t23-calibration-cgl7immi/robot-calibration/calibration.yaml",
+        "--json"
+      ],
+      "exit_code": 0,
+      "stdout": "{\n  \"schema_version\": \"robot-calibration-v1\",\n  \"calibration_version\": \"t23-20261230T030757Z\",\n  \"complete\": false,\n  \"missing_fields\": [\n    \"camera_intrinsics.K\",\n    \"camera_intrinsics.D\",\n    \"K_stab\",\n    \"R_optical_imu\",\n    \"time_offset_sec\",\n    \"readout_time_ms\",\n    \"readout_direction\",\n    \"per_frame_exposure_time\"\n  ]\n}\n",
+      "stderr": "",
+      "duration_s": 0.42
+    },
+    {
+      "command": [
+        "ros2",
+        "run",
+        "robot_webrtc",
+        "robot_webrtc_av",
+        "--ros-args",
+        "-p",
+        "calibration_mode:=true",
+        "-p",
+        "capture_enabled:=false",
+        "-p",
+        "encode_enabled:=false",
+        "-p",
+        "streaming:=false",
+        "-p",
+        "audio_enabled:=false",
+        "-p",
+        "perception_enabled:=false"
+      ],
+      "exit_code": 1,
+      "stdout": "[ros2run]: Process exited with failure 1\n",
+      "stderr": "mpp[27198]: mpp_platform: client 12 driver is not ready!\n[ERROR] [1798600079.283814932] [robot_webrtc_av]: startup failed: robot_webrtc_av device lock is held by another process: /tmp/robot_webrtc_av.lock\n",
+      "duration_s": 0.54
+    }
+  ],
+  "errors": [],
+  "passed": true
+}

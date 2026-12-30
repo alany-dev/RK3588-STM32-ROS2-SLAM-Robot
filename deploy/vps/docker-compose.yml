@@ -2,6 +2,7 @@ name: robot-webrtc-vps
 
 services:
   signaling:
+    image: robot-webrtc-signaling:${ROBOT_VPS_IMAGE_TAG:-local}
     build:
       context: ../..
       dockerfile: deploy/vps/signaling/Dockerfile

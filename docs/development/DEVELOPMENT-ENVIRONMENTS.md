@@ -57,7 +57,7 @@ bash tools/sync_code_to_board.sh --sync-only
 ```
 
 - 默认目标为 `cat@192.168.188.6:/home/cat/work/robot-webrtc`，可用 `ROBOT_BOARD_WORKSPACE` 指定带脚本工作区标记的其他隔离目录。同步后以 Jazzy 环境 `colcon build --packages-select robot_webrtc`，默认只自动运行 `test_audio|test_capabilities`；其他集成、gtests、浏览器或性能验收需在板端同步后的工作区继续显式执行，并保存命令与结果。
-- 脚本当前只把 `app/src/robot_webrtc/`、`web/`、`tools/webrtc/` 同步到板端；不包含其他 `app/src` 包、`.scratch/`、`.git/`、worktree 元数据、本机 `deps/` 或 GPU 代码。以后新增 `robot_calibration` 等板端包时，先扩展同步工具及范围，再声称它已在板端验证。
+- 脚本把 `app/src/`（全部 7 个工作区包：`robot_webrtc`、`robot_calibration`、`robot_bringup`、`robot_can_gateway`、`robot_description`、`robot_sim`、`robot_ydlidar`）、`web/`、`tools/webrtc/`、`tools/npu/yolo26/models/`（到板端 `models/`）、`deploy/board/` 和 `deploy/vps/` 同步到板端隔离工作区；不包含 `.scratch/`、`.git/`、worktree 元数据、本机 `deps/` 或 GPU 代码。
 - 脚本使用 `ssh -i "$BOARD_KEY"`、`BatchMode=yes`，默认寻找本机可读的 `~/.ssh/robot_can_gateway_lubancat_ed25519`；新机器需先准备该私钥或让 `ROBOT_BOARD_KEY` 指向可用私钥。交互式密码登录不能代替脚本要求的免交互认证。
 - 板端隔离工作区由 `.dsh-robot-webrtc-workspace`（v2）标记；脚本会 `rsync --delete` 更新其同步树。板端验收脚本运行后产生的原始 JSON/日志/模型从板端取回本机，写入工单引用的证据路径；关闭或推进工单时在本机可查，不能只留在远端临时目录。
 

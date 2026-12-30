@@ -44,9 +44,10 @@ struct PerceptionStageConfig
   // Seg: YOLO26n-seg 640 letterbox FP16 baseline.  Depth: YOLO26n-depth 768
   // stretch FP16 baseline.  Paths point at the deployed model directory; the
   // AV node can override them from parameters.
-  std::string seg_model_path = "/opt/robot_webrtc/models/yolo26n-seg-rk3588.rknn";
+  std::string seg_model_path =
+    "/opt/robot_webrtc/current/models/yolo26n-seg-rk3588.rknn";
   std::string depth_model_path =
-    "/opt/robot_webrtc/models/yolo26n-depth-640x480-int8.rknn";
+    "/opt/robot_webrtc/current/models/yolo26n-depth-640x480-int8.rknn";
   uint32_t seg_input_width = 640;
   uint32_t seg_input_height = 640;
   InputMode seg_input_mode = InputMode::kLetterbox;

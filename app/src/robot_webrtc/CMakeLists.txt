@@ -19,6 +19,7 @@ find_package(action_msgs REQUIRED)
 find_package(rclcpp_action REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(camera_info_manager REQUIRED)
+find_package(yaml-cpp REQUIRED)
 find_package(tf2 REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(tf2_msgs REQUIRED)
@@ -28,8 +29,13 @@ find_package(PkgConfig QUIET)
 # Optional media/acceleration dependencies.  The package must build on x86 dev
 # hosts without the RK3588 vendor stack, so each probe is independent and only
 # feeds the compile-time capability table.
-find_path(RKNN_API_INCLUDE_DIR rknn_api.h)
-find_library(RKNN_LIBRARY rknnrt)
+set(ROBOT_WEBRTC_RKNN_PREFIX "" CACHE PATH "Optional RKNN 2.3.2+ runtime prefix")
+find_path(RKNN_API_INCLUDE_DIR rknn_api.h
+  HINTS ${ROBOT_WEBRTC_RKNN_PREFIX}/include $ENV{ROBOT_WEBRTC_RKNN_PREFIX}/include
+    $ENV{HOME}/.local/include /home/cat/local/include $ENV{HOME}/local/include)
+find_library(RKNN_LIBRARY rknnrt
+  HINTS ${ROBOT_WEBRTC_RKNN_PREFIX}/lib $ENV{ROBOT_WEBRTC_RKNN_PREFIX}/lib
+    $ENV{HOME}/.local/lib /home/cat/local/lib $ENV{HOME}/local/lib)
 if(RKNN_API_INCLUDE_DIR AND RKNN_LIBRARY)
   set(ROBOT_WEBRTC_HAVE_RKNN 1)
 else()
@@ -263,6 +269,11 @@ target_include_directories(robot_webrtc_av_core PUBLIC
   $<INSTALL_INTERFACE:include>
 )
 target_link_libraries(robot_webrtc_av_core PUBLIC robot_webrtc_common)
+if(TARGET yaml-cpp::yaml-cpp)
+  target_link_libraries(robot_webrtc_av_core PUBLIC yaml-cpp::yaml-cpp)
+else()
+  target_link_libraries(robot_webrtc_av_core PUBLIC yaml-cpp)
+endif()
 if(ROBOT_WEBRTC_HAVE_ALSA)
   target_include_directories(robot_webrtc_av_core PRIVATE ${ALSA_INCLUDE_DIRS})
   target_link_libraries(robot_webrtc_av_core PRIVATE ${ALSA_LIBRARIES})
@@ -438,6 +449,8 @@ if(BUILD_TESTING)
       test_imu test/unit/av/test_imu.cpp robot_webrtc_av_core)
     robot_webrtc_add_gtest(
       test_eis_calibration test/unit/av/test_eis_calibration.cpp robot_webrtc_av_core)
+    target_compile_definitions(test_eis_calibration PRIVATE
+      ROBOT_WEBRTC_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
     robot_webrtc_add_gtest(
       test_eis_stabilizer test/unit/av/test_eis_stabilizer.cpp robot_webrtc_av_core)
     robot_webrtc_add_gtest(
@@ -581,6 +594,13 @@ if(BUILD_TESTING)
     ament_target_dependencies(test_av_node_audio
       rclcpp diagnostic_msgs std_msgs)
     set_tests_properties(test_av_node_audio PROPERTIES TIMEOUT 60)
+
+    ament_add_gtest(test_av_node_calibration
+      test/integration/av_node/test_av_node_calibration.cpp)
+    target_link_libraries(test_av_node_calibration robot_webrtc_common)
+    ament_target_dependencies(test_av_node_calibration
+      rclcpp diagnostic_msgs)
+    set_tests_properties(test_av_node_calibration PROPERTIES TIMEOUT 60)
 
     ament_add_gtest(test_data_node_topics
       test/integration/data_node/test_data_node_topics.cpp)

@@ -26,11 +26,15 @@
 #include <cstdint>
 #include <cstring>
 #include <exception>
+#include <fcntl.h>
 #include <iomanip>
 #include <memory>
 #include <sstream>
+#include <stdexcept>
 #include <string>
+#include <sys/file.h>
 #include <thread>
+#include <unistd.h>
 #include <utility>
 #include <vector>
 
@@ -41,6 +45,7 @@
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/camera_info.hpp>
 #include <sensor_msgs/msg/image.hpp>
+#include <sensor_msgs/msg/imu.hpp>
 #include <std_msgs/msg/string.hpp>
 #include <tf2_msgs/msg/tf_message.hpp>
 #include <tf2_ros/buffer.hpp>
@@ -120,6 +125,15 @@ public:
   : rclcpp::Node("robot_webrtc_av")
   {
     robot_id_ = declare_parameter<std::string>("robot_id", "robot");
+    calibration_file_ = declare_parameter<std::string>("calibration_file", "");
+    calibration_mode_ = declare_parameter<bool>("calibration_mode", false);
+    imu_debug_topic_ = declare_parameter<std::string>(
+      "imu_debug_topic", "/robot_webrtc/av/imu_debug");
+    imu_frame_id_ = declare_parameter<std::string>(
+      "imu_frame_id", "camera_imu_link");
+    const int imu_debug_hz = declare_parameter<int>("imu_debug_publish_hz", 200);
+    const std::string device_lock_file = declare_parameter<std::string>(
+      "device_lock_file", "/tmp/robot_webrtc_av.lock");
     const std::string video_device =
       declare_parameter<std::string>("video_device", "/dev/video11");
     const std::string dma_heap =
@@ -152,8 +166,21 @@ public:
       declare_parameter<std::string>("camera_model", "imx415_cam0");
     const std::string camera_info_url =
       declare_parameter<std::string>("camera_info_url", "");
-    const std::string calibration_version =
+    std::string calibration_version =
       declare_parameter<std::string>("calibration_version", "uncalibrated");
+    if (!calibration_file_.empty()) {
+      calibration_load_ = load_eis_calibration_file(calibration_file_);
+      if (!calibration_load_.error.empty()) {
+        RCLCPP_WARN(
+          get_logger(), "calibration file %s: %s", calibration_file_.c_str(),
+          calibration_load_.error.c_str());
+      }
+      if (!calibration_load_.version.empty()) {
+        calibration_version = calibration_load_.version;
+      }
+    }
+    calibration_version_ = calibration_version;
+    acquire_device_lock(device_lock_file);
     const std::string image_topic =
       declare_parameter<std::string>("image_topic", "/robot_webrtc/av/image_raw");
     const std::string camera_info_topic =
@@ -298,7 +325,7 @@ public:
     const std::string audio_state_topic = declare_parameter<std::string>(
       "audio_state_topic", audio_defaults.state_topic);
     AudioConfig audio_config;
-    audio_config.enabled = audio_enabled;
+    audio_config.enabled = calibration_mode_ ? false : audio_enabled;
     audio_config.device = audio_device;
     audio_config.fallback_device = audio_fallback_device;
     audio_config.mixer_device = audio_mixer_device;
@@ -635,7 +662,7 @@ public:
       perception_config.enabled = false;
       perception_error_ = perception_validation;
     }
-    perception_enabled_ = perception_enabled;
+    perception_enabled_ = calibration_mode_ ? false : perception_enabled;
 
     PerceptionProcessorConfig perception_processor_config;
     perception_processor_config.fallback_fx = safe_perception_fx;
@@ -649,7 +676,7 @@ public:
     perception_processor_config.compensation.ttl_ms =
       static_cast<double>(safe_perception_result_ttl_ms);
 
-    webrtc_config_.streaming = streaming;
+    webrtc_config_.streaming = calibration_mode_ ? false : streaming;
     webrtc_config_.signaling_url = signaling_url;
     webrtc_config_.signaling_device_id = signaling_device_id;
     webrtc_config_.signaling_secret = signaling_secret;
@@ -672,12 +699,15 @@ public:
     webrtc_config_ = webrtc_validated.config;
     capture_enabled_ = capture_enabled;
     eis_imu_device_ = eis_imu_device;
-    encode_enabled_ = encode_enabled;
-    debug_enabled_ = image_publish_fps > 0.0;
+    encode_enabled_ = calibration_mode_ ? false : encode_enabled;
+    const double effective_image_publish_fps =
+      (calibration_mode_ && image_publish_fps <= 0.0) ? 10.0 : image_publish_fps;
+    debug_enabled_ = effective_image_publish_fps > 0.0;
     const int64_t watchdog_timeout_ns =
       static_cast<int64_t>(std::max(1, watchdog_timeout_ms)) * 1'000'000LL;
     const int64_t tap_period_ns = debug_enabled_ ?
-      static_cast<int64_t>(1'000'000'000.0 / image_publish_fps) : 1'000'000'000LL;
+      static_cast<int64_t>(1'000'000'000.0 / effective_image_publish_fps) :
+      1'000'000'000LL;
 
     image_pub_ = create_publisher<sensor_msgs::msg::Image>(
       image_topic, rclcpp::QoS(rclcpp::KeepLast(1)));
@@ -699,6 +729,23 @@ public:
     camera_info_template_.k = {fx, 0.0, cx, 0.0, fy, cy, 0.0, 0.0, 1.0};
     camera_info_template_.r = {1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0};
     camera_info_template_.p = {fx, 0.0, cx, 0.0, 0.0, fy, cy, 0.0, 0.0, 0.0, 1.0, 0.0};
+    if (calibration_load_.file_loaded &&
+      calibration_load_.calibration.fx > 0.0 &&
+      calibration_load_.calibration.fy > 0.0)
+    {
+      const EisCalibration & calibration = calibration_load_.calibration;
+      camera_info_template_.width = calibration.source_width;
+      camera_info_template_.height = calibration.source_height;
+      camera_info_template_.d.assign(calibration.d, calibration.d + 5);
+      camera_info_template_.k = {
+        calibration.fx, 0.0, calibration.cx,
+        0.0, calibration.fy, calibration.cy,
+        0.0, 0.0, 1.0};
+      camera_info_template_.p = {
+        calibration.fx, 0.0, calibration.cx, 0.0,
+        0.0, calibration.fy, calibration.cy, 0.0,
+        0.0, 0.0, 1.0, 0.0};
+    }
     try {
       info_mgr_ = std::make_unique<camera_info_manager::CameraInfoManager>(
         this, camera_name, camera_info_url);
@@ -747,8 +794,9 @@ public:
       });
 
     EisStageConfig eis_config;
-    eis_config.enabled = eis_enabled;
-    eis_config.calibration_file = eis_calibration_file;
+    eis_config.enabled = calibration_mode_ ? false : eis_enabled;
+    eis_config.calibration_file =
+      eis_calibration_file.empty() ? calibration_file_ : eis_calibration_file;
     eis_config.dma_heap = dma_heap;
     eis_config.output_buffers = static_cast<size_t>(safe_output_buffers);
     eis_config.min_imu_rate_hz = safe_min_rate;
@@ -780,6 +828,35 @@ public:
     if (!eis_stage_->configure(eis_config_error)) {
       RCLCPP_WARN(
         get_logger(), "EIS configure failed: %s", eis_config_error.c_str());
+    }
+    if (calibration_mode_) {
+      auto imu_source = std::make_unique<Mpu6050I2cSource>(
+        Mpu6050I2cSource::Config{
+          eis_imu_device, static_cast<uint8_t>(safe_address),
+          static_cast<uint8_t>(safe_gyro_fsr), static_cast<uint8_t>(safe_dlpf),
+          static_cast<uint8_t>(safe_rate_div)},
+        &monotonic_now_ns);
+      ImuReader::Config imu_config;
+      imu_config.address = static_cast<uint8_t>(safe_address);
+      imu_config.gyro_fsr = static_cast<uint8_t>(safe_gyro_fsr);
+      imu_config.dlpf = static_cast<uint8_t>(safe_dlpf);
+      imu_config.sample_rate_div = static_cast<uint8_t>(safe_rate_div);
+      imu_config.min_rate_hz = safe_min_rate;
+      imu_config.dropout_timeout_ns =
+        static_cast<int64_t>(safe_timeout_ms) * 1'000'000LL;
+      calibration_imu_ = std::make_unique<ImuReader>(
+        std::move(imu_source), imu_config, &monotonic_now_ns);
+      imu_debug_pub_ = create_publisher<sensor_msgs::msg::Imu>(
+        imu_debug_topic_, rclcpp::QoS(50));
+      const int clamped_hz = std::clamp(imu_debug_hz, 1, 1000);
+      const int64_t period_ms = std::max<int64_t>(1, 1000 / clamped_hz);
+      calibration_imu_->start();
+      imu_debug_timer_ = create_wall_timer(
+        std::chrono::milliseconds(period_ms), [this]() {publish_imu_debug();});
+      RCLCPP_INFO(
+        get_logger(),
+        "calibration mode enabled: image_fps=%.1f imu_topic=%s imu_hz=%d",
+        effective_image_publish_fps, imu_debug_topic_.c_str(), clamped_hz);
     }
     if (encode_enabled_) {
       EncodeStageConfig encode_config;
@@ -964,19 +1041,21 @@ public:
     } else {
       RCLCPP_WARN(get_logger(), "audio disabled by audio_enabled=false");
     }
-    webrtc_ = std::make_unique<AvWebRtcRuntime>(webrtc_config_, encode_stage_.get());
-    webrtc_->set_audio_port(audio_.get());
-    webrtc_->set_audio_packet_port(audio_.get());
-    control_state_subscription_ =
-      create_subscription<std_msgs::msg::String>(
-      "/robot_webrtc/control_state", rclcpp::QoS(1).transient_local(),
-      [this](std_msgs::msg::String::SharedPtr message) {
-        if (!webrtc_ || !message) {
-          return;
-        }
-        webrtc_->set_active_controller(
-          active_controller_from_control_state_json(message->data));
-      });
+    if (!calibration_mode_) {
+      webrtc_ = std::make_unique<AvWebRtcRuntime>(webrtc_config_, encode_stage_.get());
+      webrtc_->set_audio_port(audio_.get());
+      webrtc_->set_audio_packet_port(audio_.get());
+      control_state_subscription_ =
+        create_subscription<std_msgs::msg::String>(
+        "/robot_webrtc/control_state", rclcpp::QoS(1).transient_local(),
+        [this](std_msgs::msg::String::SharedPtr message) {
+          if (!webrtc_ || !message) {
+            return;
+          }
+          webrtc_->set_active_controller(
+            active_controller_from_control_state_json(message->data));
+        });
+    }
     degradation_command_subscription_ =
       create_subscription<std_msgs::msg::String>(
       "/robot_webrtc/av/degradation_command", rclcpp::QoS(10),
@@ -995,24 +1074,26 @@ public:
           }
         });
     }
-    AvWebRtcLogSink log_sink;
-    log_sink.info = [this](const std::string & message) {
-        RCLCPP_INFO(get_logger(), "%s", message.c_str());
-      };
-    log_sink.warn = [this](const std::string & message) {
-        RCLCPP_WARN(get_logger(), "%s", message.c_str());
-      };
-    log_sink.error = [this](const std::string & message) {
-        RCLCPP_ERROR(get_logger(), "%s", message.c_str());
-      };
-    webrtc_->set_log_sink(std::move(log_sink));
-    webrtc_->set_pose_lookup(
-      [this](
-        const FrameMeta & meta, PoseStamped & map_from_base,
-        PoseStamped & base_from_camera) {
-        lookup_pose(meta, map_from_base, base_from_camera);
-      });
-    webrtc_->start();
+    if (!calibration_mode_) {
+      AvWebRtcLogSink log_sink;
+      log_sink.info = [this](const std::string & message) {
+          RCLCPP_INFO(get_logger(), "%s", message.c_str());
+        };
+      log_sink.warn = [this](const std::string & message) {
+          RCLCPP_WARN(get_logger(), "%s", message.c_str());
+        };
+      log_sink.error = [this](const std::string & message) {
+          RCLCPP_ERROR(get_logger(), "%s", message.c_str());
+        };
+      webrtc_->set_log_sink(std::move(log_sink));
+      webrtc_->set_pose_lookup(
+        [this](
+          const FrameMeta & meta, PoseStamped & map_from_base,
+          PoseStamped & base_from_camera) {
+          lookup_pose(meta, map_from_base, base_from_camera);
+        });
+      webrtc_->start();
+    }
     pipeline_->add_consumer(
       "eis",
       [this](const FrameLease & lease, int64_t now_ns) {
@@ -1079,7 +1160,7 @@ public:
       "robot_webrtc_av: robot_id=%s device=%s %dx%d max_fps=%d buffers=%d frame_id=%s "
       "camera_model=%s debug_fps=%.1f capture=%s",
       robot_id_.c_str(), video_device.c_str(), width, height, max_fps, num_buffers,
-      frame_id.c_str(), camera_model.c_str(), image_publish_fps,
+      frame_id.c_str(), camera_model.c_str(), effective_image_publish_fps,
       capture_ok_ ? "running" : "unavailable");
     RCLCPP_INFO(
       get_logger(), "optional dependencies: %s",
@@ -1098,6 +1179,12 @@ public:
   ~AvNode() override
   {
     running_.store(false);
+    if (imu_debug_timer_) {
+      imu_debug_timer_.reset();
+    }
+    if (calibration_imu_) {
+      calibration_imu_->stop();
+    }
     if (capture_thread_.joinable()) {
       capture_thread_.join();
     }
@@ -1124,9 +1211,69 @@ public:
       audio_->close();
       audio_.reset();
     }
+    if (lock_fd_ >= 0) {
+      ::close(lock_fd_);
+      lock_fd_ = -1;
+    }
   }
 
 private:
+  void acquire_device_lock(const std::string & path)
+  {
+    if (path.empty()) {
+      return;
+    }
+    const int fd = ::open(path.c_str(), O_CREAT | O_RDWR | O_CLOEXEC, 0666);
+    if (fd < 0) {
+      RCLCPP_WARN(
+        get_logger(), "cannot open device lock file %s: %s",
+        path.c_str(), std::strerror(errno));
+      return;
+    }
+    if (flock(fd, LOCK_EX | LOCK_NB) != 0) {
+      ::close(fd);
+      throw std::runtime_error(
+              "robot_webrtc_av device lock is held by another process: " + path);
+    }
+    if (ftruncate(fd, 0) == 0) {
+      const std::string pid = std::to_string(static_cast<long>(getpid()));
+      const ssize_t ignored = ::write(fd, pid.data(), pid.size());
+      (void)ignored;
+    }
+    lock_fd_ = fd;
+  }
+
+  void publish_imu_debug()
+  {
+    if (!calibration_imu_ || !imu_debug_pub_ ||
+      imu_debug_pub_->get_subscription_count() == 0)
+    {
+      return;
+    }
+    ImuSample sample;
+    if (!calibration_imu_->latest(sample) || sample.ts_mono_ns <= last_imu_debug_ts_) {
+      return;
+    }
+    last_imu_debug_ts_ = sample.ts_mono_ns;
+    constexpr double kDegToRad = 3.14159265358979323846 / 180.0;
+    constexpr double kStandardGravity = 9.80665;
+    sensor_msgs::msg::Imu message;
+    const int64_t ros_stamp_ns =
+      sample.ts_mono_ns + (clock_ ? clock_->offset_ns() : 0);
+    message.header.stamp = to_stamp(ros_stamp_ns);
+    message.header.frame_id = imu_frame_id_;
+    message.orientation.w = 1.0;
+    message.orientation_covariance[0] = -1.0;
+    message.angular_velocity.x = sample.gyro_dps[0] * kDegToRad;
+    message.angular_velocity.y = sample.gyro_dps[1] * kDegToRad;
+    message.angular_velocity.z = sample.gyro_dps[2] * kDegToRad;
+    message.linear_acceleration.x = sample.accel_g[0] * kStandardGravity;
+    message.linear_acceleration.y = sample.accel_g[1] * kStandardGravity;
+    message.linear_acceleration.z = sample.accel_g[2] * kStandardGravity;
+    imu_debug_pub_->publish(message);
+    imu_debug_published_++;
+  }
+
   int64_t epoch_ms() const
   {
     return realtime_now_ns() / 1'000'000LL;
@@ -2033,6 +2180,22 @@ private:
         status.values.push_back(std::move(kv));
       };
     add("capture.enabled", capture_enabled_ ? "true" : "false");
+    add("calibration.mode", calibration_mode_ ? "true" : "false");
+    add("calibration.file", calibration_file_);
+    add("calibration.loaded", calibration_load_.file_loaded ? "true" : "false");
+    add("calibration.complete", calibration_load_.complete ? "true" : "false");
+    add("calibration.version", calibration_version_);
+    std::string calibration_missing;
+    for (const std::string & field : calibration_load_.missing_fields) {
+      if (!calibration_missing.empty()) {
+        calibration_missing += ",";
+      }
+      calibration_missing += field;
+    }
+    add("calibration.missing_fields", calibration_missing);
+    add("calibration.error", calibration_load_.error);
+    add("calibration.imu_debug_topic", imu_debug_topic_);
+    add("calibration.imu_debug_published", std::to_string(imu_debug_published_));
     add("capture.running", pipeline_->running() ? "true" : "false");
     add("capture.fps", fps_to_string(capture_fps));
     add("capture.elapsed_s", seconds_to_string(now_ns - diag_start_ns_));
@@ -2168,6 +2331,18 @@ private:
   }
 
   std::string robot_id_;
+  bool calibration_mode_ = false;
+  std::string calibration_file_;
+  std::string calibration_version_ = "uncalibrated";
+  EisCalibrationLoad calibration_load_;
+  std::string imu_debug_topic_;
+  std::string imu_frame_id_;
+  std::unique_ptr<ImuReader> calibration_imu_;
+  rclcpp::Publisher<sensor_msgs::msg::Imu>::SharedPtr imu_debug_pub_;
+  rclcpp::TimerBase::SharedPtr imu_debug_timer_;
+  int64_t last_imu_debug_ts_ = 0;
+  uint64_t imu_debug_published_ = 0;
+  int lock_fd_ = -1;
   bool capture_enabled_ = true;
   bool encode_enabled_ = true;
   AvWebRtcRuntimeConfig webrtc_config_;
@@ -2241,9 +2416,16 @@ private:
 int main(int argc, char ** argv)
 {
   rclcpp::init(argc, argv);
-  auto node = std::make_shared<robot_webrtc::av::AvNode>();
-  rclcpp::spin(node);
-  node.reset();
-  rclcpp::shutdown();
-  return 0;
+  try {
+    auto node = std::make_shared<robot_webrtc::av::AvNode>();
+    rclcpp::spin(node);
+    node.reset();
+    rclcpp::shutdown();
+    return 0;
+  } catch (const std::exception & error) {
+    RCLCPP_ERROR(
+      rclcpp::get_logger("robot_webrtc_av"), "startup failed: %s", error.what());
+    rclcpp::shutdown();
+    return 1;
+  }
 }

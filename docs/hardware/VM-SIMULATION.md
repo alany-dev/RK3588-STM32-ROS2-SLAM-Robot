@@ -17,7 +17,7 @@ bash app/docker/build.sh
 bash app/docker/run.sh
 ```
 
-`run.sh` 打印带 `org.robot-jazzy-sim.managed=true` 标签的本次容器名，再打开普通用户 shell。`app/` 挂载到容器 `/workspace`。容器使用 `--network none`，只读挂载 X11 socket 和权限为 0600 的临时 Xauthority，不映射设备、不用特权模式；退出后容器与临时授权文件清理。镜像预装 Jazzy 仿真与导航依赖，因此该工作区构建无需联网；`robot_ai` 只构建不依赖 RKNN 的通用深度障碍节点，RKNN 可执行不属于 x86 仿真目标。地图存放在宿主 `app/maps/`（容器 `/workspace/maps`），不会随临时容器删除。
+`run.sh` 打印带 `org.robot-jazzy-sim.managed=true` 标签的本次容器名，再打开普通用户 shell。`app/` 挂载到容器 `/workspace`。容器使用 `--network none`，只读挂载 X11 socket 和权限为 0600 的临时 Xauthority，不映射设备、不用特权模式；退出后容器与临时授权文件清理。镜像预装 Jazzy 仿真与导航依赖，因此该工作区构建无需联网；旧的相机/AI 运行时包已删除，仿真不启动 `robot_webrtc_av`（无相机/IMU/音频/NPU 硬件）；需要 WebRTC 桥时显式 `use_webrtc:=true` 且只启动 Data（`use_av` 在仿真里必须为 `false`，设为 `true` 会直接报错）。地图存放在宿主 `app/maps/`（容器 `/workspace/maps`），不会随临时容器删除。
 
 容器 shell 中先构建 ROS 工作区：
 

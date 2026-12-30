@@ -1,11 +1,13 @@
-"""Bring up the chassis and default X2 lidar, with optional AI and Nav2.
+"""Bring up the chassis, default X2 lidar and the robot_webrtc AV/Data nodes.
 
-AI requires the RKNN runtime and camera topics.
-Nav2 requires a reviewed map supplied explicitly by the caller.
+The legacy AI/camera runtime packages are retired: camera, IMU, audio,
+perception and WebRTC live in robot_webrtc_av; control/telemetry live in
+robot_webrtc_data.  Nav2 requires a reviewed map supplied explicitly.
 
 Usage:
     ros2 launch robot_bringup demo.launch.py
-    ros2 launch robot_bringup demo.launch.py use_ai:=true
+    ros2 launch robot_bringup demo.launch.py use_webrtc:=false
+    ros2 launch robot_bringup demo.launch.py use_webrtc:=true use_av:=false use_data:=true
     ros2 launch robot_bringup demo.launch.py use_navigation:=true map:=/path/to/map.yaml
 """
 import os
@@ -20,7 +22,10 @@ from launch_ros.substitutions import FindPackageShare
 
 def generate_launch_description():
 	pkg_bringup = get_package_share_directory('robot_bringup')
-	use_ai = LaunchConfiguration('use_ai')
+	use_webrtc = LaunchConfiguration('use_webrtc')
+	use_av = LaunchConfiguration('use_av')
+	use_data = LaunchConfiguration('use_data')
+	robot_id = LaunchConfiguration('robot_id')
 	use_navigation = LaunchConfiguration('use_navigation')
 	map_file = LaunchConfiguration('map')
 	use_sim_time = LaunchConfiguration('use_sim_time')
@@ -47,16 +52,31 @@ def generate_launch_description():
 		}.items(),
 	)
 
-	ai = IncludeLaunchDescription(
+	webrtc = IncludeLaunchDescription(
 		PythonLaunchDescriptionSource(PathJoinSubstitution([
-			FindPackageShare('robot_ai'), 'launch', 'ai.launch.py'])
-		)
+			FindPackageShare('robot_webrtc'), 'launch', 'robot_webrtc.launch.py'])
+		),
+		launch_arguments={
+			'use_av': use_av,
+			'use_data': use_data,
+			'robot_id': robot_id,
+		}.items(),
+		condition=IfCondition(use_webrtc),
 	)
 
 	return LaunchDescription([
 		DeclareLaunchArgument(
-			'use_ai', default_value='false',
-			description='Start optional RKNN detector; requires RKNN runtime and camera topics'),
+			'use_webrtc', default_value='true',
+			description='Start robot_webrtc AV/Data nodes'),
+		DeclareLaunchArgument(
+			'use_av', default_value='true',
+			description='Start robot_webrtc_av (camera/IMU/audio/encode/WebRTC) when use_webrtc is true'),
+		DeclareLaunchArgument(
+			'use_data', default_value='true',
+			description='Start robot_webrtc_data (control/telemetry/WebRTC) when use_webrtc is true'),
+		DeclareLaunchArgument(
+			'robot_id', default_value='robot',
+			description='Robot id registered with the signaling server'),
 		DeclareLaunchArgument(
 			'use_navigation', default_value='false',
 			description='Start Nav2 localization/navigation with an explicitly supplied reviewed map'),
@@ -69,5 +89,5 @@ def generate_launch_description():
 		base,
 		TimerAction(period=3.0, actions=[sensors]),
 		TimerAction(period=8.0, actions=[nav], condition=IfCondition(use_navigation)),
-		TimerAction(period=12.0, actions=[ai], condition=IfCondition(use_ai)),
+		TimerAction(period=12.0, actions=[webrtc], condition=IfCondition(use_webrtc)),
 	])

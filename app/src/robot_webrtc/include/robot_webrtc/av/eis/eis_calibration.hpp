@@ -27,7 +27,8 @@
 
 namespace robot_webrtc::av
 {
-// Versioned EIS runtime calibration, read from the record written by ticket 02
+// Versioned runtime calibration record (robot-calibration-v1 YAML, written by
+// the robot_calibration package) or the legacy ticket-02 JSON record
 // (tools/webrtc/media/eis_calibration_record.json).  EIS must stay bypassed
 // unless every required field is present, finite and consistent.
 struct EisCalibration
@@ -70,5 +71,5 @@ struct EisCalibrationLoad
 };
 
 EisCalibrationLoad load_eis_calibration_file(const std::string & path);
-EisCalibrationLoad parse_eis_calibration_json(const std::string & json_text);
+EisCalibrationLoad parse_eis_calibration_text(const std::string & text);
 }  // namespace robot_webrtc::av

@@ -6,12 +6,18 @@
 # Environment rules: docs/development/DEVELOPMENT-ENVIRONMENTS.md.
 #
 # Synced trees:
-#   app/src/robot_webrtc/  -> $REMOTE_ROOT/src/robot_webrtc/
+#   app/src/               -> $REMOTE_ROOT/src/ (all workspace packages:
+#                             robot_webrtc, robot_calibration, robot_bringup,
+#                             robot_can_gateway, robot_description, robot_sim,
+#                             robot_ydlidar)
 #   web/                   -> $REMOTE_ROOT/web/
 #   tools/webrtc/          -> $REMOTE_ROOT/tools/webrtc/ (acceptance drivers,
 #                             fixtures, results and benchmark tools)
+#   tools/npu/yolo26/models/ -> $REMOTE_ROOT/models/ (deployment RKNN models)
 #   deploy/board/          -> $REMOTE_ROOT/deploy/board/ (systemd units,
-#                             deployment gate scripts and wrapper scripts)
+#                             deployment gate/install/rollback scripts)
+#   deploy/vps/            -> $REMOTE_ROOT/deploy/vps/ (signaling/coturn/web
+#                             compose files, used for board-side demo tests)
 #
 # Usage:
 #   bash tools/sync_code_to_board.sh                 # sync + build + gtest
@@ -46,9 +52,12 @@ done
 
 [[ -r "$BOARD_KEY" ]] || { printf 'SSH key is not readable: %s\n' "$BOARD_KEY" >&2; exit 2; }
 [[ -d "$ROOT_DIR/app/src/robot_webrtc" ]] || { printf 'robot_webrtc package not found under %s\n' "$ROOT_DIR" >&2; exit 2; }
+[[ -d "$ROOT_DIR/app/src/robot_calibration" ]] || { printf 'robot_calibration package not found under %s\n' "$ROOT_DIR" >&2; exit 2; }
 [[ -d "$ROOT_DIR/web" ]] || { printf 'web console directory not found under %s\n' "$ROOT_DIR" >&2; exit 2; }
 [[ -d "$ROOT_DIR/tools/webrtc" ]] || { printf 'tools/webrtc not found under %s\n' "$ROOT_DIR" >&2; exit 2; }
+[[ -d "$ROOT_DIR/tools/npu/yolo26/models" ]] || { printf 'tools/npu/yolo26/models not found under %s\n' "$ROOT_DIR" >&2; exit 2; }
 [[ -d "$ROOT_DIR/deploy/board" ]] || { printf 'deploy/board not found under %s\n' "$ROOT_DIR" >&2; exit 2; }
+[[ -d "$ROOT_DIR/deploy/vps" ]] || { printf 'deploy/vps not found under %s\n' "$ROOT_DIR" >&2; exit 2; }
 
 SSH=(ssh -i "$BOARD_KEY" -o BatchMode=yes -o ConnectTimeout=8 -o ServerAliveInterval=20)
 RSYNC=(-e "ssh -i $BOARD_KEY -o BatchMode=yes -o ConnectTimeout=8")
@@ -59,28 +68,32 @@ printf '==> sync robot_webrtc code to %s:%s\n' "$REMOTE" "$REMOTE_ROOT"
 set -eu
 marker="$REMOTE_ROOT/.dsh-robot-webrtc-workspace"
 if [ ! -e "$REMOTE_ROOT" ]; then
-  mkdir -p "$REMOTE_ROOT/src" "$REMOTE_ROOT/audio-deps" "$REMOTE_ROOT/web" "$REMOTE_ROOT/tools/webrtc" "$REMOTE_ROOT/deploy/board"
+  mkdir -p "$REMOTE_ROOT/src" "$REMOTE_ROOT/audio-deps" "$REMOTE_ROOT/web" "$REMOTE_ROOT/tools/webrtc" "$REMOTE_ROOT/models" "$REMOTE_ROOT/deploy/board" "$REMOTE_ROOT/deploy/vps"
   printf '%s\n' 'robot_webrtc board sync workspace v2' > "$marker"
 elif [ ! -f "$marker" ] || [ "$(cat "$marker")" != 'robot_webrtc board sync workspace v2' ]; then
   echo "Refusing to use existing unmarked workspace: $REMOTE_ROOT" >&2
   exit 3
 else
-  mkdir -p "$REMOTE_ROOT/src" "$REMOTE_ROOT/audio-deps" "$REMOTE_ROOT/web" "$REMOTE_ROOT/tools/webrtc" "$REMOTE_ROOT/deploy/board"
+  mkdir -p "$REMOTE_ROOT/src" "$REMOTE_ROOT/audio-deps" "$REMOTE_ROOT/web" "$REMOTE_ROOT/tools/webrtc" "$REMOTE_ROOT/models" "$REMOTE_ROOT/deploy/board" "$REMOTE_ROOT/deploy/vps"
 fi
 BOARD_SCRIPT
 
 rsync -a --delete "${RSYNC[@]}" \
-  "$ROOT_DIR/app/src/robot_webrtc/" "$REMOTE:$REMOTE_ROOT/src/robot_webrtc/"
+  "$ROOT_DIR/app/src/" "$REMOTE:$REMOTE_ROOT/src/"
 rsync -a --delete "${RSYNC[@]}" \
   "$ROOT_DIR/web/" "$REMOTE:$REMOTE_ROOT/web/"
 rsync -a --delete "${RSYNC[@]}" \
   "$ROOT_DIR/tools/webrtc/" "$REMOTE:$REMOTE_ROOT/tools/webrtc/"
 rsync -a --delete "${RSYNC[@]}" \
+  "$ROOT_DIR/tools/npu/yolo26/models/" "$REMOTE:$REMOTE_ROOT/models/"
+rsync -a --delete "${RSYNC[@]}" \
   "$ROOT_DIR/deploy/board/" "$REMOTE:$REMOTE_ROOT/deploy/board/"
+rsync -a --delete "${RSYNC[@]}" \
+  "$ROOT_DIR/deploy/vps/" "$REMOTE:$REMOTE_ROOT/deploy/vps/"
 
 if (( SYNC_ONLY )); then
   printf '==> sync-only requested; skipping audio deps, build and tests\n'
-  printf '\nrobot_webrtc code synced to %s (%s): src/robot_webrtc, web, tools/webrtc, deploy/board.\n' \
+  printf '\nrobot_webrtc code synced to %s (%s): src/*, web, tools/webrtc, models, deploy/board, deploy/vps.\n' \
     "$REMOTE" "$REMOTE_ROOT"
   exit 0
 fi
@@ -119,10 +132,11 @@ printf '==> build and test on board\n'
 set -e
 cd "$REMOTE_ROOT"
 source /opt/ros/jazzy/setup.bash
-colcon build --base-paths src --packages-select robot_webrtc \
+colcon build --base-paths src --packages-select robot_webrtc robot_calibration \
   --cmake-args -DBUILD_TESTING=ON \
   -DROBOT_WEBRTC_AUDIO_DEPS_DIR="$REMOTE_ROOT/audio-deps"
 ctest --test-dir build/robot_webrtc --output-on-failure -R 'test_audio|test_capabilities'
+ctest --test-dir build/robot_calibration --output-on-failure
 BOARD_SCRIPT
 
 if [[ "$AUDIO_SOAK" =~ ^[0-9]+$ ]] && (( AUDIO_SOAK > 0 )); then
@@ -143,5 +157,5 @@ ROBOT_WEBRTC_AUDIO_SOAK_SECONDS="$AUDIO_SOAK" \
 BOARD_SCRIPT
 fi
 
-printf '\nrobot_webrtc synced, built and tested on %s (%s): src/robot_webrtc, web, tools/webrtc, deploy/board.\n' \
+printf '\nrobot_webrtc synced, built and tested on %s (%s): src/*, web, tools/webrtc, models, deploy/board, deploy/vps.\n' \
   "$REMOTE" "$REMOTE_ROOT"

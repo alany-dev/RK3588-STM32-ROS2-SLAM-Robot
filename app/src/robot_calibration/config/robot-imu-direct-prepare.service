@@ -1,0 +1,11 @@
+[Unit]
+Description=Prepare MPU6050 direct I2C access (unbind Rockchip sensor drivers)
+After=systemd-udev-trigger.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/robot-imu-direct-prepare
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
