@@ -1,72 +1,24 @@
-# RKNN YOLOv8n（RK3588）
+# RK3588 NPU 感知模型工具链（YOLO26n-seg / YOLO26n-depth）
 
-`robot_ai/object_detector_node` 使用 RKNN Model Zoo 的 YOLOv8n 优化 ONNX：模型暴露
-9 个原始 head 张量（3 个尺度 × {box, class, score_sum}），由
-`app/src/robot_ai/src/yolo_postprocess.cpp` 在 CPU 上完成 DFL 解码与 NMS。
-仓库原有的 `yolov8n.onnx` 是 Ultralytics 默认导出（单个 `[1, 84, 8400]` 输出），
-不能直接用于当前检测器；转换脚本会拒绝它。
+旧的检测运行时与转换脚本已退役删除；当前生产工具链是
+**YOLO26n-seg + YOLO26n-depth**，要求 **RKNN-Toolkit2 / librknnrt 2.3.2+（< 2.5）**。
 
-## 文件
+## 位置
 
-| 文件 | 说明 |
-|---|---|
-| `yolov8n_rknn_model_zoo.onnx` | RKNN Model Zoo v2.3.0 优化 ONNX，12,650,184 B；转换输入 |
-| `convert_yolov8_to_rknn.py` | 校验 9 输出契约并导出 `target_platform=rk3588` 的 RKNN |
-| `yolov8n_fp16_rk3588.rknn` | 最近一次导出的 FP16 模型，7,607,625 B；已复制到 `app/src/robot_ai/model/` |
-| `bench_cpu.py` | 在 RK3588 CPU 上用 onnxruntime 测同一 ONNX 的参考耗时 |
+- `tools/npu/yolo26/`：模型、导出/评测/基准脚本与结果（完整说明见
+  [`tools/npu/yolo26/README.md`](yolo26/README.md)）。
+  - `models/yolo26n-seg-rk3588.rknn`：YOLO26n-seg 640 letterbox FP16，UINT8 NHWC 输入；
+  - `models/yolo26n-depth-rk3588.rknn`：YOLO26n-depth 768 stretch FP16，UINT8 NHWC 输入；
+  - `models/yolo26n-depth-640x480-int8.rknn`：部署默认的 YOLO26n-depth 640×480 stretch INT8（ticket 19 PTQ，SHA256 `5b12e541…`，见 `results/ablation/wp0_bench.md`）；
+  - `export_yolo26_rknn.py`：RKNN-Toolkit2 2.3.2 导出与 `export_manifest.json`；
+  - `eval_seg_board.py` / `eval_depth_board.py` / `eval_coco.py`：板端精度评测；
+  - `bench_rknn.cpp` / `rga_letterbox_test.cpp`：板端推理/内存/RGA 直写基准；
+  - `seg_decode.*`、`prod_gate_*`、`rknn_quant_config.py` 等：解码参考、生产路径门与量化实验。
+- 运行时消费方：`robot_webrtc_av` 的 `PerceptionStage`（参数
+  `perception_seg_model` / `perception_depth_model`，默认指向
+  `/opt/robot_webrtc/current/models/`）。
 
-ONNX 来源（官方 `download_model.sh`）：
-
-```text
-https://ftrg.zbox.filez.com/v2/delivery/data/95f00b0fc900458ba134f8b180b3f7a1/examples/yolov8/yolov8n.onnx
-```
-
-模型来自 Ultralytics YOLOv8n（AGPL-3.0）；RKNN Model Zoo 只做图优化与导出，不改变权重语义。
-
-## 转换环境
-
-转换在 x86_64 主机上进行，RK3588 板端只运行 `librknnrt.so`。已验证环境：
-
-- Python 3.10
-- RKNN-Toolkit2 2.3.0（`rknn-toolkit2==2.3.0`）
-- numpy 1.26.4、onnx 1.14.1、onnxruntime 1.16.0、protobuf 4.25.4、torch 2.2.0+cpu
-- `pip check` 无冲突；CPU 版 torch 可从 `https://download.pytorch.org/whl/cpu` 安装，
-  避免为转换拉取数 GB 的 CUDA 依赖
-
-```bash
-python3 -m venv ~/rknn-venv
-~/rknn-venv/bin/pip install rknn-toolkit2==2.3.0
-~/rknn-venv/bin/pip install protobuf==4.25.4
-```
-
-如果 pip 解析到 CUDA 版 torch，可改用 `--no-deps` 安装 toolkit，再按上表显式安装依赖
-（转换 ONNX 不需要 GPU）。
-
-## 导出与校验
-
-```bash
-cd tools/npu
-~/rknn-venv/bin/python convert_yolov8_to_rknn.py \
-  --onnx yolov8n_rknn_model_zoo.onnx \
-  --output yolov8n_fp16_rk3588.rknn
-```
-
-脚本在构建前检查 ONNX 输入 `(1,3,640,640)` 和 9 个输出形状；导出的 RKNN 再用 PC 仿真
-推理确认 9 个输出。FP16 不需要校准数据。INT8 需要代表性校准图片列表：
-
-```bash
-~/rknn-venv/bin/python convert_yolov8_to_rknn.py --int8 --dataset calib.txt
-```
-
-当前未提供 INT8 模型，因为仓库没有可追溯的校准数据集。
-
-RKNN-Toolkit2 的导出**不是逐字节确定性的**：相同输入/配置重复导出，SHA256 可能不同；
-应校验目标平台、输入/输出契约和板端推理，而不是比较文件哈希。最近一次导出的模型
-SHA256 为 `6044e5479c0fad141177ecd7e0863ae78f6e81fd79e56b9d70b222d1c243fa82`。
-
-## 部署到 RK3588
-
-板端需要与 Toolkit 2.3.0 匹配的 `librknnrt.so`（Rockchip `rknpu2` 2.3.0）：
+## 板端 runtime 2.3.2
 
 ```bash
 sudo install -m 0644 librknnrt.so /usr/local/lib/librknnrt.so
@@ -74,16 +26,13 @@ sudo install -m 0644 rknn_api.h /usr/local/include/rknn_api.h
 sudo ldconfig
 ```
 
-`robot_ai/CMakeLists.txt` 在 `/usr/lib`、`/usr/local/lib`、`/usr/lib/aarch64-linux-gnu`
-找到 `librknnrt` 才构建 `object_detector_node`；否则只构建深度投影节点。模型通过
-`ai.launch.py` 传入，也可用 `-p model_path:=...` 覆盖；相对路径按 `robot_ai` share 解析。
+无 sudo 的板端用户态验证使用 `/home/cat/.local/lib/librknnrt.so` 与
+`/home/cat/.local/include/rknn_api.h`（见 `tools/npu/yolo26/README.md`）。
+系统 `/usr/local/lib/librknnrt.so` 仍是 2.3.0 时，YOLO26n 2.3.2 导出的模型无法加载
+（`rknn_init=-6`），部署前必须确认版本。
 
-## 2026-12-17 板端实测（LubanCat-5，RK3588）
+## 部署
 
-- 内核驱动：`RKNPU driver: v0.9.8`；NPU 设备 `/sys/class/drm/renderD129`
-- 运行时：`/usr/local/lib/librknnrt.so` 2.3.0
-- 检测器日志：`Model: 640x640, 9 outputs, quant=0`，`Init OK: 640x640, 1 inputs, 9 outputs`
-- 30 fps IMX415 `/image_raw` 输入下，`engine_.run` 约 42–43 ms/帧；5 s 内处理 98 帧
-  （约 20 帧/s，含前后处理与等待）；检测结果正常发布到 `/detections`
-- 证据：`docs/workflow/evidence/2026-12-17/board-rknn-detector.log`、
-  `board-rknn-camera.log`、`docs/workflow/evidence/2026-12-17/target-jazzy-rknn-astra.md`
+版本化板端安装脚本 `deploy/board/install_release.sh` 会把
+`tools/npu/yolo26/models/*.rknn` 复制到 `releases/<version>/models/`，并通过
+`current/models` 提供；回滚只切换 `current`，模型随版本一起回退。

@@ -6,6 +6,7 @@ Examples::
   ros2 launch robot_sim simulation.launch.py slam:=false          # headless Gazebo only
   ros2 launch robot_sim simulation.launch.py slam:=false navigation:=true
   ros2 launch robot_sim simulation.launch.py gui:=true rviz:=true  # interactive desktop
+  ros2 launch robot_sim simulation.launch.py use_webrtc:=true      # Data only, never AV
 
 Gazebo GUI and RViz are off by default so the simulation runs as a headless
 server (``gz sim -s``) without needing X11. SLAM mapping and saved-map
@@ -37,6 +38,10 @@ def _validate_modes(context):
         raise RuntimeError(
             'SLAM mapping and Nav2 localization cannot run together; save a map, '
             'then launch with slam:=false navigation:=true.')
+    if LaunchConfiguration('use_av').perform(context).lower() == 'true':
+        raise RuntimeError(
+            'simulation does not start AV hardware (no camera/IMU/audio/NPU); '
+            'use use_av:=false and start robot_webrtc_av only on the real board.')
     return []
 
 
@@ -125,6 +130,20 @@ def generate_launch_description():
         condition=IfCondition(LaunchConfiguration('navigation')),
     )
 
+    def _webrtc(context):
+        if LaunchConfiguration('use_webrtc').perform(context).lower() != 'true':
+            return []
+        return [IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(os.path.join(
+                get_package_share_directory('robot_webrtc'),
+                'launch', 'robot_webrtc.launch.py')),
+            launch_arguments={
+                'use_av': 'false',
+                'use_data': LaunchConfiguration('use_data'),
+                'robot_id': LaunchConfiguration('robot_id'),
+            }.items(),
+        )]
+
     rviz = Node(
         package='rviz2',
         executable='rviz2',
@@ -150,7 +169,20 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'gui', default_value='false',
             description='Open the Gazebo GUI; default false runs gz sim -s headless.'),
+        DeclareLaunchArgument(
+            'use_webrtc', default_value='false',
+            description='Start the robot_webrtc Data node only (AV hardware is never started in simulation).'),
+        DeclareLaunchArgument(
+            'use_data', default_value='true',
+            description='Start robot_webrtc_data when use_webrtc is true.'),
+        DeclareLaunchArgument(
+            'use_av', default_value='false',
+            description='Must stay false in simulation; AV hardware is unavailable.'),
+        DeclareLaunchArgument(
+            'robot_id', default_value='robot',
+            description='Robot id for the simulation Data node.'),
         OpaqueFunction(function=_validate_modes),
+        OpaqueFunction(function=_webrtc),
         OpaqueFunction(function=_gazebo),
         state_pub,
         bridge,

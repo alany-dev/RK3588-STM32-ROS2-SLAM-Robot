@@ -490,6 +490,9 @@ void TelemetryPublisher::update_diagnostics(
       last_av_diag_mono_ns_ = mono_ns > 0 ? mono_ns : last_tick_mono_ns_;
       services_.av = level_to_service_health(level);
       std::string value;
+      if (find_value(status, "calibration.version", value) && !value.empty()) {
+        stream_.state().health.calibration_version = value;
+      }
       if (find_value(status, "encode.available", value)) {
         services_.encoder = value == "true" ? "ok" : "disabled";
       }

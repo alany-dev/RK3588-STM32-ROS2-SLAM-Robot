@@ -1,0 +1,149 @@
+{
+  "schema": "ticket23-retirement-static-check-v1",
+  "repo_root": "/Users/erhai/works/RK3588-STM32-ROS2-SLAM-Robot",
+  "packages": [
+    "robot_bringup",
+    "robot_calibration",
+    "robot_can_gateway",
+    "robot_description",
+    "robot_sim",
+    "robot_webrtc",
+    "robot_ydlidar"
+  ],
+  "checks": {
+    "package_dirs_exact": {
+      "ok": true,
+      "detail": "[\"robot_bringup\", \"robot_calibration\", \"robot_can_gateway\", \"robot_description\", \"robot_sim\", \"robot_webrtc\", \"robot_ydlidar\"]"
+    },
+    "old_package_dirs_absent": {
+      "ok": true,
+      "detail": "[]"
+    },
+    "old_references_zero_active": {
+      "ok": true,
+      "detail": "[]"
+    },
+    "old_npu_assets_absent": {
+      "ok": true,
+      "detail": "[]"
+    },
+    "npu_model_yolo26n-seg-rk3588.rknn": {
+      "ok": true,
+      "detail": "[\"export_manifest.json\", \"yolo26n-depth-640x480-int8.rknn\", \"yolo26n-depth-rk3588.metadata.yaml\", \"yolo26n-depth-rk3588.rknn\", \"yolo26n-seg-rk3588.metadata.yaml\", \"yolo26n-seg-rk3588.rknn\"]"
+    },
+    "npu_model_yolo26n-depth-640x480-int8.rknn": {
+      "ok": true,
+      "detail": "[\"export_manifest.json\", \"yolo26n-depth-640x480-int8.rknn\", \"yolo26n-depth-rk3588.metadata.yaml\", \"yolo26n-depth-rk3588.rknn\", \"yolo26n-seg-rk3588.metadata.yaml\", \"yolo26n-seg-rk3588.rknn\"]"
+    },
+    "npu_model_yolo26n-depth-rk3588.rknn": {
+      "ok": true,
+      "detail": "[\"export_manifest.json\", \"yolo26n-depth-640x480-int8.rknn\", \"yolo26n-depth-rk3588.metadata.yaml\", \"yolo26n-depth-rk3588.rknn\", \"yolo26n-seg-rk3588.metadata.yaml\", \"yolo26n-seg-rk3588.rknn\"]"
+    },
+    "npu_export_manifest_json": {
+      "ok": true,
+      "detail": "valid"
+    },
+    "bringup_arg_use_webrtc": {
+      "ok": true,
+      "detail": "use_webrtc"
+    },
+    "bringup_arg_use_av": {
+      "ok": true,
+      "detail": "use_av"
+    },
+    "bringup_arg_use_data": {
+      "ok": true,
+      "detail": "use_data"
+    },
+    "bringup_no_use_ai": {
+      "ok": true,
+      "detail": "use_ai"
+    },
+    "sim_use_av_false": {
+      "ok": true,
+      "detail": "use_av false"
+    },
+    "sim_rejects_use_av": {
+      "ok": true,
+      "detail": "reject message"
+    },
+    "robot_calibration_readme": {
+      "ok": true,
+      "detail": "/Users/erhai/works/RK3588-STM32-ROS2-SLAM-Robot/app/src/robot_calibration/README.md"
+    },
+    "calibration_launch_file": {
+      "ok": true,
+      "detail": "calibration.launch.py"
+    },
+    "av_calibration_token_calibration_mode": {
+      "ok": true,
+      "detail": "calibration_mode"
+    },
+    "av_calibration_token_calibration_file": {
+      "ok": true,
+      "detail": "calibration_file"
+    },
+    "av_calibration_token_/robot_webrtc/av/imu_debug": {
+      "ok": true,
+      "detail": "/robot_webrtc/av/imu_debug"
+    },
+    "av_calibration_token_device_lock_file": {
+      "ok": true,
+      "detail": "device_lock_file"
+    },
+    "av_calibration_token_calibration.version": {
+      "ok": true,
+      "detail": "calibration.version"
+    },
+    "board_script_install_release.sh": {
+      "ok": true,
+      "detail": "exists=True executable=True syntax=True"
+    },
+    "board_script_rollback_release.sh": {
+      "ok": true,
+      "detail": "exists=True executable=True syntax=True"
+    },
+    "board_script_run_av.sh": {
+      "ok": true,
+      "detail": "exists=True executable=True syntax=True"
+    },
+    "board_script_run_data.sh": {
+      "ok": true,
+      "detail": "exists=True executable=True syntax=True"
+    },
+    "install_versioned_layout": {
+      "ok": true,
+      "detail": "versioned + data dirs"
+    },
+    "rollback_never_deletes_data": {
+      "ok": true,
+      "detail": "rollback script does not delete data"
+    },
+    "vps_script_scripts/release.sh": {
+      "ok": true,
+      "detail": "syntax=True"
+    },
+    "vps_script_scripts/rollback.sh": {
+      "ok": true,
+      "detail": "syntax=True"
+    },
+    "vps_image_tag_variable": {
+      "ok": true,
+      "detail": "compose image tags"
+    },
+    "vps_rollback_no_volume_delete": {
+      "ok": true,
+      "detail": "rollback up -d --no-build"
+    },
+    "vps_env_example_placeholders_only": {
+      "ok": true,
+      "detail": "placeholders"
+    },
+    "no_hardcoded_secrets": {
+      "ok": true,
+      "detail": "[]"
+    }
+  },
+  "errors": [],
+  "passed": true
+}

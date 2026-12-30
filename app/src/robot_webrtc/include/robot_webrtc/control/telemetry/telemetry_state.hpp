@@ -139,6 +139,7 @@ struct TelemetryHealth
   double network_tx_bps = 0.0;
   double network_rtt_ms = 0.0;
   TelemetryServices services;
+  std::string calibration_version = "uncalibrated";
   double uptime_s = 0.0;
 };
 

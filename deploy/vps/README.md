@@ -73,3 +73,23 @@ curl -k https://localhost:8443/
 ```
 
 `signaling/tests/test_signaling.py` 覆盖 admin 引导与配对码一次性/过期、角色权限与踢出、JWT 过期、设备注册与中继、TURN HMAC、origin 白名单、心跳与端点 offline、静态资源同源加载。
+## 镜像版本与回滚（票 23）
+
+信令镜像按 tag 构建并部署，回滚只切 tag、不重建、不删除持久卷：
+
+```bash
+cd deploy/vps
+bash scripts/release.sh v1 dev          # 构建 robot-webrtc-signaling:v1 并 up -d
+bash scripts/release.sh v2 prod         # 生产模式（prod compose）
+bash scripts/rollback.sh                # 回到 .release_previous 记录的 tag
+bash scripts/rollback.sh v1 prod        # 或显式指定 tag/mode
+```
+
+- `docker-compose.yml` 中 signaling 使用 `robot-webrtc-signaling:${ROBOT_VPS_IMAGE_TAG:-local}`，
+  coturn/caddy 分别可用 `COTURN_IMAGE`/`CADDY_IMAGE` 覆盖（默认仍为固定版本
+  `coturn/coturn:4.6.3`、`caddy:2.8.4`）；`.env.example` 含 `ROBOT_VPS_IMAGE_TAG=local`。
+- 发布/回滚脚本在 `deploy/vps/.release_current` / `.release_previous` 记录 tag
+  （已加入 `.gitignore`，不入库）；`rollback.sh` 使用 `up -d --no-build`，不会执行
+  `down -v`，因此 `signaling_data`（配对码/JWT 状态）、`coturn_certs`、`caddy_data`
+  与 `caddy_config` 持久卷保持不变。
+- 生产环境仍需有效证书与 `.env` 中的真实密钥（仅部署环境注入，不入库）。

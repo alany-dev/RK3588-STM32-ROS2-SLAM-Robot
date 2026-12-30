@@ -131,8 +131,11 @@ ros2 launch robot_bringup slam.launch.py
 # 停止 SLAM 后，用已保存并审核的地图启动定位与导航
 ros2 launch robot_bringup navigation.launch.py map:=/absolute/path/to/reviewed-map.yaml
 
-# 终端4：启动ai 推理
-ros2 launch robot_ai ai.launch.py
+# 终端4：robot_webrtc AV/Data（demo.launch.py 默认已包含；也可单独启动）
+ros2 launch robot_webrtc robot_webrtc.launch.py
+
+# 相机/IMU 标定模式（先停运行时 AV；工具与版本化标定见 robot_calibration）
+ros2 launch robot_webrtc calibration.launch.py
 ```
 
 ## 快速杀进程
@@ -392,20 +395,18 @@ ros2 topic echo /imu --no-arr --once | grep -A3 angular_velocity
 
 > 旧记录曾称 BALANCE=0.003 用轮速差对冲陀螺假旋转信号、陀螺校准后“仅需 0.001”；这是历史说明，尚未用当前底盘和软件复核。
 
-## RKNN YOLOv8n（RK3588）
+## RKNN YOLO26n-seg / YOLO26n-depth（RK3588）
 
-模型转换、输出契约和板端实测见 [`tools/npu/README.md`](npu/README.md)。要点：
+旧的检测资产已随旧包退役删除。当前工具链与模型见
+[`tools/npu/README.md`](npu/README.md) 与 [`tools/npu/yolo26/README.md`](yolo26/README.md)：
 
-```bash
-cd tools/npu
-~/rknn-venv/bin/python convert_yolov8_to_rknn.py \
-  --onnx yolov8n_rknn_model_zoo.onnx --output yolov8n_fp16_rk3588.rknn
-```
-
-转换脚本会拒绝只有单个 `[1, 84, 8400]` 输出的 Ultralytics 默认 ONNX；模型输入
-`(1,3,640,640)`、9 个原始 head 输出，`target_platform=rk3588`，FP16。板端需要
-`librknnrt.so` 2.3.0；2026-12-17 实测 `object_detector_node` 初始化 `640x640,
-9 outputs, quant=0`，30 fps 相机输入下推理约 42–43 ms/帧。
+- 模型：`tools/npu/yolo26/models/yolo26n-seg-rk3588.rknn`（640 letterbox FP16）、
+  `yolo26n-depth-640x480-int8.rknn`（部署默认 640×480 stretch INT8）、
+  `yolo26n-depth-rk3588.rknn`（768 stretch FP16 基线）；
+- 工具链：RKNN-Toolkit2 / `librknnrt` **2.3.2+（<2.5）**，板端消费方为
+  `robot_webrtc_av` 的 `PerceptionStage`（同帧双模型 + 后处理/融合，10 Hz 目标）；
+- 部署：`deploy/board/install_release.sh` 把 `models/*.rknn` 装进版本化
+  `releases/<version>/models/` 并通过 `current/models` 提供。
 
 ## YDLIDAR X2（默认 2D LiDAR）
 

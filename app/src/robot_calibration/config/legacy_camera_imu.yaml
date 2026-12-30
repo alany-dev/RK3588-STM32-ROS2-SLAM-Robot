@@ -1,0 +1,31 @@
+# Migration reference only (from the retired legacy camera/IMU package).
+# Runtime camera/IMU now lives in robot_webrtc_av; calibration output is
+# assembled into the versioned calibration.yaml by build_calibration_record.py.
+camera:
+  ros__parameters:
+    video_device: /dev/video11
+    width: 1280
+    height: 720
+    max_fps: 30
+    num_buffers: 4
+    frame_id: mix415_optical_frame
+    image_topic: image_raw
+    camera_info_topic: camera_info
+    camera_name: imx415_cam0
+    camera_info_url: ""
+    fx: 0.0
+    fy: 0.0
+    cx: 0.0
+    cy: 0.0
+    dma_heap: /dev/dma_heap/cma
+    sync_time_offset_sec: 0.0
+
+mpu6050:
+  ros__parameters:
+    frame_id: camera_imu_link
+    gyro_lsb_per_dps: 131.0
+    accel_lsb_per_g: 16384.0
+    calibration_file: ""
+    axis_rotation: [1.0, 0.0, 0.0,
+                    0.0, 1.0, 0.0,
+                    0.0, 0.0, 1.0]

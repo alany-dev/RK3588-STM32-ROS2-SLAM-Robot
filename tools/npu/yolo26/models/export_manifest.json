@@ -95,6 +95,21 @@
         "note": "Ultralytics DepthPredictor.scale_fill=True"
       },
       "export_seconds": 10.1
+    },
+    {
+      "task": "depth",
+      "weights": "yolo26n-depth.pt (ticket 19 INT8 PTQ)",
+      "rknn": "yolo26n-depth-640x480-int8.rknn",
+      "rknn_bytes": 6883794,
+      "rknn_sha256": "5b12e541edcdbf2431a8cac53bf4a9a407601b5739c310434e78e380eb4751ca",
+      "imgsz": [
+        640,
+        480
+      ],
+      "target_platform": "rk3588",
+      "quantization": "int8_ptq",
+      "source_path": "/home/cat/work/npu-bench/t19-depth/models/n_depth_640x480_stretch_int8_c32_nyu.rknn",
+      "note": "Deployment model referenced by robot_webrtc PerceptionStageConfig depth default (640x480 stretch INT8, output [1,480,640,1] qnt scale 0.074919 zp -128); evidence in tools/npu/yolo26/results/ablation/wp0_bench.md and perception_system_smoke.md."
     }
   ]
 }

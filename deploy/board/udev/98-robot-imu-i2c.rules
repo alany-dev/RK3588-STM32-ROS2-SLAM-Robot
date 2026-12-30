@@ -1,0 +1,3 @@
+# Camera-back MPU6050 direct I2C access for the robot user (ticket 02/23).
+# Install as /etc/udev/rules.d/98-robot-imu-i2c.rules and reload udev.
+SUBSYSTEM=="i2c-dev", KERNEL=="i2c-3", MODE="0660", GROUP="cat"

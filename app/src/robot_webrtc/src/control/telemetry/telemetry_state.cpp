@@ -284,6 +284,9 @@ std::string health_json(const TelemetryHealth & health, const Limits & limits)
     services.string("webrtc", health.services.webrtc);
     builder.raw("services", services.str());
   }
+  builder.string(
+    "calibration_version",
+    truncate_utf8(health.calibration_version, limits.max_string));
   builder.number("uptime_s", health.uptime_s);
   return builder.str();
 }

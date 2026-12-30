@@ -1,0 +1,275 @@
+{
+  "schema": "ticket23-demo-console-acceptance-v1",
+  "started_at": "2026-12-30T01:58:10.848864Z",
+  "workspace": "/home/cat/work/robot-webrtc",
+  "calibration_file": "/home/cat/robot-calibration/calibration.yaml",
+  "calibration_version": "t23-20261229T124422Z",
+  "steps": {
+    "signaling_started": true,
+    "av_data_launched": true
+  },
+  "checks": {
+    "admin_pairing_code_available": {
+      "ok": true,
+      "detail": "/tmp/t23-demo-nfwbp6_4/admin-pairing-code"
+    },
+    "console_role_admin": {
+      "ok": true,
+      "detail": "admin"
+    },
+    "signaling_ready": {
+      "ok": true,
+      "detail": "ready"
+    },
+    "endpoints_online": {
+      "ok": true,
+      "detail": {
+        "av": true,
+        "data": true
+      }
+    },
+    "av_webrtc_connected": {
+      "ok": true,
+      "detail": {
+        "pcState": "connected",
+        "controlOpen": true,
+        "videoTrack": true,
+        "audioTrack": true,
+        "mediaState": {
+          "type": "media_state",
+          "encoder": "mpp",
+          "width": 1024,
+          "height": 576,
+          "fps": 15,
+          "bitrate_bps": 2000000,
+          "gop_frames": 15,
+          "viewers": 1,
+          "max_viewers": 4,
+          "encoding": true,
+          "quality_level": 2,
+          "audio": {
+            "enabled": true,
+            "available": true,
+            "degraded": false,
+            "aec_available": true,
+            "ptt_mode": true,
+            "ptt_active": false,
+            "mic_muted": false,
+            "speaker_muted": false,
+            "volume": 1,
+            "device": "hw:0,0",
+            "fallback_active": false,
+            "periods_processed": 1709,
+            "capture_xruns": 0,
+            "playback_xruns": 0,
+            "recoveries": 0,
+            "recover_failures": 0,
+            "reopens": 0,
+            "encoded_packets": 1709,
+            "encoded_bytes": 49407,
+            "decoded_packets": 0,
+            "remote_dropped": 0,
+            "mic_muted_blocks": 0
+          }
+        }
+      }
+    },
+    "data_webrtc_authenticated": {
+      "ok": true,
+      "detail": {
+        "pcState": "connected",
+        "channels": {
+          "control": "open",
+          "motion": "open",
+          "telemetry-state": "open",
+          "telemetry-map": "open"
+        },
+        "authenticated": true,
+        "authReason": ""
+      }
+    },
+    "video_frames_advancing": {
+      "ok": true,
+      "detail": {
+        "before": {
+          "t": 7.547,
+          "w": 1024,
+          "h": 576,
+          "rs": 4
+        },
+        "after": {
+          "t": 9.547,
+          "w": 1024,
+          "h": 576,
+          "rs": 4
+        }
+      }
+    },
+    "telemetry_calibration_version": {
+      "ok": true,
+      "detail": "t23-20261229T124422Z"
+    },
+    "telemetry_services_present": {
+      "ok": true,
+      "detail": {
+        "av": "degraded",
+        "data": "ok",
+        "rkaiq": "degraded",
+        "can0": "unknown",
+        "audio": "ok",
+        "encoder": "ok",
+        "npu": "ok",
+        "capture": "ok",
+        "isp": "ok",
+        "rga": "ok",
+        "eis": "degraded",
+        "mpp": "ok",
+        "rknn": "ok",
+        "webrtc": "ok"
+      }
+    },
+    "no_browser_console_errors": {
+      "ok": true,
+      "detail": []
+    }
+  },
+  "console_errors": {
+    "admin": []
+  },
+  "browser": "Chrome/151.0.7922.169",
+  "measurements": {
+    "video_before": {
+      "t": 7.547,
+      "w": 1024,
+      "h": 576,
+      "rs": 4
+    },
+    "video_after": {
+      "t": 9.547,
+      "w": 1024,
+      "h": 576,
+      "rs": 4
+    },
+    "av": {
+      "pcState": "connected",
+      "controlOpen": true,
+      "videoTrack": true,
+      "audioTrack": true,
+      "mediaState": {
+        "type": "media_state",
+        "encoder": "mpp",
+        "width": 1024,
+        "height": 576,
+        "fps": 15,
+        "bitrate_bps": 2000000,
+        "gop_frames": 15,
+        "viewers": 1,
+        "max_viewers": 4,
+        "encoding": true,
+        "quality_level": 2,
+        "audio": {
+          "enabled": true,
+          "available": true,
+          "degraded": false,
+          "aec_available": true,
+          "ptt_mode": true,
+          "ptt_active": false,
+          "mic_muted": false,
+          "speaker_muted": false,
+          "volume": 1,
+          "device": "hw:0,0",
+          "fallback_active": false,
+          "periods_processed": 1709,
+          "capture_xruns": 0,
+          "playback_xruns": 0,
+          "recoveries": 0,
+          "recover_failures": 0,
+          "reopens": 0,
+          "encoded_packets": 1709,
+          "encoded_bytes": 49407,
+          "decoded_packets": 0,
+          "remote_dropped": 0,
+          "mic_muted_blocks": 0
+        }
+      }
+    },
+    "data": {
+      "pcState": "connected",
+      "channels": {
+        "control": "open",
+        "motion": "open",
+        "telemetry-state": "open",
+        "telemetry-map": "open"
+      },
+      "authenticated": true,
+      "authReason": ""
+    },
+    "endpoints": {
+      "av": true,
+      "data": true
+    },
+    "telemetry_health": {
+      "cpu": {
+        "avg_percent": 42.0854,
+        "per_core": [
+          37.2549,
+          36.6337,
+          38.3838,
+          39.8058,
+          40.404,
+          66.6667,
+          32.9787,
+          45.5446
+        ]
+      },
+      "npu": {
+        "util_percent": 0,
+        "freq_mhz": 1000
+      },
+      "memory": {
+        "used_mb": 1286.1445,
+        "total_mb": 7914.625
+      },
+      "temperature_c": [
+        46.23,
+        46.23,
+        46.23,
+        46.23,
+        44.384,
+        43.461,
+        44.384
+      ],
+      "network": {
+        "rx_bps": 6446.7969,
+        "tx_bps": 7230.6506,
+        "rtt_ms": 0
+      },
+      "services": {
+        "av": "degraded",
+        "data": "ok",
+        "rkaiq": "degraded",
+        "can0": "unknown",
+        "audio": "ok",
+        "encoder": "ok",
+        "npu": "ok",
+        "capture": "ok",
+        "isp": "ok",
+        "rga": "ok",
+        "eis": "degraded",
+        "mpp": "ok",
+        "rknn": "ok",
+        "webrtc": "ok"
+      },
+      "calibration_version": "t23-20261229T124422Z",
+      "uptime_s": 14284.44
+    },
+    "telemetry_seq": 350
+  },
+  "console_logs_tail": [],
+  "screenshot": "/home/cat/work/robot-webrtc/tools/webrtc/ticket23/results/demo_console.png",
+  "signaling_log": "127.0.0.1:54310 - \"GET /api/admin/sessions?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJkMDVkNjgwM2Q2NjdlMDkyNTkxMGQ3ZTRlMWRjNDEyNiIsInNpZCI6ImQwNWQ2ODAzZDY2N2UwOTI1OTEwZDdlNGUxZGM0MTI2Iiwicm9ib3RfaWQiOiJyb2JvdCIsInJvbGUiOiJhZG1pbiIsImRldmljZV9pZCI6bnVsbCwiZW5kcG9pbnQiOm51bGwsInZlciI6MCwiaWF0IjoxNzk4NTk1OTE3LCJleHAiOjE3OTg1OTY4MTcsImp0aSI6IjhBZlV4UG5McXlzIn0.o5ZgkYN1rl1lTamN85aaEFXSYVF90lOMvpZOM1NwMAY HTTP/1.1\" 200 OK\nINFO:     127.0.0.1:54328 - \"GET /api/admin/pairing-codes?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJkMDVkNjgwM2Q2NjdlMDkyNTkxMGQ3ZTRlMWRjNDEyNiIsInNpZCI6ImQwNWQ2ODAzZDY2N2UwOTI1OTEwZDdlNGUxZGM0MTI2Iiwicm9ib3RfaWQiOiJyb2JvdCIsInJvbGUiOiJhZG1pbiIsImRldmljZV9pZCI6bnVsbCwiZW5kcG9pbnQiOm51bGwsInZlciI6MCwiaWF0IjoxNzk4NTk1OTE3LCJleHAiOjE3OTg1OTY4MTcsImp0aSI6IjhBZlV4UG5McXlzIn0.o5ZgkYN1rl1lTamN85aaEFXSYVF90lOMvpZOM1NwMAY HTTP/1.1\" 200 OK\nINFO:     connection closed\nINFO:     127.0.0.1:54350 - \"GET /api/admin/pairing-codes?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJkMDVkNjgwM2Q2NjdlMDkyNTkxMGQ3ZTRlMWRjNDEyNiIsInNpZCI6ImQwNWQ2ODAzZDY2N2UwOTI1OTEwZDdlNGUxZGM0MTI2Iiwicm9ib3RfaWQiOiJyb2JvdCIsInJvbGUiOiJhZG1pbiIsImRldmljZV9pZCI6bnVsbCwiZW5kcG9pbnQiOm51bGwsInZlciI6MCwiaWF0IjoxNzk4NTk1OTE3LCJleHAiOjE3OTg1OTY4MTcsImp0aSI6IjhBZlV4UG5McXlzIn0.o5ZgkYN1rl1lTamN85aaEFXSYVF90lOMvpZOM1NwMAY HTTP/1.1\" 200 OK\nINFO:     127.0.0.1:54362 - \"GET /api/admin/sessions?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJkMDVkNjgwM2Q2NjdlMDkyNTkxMGQ3ZTRlMWRjNDEyNiIsInNpZCI6ImQwNWQ2ODAzZDY2N2UwOTI1OTEwZDdlNGUxZGM0MTI2Iiwicm9ib3RfaWQiOiJyb2JvdCIsInJvbGUiOiJhZG1pbiIsImRldmljZV9pZCI6bnVsbCwiZW5kcG9pbnQiOm51bGwsInZlciI6MCwiaWF0IjoxNzk4NTk1OTE3LCJleHAiOjE3OTg1OTY4MTcsImp0aSI6IjhBZlV4UG5McXlzIn0.o5ZgkYN1rl1lTamN85aaEFXSYVF90lOMvpZOM1NwMAY HTTP/1.1\" 200 OK\nINFO:     ('127.0.0.1', 40396) - \"WebSocket /ws\" [accepted]\nINFO:     connection open\nINFO:     127.0.0.1:54362 - \"GET /api/admin/sessions?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJkMDVkNjgwM2Q2NjdlMDkyNTkxMGQ3ZTRlMWRjNDEyNiIsInNpZCI6ImQwNWQ2ODAzZDY2N2UwOTI1OTEwZDdlNGUxZGM0MTI2Iiwicm9ib3RfaWQiOiJyb2JvdCIsInJvbGUiOiJhZG1pbiIsImRldmljZV9pZCI6bnVsbCwiZW5kcG9pbnQiOm51bGwsInZlciI6MCwiaWF0IjoxNzk4NTk1OTE3LCJleHAiOjE3OTg1OTY4MTcsImp0aSI6IjhBZlV4UG5McXlzIn0.o5ZgkYN1rl1lTamN85aaEFXSYVF90lOMvpZOM1NwMAY HTTP/1.1\" 200 OK\nINFO:     127.0.0.1:54350 - \"GET /api/admin/pairing-codes?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJkMDVkNjgwM2Q2NjdlMDkyNTkxMGQ3ZTRlMWRjNDEyNiIsInNpZCI6ImQwNWQ2ODAzZDY2N2UwOTI1OTEwZDdlNGUxZGM0MTI2Iiwicm9ib3RfaWQiOiJyb2JvdCIsInJvbGUiOiJhZG1pbiIsImRldmljZV9pZCI6bnVsbCwiZW5kcG9pbnQiOm51bGwsInZlciI6MCwiaWF0IjoxNzk4NTk1OTE3LCJleHAiOjE3OTg1OTY4MTcsImp0aSI6IjhBZlV4UG5McXlzIn0.o5ZgkYN1rl1lTamN85aaEFXSYVF90lOMvpZOM1NwMAY HTTP/1.1\" 200 OK\nINFO:     connection closed\nINFO:     connection closed\nINFO:     connection closed\nINFO:     Shutting down\nINFO:     Waiting for application shutdown.\nINFO:     Application shutdown complete.\nINFO:     Finished server process [20415]\n",
+  "launch_log": "p95_ms=7.871\n[robot_webrtc_av-1] [INFO] [1798595912.653689211] [robot_webrtc_av]: capture: accepted=600 paced_drop=601 requeue_fail=0 mode=dmabuf | pool driver=8 leased=0 quarantined=0 overdue=0 | eis active=false reason=calibration_incomplete active_frames=0 bypass_frames=600 imu_hz=366.967 | tap published=0 copied_bytes=0 | encode=mpp frames=600 key=34 drop_in=0 drop_put=0 p50_ms=6.381 p95_ms=7.154\n[robot_webrtc_av-1] [INFO] [1798595917.670423383] [robot_webrtc_av]: browser session d05d6803d667e0925910d7e4e1dc4126 offered AV video (role admin)\n[robot_webrtc_av-1] [INFO] [1798595917.670478214] [robot_webrtc_av]: capture: accepted=751 paced_drop=751 requeue_fail=0 mode=dmabuf | pool driver=7 leased=1 quarantined=0 overdue=0 | eis active=false reason=calibration_incomplete active_frames=0 bypass_frames=750 imu_hz=358.511 | tap published=0 copied_bytes=0 | encode=mpp frames=750 key=44 drop_in=0 drop_put=0 p50_ms=6.408 p95_ms=7.291\n[robot_webrtc_av-1] [INFO] [1798595922.686907047] [robot_webrtc_av]: capture: accepted=901 paced_drop=902 requeue_fail=0 mode=dmabuf | pool driver=8 leased=0 quarantined=0 overdue=0 | eis active=false reason=calibration_incomplete active_frames=0 bypass_frames=901 imu_hz=367.518 | tap published=0 copied_bytes=0 | encode=mpp frames=901 key=56 drop_in=0 drop_put=0 p50_ms=6.364 p95_ms=7.308\n[robot_webrtc_data-2] [INFO] [1798595924.406594684] [robot_webrtc_data]: signaling connected\n[robot_webrtc_data-2] [INFO] [1798595924.419803837] [robot_webrtc_data]: browser session d05d6803d667e0925910d7e4e1dc4126 offered a DataChannel (role admin)\n[robot_webrtc_av-1] [INFO] [1798595927.687897617] [robot_webrtc_av]: capture: accepted=1051 paced_drop=1052 requeue_fail=0 mode=dmabuf | pool driver=7 leased=1 quarantined=0 overdue=0 | eis active=false reason=calibration_incomplete active_frames=0 bypass_frames=1050 imu_hz=352.087 | tap published=0 copied_bytes=0 | encode=mpp frames=1050 key=66 drop_in=0 drop_put=0 p50_ms=6.362 p95_ms=7.333\n[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)\n[INFO] [robot_webrtc_data-2]: sending signal 'SIGINT' to process[robot_webrtc_data-2]\n[INFO] [robot_webrtc_av-1]: sending signal 'SIGINT' to process[robot_webrtc_av-1]\n[robot_webrtc_av-1] [INFO] [1798595927.801882779] [rclcpp]: signal_handler(SIGINT/SIGTERM)\n[robot_webrtc_data-2] [INFO] [1798595927.801974943] [rclcpp]: signal_handler(SIGINT/SIGTERM)\n[robot_webrtc_data-2] [WARN] [1798595927.802597339] [robot_webrtc_data]: signaling connection lost\n[robot_webrtc_data-2] [INFO] [1798595927.808952549] [rclcpp]: signal_handler(SIGINT/SIGTERM)\n[robot_webrtc_av-1] [INFO] [1798595927.839913123] [rclcpp]: signal_handler(SIGINT/SIGTERM)\n[robot_webrtc_av-1] [WARN] [1798595927.919588903] [robot_webrtc_av]: AV signaling connection lost\n[INFO] [robot_webrtc_data-2]: process has finished cleanly [pid 20600]\n[robot_webrtc_av-1] mpp[20599]: mpp_buffer: mpp_buffer_service_deinit cleaning misc group\n[INFO] [robot_webrtc_av-1]: process has finished cleanly [pid 20599]\n",
+  "browser_log": "64084:ERROR:gpu/config/gpu_info_collector.cc:100] gl::init::CreateGLContext failed\n[20446:20446:1230/095811.864161:ERROR:gpu/config/gpu_info_collector.cc:600] Could not create context for info collection.\n[20446:20446:1230/095811.864254:ERROR:gpu/ipc/service/gpu_init.cc:122] CollectGraphicsInfo failed.\n[20446:20446:1230/095811.866783:ERROR:components/viz/service/main/viz_main_impl.cc:190] Exiting GPU process due to errors during initialization\n\nDevTools listening on ws://127.0.0.1:9222/devtools/browser/863d9920-32d3-42df-9b30-0646af63b828\n[20522:20522:1230/095812.136050:ERROR:ui/gl/egl_util.cc:92] EGL Driver message (Error) eglCreateContext: Requested version is not supported\n[20522:20522:1230/095812.136349:ERROR:ui/gl/gl_context_egl.cc:374] eglCreateContext ES 3.0 failed with error EGL_BAD_ATTRIBUTE\n[20522:20522:1230/095812.141271:ERROR:ui/gl/egl_util.cc:92] EGL Driver message (Error) eglCreateContext: Requested version is not supported\n[20522:20522:1230/095812.145687:ERROR:ui/gl/gl_context_egl.cc:363] eglCreateContext ES 3.0 failed with error EGL_BAD_ATTRIBUTE. ES version fallback is disabled.\n[20522:20522:1230/095812.145997:ERROR:gpu/config/gpu_info_collector.cc:100] gl::init::CreateGLContext failed\n[20522:20522:1230/095812.146151:ERROR:gpu/config/gpu_info_collector.cc:600] Could not create context for info collection.\n[20522:20522:1230/095812.146277:ERROR:gpu/ipc/service/gpu_init.cc:122] CollectGraphicsInfo failed.\n[20450:20480:1230/095812.153338:ERROR:net/socket/ssl_client_socket_impl.cc:964] handshake failed; returned -1, SSL error code 1, net_error -101\n[20522:20522:1230/095812.153610:ERROR:components/viz/service/main/viz_main_impl.cc:190] Exiting GPU process due to errors during initialization\n[20450:20480:1230/095812.188674:ERROR:net/socket/ssl_client_socket_impl.cc:964] handshake failed; returned -1, SSL error code 1, net_error -101\n[20450:20480:1230/095812.240872:ERROR:net/socket/ssl_client_socket_impl.cc:964] handshake failed; returned -1, SSL error code 1, net_error -101\n[20450:20480:1230/095812.294292:ERROR:net/socket/ssl_client_socket_impl.cc:964] handshake failed; returned -1, SSL error code 1, net_error -101\n[20450:20480:1230/095837.198332:ERROR:net/socket/ssl_client_socket_impl.cc:964] handshake failed; returned -1, SSL error code 1, net_error -101\n[20450:20480:1230/095837.240332:ERROR:net/socket/ssl_client_socket_impl.cc:964] handshake failed; returned -1, SSL error code 1, net_error -101\n[20506:20690:1230/095837.700415:ERROR:third_party/webrtc/p2p/base/turn_port.cc:923] Port[100ae00:0:1:0:relay:Net[any:0.0.0.x/0:Wildcard:id=0]]: Failed to send TURN message, error: 11\n[20506:20690:1230/095837.701501:ERROR:third_party/webrtc/p2p/base/turn_port.cc:923] Port[10f4f00:1:1:0:relay:Net[any:0.0.0.x/0:Wildcard:id=0]]: Failed to send TURN message, error: 11\n[20506:20690:1230/095837.702335:ERROR:third_party/webrtc/p2p/base/turn_port.cc:923] Port[10f7c00:2:1:0:relay:Net[any:0.0.0.x/0:Wildcard:id=0]]: Failed to send TURN message, error: 11\n",
+  "errors": [],
+  "passed": true
+}

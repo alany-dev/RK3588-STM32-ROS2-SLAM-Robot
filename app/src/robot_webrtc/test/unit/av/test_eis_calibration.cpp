@@ -19,6 +19,7 @@
 // THE SOFTWARE.
 #include <gtest/gtest.h>
 
+#include <filesystem>
 #include <string>
 
 #include "eis_test_support.hpp"
@@ -62,13 +63,14 @@ TEST(EisCalibration, LoadsCompleteRecord)
 
 TEST(EisCalibration, CurrentBoardRecordBypassesWithMissingFields)
 {
-  std::string file_path = __FILE__;
-  const std::string marker = "/app/src/robot_webrtc/";
-  const size_t split = file_path.find(marker);
-  ASSERT_NE(split, std::string::npos);
-  file_path = file_path.substr(0, split) +
-    "/tools/webrtc/media/eis_calibration_record.json";
-  const auto load = load_eis_calibration_file(file_path);
+  const std::filesystem::path source_root(ROBOT_WEBRTC_SOURCE_ROOT);
+  const std::filesystem::path record_relative =
+    "tools/webrtc/media/eis_calibration_record.json";
+  std::filesystem::path file_path = source_root / "../../.." / record_relative;
+  if (!std::filesystem::exists(file_path)) {
+    file_path = source_root / "../.." / record_relative;
+  }
+  const auto load = load_eis_calibration_file(file_path.string());
   ASSERT_TRUE(load.file_loaded);
   EXPECT_FALSE(load.complete);
   EXPECT_FALSE(load.calibration.version.empty());
@@ -121,5 +123,69 @@ TEST(EisCalibration, LoadsFromTemporaryFile)
   EXPECT_TRUE(load.file_loaded);
   EXPECT_TRUE(load.complete);
   EXPECT_EQ(load.calibration.version, "file-calib");
+}
+
+TEST(EisCalibration, LoadsRobotCalibrationV1Yaml)
+{
+  const std::string yaml =
+    "schema_version: robot-calibration-v1\n"
+    "calibration_version: \"yaml-calib-v3\"\n"
+    "camera:\n"
+    "  width: 1920\n"
+    "  height: 1080\n"
+    "  stabilized_width: 1536\n"
+    "  stabilized_height: 864\n"
+    "  K: [1000.0, 0.0, 960.0, 0.0, 1000.0, 540.0, 0.0, 0.0, 1.0]\n"
+    "  D: [0.01, -0.02, 0.0, 0.0, 0.0]\n"
+    "  K_stab: [1000.0, 0.0, 768.0, 0.0, 1000.0, 432.0, 0.0, 0.0, 1.0]\n"
+    "camera_imu:\n"
+    "  R_optical_imu: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]\n"
+    "  time_offset_sec: 0.012\n"
+    "imu:\n"
+    "  gyro_bias_dps: [1.5, -2.5, 0.25]\n"
+    "timing:\n"
+    "  readout_time_ms: 8.0\n"
+    "  readout_direction: top_to_bottom\n"
+    "  exposure_time_available: true\n"
+    "eis:\n"
+    "  lookahead_frames: 0\n";
+  const auto load = parse_eis_calibration_json(yaml);
+  EXPECT_TRUE(load.file_loaded);
+  EXPECT_TRUE(load.complete) << load.error;
+  EXPECT_EQ(load.calibration.version, "yaml-calib-v3");
+  EXPECT_DOUBLE_EQ(load.calibration.fx, 1000.0);
+  EXPECT_DOUBLE_EQ(load.calibration.d[1], -0.02);
+  EXPECT_DOUBLE_EQ(load.calibration.time_offset_sec, 0.012);
+  EXPECT_DOUBLE_EQ(load.calibration.gyro_bias_dps[0], 1.5);
+  EXPECT_DOUBLE_EQ(load.calibration.gyro_bias_dps[1], -2.5);
+  EXPECT_DOUBLE_EQ(load.calibration.gyro_bias_dps[2], 0.25);
+  EXPECT_TRUE(load.calibration.exposure_time_available);
+}
+
+TEST(EisCalibration, IncompleteYamlReportsMissingFields)
+{
+  const std::string yaml =
+    "schema_version: robot-calibration-v1\n"
+    "calibration_version: \"yaml-calib-incomplete\"\n"
+    "camera:\n"
+    "  width: 1920\n"
+    "  height: 1080\n"
+    "  stabilized_width: 1536\n"
+    "  stabilized_height: 864\n"
+    "timing:\n"
+    "  exposure_time_path: unavailable to unprivileged AV user\n";
+  const auto load = parse_eis_calibration_json(yaml);
+  EXPECT_TRUE(load.file_loaded);
+  EXPECT_FALSE(load.complete);
+  EXPECT_EQ(load.version, "yaml-calib-incomplete");
+  EXPECT_TRUE(has_missing(load, "camera_intrinsics.K"));
+  EXPECT_TRUE(has_missing(load, "camera_intrinsics.D"));
+  EXPECT_TRUE(has_missing(load, "K_stab"));
+  EXPECT_TRUE(has_missing(load, "R_optical_imu"));
+  EXPECT_TRUE(has_missing(load, "time_offset_sec"));
+  EXPECT_TRUE(has_missing(load, "readout_time_ms"));
+  EXPECT_TRUE(has_missing(load, "readout_direction"));
+  EXPECT_TRUE(has_missing(load, "per_frame_exposure_time"));
+  EXPECT_TRUE(has_missing(load, "imu_bias.gyro_dps"));
 }
 }  // namespace

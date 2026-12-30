@@ -1,0 +1,108 @@
+{
+  "schema": "ticket23-vps-rollback-check-v1",
+  "docker_available": false,
+  "method": "temporary deploy/vps copy + recording docker shim (no real docker in environment)",
+  "checks": {
+    "release_v1_exit": {
+      "ok": true,
+      "detail": ""
+    },
+    "release_v1_current": {
+      "ok": true,
+      "detail": "release_current"
+    },
+    "release_v2_exit": {
+      "ok": true,
+      "detail": ""
+    },
+    "release_v2_current": {
+      "ok": true,
+      "detail": "release_current"
+    },
+    "release_v2_previous": {
+      "ok": true,
+      "detail": "release_previous"
+    },
+    "rollback_exit": {
+      "ok": true,
+      "detail": ""
+    },
+    "rollback_current": {
+      "ok": true,
+      "detail": "release_current"
+    },
+    "rollback_previous": {
+      "ok": true,
+      "detail": "release_previous"
+    },
+    "rollback_keeps_persistent_data": {
+      "ok": true,
+      "detail": "sentinels"
+    },
+    "build_tag_v1": {
+      "ok": true,
+      "detail": "TAG= ARGS=compose version\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml build signaling\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d signaling coturn caddy\nTAG= ARGS=compose version\nTAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml build signaling\nTAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d signaling coturn caddy\nTAG= ARGS=compose version\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d --no-build signaling coturn caddy\n"
+    },
+    "build_tag_v2": {
+      "ok": true,
+      "detail": "TAG= ARGS=compose version\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml build signaling\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d signaling coturn caddy\nTAG= ARGS=compose version\nTAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml build signaling\nTAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d signaling coturn caddy\nTAG= ARGS=compose version\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d --no-build signaling coturn caddy\n"
+    },
+    "rollback_uses_no_build_tag_v1": {
+      "ok": true,
+      "detail": "TAG= ARGS=compose version\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml build signaling\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d signaling coturn caddy\nTAG= ARGS=compose version\nTAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml build signaling\nTAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d signaling coturn caddy\nTAG= ARGS=compose version\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d --no-build signaling coturn caddy\n"
+    },
+    "rollback_never_down_or_removes_volumes": {
+      "ok": true,
+      "detail": "TAG= ARGS=compose version\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml build signaling\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d signaling coturn caddy\nTAG= ARGS=compose version\nTAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml build signaling\nTAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d signaling coturn caddy\nTAG= ARGS=compose version\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d --no-build signaling coturn caddy\n"
+    },
+    "compose_volumes_declared": {
+      "ok": true,
+      "detail": "volumes"
+    }
+  },
+  "commands": [
+    {
+      "command": [
+        "bash",
+        "scripts/release.sh",
+        "v1",
+        "dev"
+      ],
+      "exit_code": 0,
+      "stdout": "VPS release v1 is live (previous: none)\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "bash",
+        "scripts/release.sh",
+        "v2",
+        "dev"
+      ],
+      "exit_code": 0,
+      "stdout": "VPS release v2 is live (previous: v1)\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "bash",
+        "scripts/rollback.sh"
+      ],
+      "exit_code": 0,
+      "stdout": "VPS rolled back to image tag v1 (volumes preserved)\n",
+      "stderr": ""
+    }
+  ],
+  "docker_log": [
+    "TAG= ARGS=compose version",
+    "TAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml build signaling",
+    "TAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d signaling coturn caddy",
+    "TAG= ARGS=compose version",
+    "TAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml build signaling",
+    "TAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d signaling coturn caddy",
+    "TAG= ARGS=compose version",
+    "TAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d --no-build signaling coturn caddy"
+  ],
+  "errors": [],
+  "passed": true
+}

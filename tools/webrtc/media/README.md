@@ -16,10 +16,10 @@
 - **IMU 直读 I2C 达到 ≥200 Hz**：解除内核 `mpu6500_gyro` / `gsensor_mpu6500` 绑定并黑名单后，`/dev/i2c-3` 0x68 直读 14 字节 burst，1 kHz 配置（SMPLRT_DIV=0）下实测 **588.3 Hz**（30 s，17,650 样本，errors 0，dt p50 1.686 ms / p95 1.744 ms）。
   - 寄存器回读确认：WHO_AM_I=0x68，PWR_MGMT_1=0x01，DLPF_CFG=3（gyro 42 Hz / accel 44 Hz，4.9 ms），GYRO_CONFIG=0x08（±500 dps，65.5 LSB/dps），ACCEL_CONFIG=0x00（±2 g，16384 LSB/g），SMPLRT_DIV=0。
   - 静态 30 s 实测（DLPF 42 Hz，±500 dps）：gyro 均值 (-6.4254, -4.7128, -0.2398) dps（零偏，LSB 均值 -420.86, -308.69, -15.70），噪声 sd (0.0402, 0.0518, 0.0506) dps；accel 均值 (-0.9216, 0.0118, 0.1298) g，norm 0.9308 g；温度 16.21 °C。
-  - 旧内核 evdev 路径实测仅 128.58 Hz（gyro）/ 128.69 Hz（accel），已作为历史对照保留；当前该路径及 `/dev/gyrosensor`、`/dev/mma8452_daemon`、`/dev/input/event5/6` 已由系统准备脚本解除并禁用。**依赖旧 misc/evdev 设备的 `app/src/robot_camera` 节点在改造前不能在这块板上启动。**
+  - 旧内核 evdev 路径实测仅 128.58 Hz（gyro）/ 128.69 Hz（accel），已作为历史对照保留；当前该路径及 `/dev/gyrosensor`、`/dev/mma8452_daemon`、`/dev/input/event5/6` 已由系统准备脚本解除并禁用。旧相机/IMU 包已退役；运行时由 `robot_webrtc_av` 直读 `/dev/i2c-3`。
 - **EIS 标定与启用条件**：`K_stab`、相机内参/畸变、`R_optical_imu`、`time_offset` 尚未在板端实机标定（`/home/cat/robot-calibration` 为空，缺棋盘格实拍标定）；IMX415 读出时间/方向与曝光时间路径已探测但未打通（见下节）。
   - **当前 EIS 必须旁路**：按票 06 的启用条件，缺任一标定/时序项即旁路并上报 degraded，输出未变形采集帧。运行时 EIS GPU 路径与 IMU ≥200 Hz 已实测可行，标定/时序/曝光仍是未满足的前置缺口。
-  - 版本化记录见 `tools/webrtc/media/eis_calibration_record.json`（schema_version `robot-webrtc-eis-calibration-v1`），明确缺失字段与旁路条件；补齐标定后用 `calibration_version` 更新绑定。
+  - 旧版基线记录见 `tools/webrtc/media/eis_calibration_record.json`（schema_version `robot-webrtc-eis-calibration-v1`）；新的版本化标定由 `robot_calibration` 产出 `calibration.yaml`（schema `robot-calibration-v1`），两者均可被 AV 加载，补齐标定后更新 `calibration_version`。
 - **传感器读出/曝光探测（2026-12-21）**：IMX415 当前模式 1944x1096、VTS 2250 行（vblank 1154）、像素率 356.8 MHz、实测 60.023 fps（帧周期 16.664 ms）。按帧周期/VTS 推算行时间约 **7.41 µs**、1080 行读出约 **8.0 ms**（未用频闪/LED 直测，方向按自上而下假设，属推导值，置信度标注在 `media_sensor_timing_probe.json`）。`/dev/v4l-subdev2` 暴露 `V4L2_CID_EXPOSURE`（0x00980911，范围 4..2242，当前 AE 约 1350 行，语义为曝光行数，驱动写 `SHR0=VTS-value`）与 VBlank（1154..31671）、HBlank（6856）、Analogue Gain、Link Frequency、Pixel Rate 等控制；**不在推流时**写曝光生效（500/2200 均可回读），**推流期间** `S_CTRL` 返回 0 但 80 ms 后 `G_CTRL` 仍为 1350（被 rkaiq 3A 的 AE 覆盖）；推流中改 VBlank 会被接受但采集停帧、ISP 报 stream timeout（已恢复 1154）。因此逐帧曝光时间目前不向 EIS 暴露，手动曝光需走 rkaiq/ISP 3A 集成，不能靠 subdev 控制硬改。
 
 ## 文件
@@ -28,7 +28,7 @@
 |---|---|
 | `media_eis_bench.cpp` | 板端 C++ 基准：`capture`（V4L2 `/dev/video11` NV12 DMABUF 采集 + GLES EIS warp，支持 `--bypass`、`--scenario`、1080p30/60）、`gpu`（无相机的场景 sweep）、`probe`（设备/权限/驱动探测） |
 | `imu_bench.cpp` | 板端 IMU 基准：优先直接 I2C（配置 MPU6050 并读 0x3B 14 字节 burst，统计速率/零偏/静态噪声），兼容旧 evdev 路径；参数 `--seconds --delay-ms --fsr --dlpf --rate-div --i2c-dev --direct-only` |
-| `eis_calibration_record.json` | 标定与实测版本化记录（schema v1）：已测采集/GPU/IMU 数据、缺失的 K_stab/外参/时间偏移/读出/曝光字段、EIS 启用/旁路条件 |
+| `eis_calibration_record.json` | 票 02 的标定与实测基线记录（schema v1）：已测采集/GPU/IMU 数据、缺失的 K_stab/外参/时间偏移/读出/曝光字段、EIS 启用/旁路条件；新标定记录由 `robot_calibration` 产出 `calibration.yaml`（`robot-calibration-v1`） |
 | `../results/raw/media_*.json` | 原始 JSON：1080p30/60 旁路与 EIS、GPU 1080p/720p 场景 sweep、IMU 旧 evdev（`media_imu_run.json`）与直读 30 s（`media_imu_direct_30s.json`）、IMX415 读出/曝光探测（`media_sensor_timing_probe.json`） |
 | `../../../targets/lubancat-5/cam-imu/` | 板端部署资产：`98-robot-imu-i2c.rules`、`robot-camera-imu-direct.conf`、`robot-imu-direct-prepare`（+ `.service`）、幂等安装脚本 `install_imu_direct.sh` |
 
@@ -103,18 +103,18 @@ GPU devfreq 为 `simple_ondemand`：空闲 200 MHz，600 帧 sweep 期间 60 次
 - IMU 采样：**已满足**（直读 I2C 588 Hz > 200 Hz；零偏、量程 ±500 dps、DLPF 42 Hz、1 kHz ODR 已记录；无 I2C 争用）。
 - 标定前置（当前全部缺失，EIS 旁路）：
   - 相机内参/畸变与 `K_stab`（80% 裁剪 1536x864 + 虚拟旋转），需棋盘格实拍标定并带版本号；
-  - `R_optical_imu`、`time_offset_sec`（`calibrate_camera_imu.py`，现有工具但未实机跑）；
+  - `R_optical_imu`、`time_offset_sec`（`ros2 run robot_calibration calibrate_camera_imu.py`，AV 标定模式下录包计算）；
   - IMX415 读出时间/方向（按 1080p30/60 模式分别标定）、曝光时间获取路径（rkaiq/ISP 3A；非特权进程当前不可用）；
-- 版本化记录：`eis_calibration_record.json`（缺失字段为 null，`eis_enabled=false`），补齐后更新 `calibration_version` 与字段并回填票 08。
+- 版本化记录：`robot_calibration` 的 `build_calibration_record.py` 产出 `calibration.yaml`（可从 `eis_calibration_record.json` 基线叠加新标定）；补齐后更新 `calibration_version` 并加载到 AV（见 `docs/hardware/CAMERA-IMU-CALIBRATION.md`）。
 
 ## 运行时消费（票 08）
 
-`robot_webrtc_av` 通过参数 `eis_calibration_file` 读取本目录的 `eis_calibration_record.json`（或其他同 schema 的版本化文件）。启用条件由运行时强校验：`calibration_version`、相机 K/D、`K_stab`、`R_optical_imu`、`time_offset_sec`、`readout_time_ms`、`readout_direction`、逐帧曝光路径可用性（记录中的 `exposure_time_path` 不可为 unavailable，或显式 `exposure_time_available` 为 true）与陀螺零偏都必须有效；任一缺失即旁路并上报 `calibration_incomplete`，这是票 02 定义的启用条件。当前文件所有几何/时序字段为 null 且曝光路径标记 unavailable，因此板上按设计保持旁路。时间对齐约定为 `camera_time = gyro_timestamp - time_offset_sec`（样本与 V4L2 SOF 同用 CLOCK_MONOTONIC）；运行时把所用的原始样本时间与偏移写入 `FrameMeta.eis`。注意：本次实现只按该记录做启用门校验，尚未接入逐帧曝光时间读取（rkaiq/ISP 3A 集成仍属票 23 范围）；因此即使补齐几何标定，也只有在曝光路径真实可用并接入后才能宣称板端 EIS 启用完成。
+`robot_webrtc_av` 通过参数 `calibration_file` / `eis_calibration_file` 读取 `robot_calibration` 产出的 `calibration.yaml`（`robot-calibration-v1`）或本目录的旧版 `eis_calibration_record.json`（`robot-webrtc-eis-calibration-v1`，YAML/JSON 均可）。启用条件由运行时强校验：`calibration_version`、相机 K/D、`K_stab`、`R_optical_imu`、`time_offset_sec`、`readout_time_ms`、`readout_direction`、逐帧曝光路径可用性（记录中的 `exposure_time_path` 不可为 unavailable，或显式 `exposure_time_available` 为 true）与陀螺零偏都必须有效；任一缺失即旁路并上报 `calibration_incomplete`，这是票 02 定义的启用条件。当前文件所有几何/时序字段为 null 且曝光路径标记 unavailable，因此板上按设计保持旁路。时间对齐约定为 `camera_time = gyro_timestamp - time_offset_sec`（样本与 V4L2 SOF 同用 CLOCK_MONOTONIC）；运行时把所用的原始样本时间与偏移写入 `FrameMeta.eis`。注意：本次实现只按该记录做启用门校验，尚未接入逐帧曝光时间读取（rkaiq/ISP 3A 集成仍属票 23 范围）；因此即使补齐几何标定，也只有在曝光路径真实可用并接入后才能宣称板端 EIS 启用完成。
 
 ## 注意与限制
 
 - 本次直读 I2C 方案已修改板端系统状态：安装 udev 规则、黑名单并卸载 `mpu6500_gyro`/`mpu6500_acc`/`sensor_dev`、启用 `robot-imu-direct-prepare.service`。部署文件与幂等脚本在 `targets/lubancat-5/cam-imu/`；回滚需删除这些文件、恢复被改名的 `robot-camera-imu.conf` 后重启。
-- 旧 `app/src/robot_camera` 节点依赖 `/dev/gyrosensor`、`/dev/mma8452_daemon` 与 evdev，当前板上这些设备已不存在；需改用直读 I2C 或另行提供兼容层。
+- 旧相机/IMU 包依赖 `/dev/gyrosensor`、`/dev/mma8452_daemon` 与 evdev，已随退场删除；当前板上这些设备已不存在，运行时与标定模式统一走 `robot_webrtc_av` 直读 `/dev/i2c-3`。
 - GPU 输出 dma-buf 供 MPP/CPU 使用前必须做 DMA-BUF sync（源码已调用）；仅 `glFinish` 会有部分 tile 未写回。
 - 1080p60 当前由传感器模式决定；本票测得的 GPU 时间支持 60 fps，但标定/时序缺失时仍保持 EIS 旁路。
 - 传感器读出/曝光探测的探针源码在板端 `/tmp/media_bench/`（`subdev_ctrls.cpp`、`exposure_probe.cpp`、`exp_try.cpp`、`exposure_stream.cpp`、`vblank_test.cpp`），未入库；结果已固化在 `tools/webrtc/results/raw/media_sensor_timing_probe.json`。
