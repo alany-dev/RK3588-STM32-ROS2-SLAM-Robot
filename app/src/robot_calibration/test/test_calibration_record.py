@@ -97,3 +97,28 @@ def test_auto_version_is_content_bound_and_rotation_is_validated(tmp_path):
     complete, missing = record_lib.validate_record(bad)
     assert not complete
     assert "R_optical_imu" in missing
+
+
+def test_extrinsics_fallback_and_sync_offset_alias(tmp_path):
+    data = {
+        "calibration_version": "axis-test",
+        "camera_imu": {
+            "sync_time_offset_sec": 0.012,
+            "optical_rpy_rad": [-1.5707963267948966, 0.0, -1.5707963267948966],
+            "axis_rotation": [0.0, 0.0, 1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0.0],
+        },
+    }
+    fields = record_lib.extract_fields(data)
+    assert fields["time_offset_sec"] == 0.012
+    assert record_lib.is_rotation(fields["R_optical_imu"])
+    assert fields["optical_rpy_rad"][0] == -1.5707963267948966
+
+    camera_imu = write_yaml(tmp_path, "camera_imu.yaml", {
+        "time_offset_sec": 0.02,
+        "R_optical_imu": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
+        "optical_rpy_rad": [-1.5707963267948966, 0.0, -1.5707963267948966],
+        "axis_rotation": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
+    })
+    record = record_lib.build_record(camera_imu=camera_imu, version="camimu-test")
+    assert record["camera_imu"]["optical_rpy_rad"][0] == -1.5707963267948966
+    assert record["imu"]["axis_rotation"] == [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]

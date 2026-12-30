@@ -1,44 +1,44 @@
 {
   "schema": "ticket23-deployment-rollback-acceptance-v1",
   "method": "systemd --user with isolated temp root/data dirs (no root on board)",
-  "root": "/tmp/t23-deploy-1pirvota/root",
-  "data_dir": "/tmp/t23-deploy-1pirvota/data",
+  "root": "/tmp/t23-deploy-muxx4vwg/root",
+  "data_dir": "/tmp/t23-deploy-muxx4vwg/data",
   "checks": {
     "install_v1_exit": {
       "ok": true,
-      "detail": "Unit /home/cat/.config/systemd/user/robot_webrtc_data.service is added as a dependency to a non-existent unit multi-user.target.\nUnit /home/cat/.config/systemd/user/robot_webrtc_av.service is added as a dependency to a non-existent unit multi-user.target.\ninstalled release v1 at /tmp/t23-deploy-1pirvota/root/releases/v1\ncurrent -> /tmp/t23-deploy-1pirvota/root/releases/v1\npersistent data: /tmp/t23-deploy-1pirvota/data (calibration, maps, config)\n"
+      "detail": "Created symlink /home/cat/.config/systemd/user/default.target.wants/robot_webrtc_data.service → /home/cat/.config/systemd/user/robot_webrtc_data.service.\nCreated symlink /home/cat/.config/systemd/user/default.target.wants/robot_webrtc_av.service → /home/cat/.config/systemd/user/robot_webrtc_av.service.\ninstalled release v1 at /tmp/t23-deploy-muxx4vwg/root/releases/v1\ncurrent -> /tmp/t23-deploy-muxx4vwg/root/releases/v1\npersistent data: /tmp/t23-deploy-muxx4vwg/data (calibration, maps, config)\n"
     },
     "install_v1_current": {
       "ok": true,
-      "detail": "/tmp/t23-deploy-1pirvota/root/releases/v1"
+      "detail": "/tmp/t23-deploy-muxx4vwg/root/releases/v1"
     },
     "install_v1_contains_install/setup.bash": {
       "ok": true,
-      "detail": "/tmp/t23-deploy-1pirvota/root/releases/v1/install/setup.bash"
+      "detail": "/tmp/t23-deploy-muxx4vwg/root/releases/v1/install/setup.bash"
     },
     "install_v1_contains_bin/run_av.sh": {
       "ok": true,
-      "detail": "/tmp/t23-deploy-1pirvota/root/releases/v1/bin/run_av.sh"
+      "detail": "/tmp/t23-deploy-muxx4vwg/root/releases/v1/bin/run_av.sh"
     },
     "install_v1_contains_bin/run_data.sh": {
       "ok": true,
-      "detail": "/tmp/t23-deploy-1pirvota/root/releases/v1/bin/run_data.sh"
+      "detail": "/tmp/t23-deploy-muxx4vwg/root/releases/v1/bin/run_data.sh"
     },
     "install_v1_contains_bin/check_ffmpeg_libx264.sh": {
       "ok": true,
-      "detail": "/tmp/t23-deploy-1pirvota/root/releases/v1/bin/check_ffmpeg_libx264.sh"
+      "detail": "/tmp/t23-deploy-muxx4vwg/root/releases/v1/bin/check_ffmpeg_libx264.sh"
     },
     "install_v1_contains_deploy/board/README.md": {
       "ok": true,
-      "detail": "/tmp/t23-deploy-1pirvota/root/releases/v1/deploy/board/README.md"
+      "detail": "/tmp/t23-deploy-muxx4vwg/root/releases/v1/deploy/board/README.md"
     },
     "install_v1_contains_models/yolo26n-seg-rk3588.rknn": {
       "ok": true,
-      "detail": "/tmp/t23-deploy-1pirvota/root/releases/v1/models/yolo26n-seg-rk3588.rknn"
+      "detail": "/tmp/t23-deploy-muxx4vwg/root/releases/v1/models/yolo26n-seg-rk3588.rknn"
     },
     "install_v1_contains_release.json": {
       "ok": true,
-      "detail": "/tmp/t23-deploy-1pirvota/root/releases/v1/release.json"
+      "detail": "/tmp/t23-deploy-muxx4vwg/root/releases/v1/release.json"
     },
     "install_v1_units_installed": {
       "ok": true,
@@ -46,7 +46,7 @@
     },
     "install_v1_data_dirs_created": {
       "ok": true,
-      "detail": "/tmp/t23-deploy-1pirvota/data"
+      "detail": "/tmp/t23-deploy-muxx4vwg/data"
     },
     "install_v1_persistent_data_intact": {
       "ok": true,
@@ -58,15 +58,15 @@
     },
     "systemd_pids": {
       "ok": true,
-      "detail": "{\"data\": 21382, \"av\": 21409}"
+      "detail": "{\"data\": 27296, \"av\": 27321}"
     },
     "systemd_data_before_av": {
       "ok": true,
-      "detail": "{\"data_start\": 14374765406, \"av_start\": 14375438398}"
+      "detail": "{\"data_start\": 18445957092, \"av_start\": 18446367294}"
     },
     "systemd_restart_av_only": {
       "ok": true,
-      "detail": "{\"old_av\": 21409, \"new_av\": 21444, \"data_pid\": 21382}"
+      "detail": "{\"old_av\": 27321, \"new_av\": 27355, \"data_pid\": 27296}"
     },
     "systemd_stop_start_av": {
       "ok": true,
@@ -74,15 +74,15 @@
     },
     "install_v2_exit": {
       "ok": true,
-      "detail": "Unit /home/cat/.config/systemd/user/robot_webrtc_data.service is added as a dependency to a non-existent unit multi-user.target.\nUnit /home/cat/.config/systemd/user/robot_webrtc_av.service is added as a dependency to a non-existent unit multi-user.target.\ninstalled release v2 at /tmp/t23-deploy-1pirvota/root/releases/v2\ncurrent -> /tmp/t23-deploy-1pirvota/root/releases/v2\npersistent data: /tmp/t23-deploy-1pirvota/data (calibration, maps, config)\n"
+      "detail": "installed release v2 at /tmp/t23-deploy-muxx4vwg/root/releases/v2\ncurrent -> /tmp/t23-deploy-muxx4vwg/root/releases/v2\npersistent data: /tmp/t23-deploy-muxx4vwg/data (calibration, maps, config)\n"
     },
     "install_v2_current": {
       "ok": true,
-      "detail": "/tmp/t23-deploy-1pirvota/root/releases/v2"
+      "detail": "/tmp/t23-deploy-muxx4vwg/root/releases/v2"
     },
     "install_v2_previous": {
       "ok": true,
-      "detail": "/tmp/t23-deploy-1pirvota/root/releases/v1"
+      "detail": "/tmp/t23-deploy-muxx4vwg/root/releases/v1"
     },
     "install_v2_services_active": {
       "ok": true,
@@ -94,15 +94,15 @@
     },
     "rollback_exit": {
       "ok": true,
-      "detail": "current -> /tmp/t23-deploy-1pirvota/root/releases/v1\nprevious -> /tmp/t23-deploy-1pirvota/root/releases/v2\n"
+      "detail": "current -> /tmp/t23-deploy-muxx4vwg/root/releases/v1\nprevious -> /tmp/t23-deploy-muxx4vwg/root/releases/v2\n"
     },
     "rollback_current_v1": {
       "ok": true,
-      "detail": "/tmp/t23-deploy-1pirvota/root/releases/v1"
+      "detail": "/tmp/t23-deploy-muxx4vwg/root/releases/v1"
     },
     "rollback_previous_v2": {
       "ok": true,
-      "detail": "/tmp/t23-deploy-1pirvota/root/releases/v2"
+      "detail": "/tmp/t23-deploy-muxx4vwg/root/releases/v2"
     },
     "rollback_both_releases_kept": {
       "ok": true,
@@ -118,7 +118,7 @@
     },
     "rollback_list": {
       "ok": true,
-      "detail": "releases:\nv1\nv2\ncurrent: /tmp/t23-deploy-1pirvota/root/releases/v1\nprevious: /tmp/t23-deploy-1pirvota/root/releases/v2\n"
+      "detail": "releases:\nv1\nv2\ncurrent: /tmp/t23-deploy-muxx4vwg/root/releases/v1\nprevious: /tmp/t23-deploy-muxx4vwg/root/releases/v2\n"
     }
   },
   "commands": [
@@ -130,17 +130,17 @@
         "--version",
         "v1",
         "--root",
-        "/tmp/t23-deploy-1pirvota/root",
+        "/tmp/t23-deploy-muxx4vwg/root",
         "--data-dir",
-        "/tmp/t23-deploy-1pirvota/data",
+        "/tmp/t23-deploy-muxx4vwg/data",
         "--source-workspace",
         "/home/cat/work/robot-webrtc",
         "--no-restart"
       ],
       "exit_code": 0,
-      "stdout": "installed release v1 at /tmp/t23-deploy-1pirvota/root/releases/v1\ncurrent -> /tmp/t23-deploy-1pirvota/root/releases/v1\npersistent data: /tmp/t23-deploy-1pirvota/data (calibration, maps, config)\n",
-      "stderr": "Unit /home/cat/.config/systemd/user/robot_webrtc_data.service is added as a dependency to a non-existent unit multi-user.target.\nUnit /home/cat/.config/systemd/user/robot_webrtc_av.service is added as a dependency to a non-existent unit multi-user.target.\n",
-      "duration_s": 0.98
+      "stdout": "installed release v1 at /tmp/t23-deploy-muxx4vwg/root/releases/v1\ncurrent -> /tmp/t23-deploy-muxx4vwg/root/releases/v1\npersistent data: /tmp/t23-deploy-muxx4vwg/data (calibration, maps, config)\n",
+      "stderr": "Created symlink /home/cat/.config/systemd/user/default.target.wants/robot_webrtc_data.service → /home/cat/.config/systemd/user/robot_webrtc_data.service.\nCreated symlink /home/cat/.config/systemd/user/default.target.wants/robot_webrtc_av.service → /home/cat/.config/systemd/user/robot_webrtc_av.service.\n",
+      "duration_s": 0.52
     },
     {
       "command": [
@@ -153,7 +153,7 @@
       "exit_code": 0,
       "stdout": "",
       "stderr": "",
-      "duration_s": 0.69
+      "duration_s": 0.42
     },
     {
       "command": [
@@ -165,7 +165,7 @@
       "exit_code": 0,
       "stdout": "",
       "stderr": "",
-      "duration_s": 0.37
+      "duration_s": 0.47
     },
     {
       "command": [
@@ -189,7 +189,7 @@
       "exit_code": 0,
       "stdout": "",
       "stderr": "",
-      "duration_s": 0.46
+      "duration_s": 0.44
     },
     {
       "command": [
@@ -199,16 +199,16 @@
         "--version",
         "v2",
         "--root",
-        "/tmp/t23-deploy-1pirvota/root",
+        "/tmp/t23-deploy-muxx4vwg/root",
         "--data-dir",
-        "/tmp/t23-deploy-1pirvota/data",
+        "/tmp/t23-deploy-muxx4vwg/data",
         "--source-workspace",
         "/home/cat/work/robot-webrtc"
       ],
       "exit_code": 0,
-      "stdout": "installed release v2 at /tmp/t23-deploy-1pirvota/root/releases/v2\ncurrent -> /tmp/t23-deploy-1pirvota/root/releases/v2\npersistent data: /tmp/t23-deploy-1pirvota/data (calibration, maps, config)\n",
-      "stderr": "Unit /home/cat/.config/systemd/user/robot_webrtc_data.service is added as a dependency to a non-existent unit multi-user.target.\nUnit /home/cat/.config/systemd/user/robot_webrtc_av.service is added as a dependency to a non-existent unit multi-user.target.\n",
-      "duration_s": 0.99
+      "stdout": "installed release v2 at /tmp/t23-deploy-muxx4vwg/root/releases/v2\ncurrent -> /tmp/t23-deploy-muxx4vwg/root/releases/v2\npersistent data: /tmp/t23-deploy-muxx4vwg/data (calibration, maps, config)\n",
+      "stderr": "",
+      "duration_s": 1.07
     },
     {
       "command": [
@@ -217,14 +217,14 @@
         "--user",
         "--previous",
         "--root",
-        "/tmp/t23-deploy-1pirvota/root",
+        "/tmp/t23-deploy-muxx4vwg/root",
         "--data-dir",
-        "/tmp/t23-deploy-1pirvota/data"
+        "/tmp/t23-deploy-muxx4vwg/data"
       ],
       "exit_code": 0,
-      "stdout": "current -> /tmp/t23-deploy-1pirvota/root/releases/v1\nprevious -> /tmp/t23-deploy-1pirvota/root/releases/v2\n",
+      "stdout": "current -> /tmp/t23-deploy-muxx4vwg/root/releases/v1\nprevious -> /tmp/t23-deploy-muxx4vwg/root/releases/v2\n",
       "stderr": "",
-      "duration_s": 0.63
+      "duration_s": 0.64
     },
     {
       "command": [
@@ -233,10 +233,10 @@
         "--user",
         "--list",
         "--root",
-        "/tmp/t23-deploy-1pirvota/root"
+        "/tmp/t23-deploy-muxx4vwg/root"
       ],
       "exit_code": 0,
-      "stdout": "releases:\nv1\nv2\ncurrent: /tmp/t23-deploy-1pirvota/root/releases/v1\nprevious: /tmp/t23-deploy-1pirvota/root/releases/v2\n",
+      "stdout": "releases:\nv1\nv2\ncurrent: /tmp/t23-deploy-muxx4vwg/root/releases/v1\nprevious: /tmp/t23-deploy-muxx4vwg/root/releases/v2\n",
       "stderr": "",
       "duration_s": 0.03
     }

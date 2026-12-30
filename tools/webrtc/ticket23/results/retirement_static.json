@@ -129,7 +129,7 @@
     },
     "vps_image_tag_variable": {
       "ok": true,
-      "detail": "compose image tags"
+      "detail": "compose image tag"
     },
     "vps_rollback_no_volume_delete": {
       "ok": true,

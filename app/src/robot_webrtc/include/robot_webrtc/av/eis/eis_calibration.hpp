@@ -71,5 +71,5 @@ struct EisCalibrationLoad
 };
 
 EisCalibrationLoad load_eis_calibration_file(const std::string & path);
-EisCalibrationLoad parse_eis_calibration_json(const std::string & json_text);
+EisCalibrationLoad parse_eis_calibration_text(const std::string & text);
 }  // namespace robot_webrtc::av

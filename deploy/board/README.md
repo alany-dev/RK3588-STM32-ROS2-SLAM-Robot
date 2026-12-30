@@ -87,6 +87,11 @@ AV 单元的 `ExecStartPre` 和安装脚本都运行 `check_ffmpeg_libx264.sh`�
 - `udev/98-robot-imu-i2c.rules`：`/dev/i2c-3` 归 `cat` 组 0660（MPU6050 直读）；
   安装脚本在 root 模式安装到 `/etc/udev/rules.d/` 并重载 udev。规则副本也随
   `robot_calibration/config/98-robot-imu-i2c.rules` 提供。
+- `udev/robot-camera-imu-direct.conf`、`udev/robot-imu-direct-prepare` 与
+  `udev/robot-imu-direct-prepare.service`：直读 I2C 的 modprobe 黑名单与 oneshot 解绑服务；
+  root 安装脚本会装入 `/etc/modprobe.d/`、`/usr/local/sbin/`、`/etc/systemd/system/`
+  并启用该服务（`robot_calibration/config/` 有同一份副本）。用户态 `--user` 安装只写
+  `~/.config/systemd/user/*.service`（`WantedBy=default.target`），不触碰系统目录。
 - `robot_webrtc_rkaiq.sudoers`：允许 AV 服务重启 `rkaiq_3A.service`（票 22 兜底）。
 - 标定/调试模式先停 `robot_webrtc_av.service`（AV 节点持独占设备锁，运行时与标定
   不会同时打开相机/IMU），步骤见 `docs/hardware/CAMERA-IMU-CALIBRATION.md`。

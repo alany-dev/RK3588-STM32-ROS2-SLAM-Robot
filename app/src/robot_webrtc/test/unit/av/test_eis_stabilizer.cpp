@@ -47,7 +47,7 @@ EisCalibration make_calibration(bool bottom_to_top = false)
       modified.replace(pos, top.size(), "\"readout_direction\": \"bottom_to_top\"");
     }
   }
-  auto load = robot_webrtc::av::parse_eis_calibration_json(modified);
+  auto load = robot_webrtc::av::parse_eis_calibration_text(modified);
   return load.calibration;
 }
 

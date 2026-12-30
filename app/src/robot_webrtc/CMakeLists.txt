@@ -29,10 +29,13 @@ find_package(PkgConfig QUIET)
 # Optional media/acceleration dependencies.  The package must build on x86 dev
 # hosts without the RK3588 vendor stack, so each probe is independent and only
 # feeds the compile-time capability table.
+set(ROBOT_WEBRTC_RKNN_PREFIX "" CACHE PATH "Optional RKNN 2.3.2+ runtime prefix")
 find_path(RKNN_API_INCLUDE_DIR rknn_api.h
-  HINTS /home/cat/.local/include $ENV{HOME}/.local/include /home/cat/local/include $ENV{HOME}/local/include)
+  HINTS ${ROBOT_WEBRTC_RKNN_PREFIX}/include $ENV{ROBOT_WEBRTC_RKNN_PREFIX}/include
+    $ENV{HOME}/.local/include /home/cat/local/include $ENV{HOME}/local/include)
 find_library(RKNN_LIBRARY rknnrt
-  HINTS /home/cat/.local/lib $ENV{HOME}/.local/lib /home/cat/local/lib $ENV{HOME}/local/lib)
+  HINTS ${ROBOT_WEBRTC_RKNN_PREFIX}/lib $ENV{ROBOT_WEBRTC_RKNN_PREFIX}/lib
+    $ENV{HOME}/.local/lib /home/cat/local/lib $ENV{HOME}/local/lib)
 if(RKNN_API_INCLUDE_DIR AND RKNN_LIBRARY)
   set(ROBOT_WEBRTC_HAVE_RKNN 1)
 else()

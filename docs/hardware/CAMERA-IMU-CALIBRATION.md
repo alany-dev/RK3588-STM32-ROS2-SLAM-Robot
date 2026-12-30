@@ -18,9 +18,11 @@ ls /etc/modprobe.d/robot-camera-imu-direct.conf /etc/systemd/system/robot-imu-di
 ```
 
    `/dev/video11` 必须是 `rkisp_mainpath`；若旧 `eis-live` 服务占用了相机，先停掉：
-   `sudo systemctl stop eis-live`。若尚未配置直读 I2C，按
-   `targets/lubancat-5/cam-imu/install_imu_direct.sh` 的幂等步骤安装 udev 规则与黑名单
-   （规则副本也随 `robot_calibration/config/98-robot-imu-i2c.rules` 提供）。
+   `sudo systemctl stop eis-live`。若尚未配置直读 I2C，使用
+   `ros2 run robot_calibration install_imu_direct.sh`（root；或
+   `targets/lubancat-5/cam-imu/install_imu_direct.sh`）幂等安装 udev 规则、modprobe 黑名单与
+   `robot-imu-direct-prepare` 服务；这些资产也随 `robot_calibration/config/` 与
+   `deploy/board/udev/` 提供。
 
 2. 构建工作区（本机修改后先 `bash tools/sync_code_to_board.sh --sync-only`）：
 

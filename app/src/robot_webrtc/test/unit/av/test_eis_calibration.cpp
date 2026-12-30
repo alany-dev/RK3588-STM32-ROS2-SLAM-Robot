@@ -28,7 +28,7 @@
 namespace
 {
 using robot_webrtc::av::load_eis_calibration_file;
-using robot_webrtc::av::parse_eis_calibration_json;
+using robot_webrtc::av::parse_eis_calibration_text;
 
 bool has_missing(
   const robot_webrtc::av::EisCalibrationLoad & load, const std::string & field)
@@ -43,7 +43,7 @@ bool has_missing(
 
 TEST(EisCalibration, LoadsCompleteRecord)
 {
-  const auto load = parse_eis_calibration_json(
+  const auto load = parse_eis_calibration_text(
     robot_webrtc::av::test::complete_calibration_json("calib-v2"));
   EXPECT_TRUE(load.file_loaded);
   EXPECT_TRUE(load.complete) << load.error;
@@ -91,7 +91,7 @@ TEST(EisCalibration, MissingFileAndMalformedJsonAreInvalid)
   EXPECT_FALSE(missing.complete);
   EXPECT_FALSE(missing.error.empty());
 
-  const auto malformed = parse_eis_calibration_json("{not json");
+  const auto malformed = parse_eis_calibration_text("{not json");
   EXPECT_TRUE(malformed.file_loaded);
   EXPECT_FALSE(malformed.complete);
   EXPECT_FALSE(malformed.error.empty());
@@ -108,7 +108,7 @@ TEST(EisCalibration, RejectsNonRotationExtrinsicsAndMissingExposure)
     json.find("\"exposure_time_available\": true"),
     std::string("\"exposure_time_available\": true").size(),
     "\"exposure_time_available\": false");
-  const auto load = parse_eis_calibration_json(json);
+  const auto load = parse_eis_calibration_text(json);
   EXPECT_FALSE(load.complete);
   EXPECT_TRUE(has_missing(load, "R_optical_imu"));
   EXPECT_TRUE(has_missing(load, "per_frame_exposure_time"));
@@ -149,7 +149,7 @@ TEST(EisCalibration, LoadsRobotCalibrationV1Yaml)
     "  exposure_time_available: true\n"
     "eis:\n"
     "  lookahead_frames: 0\n";
-  const auto load = parse_eis_calibration_json(yaml);
+  const auto load = parse_eis_calibration_text(yaml);
   EXPECT_TRUE(load.file_loaded);
   EXPECT_TRUE(load.complete) << load.error;
   EXPECT_EQ(load.calibration.version, "yaml-calib-v3");
@@ -160,6 +160,38 @@ TEST(EisCalibration, LoadsRobotCalibrationV1Yaml)
   EXPECT_DOUBLE_EQ(load.calibration.gyro_bias_dps[1], -2.5);
   EXPECT_DOUBLE_EQ(load.calibration.gyro_bias_dps[2], 0.25);
   EXPECT_TRUE(load.calibration.exposure_time_available);
+}
+
+TEST(EisCalibration, DerivesExtrinsicsAndAcceptsSyncOffsetAlias)
+{
+  const std::string yaml =
+    "schema_version: robot-calibration-v1\n"
+    "calibration_version: \"axis-calib-v1\"\n"
+    "camera:\n"
+    "  width: 1920\n"
+    "  height: 1080\n"
+    "  stabilized_width: 1536\n"
+    "  stabilized_height: 864\n"
+    "  K: [1000.0, 0.0, 960.0, 0.0, 1000.0, 540.0, 0.0, 0.0, 1.0]\n"
+    "  D: [0.0, 0.0, 0.0, 0.0, 0.0]\n"
+    "  K_stab: [1000.0, 0.0, 768.0, 0.0, 1000.0, 432.0, 0.0, 0.0, 1.0]\n"
+    "camera_imu:\n"
+    "  sync_time_offset_sec: 0.012\n"
+    "  optical_rpy_rad: [-1.5707963267948966, 0.0, -1.5707963267948966]\n"
+    "imu:\n"
+    "  gyro_bias_dps: [1.0, 2.0, 3.0]\n"
+    "  axis_rotation: [0.0, 0.0, 1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0.0]\n"
+    "timing:\n"
+    "  readout_time_ms: 8.0\n"
+    "  readout_direction: top_to_bottom\n"
+    "  exposure_time_available: true\n"
+    "eis:\n"
+    "  lookahead_frames: 0\n";
+  const auto load = parse_eis_calibration_text(yaml);
+  EXPECT_TRUE(load.file_loaded);
+  EXPECT_TRUE(load.complete) << load.error;
+  EXPECT_DOUBLE_EQ(load.calibration.time_offset_sec, 0.012);
+  EXPECT_TRUE(robot_webrtc::av::mat3_is_rotation(load.calibration.r_optical_imu));
 }
 
 TEST(EisCalibration, IncompleteYamlReportsMissingFields)
@@ -174,7 +206,7 @@ TEST(EisCalibration, IncompleteYamlReportsMissingFields)
     "  stabilized_height: 864\n"
     "timing:\n"
     "  exposure_time_path: unavailable to unprivileged AV user\n";
-  const auto load = parse_eis_calibration_json(yaml);
+  const auto load = parse_eis_calibration_text(yaml);
   EXPECT_TRUE(load.file_loaded);
   EXPECT_FALSE(load.complete);
   EXPECT_EQ(load.version, "yaml-calib-incomplete");

@@ -11,6 +11,7 @@ install(PROGRAMS
   scripts/calibrate_camera.py
   scripts/calibrate_imu.py
   scripts/calibrate_camera_imu.py
+  scripts/install_imu_direct.sh
   DESTINATION lib/${PROJECT_NAME}
 )
 install(DIRECTORY config

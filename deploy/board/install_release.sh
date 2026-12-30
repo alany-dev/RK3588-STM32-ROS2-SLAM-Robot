@@ -143,6 +143,7 @@ install_units() {
     fi
     for name in robot_webrtc_data.service robot_webrtc_av.service; do
       sed -e '/^User=/d' -e '/^Group=/d' -e '/^SupplementaryGroups=/d' \
+        -e 's/^WantedBy=multi-user.target$/WantedBy=default.target/' \
         -e "s#/opt/robot_webrtc#$ROOT#g" \
         -e "s#/etc/robot_webrtc/robot_webrtc.env#$env_dir/robot_webrtc.env#g" \
         "$unit_src/$name" > "$unit_dir/$name"
@@ -174,6 +175,21 @@ install_units() {
         [[ -f "$rule" ]] || continue
         install -m 0644 "$rule" "/etc/udev/rules.d/$(basename "$rule")"
       done
+      if [[ -f "$unit_src/udev/robot-camera-imu-direct.conf" ]]; then
+        install -m 0644 "$unit_src/udev/robot-camera-imu-direct.conf" \
+          /etc/modprobe.d/robot-camera-imu-direct.conf
+      fi
+      if [[ -f "$unit_src/udev/robot-imu-direct-prepare" ]]; then
+        install -m 0755 "$unit_src/udev/robot-imu-direct-prepare" \
+          /usr/local/sbin/robot-imu-direct-prepare
+      fi
+      if [[ -f "$unit_src/udev/robot-imu-direct-prepare.service" ]]; then
+        install -m 0644 "$unit_src/udev/robot-imu-direct-prepare.service" \
+          /etc/systemd/system/robot-imu-direct-prepare.service
+        systemctl daemon-reload
+        systemctl enable robot-imu-direct-prepare.service >/dev/null
+        systemctl start robot-imu-direct-prepare.service || true
+      fi
       if command -v udevadm >/dev/null 2>&1; then
         udevadm control --reload-rules || true
       fi

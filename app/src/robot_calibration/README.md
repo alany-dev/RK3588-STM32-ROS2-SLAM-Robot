@@ -15,6 +15,7 @@ LubanCat-5（IMX415 cam0 + 相机背部 MPU6050）标定工具与版本化标定
 | `calibrate_camera_imu.py` | 从 rosbag2 的 Image+Imu 记录计算 `time_offset_sec`、`axis_rotation`、`R_optical_imu`，输出 `camera_imu.yaml`；支持 `--self-test` |
 | `build_calibration_record.py` | 合并上述 YAML（或旧版 `eis_calibration_record.json` 基线）为版本化 `calibration.yaml`（schema `robot-calibration-v1`） |
 | `show_calibration.py` | 打印标定版本、是否完整与缺失字段 |
+| `install_imu_direct.sh` | root 安装直读 I2C 资产（udev 规则、modprobe 黑名单、`robot-imu-direct-prepare` oneshot 服务）；对应文件也在 `config/` 与 `deploy/board/udev/` |
 
 ## 标定数据流
 
@@ -35,10 +36,13 @@ LubanCat-5（IMX415 cam0 + 相机背部 MPU6050）标定工具与版本化标定
    `calibration.version` / `frame.calibration_version` 与 Data `telemetry-state`
    的 `health.calibration_version` 可见。
 
-## 设备权限
+## 设备权限与直读 I2C
 
 `config/98-robot-imu-i2c.rules` 给 cat 用户 `/dev/i2c-3` 直读权限（安装到
-`/etc/udev/rules.d/` 后 `udevadm control --reload-rules`）。MPU6050 直读前需确保
+`/etc/udev/rules.d/` 后 `udevadm control --reload-rules`）。`config/robot-camera-imu-direct.conf`、
+`config/robot-imu-direct-prepare`、`config/robot-imu-direct-prepare.service` 与
+`scripts/install_imu_direct.sh` 是直读 I2C 的 modules-load/黑名单与 oneshot 解绑服务
+（`deploy/board/udev/` 有同一份副本，root 安装脚本会部署）。MPU6050 直读前需确保
 Rockchip sensor-framework 驱动未占用（见标定手册前置检查）。旧版 `camera_imu.yaml` 只作为迁移参考保存在 `config/legacy_camera_imu.yaml`。
 
 ## 自检

@@ -22,7 +22,7 @@ services:
     restart: unless-stopped
 
   coturn:
-    image: ${COTURN_IMAGE:-coturn/coturn:4.6.3}
+    image: coturn/coturn:4.6.3
     env_file: .env
     network_mode: host
     volumes:
@@ -33,7 +33,7 @@ services:
     restart: unless-stopped
 
   caddy:
-    image: ${CADDY_IMAGE:-caddy:2.8.4}
+    image: caddy:2.8.4
     depends_on:
       signaling:
         condition: service_healthy

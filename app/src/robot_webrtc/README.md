@@ -39,7 +39,7 @@
 
 - **标定/调试模式**：`calibration_mode:=true`（或 `ros2 launch robot_webrtc calibration.launch.py`）时 AV 节点强制关闭编码、感知、音频、WebRTC 与 EIS，只保留采集与调试输出：`/robot_webrtc/av/image_raw`、`/robot_webrtc/av/camera_info`（按 `image_publish_fps` 限速，标定模式默认 10 fps）和 `/robot_webrtc/av/imu_debug`（`sensor_msgs/Imu`，rad/s 与 m/s²；200 Hz 默认，仅标定模式创建/发布，正常运行时不存在该发布者）。
 - **设备独占**：AV 节点启动时对 `device_lock_file`（默认 `/tmp/robot_webrtc_av.lock`）取 `flock(LOCK_EX|LOCK_NB)`；运行时 AV 与标定模式（或第二个 AV 进程）不能同时打开相机/IMU，后启动者立即报 `device lock is held by another process` 并退出（单测覆盖）。标定前先停运行时 `robot_webrtc_av.service`。
-- **标定 YAML 加载**：`calibration_file` 指向版本化 `calibration.yaml`（schema `robot-calibration-v1`，字段见 `app/src/robot_calibration/README.md`）；加载后 `calibration_version` 优先取文件版本，`camera.K/D` 作为 `camera_info` 模板（`camera_info_url` 已标定时仍以 CameraInfoManager 为准），并传给 EIS 作为启用门。旧版 `tools/webrtc/media/eis_calibration_record.json` 仍可解析。
+- **标定 YAML 加载**：`calibration_file` 指向版本化 `calibration.yaml`（schema `robot-calibration-v1`，字段见 `app/src/robot_calibration/README.md`）；加载后 `calibration_version` 优先取文件版本，`camera.K/D` 作为 `camera_info` 模板（`camera_info_url` 已标定时仍以 CameraInfoManager 为准），并传给 EIS 作为启用门。`camera_imu.axis_rotation` + `optical_rpy_rad` 可按关联关系推导 `R_optical_imu`，并接受 `sync_time_offset_sec` 作为 `time_offset_sec` 别名；旧版 `tools/webrtc/media/eis_calibration_record.json` 仍可解析。
 - **标定版本可见**：AV `/diagnostics` 新增 `calibration.mode/file/loaded/complete/version/missing_fields/error/imu_debug_topic/imu_debug_published`；`frame.calibration_version` 保持逐帧携带；Data `telemetry-state.health.calibration_version` 从 AV 诊断同步（Web 遥测可见）。
 - **验证**：`test_eis_calibration` 增加 `robot-calibration-v1` YAML 完整/缺失字段用例；`test_av_node_calibration` 覆盖标定 YAML 加载与版本诊断、设备锁拒绝第二个 AV 进程。
 ## MPP 编码与发送队列（票 09）

@@ -41,19 +41,23 @@
     },
     "build_tag_v1": {
       "ok": true,
-      "detail": "TAG= ARGS=compose version\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml build signaling\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d signaling coturn caddy\nTAG= ARGS=compose version\nTAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml build signaling\nTAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d signaling coturn caddy\nTAG= ARGS=compose version\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d --no-build signaling coturn caddy\n"
+      "detail": "TAG= ARGS=compose version\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml build signaling\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml up -d signaling coturn caddy\nTAG= ARGS=compose version\nTAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml build signaling\nTAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml up -d signaling coturn caddy\nTAG= ARGS=compose version\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build signaling coturn caddy\n"
     },
     "build_tag_v2": {
       "ok": true,
-      "detail": "TAG= ARGS=compose version\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml build signaling\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d signaling coturn caddy\nTAG= ARGS=compose version\nTAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml build signaling\nTAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d signaling coturn caddy\nTAG= ARGS=compose version\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d --no-build signaling coturn caddy\n"
+      "detail": "TAG= ARGS=compose version\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml build signaling\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml up -d signaling coturn caddy\nTAG= ARGS=compose version\nTAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml build signaling\nTAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml up -d signaling coturn caddy\nTAG= ARGS=compose version\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build signaling coturn caddy\n"
     },
     "rollback_uses_no_build_tag_v1": {
       "ok": true,
-      "detail": "TAG= ARGS=compose version\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml build signaling\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d signaling coturn caddy\nTAG= ARGS=compose version\nTAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml build signaling\nTAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d signaling coturn caddy\nTAG= ARGS=compose version\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d --no-build signaling coturn caddy\n"
+      "detail": "TAG= ARGS=compose version\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml build signaling\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml up -d signaling coturn caddy\nTAG= ARGS=compose version\nTAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml build signaling\nTAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml up -d signaling coturn caddy\nTAG= ARGS=compose version\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build signaling coturn caddy\n"
+    },
+    "rollback_preserves_prod_mode": {
+      "ok": true,
+      "detail": "TAG= ARGS=compose version\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml build signaling\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml up -d signaling coturn caddy\nTAG= ARGS=compose version\nTAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml build signaling\nTAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml up -d signaling coturn caddy\nTAG= ARGS=compose version\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build signaling coturn caddy\n"
     },
     "rollback_never_down_or_removes_volumes": {
       "ok": true,
-      "detail": "TAG= ARGS=compose version\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml build signaling\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d signaling coturn caddy\nTAG= ARGS=compose version\nTAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml build signaling\nTAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d signaling coturn caddy\nTAG= ARGS=compose version\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d --no-build signaling coturn caddy\n"
+      "detail": "TAG= ARGS=compose version\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml build signaling\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml up -d signaling coturn caddy\nTAG= ARGS=compose version\nTAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml build signaling\nTAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml up -d signaling coturn caddy\nTAG= ARGS=compose version\nTAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build signaling coturn caddy\n"
     },
     "compose_volumes_declared": {
       "ok": true,
@@ -66,10 +70,10 @@
         "bash",
         "scripts/release.sh",
         "v1",
-        "dev"
+        "prod"
       ],
       "exit_code": 0,
-      "stdout": "VPS release v1 is live (previous: none)\n",
+      "stdout": "VPS release v1 (prod) is live (previous: none)\n",
       "stderr": ""
     },
     {
@@ -77,10 +81,10 @@
         "bash",
         "scripts/release.sh",
         "v2",
-        "dev"
+        "prod"
       ],
       "exit_code": 0,
-      "stdout": "VPS release v2 is live (previous: v1)\n",
+      "stdout": "VPS release v2 (prod) is live (previous: v1 prod)\n",
       "stderr": ""
     },
     {
@@ -89,19 +93,19 @@
         "scripts/rollback.sh"
       ],
       "exit_code": 0,
-      "stdout": "VPS rolled back to image tag v1 (volumes preserved)\n",
+      "stdout": "VPS rolled back to image tag v1 (prod) (volumes preserved)\n",
       "stderr": ""
     }
   ],
   "docker_log": [
     "TAG= ARGS=compose version",
-    "TAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml build signaling",
-    "TAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d signaling coturn caddy",
+    "TAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml build signaling",
+    "TAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml up -d signaling coturn caddy",
     "TAG= ARGS=compose version",
-    "TAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml build signaling",
-    "TAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d signaling coturn caddy",
+    "TAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml build signaling",
+    "TAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml up -d signaling coturn caddy",
     "TAG= ARGS=compose version",
-    "TAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d --no-build signaling coturn caddy"
+    "TAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build signaling coturn caddy"
   ],
   "errors": [],
   "passed": true

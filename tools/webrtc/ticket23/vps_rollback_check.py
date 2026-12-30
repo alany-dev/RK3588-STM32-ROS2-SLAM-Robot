@@ -73,18 +73,18 @@ def main():
             })
             return result
 
-        r1 = run(['bash', 'scripts/release.sh', 'v1', 'dev'])
+        r1 = run(['bash', 'scripts/release.sh', 'v1', 'prod'])
         check('release_v1_exit', r1.returncode == 0, r1.stderr[-500:])
         check('release_v1_current',
-              open(os.path.join(vps, '.release_current')).read().strip() == 'v1',
+              open(os.path.join(vps, '.release_current')).read().strip() == 'v1 prod',
               'release_current')
-        r2 = run(['bash', 'scripts/release.sh', 'v2', 'dev'])
+        r2 = run(['bash', 'scripts/release.sh', 'v2', 'prod'])
         check('release_v2_exit', r2.returncode == 0, r2.stderr[-500:])
         check('release_v2_current',
-              open(os.path.join(vps, '.release_current')).read().strip() == 'v2',
+              open(os.path.join(vps, '.release_current')).read().strip() == 'v2 prod',
               'release_current')
         check('release_v2_previous',
-              open(os.path.join(vps, '.release_previous')).read().strip() == 'v1',
+              open(os.path.join(vps, '.release_previous')).read().strip() == 'v1 prod',
               'release_previous')
 
         # Modify persistent sentinel data between releases; rollback must keep it.
@@ -93,10 +93,10 @@ def main():
         r3 = run(['bash', 'scripts/rollback.sh'])
         check('rollback_exit', r3.returncode == 0, r3.stderr[-500:])
         check('rollback_current',
-              open(os.path.join(vps, '.release_current')).read().strip() == 'v1',
+              open(os.path.join(vps, '.release_current')).read().strip() == 'v1 prod',
               'release_current')
         check('rollback_previous',
-              open(os.path.join(vps, '.release_previous')).read().strip() == 'v2',
+              open(os.path.join(vps, '.release_previous')).read().strip() == 'v2 prod',
               'release_previous')
         check('rollback_keeps_persistent_data',
               open(os.path.join(vps, 'caddy_data', 'sentinel')).read() ==
@@ -106,12 +106,17 @@ def main():
               'sentinels')
 
         log_text = open(docker_log, 'r', encoding='utf-8').read()
-        check('build_tag_v1', 'TAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml build signaling' in log_text,
+        check('build_tag_v1',
+              'TAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml build signaling' in log_text,
               log_text[-1500:])
-        check('build_tag_v2', 'TAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml build signaling' in log_text,
+        check('build_tag_v2',
+              'TAG=v2 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml build signaling' in log_text,
               log_text[-1500:])
         check('rollback_uses_no_build_tag_v1',
-              'TAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.dev.yml up -d --no-build signaling coturn caddy' in log_text,
+              'TAG=v1 ARGS=compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build signaling coturn caddy' in log_text,
+              log_text[-1500:])
+        check('rollback_preserves_prod_mode',
+              'docker-compose.dev.yml' not in log_text,
               log_text[-1500:])
         check('rollback_never_down_or_removes_volumes',
               ' down ' not in log_text and 'rm ' not in log_text and ' -v' not in log_text,

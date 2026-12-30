@@ -51,6 +51,38 @@ def parse_matrix(value):
     return None
 
 
+def mat3_multiply(a, b):
+    return [
+        sum(a[row * 3 + k] * b[k * 3 + col] for k in range(3))
+        for row in range(3) for col in range(3)
+    ]
+
+
+def mat3_transpose(a):
+    return [a[col * 3 + row] for row in range(3) for col in range(3)]
+
+
+def rpy_to_matrix(roll, pitch, yaw):
+    cr, sr = math.cos(roll), math.sin(roll)
+    cp, sp = math.cos(pitch), math.sin(pitch)
+    cy, sy = math.cos(yaw), math.sin(yaw)
+    rx = [1.0, 0.0, 0.0, 0.0, cr, -sr, 0.0, sr, cr]
+    ry = [cp, 0.0, sp, 0.0, 1.0, 0.0, -sp, 0.0, cp]
+    rz = [cy, -sy, 0.0, sy, cy, 0.0, 0.0, 0.0, 1.0]
+    return mat3_multiply(rz, mat3_multiply(ry, rx))
+
+
+def derive_r_optical_imu(axis_rotation, optical_rpy_rad):
+    if not is_rotation(axis_rotation):
+        return None
+    rpy = _numbers(optical_rpy_rad)
+    if rpy is None or len(rpy) != 3:
+        return None
+    r_link_optical = rpy_to_matrix(rpy[0], rpy[1], rpy[2])
+    result = mat3_multiply(mat3_transpose(r_link_optical), axis_rotation)
+    return result if is_rotation(result) else None
+
+
 def is_rotation(matrix):
     if matrix is None or len(matrix) != 9:
         return False
@@ -112,6 +144,19 @@ def normalize_direction(raw):
     return None
 
 
+def distortion_five(value):
+    if isinstance(value, dict) and "data" in value:
+        value = value["data"]
+    items = _numbers(value) if isinstance(value, (list, tuple)) else None
+    if items is None or len(items) < 4:
+        return None
+    return items[:5] + [0.0] * max(0, 5 - len(items))
+
+
+def exposure_available_from_path(path):
+    return isinstance(path, str) and bool(path) and "unavailable" not in path.lower()
+
+
 def load_yaml_file(path):
     with open(path, "r", encoding="utf-8") as handle:
         data = yaml.safe_load(handle)
@@ -142,11 +187,9 @@ def extract_fields(data):
     d_value = camera.get("D") if camera else None
     if d_value is None:
         d_value = legacy_cam.get("D")
-    if isinstance(d_value, dict) and "data" in d_value:
-        d_value = d_value["data"]
-    d_list = _numbers(d_value) if isinstance(d_value, (list, tuple)) else None
-    if d_list is not None and len(d_list) >= 4:
-        fields["D"] = d_list[:5] + [0.0] * max(0, 5 - len(d_list))
+    d_list = distortion_five(d_value)
+    if d_list is not None:
+        fields["D"] = d_list
 
     def pick(*values):
         for value in values:
@@ -184,9 +227,23 @@ def extract_fields(data):
     r_opt = parse_matrix(camera_imu.get("R_optical_imu")) if camera_imu else None
     if r_opt is None:
         r_opt = parse_matrix(legacy_ext.get("R_optical_imu"))
+    imu = data.get("imu") if isinstance(data.get("imu"), dict) else {}
+    axis_rotation = parse_matrix(
+        pick(camera_imu.get("axis_rotation"), imu.get("axis_rotation"))
+    ) if camera_imu else parse_matrix(imu.get("axis_rotation"))
+    optical_rpy_rad = _numbers(camera_imu.get("optical_rpy_rad")) if camera_imu else None
+    if optical_rpy_rad is not None and len(optical_rpy_rad) != 3:
+        optical_rpy_rad = None
+    if r_opt is None:
+        r_opt = derive_r_optical_imu(axis_rotation, optical_rpy_rad)
     if r_opt is not None:
         fields["R_optical_imu"] = r_opt
-    time_offset = pick(camera_imu.get("time_offset_sec"), legacy_cal.get("time_offset_sec"))
+    if optical_rpy_rad is not None:
+        fields["optical_rpy_rad"] = optical_rpy_rad
+    time_offset = pick(
+        camera_imu.get("time_offset_sec"),
+        camera_imu.get("sync_time_offset_sec"),
+        legacy_cal.get("time_offset_sec"))
     if _finite(time_offset):
         fields["time_offset_sec"] = float(time_offset)
     residual = camera_imu.get("residual_rms_rad_s")
@@ -196,7 +253,6 @@ def extract_fields(data):
     if _finite(pairs):
         fields["pairs"] = int(pairs)
 
-    imu = data.get("imu") if isinstance(data.get("imu"), dict) else {}
     gyro_bias = imu.get("gyro_bias_dps")
     if gyro_bias is None:
         legacy_bias = legacy_cal.get("imu_bias") if isinstance(legacy_cal.get("imu_bias"), dict) else {}
@@ -212,7 +268,6 @@ def extract_fields(data):
         value = _numbers(imu.get(key)) if imu else None
         if value is not None and len(value) == 3:
             fields[key] = value
-    axis_rotation = parse_matrix(imu.get("axis_rotation")) if imu else None
     if axis_rotation is not None:
         fields["axis_rotation"] = axis_rotation
     rate = imu.get("rate_hz")
@@ -233,7 +288,7 @@ def extract_fields(data):
     exposure_available = pick(timing.get("exposure_time_available"), legacy_cal.get("exposure_time_available"))
     if isinstance(exposure_available, bool):
         fields["exposure_time_available"] = exposure_available
-    elif isinstance(exposure_path, str) and exposure_path and "unavailable" not in exposure_path.lower():
+    elif exposure_available_from_path(exposure_path):
         fields["exposure_time_available"] = True
 
     eis = data.get("eis") if isinstance(data.get("eis"), dict) else {}
@@ -299,12 +354,9 @@ def _camera_info_fields(path):
     k_matrix = parse_matrix(data.get("camera_matrix"))
     if k_matrix is not None:
         fields["K"] = k_matrix
-    d_value = data.get("distortion_coefficients")
-    if isinstance(d_value, dict):
-        d_value = d_value.get("data")
-    d_list = _numbers(d_value) if isinstance(d_value, (list, tuple)) else None
-    if d_list is not None and len(d_list) >= 4:
-        fields["D"] = d_list[:5] + [0.0] * max(0, 5 - len(d_list))
+    d_list = distortion_five(data.get("distortion_coefficients"))
+    if d_list is not None:
+        fields["D"] = d_list
     width = data.get("image_width")
     height = data.get("image_height")
     if _finite(width) and width > 0:
@@ -323,12 +375,9 @@ def _camera_calibration_fields(path):
     k_matrix = parse_matrix(data.get("K"))
     if k_matrix is not None:
         fields["K"] = k_matrix
-    d_value = data.get("D")
-    if isinstance(d_value, dict):
-        d_value = d_value.get("data")
-    d_list = _numbers(d_value) if isinstance(d_value, (list, tuple)) else None
-    if d_list is not None and len(d_list) >= 4:
-        fields["D"] = d_list[:5] + [0.0] * max(0, 5 - len(d_list))
+    d_list = distortion_five(data.get("D"))
+    if d_list is not None:
+        fields["D"] = d_list
     for key in ("width", "height", "stabilized_width", "stabilized_height"):
         value = data.get(key)
         if _finite(value) and value > 0:
@@ -376,6 +425,9 @@ def _camera_imu_fields(path):
     axis_rotation = parse_matrix(data.get("axis_rotation"))
     if axis_rotation is not None:
         fields["axis_rotation"] = axis_rotation
+    optical_rpy_rad = _numbers(data.get("optical_rpy_rad"))
+    if optical_rpy_rad is not None and len(optical_rpy_rad) == 3:
+        fields["optical_rpy_rad"] = optical_rpy_rad
     return fields
 
 
@@ -391,9 +443,8 @@ def _timing_fields(path):
         fields["exposure_time_path"] = data["exposure_time_path"]
     if isinstance(data.get("exposure_time_available"), bool):
         fields["exposure_time_available"] = data["exposure_time_available"]
-    elif isinstance(data.get("exposure_time_path"), str) and data["exposure_time_path"]:
-        if "unavailable" not in data["exposure_time_path"].lower():
-            fields["exposure_time_available"] = True
+    elif exposure_available_from_path(data.get("exposure_time_path")):
+        fields["exposure_time_available"] = True
     return fields
 
 
@@ -472,6 +523,9 @@ def build_record(
     for key in ("time_offset_sec", "residual_rms_rad_s"):
         if key in fields and fields[key] is not None:
             camera_imu_section[key] = float(fields[key])
+    if "optical_rpy_rad" in fields and fields["optical_rpy_rad"] is not None:
+        camera_imu_section["optical_rpy_rad"] = [
+            float(v) for v in fields["optical_rpy_rad"]]
     if "pairs" in fields:
         camera_imu_section["pairs"] = int(fields["pairs"])
     if camera_imu_section:

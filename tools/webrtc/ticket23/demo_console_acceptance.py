@@ -25,7 +25,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'common'))
 from cdp_console import (  # noqa: E402
-    Cdp, bring_to_front, check, evaluate, open_target, snapshot, utc_now, wait_for,
+    Cdp, bring_to_front, evaluate, snapshot, utc_now, wait_for,
 )
 
 import yaml  # noqa: E402
@@ -57,6 +57,17 @@ def stop_process(process, log_file, timeout=12):
             process.wait(timeout=5)
     if log_file:
         log_file.close()
+
+
+JWT_RE = re.compile(r'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+')
+
+
+def redact_log(text):
+    text = JWT_RE.sub('<redacted-jwt>', text)
+    text = re.sub(r'(token=)[^&\s"\']+', r'\1<redacted>', text)
+    text = re.sub(r'(code=)[A-Za-z0-9-]+', r'\1<redacted>', text)
+    text = re.sub(r'(Authorization:\s*Bearer\s+)\S+', r'\1<redacted>', text)
+    return text
 
 
 def wait_url(url, timeout=25.0):
@@ -363,7 +374,8 @@ async def run(options):
                           (browser_log, 'browser_log')):
             if path and os.path.isfile(path):
                 try:
-                    result[key] = open(path, 'r', encoding='utf-8', errors='ignore').read()[-3000:]
+                    result[key] = redact_log(
+                        open(path, 'r', encoding='utf-8', errors='ignore').read()[-3000:])
                 except OSError:
                     pass
         shutil.rmtree(work, ignore_errors=True)

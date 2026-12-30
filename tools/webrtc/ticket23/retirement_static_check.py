@@ -175,8 +175,9 @@ def main():
     with open(os.path.join(vps, 'docker-compose.yml'), 'r', encoding='utf-8') as handle:
         compose_text = handle.read()
     check('vps_image_tag_variable',
-          'ROBOT_VPS_IMAGE_TAG' in compose_text and 'COTURN_IMAGE' in compose_text and
-          'CADDY_IMAGE' in compose_text, 'compose image tags')
+          'ROBOT_VPS_IMAGE_TAG' in compose_text and
+          'COTURN_IMAGE' not in compose_text and 'CADDY_IMAGE' not in compose_text,
+          'compose image tag')
     with open(os.path.join(vps, 'scripts', 'rollback.sh'), 'r', encoding='utf-8') as handle:
         vps_rollback = handle.read()
     check('vps_rollback_no_volume_delete',

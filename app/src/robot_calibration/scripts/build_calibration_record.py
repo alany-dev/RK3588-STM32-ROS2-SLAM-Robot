@@ -57,7 +57,7 @@ def main(argv=None):
         timing_overrides["readout_direction"] = args.readout_direction
     if args.exposure_time_path:
         timing_overrides["exposure_time_path"] = args.exposure_time_path
-        if "unavailable" not in args.exposure_time_path.lower():
+        if record_lib.exposure_available_from_path(args.exposure_time_path):
             timing_overrides["exposure_time_available"] = True
     if args.exposure_time_available is True:
         timing_overrides["exposure_time_available"] = True

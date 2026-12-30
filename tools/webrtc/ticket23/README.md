@@ -12,7 +12,7 @@ All scripts are deterministic and produce JSON evidence under `results/`.
 | `deployment_rollback_acceptance.py` (board, systemd `--user`) | `results/deployment_rollback_board.json` | 29/29 checks; versioned install v1/v2, `current`/`previous`, start/restart/stop, rollback, persistent data intact |
 | `demo_console_acceptance.py` (board) | `results/demo_console_board.json`, `results/demo_console.png` | 10/10 checks; real AV/Data + local signaling + headless Chromium admin login, video advancing, AV/Data WebRTC connected, telemetry calibration version visible |
 | `retirement_static_check.py` (local/board) | `results/retirement_static.json` | 33/33 checks; package dirs, old refs, NPU assets, launch contract, deploy scripts, no hardcoded secrets |
-| `vps_rollback_check.py` (local/board) | `results/vps_rollback.json`, `results/vps_rollback_board.json` | 14/14 checks; temporary deploy copy + recording docker shim verifies image tag build/rollback and preserved volumes |
+| `vps_rollback_check.py` (local/board) | `results/vps_rollback.json`, `results/vps_rollback_board.json` | 15/15 checks; temporary deploy copy + recording docker shim verifies image tag build/rollback, preserved dev/prod mode, and preserved volumes |
 
 ### Reproduce on the RK3588 board
 
@@ -62,17 +62,17 @@ python3 tools/webrtc/ticket23/vps_rollback_check.py \
   `test_av_node_calibration`, `test_av_node_audio`, `test_telemetry_state`,
   `test_telemetry_publisher`, `test_calibration_record`).
 - Calibration run wrote persistent `/home/cat/robot-calibration/calibration.yaml`
-  (`calibration_version: t23-20261229T124422Z`, schema `robot-calibration-v1`) and
+  (`calibration_version: t23-20261230T030757Z`, schema `robot-calibration-v1`) and
   `imu_calibration.yaml` (static 10 s, 200 Hz via `/robot_webrtc/av/imu_debug`).
   The record is intentionally incomplete (camera intrinsics/extrinsics/timing and
   per-frame exposure are not physically calibrated yet), so EIS stays bypassed by design;
   full EIS enablement remains ticket 24.
 - Demo console run: signaling `ws://127.0.0.1:18080/ws`, real `robot_webrtc_av` +
   `robot_webrtc_data`, real camera `/dev/video11` and MPU6050; Chromium
-  `Chrome/151.0.7922.169`; video 1024x576 at 15 fps, `video.currentTime` 7.547 → 9.547 s;
-  telemetry health carried `calibration_version: t23-20261229T124422Z`; services included
+  `Chrome/151.0.7922.169`; video 1024x576 at 15 fps, `video.currentTime` 8.309 → 10.341 s;
+  telemetry health carried `calibration_version: t23-20261230T030757Z`; services included
   `av=degraded` (EIS calibration incomplete), `data=ok`, `capture/encode/rknn/webrtc=ok`;
-  console errors 0.
+  console errors 0. Log tails are saved with JWT/pairing tokens redacted (`<redacted>`).
 
 ## Boundaries recorded honestly
 

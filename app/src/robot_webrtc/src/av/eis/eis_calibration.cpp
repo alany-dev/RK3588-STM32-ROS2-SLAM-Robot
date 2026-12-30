@@ -202,6 +202,44 @@ YAML::Node pick(const YAML::Node & first, const YAML::Node & second)
   return second;
 }
 
+Mat3 rpy_to_matrix(double roll, double pitch, double yaw)
+{
+  const double cr = std::cos(roll);
+  const double sr = std::sin(roll);
+  const double cp = std::cos(pitch);
+  const double sp = std::sin(pitch);
+  const double cy = std::cos(yaw);
+  const double sy = std::sin(yaw);
+  const Mat3 rx = {1.0, 0.0, 0.0, 0.0, cr, -sr, 0.0, sr, cr};
+  const Mat3 ry = {cp, 0.0, sp, 0.0, 1.0, 0.0, -sp, 0.0, cp};
+  const Mat3 rz = {cy, -sy, 0.0, sy, cy, 0.0, 0.0, 0.0, 1.0};
+  return mat3_multiply(rz, mat3_multiply(ry, rx));
+}
+
+// The legacy calibration tool emits axis_rotation (IMU -> camera_imu_link)
+// plus optical_rpy_rad; R_optical_imu = R_link_optical^T * axis_rotation.
+bool derive_r_optical_imu(
+  const YAML::Node & axis_node, const YAML::Node & rpy_node, Mat3 & out)
+{
+  Mat3 axis_rotation = mat3_identity();
+  if (!parse_matrix(axis_node, axis_rotation) || !mat3_is_rotation(axis_rotation)) {
+    return false;
+  }
+  double rpy[3] = {0.0, 0.0, 0.0};
+  for (size_t i = 0; i < 3; ++i) {
+    if (!sequence_number(rpy_node, i, rpy[i])) {
+      return false;
+    }
+  }
+  const Mat3 link_optical = rpy_to_matrix(rpy[0], rpy[1], rpy[2]);
+  const Mat3 result = mat3_multiply(mat3_transpose(link_optical), axis_rotation);
+  if (!mat3_is_rotation(result)) {
+    return false;
+  }
+  out = result;
+  return true;
+}
+
 }  // namespace
 
 CameraIntrinsics EisCalibration::intrinsics() const
@@ -224,17 +262,17 @@ Mat3 EisCalibration::intrinsics_matrix() const
   return robot_webrtc::av::intrinsics_matrix(intrinsics());
 }
 
-EisCalibrationLoad parse_eis_calibration_json(const std::string & json_text)
+EisCalibrationLoad parse_eis_calibration_text(const std::string & text)
 {
   EisCalibrationLoad load;
   load.file_loaded = true;
-  if (json_text.size() > kMaxCalibrationBytes) {
+  if (text.size() > kMaxCalibrationBytes) {
     load.error = "calibration document is too large";
     return load;
   }
   YAML::Node root;
   try {
-    root = YAML::Load(json_text);
+    root = YAML::Load(text);
   } catch (const YAML::Exception & e) {
     load.error = std::string("calibration parse error: ") + e.what();
     return load;
@@ -340,19 +378,27 @@ EisCalibrationLoad parse_eis_calibration_json(const std::string & json_text)
 
   YAML::Node camera_imu = map_child(root, "camera_imu");
   YAML::Node legacy_ext = map_child(legacy_cal, "camera_imu_extrinsics");
+  YAML::Node imu = map_child(root, "imu");
   Mat3 r_optical_imu = mat3_identity();
   YAML::Node r_node = pick(
     map_child(camera_imu, "R_optical_imu"),
     map_child(legacy_ext, "R_optical_imu"));
   if (parse_matrix(r_node, r_optical_imu) && mat3_is_rotation(r_optical_imu)) {
     load.calibration.r_optical_imu = r_optical_imu;
-  } else {
+  } else if (!derive_r_optical_imu(
+      pick(map_child(camera_imu, "axis_rotation"), map_child(imu, "axis_rotation")),
+      map_child(camera_imu, "optical_rpy_rad"), r_optical_imu))
+  {
     add_missing(load.missing_fields, "R_optical_imu");
+  } else {
+    load.calibration.r_optical_imu = r_optical_imu;
   }
 
   double time_offset = 0.0;
   YAML::Node time_offset_node = pick(
-    map_child(camera_imu, "time_offset_sec"),
+    pick(
+      map_child(camera_imu, "time_offset_sec"),
+      map_child(camera_imu, "sync_time_offset_sec")),
     map_child(legacy_cal, "time_offset_sec"));
   if (number_value(time_offset_node, time_offset)) {
     load.calibration.time_offset_sec = time_offset;
@@ -408,7 +454,6 @@ EisCalibrationLoad parse_eis_calibration_json(const std::string & json_text)
     add_missing(load.missing_fields, "per_frame_exposure_time");
   }
 
-  YAML::Node imu = map_child(root, "imu");
   YAML::Node gyro_node = map_child(imu, "gyro_bias_dps");
   if (!node_valid(gyro_node)) {
     YAML::Node legacy_bias = map_child(legacy_cal, "imu_bias");
@@ -472,7 +517,7 @@ EisCalibrationLoad load_eis_calibration_file(const std::string & path)
   }
   std::stringstream buffer;
   buffer << file.rdbuf();
-  load = parse_eis_calibration_json(buffer.str());
+  load = parse_eis_calibration_text(buffer.str());
   load.file_loaded = true;
   return load;
 }

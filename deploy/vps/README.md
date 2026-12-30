@@ -86,10 +86,12 @@ bash scripts/rollback.sh v1 prod        # 或显式指定 tag/mode
 ```
 
 - `docker-compose.yml` 中 signaling 使用 `robot-webrtc-signaling:${ROBOT_VPS_IMAGE_TAG:-local}`，
-  coturn/caddy 分别可用 `COTURN_IMAGE`/`CADDY_IMAGE` 覆盖（默认仍为固定版本
-  `coturn/coturn:4.6.3`、`caddy:2.8.4`）；`.env.example` 含 `ROBOT_VPS_IMAGE_TAG=local`。
-- 发布/回滚脚本在 `deploy/vps/.release_current` / `.release_previous` 记录 tag
-  （已加入 `.gitignore`，不入库）；`rollback.sh` 使用 `up -d --no-build`，不会执行
-  `down -v`，因此 `signaling_data`（配对码/JWT 状态）、`coturn_certs`、`caddy_data`
-  与 `caddy_config` 持久卷保持不变。
+  coturn/caddy 保持固定版本镜像（`coturn/coturn:4.6.3`、`caddy:2.8.4`）；`.env.example`
+  含 `ROBOT_VPS_IMAGE_TAG=local`。
+- 发布/回滚脚本在 `deploy/vps/.release_current` / `.release_previous` 记录 `<tag> <mode>`
+  （`deploy/vps/.gitignore` 排除，不入库）；无参数 `rollback.sh` 回到上一条记录并沿用其
+  dev/prod 模式，不会把 prod 部署误切到 dev compose；显式 `rollback.sh <tag> [dev|prod]`
+  仍可覆盖。`rollback.sh` 使用 `up -d --no-build`，不会执行 `down -v`，因此
+  `signaling_data`（配对码/JWT 状态）、`coturn_certs`、`caddy_data` 与 `caddy_config`
+  持久卷保持不变。
 - 生产环境仍需有效证书与 `.env` 中的真实密钥（仅部署环境注入，不入库）。
